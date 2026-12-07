@@ -1,19 +1,16 @@
 {{ define "main" }}
 <main class="content stats-page" id="site-statistics" data-source="{{ "stats/data.json" | relURL }}" data-site-root="{{ .Site.Home.RelPermalink }}">
   <header class="stats-header">
-    <p class="stats-eyebrow">Readership</p>
-    <h1>{{ .Title }}</h1>
-    <p class="stats-intro">A quiet record of visits across the site.</p>
-  </header>
-
-  <div class="stats-controls">
-    <p id="stats-range">Recent visits</p>
+    <div>
+      <h1>{{ .Title }}</h1>
+      <p class="stats-range" id="stats-range">Recent visits</p>
+    </div>
     <fieldset class="stats-periods">
       <legend class="stats-sr-only">Date range</legend>
-      <button type="button" data-period="7" aria-pressed="false" disabled>7 days</button>
-      <button type="button" data-period="30" aria-pressed="true" disabled>30 days</button>
+      <button type="button" data-period="7" aria-pressed="true" disabled>7 days</button>
+      <button type="button" data-period="30" aria-pressed="false" disabled>30 days</button>
     </fieldset>
-  </div>
+  </header>
   <p class="stats-status" id="stats-status" role="status" aria-live="polite">Loading statistics…</p>
   <p class="stats-notice" id="stats-notice" hidden></p>
   <noscript><p class="stats-notice">Enable JavaScript to view statistics.</p></noscript>
@@ -25,28 +22,41 @@
   </section>
 
   <section class="stats-panel stats-trend" aria-labelledby="stats-trend-title">
-    <div class="stats-panel-heading"><h2 id="stats-trend-title">Daily visits</h2><span id="stats-coverage"></span></div>
+    <div class="stats-panel-heading">
+      <h2 id="stats-trend-title">Daily visits</h2>
+      <p class="stats-chart-readout" id="stats-readout" aria-hidden="true"></p>
+    </div>
     <div id="stats-chart" class="stats-chart"><p class="stats-placeholder">Statistics will appear here when data is ready.</p></div>
+    <div class="stats-chart-caption" id="stats-chart-caption" hidden>
+      <span class="stats-partial-key" id="stats-partial-key" hidden>Partial day</span>
+      <span class="stats-cutoff">Data through <time id="stats-through"></time> · UTC+8</span>
+    </div>
   </section>
 
   <div class="stats-details">
     <section class="stats-panel" aria-labelledby="stats-pages-title">
-      <h2 id="stats-pages-title">Top pages</h2>
+      <div class="stats-ranking-heading stats-page-row">
+        <h2 id="stats-pages-title">Top pages</h2>
+        <span>Visits</span>
+      </div>
       <ol class="stats-ranking" id="stats-pages"><li class="stats-placeholder">Waiting for data</li></ol>
     </section>
     <section class="stats-panel" aria-labelledby="stats-sources-title">
-      <h2 id="stats-sources-title">Sources</h2>
+      <div class="stats-ranking-heading stats-source-row">
+        <h2 id="stats-sources-title">Sources</h2>
+        <span>Visits</span>
+        <span>Share</span>
+      </div>
       <ol class="stats-ranking" id="stats-sources"><li class="stats-placeholder">Waiting for data</li></ol>
     </section>
   </div>
 
   <footer class="stats-method" aria-label="Statistics details">
     <dl class="stats-metadata">
-      <div><dt>Tracking since</dt><dd id="stats-started">—</dd></div>
-      <div><dt>Data through</dt><dd id="stats-through">—</dd></div>
-      <div><dt>Last updated</dt><dd id="stats-updated">—</dd></div>
+      <div><dt>Tracking since</dt><dd><time id="stats-started">—</time></dd></div>
+      <div><dt>Snapshot generated</dt><dd><time id="stats-updated">—</time></dd></div>
     </dl>
-    <div class="stats-colophon"><p>Per-page sessions · Beijing time (UTC+8)</p><a href="https://www.goatcounter.com/help/sessions" rel="noopener" target="_blank">GoatCounter <span aria-hidden="true">↗</span></a></div>
+    <a href="https://www.goatcounter.com/help/sessions" rel="noopener" target="_blank">Per-page sessions · GoatCounter <span aria-hidden="true">↗</span></a>
   </footer>
 </main>
 {{ partial "script.html" "js/stats.js" }}
