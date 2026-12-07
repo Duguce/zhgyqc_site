@@ -197,13 +197,13 @@
   font: .875rem/1.45 var(--site-font-ui);
 }
 .stats-ranking li:last-child { padding-bottom: 0; border: 0; }
-.stats-row-name { min-width: 0; overflow-wrap: anywhere; }
+.stats-row-name { min-width: 0; font-family: var(--site-font-body); overflow-wrap: anywhere; }
 .stats-page .stats-ranking a { color: var(--site-ink); text-decoration: none; text-shadow: none; box-shadow: none; letter-spacing: 0; }
 .stats-page .stats-ranking a:hover { color: var(--site-accent); text-decoration: underline; text-underline-offset: 3px; }
 .stats-row-count, .stats-row-share { font-size: .8rem; font-variant-numeric: tabular-nums; text-align: right; }
 .stats-source-row .stats-row-count { overflow-wrap: anywhere; }
 .stats-row-share { color: var(--site-muted); }
-.stats-row-label { display: block; margin-top: .08rem; color: var(--site-muted); font-size: .69rem; }
+.stats-row-label { display: block; margin-top: .08rem; color: var(--site-muted); font-family: var(--site-font-ui); font-size: .69rem; }
 .stats-source-track {
   height: 4px;
   margin-top: .28rem;
