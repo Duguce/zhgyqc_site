@@ -103,11 +103,14 @@
       return node;
     }
 
+    const defs = shape('defs', {});
+    const gradient = shape('linearGradient', {id: 'stats-bar-gradient', x2: '0%', y2: '100%'}, undefined, defs);
+    shape('stop', {offset: '0%', class: 'stats-bar-stop'}, undefined, gradient);
+    shape('stop', {offset: '100%', class: 'stats-bar-stop', 'stop-opacity': .56}, undefined, gradient);
     if (partialIndex !== -1) {
-      const defs = shape('defs', {});
-      const pattern = shape('pattern', {id: 'stats-partial-hatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse'}, undefined, defs);
-      shape('path', {d: 'M-1 1L1 -1 M0 6L6 0 M5 7L7 5', class: 'stats-chart-hatch'}, undefined, pattern);
-      shape('rect', {x: left + partialIndex * step, y: top, width: step, height: baseline - top, fill: 'url(#stats-partial-hatch)'});
+      const pattern = shape('pattern', {id: 'stats-partial-hatch', width: 8, height: 8, patternUnits: 'userSpaceOnUse'}, undefined, defs);
+      shape('path', {d: 'M-1 1L1 -1 M0 8L8 0 M7 9L9 7', class: 'stats-chart-hatch'}, undefined, pattern);
+      shape('rect', {x: left + partialIndex * step, y: top, width: step, height: baseline - top, rx: 4, class: 'stats-chart-partial-band'});
     }
 
     for (const value of [0, upper / 2, upper]) {
@@ -126,7 +129,7 @@
       shape('text', {x, y: height - 5, 'text-anchor': anchor}, value);
     }
 
-    const barWidth = Math.min(38, step * .55);
+    const barWidth = Math.min(40, step * .54);
     const bars = daily.map((day, i) => {
       const [x, y] = points[i];
       const classes = i === partialIndex ? 'stats-chart-bar is-partial' : 'stats-chart-bar';
@@ -136,7 +139,7 @@
         shape('text', {x, y: y - 8, 'text-anchor': 'middle', class: 'stats-chart-value'}, label);
       }
       return day.visits
-        ? shape('rect', {x: x - barWidth / 2, y, width: barWidth, height: baseline - y, rx: 2, class: classes})
+        ? shape('rect', {x: x - barWidth / 2, y, width: barWidth, height: baseline - y, rx: Math.min(4, barWidth / 3), class: classes})
         : shape('circle', {cx: x, cy: baseline - 2.5, r: 2.5, class: classes});
     });
     const stage = element('div', undefined, 'stats-chart-stage');
@@ -189,14 +192,26 @@
     host.replaceChildren(stage);
     if (restoreFocus) days[active].focus({preventScroll: true});
   }
-  function renderPages(pages) {
+  function appendRankingRow(host, name, visits, total) {
+    const share = total ? Math.min(100, 100 * visits / total) : 0;
+    const shareLabel = share > 0 && share < 1 ? '<1%' : `${Math.round(share)}%`;
+    const row = element('li', undefined, 'stats-ranking-row');
+    const track = element('div', undefined, 'stats-share-track');
+    const fill = element('span');
+    track.setAttribute('aria-hidden', 'true');
+    fill.style.width = `${share}%`;
+    track.append(fill);
+    row.append(name, element('span', number.format(visits), 'stats-row-count'), track,
+      element('span', shareLabel, 'stats-row-share'));
+    host.append(row);
+  }
+  function renderPages(pages, total) {
     const host = byId('pages'); host.replaceChildren();
     if (!pages.length) host.append(element('li', 'No visits recorded yet.', 'stats-placeholder'));
     const base = new URL(root.dataset.siteRoot, location.origin);
     for (const page of pages) {
       const target = new URL(page.path.slice(1), base);
       if (target.origin !== location.origin || !target.pathname.startsWith(base.pathname)) continue;
-      const li = element('li', undefined, 'stats-page-row');
       const name = element('div', undefined, 'stats-row-name');
       const link = element('a', pageLabel(page));
       link.href = target.href;
@@ -204,26 +219,16 @@
       if (!/^\/(blogs|moments)\/(page\/\d+\/)?$/.test(page.path)) {
         name.append(element('span', sectionNames[page.kind], 'stats-row-label'));
       }
-      li.append(name, element('span', number.format(page.visits), 'stats-row-count'));
-      host.append(li);
+      appendRankingRow(host, name, page.visits, total);
     }
   }
   function renderSources(sources, total) {
     const host = byId('sources'); host.replaceChildren();
     if (!sources.length) host.append(element('li', 'No source data yet.', 'stats-placeholder'));
     for (const source of sources) {
-      const share = total ? Math.min(100, 100 * source.visits / total) : 0;
-      const li = element('li', undefined, 'stats-source-row');
       const name = element('div', sourceNames.get(source.name) || source.name, 'stats-row-name');
       if (source.name === 'Direct or unknown') name.title = 'Visits without referrer information';
-      const track = element('div', undefined, 'stats-source-track'), fill = element('span');
-      track.setAttribute('aria-hidden', 'true');
-      fill.style.width = `${share}%`;
-      track.append(fill);
-      name.append(track);
-      li.append(name, element('span', number.format(source.visits), 'stats-row-count'),
-        element('span', `${Math.round(share)}%`, 'stats-row-share'));
-      host.append(li);
+      appendRankingRow(host, name, source.visits, total);
     }
   }
   function render() {
@@ -233,7 +238,7 @@
     byId('total').textContent = number.format(p.total);
     byId('average').textContent = average.format(p.total / p.coveredDays);
     byId('page-count').textContent = number.format(p.pageCount);
-    renderChart(p.daily); renderPages(p.pages); renderSources(p.sources, p.total);
+    renderChart(p.daily); renderPages(p.pages, p.total); renderSources(p.sources, p.total);
   }
   async function load() {
     const abort = new AbortController(), timeout = setTimeout(() => abort.abort(), 8000);
