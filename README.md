@@ -32,15 +32,15 @@ make serve
 ```
 
 <table align="center">
-  <thead><tr><th align="left" width="240">Command</th><th align="left">Purpose</th></tr></thead>
+  <thead><tr><th align="center" width="240">Command</th><th align="center">Purpose</th></tr></thead>
   <tbody>
-    <tr><td nowrap><code>make check</code></td><td>Check the pinned Hugo version</td></tr>
-    <tr><td nowrap><code>make serve</code></td><td>Live preview at localhost:1313</td></tr>
-    <tr><td nowrap><code>make build</code></td><td>Production output in <code>public/</code></td></tr>
-    <tr><td nowrap><code>make verify</code></td><td>Build and validate the site</td></tr>
-    <tr><td nowrap><code>make preview</code></td><td>Build unpublished content</td></tr>
-    <tr><td nowrap><code>make clean</code></td><td>Clear generated output</td></tr>
-    <tr><td nowrap><code>sh ./update.sh</code></td><td>Commit and push to <code>master</code></td></tr>
+    <tr><td align="center" nowrap><code>make check</code></td><td align="center">Check the pinned Hugo version</td></tr>
+    <tr><td align="center" nowrap><code>make serve</code></td><td align="center">Live preview at localhost:1313</td></tr>
+    <tr><td align="center" nowrap><code>make build</code></td><td align="center">Production output in <code>public/</code></td></tr>
+    <tr><td align="center" nowrap><code>make verify</code></td><td align="center">Build and validate the site</td></tr>
+    <tr><td align="center" nowrap><code>make preview</code></td><td align="center">Build unpublished content</td></tr>
+    <tr><td align="center" nowrap><code>make clean</code></td><td align="center">Clear generated output</td></tr>
+    <tr><td align="center" nowrap><code>sh ./update.sh</code></td><td align="center">Commit and push to <code>master</code></td></tr>
   </tbody>
 </table>
 
@@ -49,15 +49,15 @@ Preview includes unpublished content; use `make serve DRAFTS=false` for publishe
 ## Content
 
 <table align="center">
-  <thead><tr><th align="left">Edit</th><th align="left">Source</th></tr></thead>
+  <thead><tr><th align="center">Edit</th><th align="center">Source</th></tr></thead>
   <tbody>
-    <tr><td>Profile and introduction</td><td><code>content/_index.md</code></td></tr>
-    <tr><td>Publications and author marks</td><td><code>data/publications.yaml</code></td></tr>
-    <tr><td>Education, awards, and service</td><td><code>data/home.yaml</code></td></tr>
-    <tr><td>Chinese articles</td><td><code>content/blogs/</code></td></tr>
-    <tr><td>English photo journals</td><td><code>content/moments/</code></td></tr>
-    <tr><td>Design tokens and page styles</td><td><code>assets/css/</code></td></tr>
-    <tr><td>Site templates and shortcodes</td><td><code>layouts/</code></td></tr>
+    <tr><td align="center">Profile and introduction</td><td align="center"><code>content/_index.md</code></td></tr>
+    <tr><td align="center">Publications and author marks</td><td align="center"><code>data/publications.yaml</code></td></tr>
+    <tr><td align="center">Education, awards, and service</td><td align="center"><code>data/home.yaml</code></td></tr>
+    <tr><td align="center">Chinese articles</td><td align="center"><code>content/blogs/</code></td></tr>
+    <tr><td align="center">English photo journals</td><td align="center"><code>content/moments/</code></td></tr>
+    <tr><td align="center">Design tokens and page styles</td><td align="center"><code>assets/css/</code></td></tr>
+    <tr><td align="center">Site templates and shortcodes</td><td align="center"><code>layouts/</code></td></tr>
   </tbody>
 </table>
 
