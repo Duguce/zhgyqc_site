@@ -83,6 +83,10 @@ def main():
                             check_url(candidate.split()[0], origin, relative)
             if tag in ("a", "link"):
                 check_url(attrs.get("href"), origin, relative)
+            if tag == "meta" and attrs.get("name") == "site-weather":
+                check_url(attrs.get("data-motion"), origin, relative)
+                if "data-preview" in attrs:
+                    errors.add(f"{relative}: weather simulation enabled in a published build")
 
         if relative == "index.html" or relative.startswith(("blogs/", "moments/")):
             if not doc.attrs("h1"):

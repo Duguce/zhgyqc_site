@@ -7,6 +7,10 @@
   padding-inline: clamp(.875rem, 3vw, 1.625rem);
 }
 .wrapper > .stats-page { margin-bottom: 3rem; }
+.stats-page + .footer {
+  --footer-width: 960px;
+  --footer-inset: clamp(.875rem, 3vw, 1.625rem);
+}
 .stats-header {
   display: flex;
   flex-wrap: wrap;

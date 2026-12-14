@@ -71,6 +71,16 @@ Feature pages live in `content/features/`, the statistics page in `content/stats
 - The shared head loads `assets/css/theme.css` and `assets/js/theme.js`; the header uses `layouts/partials/site/theme-control.html`. Standalone templates should include `site/theme-bootstrap.html` before styles, then the shared theme stylesheet, script, and control.
 - The initial theme follows the device setting. The icon button then switches directly between light and dark; a manual choice is saved in local storage.
 
+### Ambient weather
+
+Set `city` and the two-letter `country` in `[params.weather]` in `config.toml`, then redeploy. The default is Beijing, CN. Set `enabled = false` to disable weather site-wide. The public repository contains the configured city, so use a city name only.
+
+The Vercel function at `/api/weather` looks up the configured city with [Open-Meteo](https://open-meteo.com/) and converts current conditions into visual effects. Both hosts share this endpoint. The browser and CDN cache the result for `refreshMinutes` (default 15). Changing the configuration changes the cache key. The site never requests visitor location. Data attribution is available in the footer ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+
+The weather code selects the scene. The same request supplies the air temperature in °C, which adjusts the light, rain and snow colors, snow depth and melt rate. The site keeps the visitor's light or dark theme. Reduced motion keeps the tint and disables moving effects.
+
+For live local data, run `python3.11 api/weather.py` (Python 3.11 or newer) alongside `make serve`. The local API listens on 127.0.0.1:1314. The normal theme remains available offline. Hugo server previews also accept `?weather=clear`, `clouds`, `overcast`, `fog`, `rain` or `snow` on weather-enabled pages, even without the API. Add `&temp=-8` or `&temp=2` to compare cold and wet snow. Production builds ignore these overrides.
+
 <details>
 <summary>New Moments &amp; media</summary>
 

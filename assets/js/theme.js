@@ -48,6 +48,16 @@
   });
   apply(preference(), false);
 
+  var header = document.querySelector('.wrapper > .header');
+  if (header) {
+    function syncHeader() {
+      header.classList.toggle('is-scrolled', window.scrollY > 6);
+    }
+    syncHeader();
+    window.addEventListener('scroll', syncHeader, { passive: true });
+    window.addEventListener('pageshow', syncHeader);
+  }
+
   if (media) {
     var onSystemChange = function () {
       if (preference() === 'system') apply('system', false);

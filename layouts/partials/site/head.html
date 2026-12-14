@@ -21,6 +21,9 @@
 {{ end }}
 {{ partial "stylesheet.html" "css/theme.css" }}
 {{ partial "script.html" "js/theme.js" }}
+{{ if and .Site.Params.weather.enabled (or .IsHome (in (slice "blogs" "moments" "photos" "stats") .Type)) }}
+  {{ partial "site/weather.html" . }}
+{{ end }}
 {{ partial "head_custom.html" . }}
 {{ partial "site/analytics.html" . }}
 {{ if eq .Type "stats" }}

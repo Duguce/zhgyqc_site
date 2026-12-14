@@ -1,0 +1,103 @@
+/* One continuous sky behind the navigation, content, and footer. */
+body:has(.weather-layer) { isolation: isolate; }
+.weather-layer {
+  --sky-clear: #f7e6c8;
+  --sky-cloud: #c3d0dd;
+  --sky-grey: #b9c5cd;
+  --sky-mist: #d0d7da;
+  --sky-rain: #a6bfce;
+  --sky-snow: #afd4f1;
+  --sky-slush: #c5d2dc;
+  --air: #adcfea;
+  --rain-air: #37678f;
+  --rain-ink: #56788f;
+  --flake-ink: #709fcc;
+  --flake-wet: #879da9;
+  --snow-rim: #a0bfd9;
+  --snow-top: #fff;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  color: var(--rain-ink);
+  color: color-mix(in srgb, var(--rain-ink), var(--rain-air) var(--tint));
+}
+.weather-layer[data-tone="warm"] {
+  --air: #ffcb80;
+  --rain-air: #467d78;
+}
+.weather-layer[data-tone="warm"][data-sky="rain"] { --air: #c6e6d8; }
+:root[data-theme="dark"] .weather-layer {
+  --sky-clear: #474239;
+  --sky-cloud: #374959;
+  --sky-grey: #363f4a;
+  --sky-mist: #435060;
+  --sky-rain: #345066;
+  --sky-snow: #385878;
+  --sky-slush: #435360;
+  --air: #304e6d;
+  --rain-air: #93c5f5;
+  --rain-ink: #a6c9e2;
+  --flake-ink: #c5e2fa;
+  --flake-wet: #b0c3cc;
+  --snow-rim: #9dbdd7;
+  --snow-top: #d8ebfb;
+}
+:root[data-theme="dark"] .weather-layer[data-tone="warm"] {
+  --air: #56422a;
+  --rain-air: #a3d6c9;
+}
+:root[data-theme="dark"] .weather-layer[data-tone="warm"][data-sky="rain"] { --air: #2e5955; }
+
+.weather-layer[data-sky="clear"] { --sky-tint: var(--sky-clear); }
+.weather-layer[data-sky="clouds"] { --sky-tint: var(--sky-cloud); }
+.weather-layer[data-sky="overcast"] { --sky-tint: var(--sky-grey); }
+.weather-layer[data-sky="fog"] { --sky-tint: var(--sky-mist); }
+.weather-layer[data-sky="rain"] { --sky-tint: var(--sky-rain); }
+.weather-layer[data-sky="snow"] { --sky-tint: var(--sky-snow); }
+
+.weather-layer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: var(--sky-tint);
+  background-color: color-mix(in srgb, var(--sky-tint), var(--air) calc(var(--tint) * .48));
+  opacity: var(--sky-strength, 0);
+  mask-image: radial-gradient(ellipse 70% 82% at 94% 0%, #000, transparent 96%),
+              radial-gradient(ellipse 62% 82% at 0% 90%, #0008, transparent 98%);
+}
+.weather-layer[data-sky="clear"]::before {
+  background-color: color-mix(in srgb, var(--sky-clear), var(--air) var(--tint));
+}
+.weather-layer[data-sky="snow"]::before {
+  background-color: color-mix(in srgb, var(--sky-snow), var(--sky-slush) var(--thaw));
+}
+.weather-layer[data-sky="fog"]::before {
+  mask-image: linear-gradient(to right, #000, #0002 35%, #0002 65%, #000);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .weather-layer.changing::before { transition: opacity 4s ease, background-color 4s ease; }
+  .weather-layer:is([data-scope="home"], [data-scope="list"])[data-sky="clouds"]::before {
+    inset: -10%;
+    animation: cloud-drift 36s ease-in-out infinite alternate;
+  }
+}
+@keyframes cloud-drift {
+  from { transform: translateX(-5%); }
+  to { transform: translateX(5%); }
+}
+.weather-layer canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  color: var(--flake-ink);
+  color: color-mix(in srgb, var(--flake-ink), var(--flake-wet) var(--thaw));
+}
+/* Only the 2px gaps reveal the ambient color on the wall. */
+body:has(.weather-layer) .photo-wall__grid { background: transparent; }
+@media print, (forced-colors: active) {
+  .weather-layer, .weather-credit { display: none; }
+}

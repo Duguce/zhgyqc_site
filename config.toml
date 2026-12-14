@@ -45,7 +45,13 @@ posts = "/posts/:filename/"
     MathJaxVersion = "3.2.2"
     favicon = "/media/logo.png"
     copyright = "&copy;"
-    copyrightYear = "2022-2026"
+    copyrightYear = "2022–2026"
+
+    [params.weather]
+      enabled = true
+      city = "Beijing"
+      country = "CN"
+      refreshMinutes = 15
 
     [params.analytics]
       enabled = true

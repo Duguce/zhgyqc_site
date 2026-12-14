@@ -21,37 +21,45 @@
   {{ end }}
 
   {{ partial "foot_custom.html" . }}
-  <p class="copyright-text" lang="en">
-    {{ with .Site.Params.copyright }}{{ . | markdownify }}{{ end }}
-    {{ default (index .Site.Params.lang.author .Site.Params.defaultLang) (index .Site.Params.lang.author $language.menuKey) }}
-    {{ with .Site.Params.copyrightYear }}{{ . | markdownify }}{{ end }}
-  </p>
-  {{ $repo := "" }}
-  {{ if .IsHome }}{{ $repo = .Site.Params.GithubRepo | default "" }}{{ end }}
-  {{ if or $repo $rssLink }}
-    <span class="footer-divider" aria-hidden="true"></span>
-    <ul class="footer-links" role="list">
-      {{ with $repo }}
-      <li>
-        <a href="{{ . }}" target="_blank" rel="noopener">
-          {{ default (index $.Site.Params.lang.sourceCode $.Site.Params.defaultLang) (index $.Site.Params.lang.sourceCode $language.menuKey) }}
-          <i class="fa fa-github" aria-hidden="true"></i>
-        </a>
-      </li>
-      {{ end }}
-      {{ if $rssLink }}
-      <li>
-        <a href="{{ $rssLink }}" type="application/rss+xml" title="{{ if $language.isChinese }}RSS 订阅{{ else }}RSS feed{{ end }}">
-          {{ default "Subscribe" (index .Site.Params.lang.subscribe $language.menuKey) }}
-        </a>
-      </li>
-      <li>
-        <a href="http://creativecommons.org/licenses/by-nc-sa/4.0/{{ if $language.isChinese }}deed.zh{{ end }}" target="_blank" rel="noopener">
-          {{ default (index .Site.Params.lang.license .Site.Params.defaultLang) (index .Site.Params.lang.license $language.menuKey) }}
-          <i class="fa fa-cc" aria-hidden="true" title="{{ if $language.isChinese }}知识共享署名-非商业性使用-相同方式共享 4.0 国际许可协议{{ else }}Attribution-NonCommercial-ShareAlike 4.0 International{{ end }}"></i>
-        </a>
-      </li>
-      {{ end }}
-    </ul>
+  <div class="footer-primary">
+    <p class="copyright-text" lang="en">
+      {{ with .Site.Params.copyright }}{{ . | markdownify }}{{ end }}
+      {{ default (index .Site.Params.lang.author .Site.Params.defaultLang) (index .Site.Params.lang.author $language.menuKey) }}
+      {{ with .Site.Params.copyrightYear }}{{ . | markdownify }}{{ end }}
+    </p>
+    {{ $repo := "" }}
+    {{ if .IsHome }}{{ $repo = .Site.Params.GithubRepo | default "" }}{{ end }}
+    {{ if or $repo $rssLink }}
+      <ul class="footer-links" role="list">
+        {{ with $repo }}
+        <li>
+          <a href="{{ . }}" target="_blank" rel="noopener">
+            {{ default (index $.Site.Params.lang.sourceCode $.Site.Params.defaultLang) (index $.Site.Params.lang.sourceCode $language.menuKey) }}
+            <i class="fa fa-github" aria-hidden="true"></i>
+          </a>
+        </li>
+        {{ end }}
+        {{ if $rssLink }}
+        <li>
+          <a href="{{ $rssLink }}" type="application/rss+xml" aria-label="{{ if $language.isChinese }}RSS 订阅{{ else }}Subscribe via RSS{{ end }}">
+            <span class="footer-label">{{ default "Subscribe" (index .Site.Params.lang.subscribe $language.menuKey) }}</span>
+            <span class="footer-short">RSS</span>
+          </a>
+        </li>
+        <li>
+          <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/{{ if $language.isChinese }}deed.zh{{ end }}" target="_blank" rel="noopener" aria-label="{{ if $language.isChinese }}内容版权{{ else }}Content license{{ end }} · CC BY-NC-SA 4.0">
+            {{ default (index .Site.Params.lang.license .Site.Params.defaultLang) (index .Site.Params.lang.license $language.menuKey) }}
+          </a>
+        </li>
+        {{ end }}
+      </ul>
+    {{ end }}
+  </div>
+  {{ if and .Site.Params.weather.enabled (or .IsHome (in (slice "blogs" "moments" "stats") .Type)) }}
+    <small class="weather-credit" lang="en" hidden>
+      Weather by <a href="https://open-meteo.com/" rel="noopener" target="_blank">Open-Meteo</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank" aria-label="Weather data license · CC BY 4.0">CC BY 4.0</a>
+    </small>
   {{ end }}
 </footer>

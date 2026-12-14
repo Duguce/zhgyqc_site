@@ -2,6 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "make build",
   "outputDirectory": "public",
+  "functions": {
+    "api/weather.py": {
+      "excludeFiles": "{.audit,assets,content,data,layouts,public,resources,static,tests,themes}/**"
+    }
+  },
   "rewrites": [
     {
       "source": "/stats/data.json",

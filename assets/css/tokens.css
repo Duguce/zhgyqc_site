@@ -1,19 +1,19 @@
-/* Warm paper, blue-grey ink, and quiet shared surfaces. */
+/* Neutral paper lets ambient light shift between cool and warm. */
 :root {
-  --site-bg: #f8f7f3;
-  --site-ink: #25313d;
-  --site-ink-soft: #444e55;
-  --site-muted: #6a706f;
-  --site-accent: #526d82;
+  --site-bg: #f8f8f6;
+  --site-ink: #243343;
+  --site-ink-soft: #414e58;
+  --site-muted: #596871;
+  --site-accent: #445f77;
   --site-accent-hover: #344d61;
-  --site-border: #e3e1da;
-  --site-border-soft: #eceae3;
+  --site-border: #dce1e3;
+  --site-border-soft: #e9edee;
   --site-border-hover: #b7c0c3;
-  --site-surface: #fffefb;
-  --site-surface-soft: #f1f0ea;
+  --site-surface: #fff;
+  --site-surface-soft: #eff2f3;
   --site-gold: #806325;
-  --site-accent-wash: rgba(82, 109, 130, 0.14);
-  --site-shadow: rgba(45, 42, 33, 0.04);
+  --site-accent-wash: rgba(68, 95, 119, 0.14);
+  --site-shadow: rgba(36, 51, 67, 0.05);
   --site-on-accent: #ffffff;
   --site-radius-sm: 0.25rem;
   --site-radius: 0.5rem;
