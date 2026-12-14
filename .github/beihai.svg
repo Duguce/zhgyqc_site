@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 256" width="1200" height="256" role="img" aria-labelledby="title desc">
+  <title id="title">Beihai Park, Beijing</title>
+  <desc id="desc">A boat crosses the lake beneath willow branches. The White Dagoba rises above the trees and the lakeside gallery.</desc>
+  <style>
+    :root {
+      --sky: #90b8d1; --haze: #ffe4c9; --glow: #ffce91; --disc: #fff8db;
+      --far: #a999af; --mid: #72889e; --near: #426c7b;
+      --hill: #355f63; --tree: #21494e; --ink: #17373f; --branch: #1b4046;
+      --water: #6392a4; --shore: #c1c8bf; --light: #ffe8b6;
+      --wall: #b45636; --trim: #efb469; --white: #fffbeb; --shade: #bac8d1;
+      --glass: #572f2b; --roof: #193e46;
+    }
+    .night { display: none }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --sky: #111e41; --haze: #9a8ca9; --glow: #a1c2f7; --disc: #fff6d7;
+        --far: #535882; --mid: #374a70; --near: #243853;
+        --hill: #1d3247; --tree: #11263a; --ink: #0a192c; --branch: #091528;
+        --water: #0c2139; --shore: #4b6282; --light: #ffc075;
+        --wall: #ae5732; --trim: #ffc270; --white: #ffefbc; --shade: #dfae67;
+        --glass: #ffcc72; --roof: #0d182a;
+      }
+      .day { display: none }
+      .night { display: inline }
+    }
+  </style>
+  <defs>
+    <clipPath id="frame"><rect width="1200" height="256" rx="18"/></clipPath>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="var(--sky)"/><stop offset=".85" stop-color="var(--haze)"/>
+    </linearGradient>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="var(--shore)"/><stop offset="1" stop-color="var(--water)"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="var(--glow)" stop-opacity=".92"/><stop offset="1" stop-color="var(--glow)" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="reflection" x2="0" y2="1">
+      <stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="fade"><path fill="url(#reflection)" d="M0 186h1200v70H0z"/></mask>
+    <path id="trees" d="M0 0q-5-10 6-12 0-8 12-6 1-6 9-6 6-7 14 0 8-2 10 5 6-1 6 5 6-10 13-8 2-10 16-7 4-7 11-2 11-5 16 5 9-1 9 8 7-2 10 5 10-3 15 3l7 42H0Z"/>
+    <g id="island">
+      <path fill="var(--hill)" d="M446 187q50-27 108-24 115-8 185-43 70-18 170-3t178 32l125 4v34Z"/>
+      <g fill="var(--hill)">
+        <use href="#trees" transform="translate(535 172) scale(.82 .66)"/>
+        <use href="#trees" transform="translate(647 155) scale(.94 .86)"/>
+        <use href="#trees" transform="translate(728 139) scale(.92 1.08)"/>
+        <use href="#trees" transform="translate(965 147) scale(-1.04 1.04)"/>
+        <use href="#trees" transform="translate(925 151) scale(1.25 .83)"/>
+        <use href="#trees" transform="translate(1200 161) scale(-.95 1.15)"/>
+      </g>
+      <path fill="var(--tree)" d="M456 186q69-13 144-15l195-39 234 20 171 10v24Z"/>
+      <g fill="var(--tree)">
+        <use href="#trees" transform="translate(590 170) scale(.8 .61)"/>
+        <use href="#trees" transform="translate(806 162) scale(-1 .95)"/>
+        <use href="#trees" transform="translate(777 151) scale(.85 .79)"/>
+        <use href="#trees" transform="translate(1033 157) scale(-1.18 .86)"/>
+        <use href="#trees" transform="translate(988 171) scale(.94 .8)"/>
+        <use href="#trees" transform="translate(1222 166) scale(-1 1.1)"/>
+      </g>
+      <path fill="var(--ink)" d="M438 185q61-5 97-7l78-7 45-3 364 3 105-10 73-12v38H438Z"/>
+    </g>
+    <g id="leaf">
+      <path d="M0 0Q9 7 6 21Q5 14 0 0M0 6Q-9 11-8 25Q-6 17 0 6M1 14Q7 18 9 30Q3 24 1 14"/>
+    </g>
+    <g id="willow">
+      <path fill="none" stroke="currentColor" d="M0 0Q-7 18-2 37T-6 77"/>
+      <use href="#leaf"/><use href="#leaf" transform="translate(-3 13) rotate(11)"/>
+      <use href="#leaf" transform="translate(-3 27) rotate(-7)"/>
+      <use href="#leaf" transform="translate(-1 43) rotate(14)"/>
+      <use href="#leaf" transform="translate(-2 61) rotate(21)"/>
+    </g>
+    <pattern id="gallery" width="12" height="17" patternUnits="userSpaceOnUse">
+      <path fill="var(--wall)" d="M0 0h12v17H0z"/>
+      <path fill="var(--glass)" d="M2 1h8v13H2z"/>
+      <path stroke="var(--wall)" d="M6 1v15m-5-9h10"/>
+      <path stroke="var(--trim)" d="M1 0v17"/>
+    </pattern>
+    <g id="pavilion">
+      <path fill="var(--wall)" d="M-22 0h44v20h-44z"/>
+      <path fill="url(#gallery)" d="M-19 4h38v16h-38z"/>
+      <path fill="var(--roof)" stroke="var(--trim)" stroke-width="1.4" d="M-35-3Q-21 1-6-11L0-17 6-11Q21 1 35-3L27 3Q0 6-27 3Z"/>
+      <path stroke="var(--trim)" d="M0-16v-4M-25 0h50M-21 3v17m42-17v17"/>
+      <circle cy="-19" r="1.7" fill="var(--trim)"/>
+    </g>
+    <path id="sparkles" d="M-9 0h20m-27 3h10m3 0h11m-27 4h32m-18 3h28m-40 4h11m6 0h14m-22 5h18m-32 4h15m5 0h7m-13 5h24m-36 5h8m3 0h13m-17 6h21m-2 6h11m-42 5h17m7 7h16m-22 6h9" fill="none" stroke-linecap="round"/>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <path fill="url(#sky)" d="M0 0h1200v192H0z"/>
+    <ellipse class="day" cx="394" cy="124" rx="420" ry="160" fill="url(#glow)"/>
+    <g class="night" fill="var(--disc)">
+      <circle cx="394" cy="85" r="112" opacity=".27" fill="url(#glow)"/>
+      <path stroke="var(--disc)" stroke-width="2" stroke-linecap="round" d="M95 73h0m74-27h0m78 19h0m57-41h0m56 14h0m115 56h0m36-40h0m80 34h0m28-68h0m97 19h0m77 26h0m133-37h0m38 34h0m83-15h0m62 39h0m-15-60h0m71 27h0"/>
+      <path opacity=".65" stroke="var(--disc)" d="M219 37h6m-3-3v6m332-12h8m-4-4v8m98 44h6m-3-3v6m320-62h6m-3-3v6m159 63h8m-4-4v8"/>
+    </g>
+    <circle cx="394" cy="85" r="34" fill="var(--disc)"/>
+    <g class="day" fill="#fff8ec" opacity=".49">
+      <path d="M45 89q106-4 150-1l37 2 120 3H55zm392-15 105-3 34-3 73 2 83 4zm13 6h93l-19 2h-74zm374 9 180-5 45-3 128 6z"/>
+      <path d="M275 105h143l-29 3-185 2zm573-58 143-2 49 2-85 2z"/>
+    </g>
+    <path fill="var(--far)" opacity=".65" d="M0 121l87-33 36 7 30-4 40 21 32-3 41 9 70 14 41-3 36-12 29 2 47-17 20 4 15-9 38-10 28 12 16-1 57 15 59-8 43 11 60 3 163-3 47-23 35 7 47-26 30-5 65 20v107H0Z"/>
+    <path fill="var(--mid)" opacity=".86" d="M0 102l50 4 19 7 49 6 39 13 35-2 33 9 34-1 79 23 99-21 36-17 52-3 58-19 63 20 40 8 30 13 136 15 104-21 39-2 76-33 48 12 52-18 29 3 41-13v100H0Z"/>
+    <path fill="var(--near)" d="M0 124q60-11 145 23l91 10 74 13 88-3 113-24 39-2 48-16 67 23 194 14 116-13 116-24 109-17v74H0Z"/>
+    <path fill="var(--tree)" d="M0 150q26-14 53-4l54 12 13-2q42 6 82 16l67 6 116-4 47-2 49-6 30 3 73-10 64 25H0Z"/>
+    <g transform="translate(118 151) scale(.46)"><use href="#pavilion"/></g>
+    <path fill="var(--ink)" d="M0 145q24 1 44 11 9-4 13 0 15-10 25 3 17-4 34 4 29-4 50 10l145 7-21 4H0Z"/>
+    <g class="day" fill="var(--ink)">
+      <path id="bird" d="M602 56q9-2 14 4 4-9 17-10-11 4-16 14-6-6-15-8Z"/>
+      <use href="#bird" transform="translate(196 30) scale(.63)"/>
+      <use href="#bird" transform="translate(348 16) scale(.52)"/>
+      <use href="#bird" transform="translate(265 39) scale(.55)"/>
+    </g>
+    <path fill="url(#water)" d="M0 181h1200v75H0z"/>
+    <g mask="url(#fade)">
+      <use href="#island" transform="translate(0 318) scale(1 -.71)" opacity=".78"/>
+      <path fill="var(--ink)" opacity=".36" d="M0 182h280l-117 5-27 5-62 5-15 6-59 13zm635 4h434l-8 6-52 9-328 3z"/>
+    </g>
+    <use href="#island"/>
+    <g transform="translate(858 102)">
+      <ellipse class="night" cy="-18" rx="51" ry="54" fill="url(#glow)" opacity=".38"/>
+      <path fill="var(--roof)" d="M-20 1h40v13h-40z"/>
+      <path fill="var(--shade)" d="M-17 3h34v10h-34z"/>
+      <path fill="var(--white)" d="M-15 4h20v8h-20z"/>
+      <path fill="var(--roof)" d="M-25-2h50l-5 5h-40Z"/>
+      <path fill="var(--white)" d="M-18-2v-4l3-2v-7q-7-9 2-15l5-3 3-17H5l3 17 5 3q9 6 2 15v7l3 2v4Z"/>
+      <path fill="var(--shade)" d="M3-49h2l3 16 5 3q9 6 2 15v7l3 2v4H6v-6l2-8q6-10-4-16Z"/>
+      <path fill="var(--roof)" d="M-9-49q7-4 9-9 2 5 9 9Z"/>
+      <path stroke="var(--trim)" stroke-width="1.6" d="M0-54v-13m-2 6h4m-11 13h18M-18-6h36M-16-15h32M-9-32H9"/>
+      <path stroke="var(--shade)" d="M-6-45H6m-12 3H6m-13 3H7m-14 3H7m-24 10h33"/>
+      <path fill="var(--roof)" d="M-4 13V9q4-5 8 0v4Z"/>
+      <circle cy="-63" r="1.9" fill="var(--trim)"/>
+    </g>
+    <use href="#trees" fill="var(--tree)" transform="translate(827 133) scale(.7 .59)"/>
+    <g transform="translate(0 162)">
+      <path fill="url(#gallery)" d="M649 4h402v15H649z"/>
+      <path fill="var(--roof)" d="M636 5l24-10h378l25 10Z"/>
+      <path stroke="var(--trim)" stroke-width="2" d="M647 5h405M656-4h386"/>
+      <use href="#pavilion" x="657"/><use href="#pavilion" x="1046"/>
+      <use href="#pavilion" x="816"/><use href="#pavilion" x="927"/>
+      <path stroke="var(--ink)" stroke-width="3" d="M621 21h468"/>
+      <path stroke="var(--white)" stroke-width="2" d="M621 19h468M625 15h462" opacity=".7"/>
+      <path stroke="var(--white)" stroke-width="6" stroke-dasharray="1 8" d="M626 17h461"/>
+    </g>
+    <g fill="none" stroke="var(--light)">
+      <use href="#sparkles" transform="translate(394 183) scale(1.85 1.1)" stroke="var(--disc)" stroke-width="1.3"/>
+      <use href="#sparkles" transform="translate(858 187) scale(.96 1.25)" stroke-width="2" class="night"/>
+      <path class="night" d="M649 190h53m-8 2h160m6-4h103m-55 4h138m-391 7h65m38-2h64m66 0h74m50 2h33m-391 8h14m48-4h38m53 2h26m117 3h14m35-5h30" opacity=".73"/>
+      <path stroke-width="1.7" opacity=".42" d="M9 188h130m27 1h54m13-4h39m-200 10h57m164-3h37m111 1h27m8 4h33m-57 10h92m-44 9h28m-194 4h39m-213 10h71m49 12h50m159-12h84m33-29h35m-39-8h68m-34 32h114m-27-16h28m-53 29h69m61-20h38m9 9h96m-35-26h63m-8 37h46m55-23h67m-39-16h109m-55 24h36"/>
+    </g>
+    <g transform="translate(221 203)" fill="var(--ink)">
+      <path stroke="var(--ink)" stroke-width="1.2" d="M-5 0h120M9 4h62" opacity=".45"/>
+      <path d="M0-8q20 3 80 1L69 0H12Zm18 1v-5q0-6 9-7h16q13 0 15 12Z"/>
+      <path stroke="var(--light)" stroke-width="2" d="M23-13h28M13-4h49"/>
+      <path d="M62-6l1-10 4-1 3 12Z"/>
+      <circle cx="65" cy="-19" r="2.6"/>
+      <path stroke="var(--ink)" stroke-width="1.6" d="m64-17 23 21"/>
+    </g>
+    <g fill="var(--branch)" color="var(--branch)">
+      <path d="M0 48Q74 5 126 7l70-7H0Z"/>
+      <use href="#willow" transform="translate(34 17) rotate(8) scale(1.28)"/>
+      <use href="#willow" transform="translate(22 9) rotate(-7) scale(.79)"/>
+      <use href="#willow" transform="translate(59 18) rotate(4) scale(.88)"/>
+      <use href="#willow" transform="translate(74 0) rotate(10) scale(.81)"/>
+      <use href="#willow" transform="translate(95 6) rotate(7) scale(1.1)"/>
+      <use href="#willow" transform="translate(106 5) rotate(3) scale(.65)"/>
+      <use href="#willow" transform="translate(134 1) rotate(-2) scale(.49)"/>
+      <use href="#willow" transform="translate(150 -19) rotate(5) scale(.98)"/>
+      <use href="#willow" transform="translate(180 -12) rotate(6) scale(.69)"/>
+      <use href="#willow" transform="translate(250 -23) scale(.56)"/>
+      <use href="#willow" transform="translate(1194 -8) rotate(-9) scale(1.3)"/>
+      <use href="#willow" transform="translate(1170 -11) rotate(-7) scale(.8)"/>
+      <use href="#willow" transform="translate(1148 -22) rotate(4) scale(.62)"/>
+    </g>
+  </g>
+</svg>

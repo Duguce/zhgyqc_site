@@ -1,28 +1,20 @@
 <p align="center">
-  <img src="themes/hugo-ht/static/media/logo.svg" alt="" width="48" height="48">
+  <a href="https://zhgyqc.site/moments/2026-08-23-beihai-park-stroll/"><img src=".github/beihai.svg" width="100%" alt="From Day to Dusk at Beihai Park — a photo journal from Beijing"></a>
 </p>
 
-<h1 align="center">Qingchen Yu</h1>
+<h1 align="center">
+  <img src="themes/hugo-ht/static/media/logo.svg" alt="" width="32" height="32" align="absmiddle">
+  Qingchen Yu
+</h1>
 
-<p align="center">Academic homepage, Chinese blog, and photo journal built with Hugo.</p>
+<p align="center">Research on language models, essays in Chinese, and a photo journal.</p>
 
 <p align="center">
-  <a href="https://zhgyqc.site/">
-    <img src="https://img.shields.io/badge/%F0%9F%8C%90_Website-zhgyqc.site-2563eb?style=for-the-badge&amp;labelColor=1e3a5f" alt="Website">
-  </a>
-  <a href="https://gohugo.io/">
-    <img src="https://img.shields.io/badge/Built_with-Hugo-FF4088?style=for-the-badge&amp;logo=hugo&amp;logoColor=white" alt="Built with Hugo">
-  </a>
-  <br>
-  <a href="https://github.com/Duguce/zhgyqc_site/blob/master/LICENSE">
-    <img src="https://img.shields.io/badge/License-CC_BY--SA_4.0-059669?style=for-the-badge&amp;logo=creativecommons&amp;logoColor=white" alt="License">
-  </a>
-  <a href="https://vercel.com/">
-    <img src="https://img.shields.io/badge/Deployed_on-Vercel-000000?style=for-the-badge&amp;logo=vercel&amp;logoColor=white" alt="Deployed on Vercel">
-  </a>
-  <a href="https://github.com/Duguce/zhgyqc_site">
-    <img src="https://img.shields.io/badge/Source-GitHub-181717?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Source Code">
-  </a>
+  <a href="https://zhgyqc.site/"><img src="https://img.shields.io/badge/%F0%9F%8C%90_Website-zhgyqc.site-377bad?style=flat&amp;labelColor=364b60" alt="Website"></a>
+  <a href="https://gohugo.io/"><img src="https://img.shields.io/badge/Built_with-Hugo-c34877?style=flat&amp;labelColor=364b60&amp;logo=hugo&amp;logoColor=white" alt="Built with Hugo"></a>
+  <a href="https://github.com/Duguce/zhgyqc_site/blob/master/LICENSE"><img src="https://img.shields.io/badge/License-CC_BY--SA_4.0-287f74?style=flat&amp;labelColor=364b60&amp;logo=creativecommons&amp;logoColor=white" alt="License"></a>
+  <a href="https://vercel.com/"><img src="https://img.shields.io/badge/Deployed_on-Vercel-202731?style=flat&amp;labelColor=364b60&amp;logo=vercel&amp;logoColor=white" alt="Deployed on Vercel"></a>
+  <a href="https://github.com/Duguce/zhgyqc_site"><img src="https://img.shields.io/badge/Source-GitHub-181717?style=flat&amp;labelColor=364b60&amp;logo=github&amp;logoColor=white" alt="Source Code"></a>
 </p>
 
 ## Quick start
@@ -35,19 +27,19 @@ cd zhgyqc_site
 make serve
 ```
 
-Open [localhost:1313](http://localhost:1313/). To preview published content only, run `make serve DRAFTS=false`.
+Open [localhost:1313](http://localhost:1313/) or preview [rain](http://localhost:1313/?weather=rain) and [snow](http://localhost:1313/?weather=snow&temp=-8). Use `make serve DRAFTS=false` for published posts only.
 
 ## Where to edit
 
 <div align="center">
 
-| Area | Source |
-| :---: | :---: |
-| Homepage | [Bio](content/_index.md) · [CV](data/home.yaml) · [Publications](data/publications.yaml) |
-| Writing | [Blog](content/blogs/) · [Moments](content/moments/) |
-| Photo wall | [Photos](content/photos/) · [Layout](content/photos/_index.md) |
-| Theme | [Tokens](assets/css/tokens.css) · [Fonts](assets/css/webfonts.css) · [Templates](layouts/) |
-| Weather | [City settings](config.toml) |
+| Area | Content | Code |
+| :---: | :---: | :---: |
+| Home | [Bio](content/_index.md) · [CV](data/home.yaml) · [Papers](data/publications.yaml) | [Profile](layouts/partials/home-profile.html) · [Records](layouts/partials/home-records.html) |
+| Writing | [Blog](content/blogs/) · [Moments](content/moments/) | [Cards](layouts/partials/article/card.html) · [Reader](layouts/partials/article/single.html) |
+| Photos | [Images](content/photos/) · [Groups](content/photos/_index.md) | [Grid](layouts/photos/list.html) · [Viewer](assets/js/photo-wall.js) |
+| Theme | [Tokens](assets/css/tokens.css) · [Fonts](assets/css/webfonts.css) | [Layouts](layouts/) · [Toggle](assets/js/theme.js) |
+| Weather | [City settings](config.toml) | [API](api/weather.py) · [Effects](assets/js/weather-motion.js) |
 
 </div>
 
