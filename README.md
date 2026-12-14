@@ -25,13 +25,6 @@
   </a>
 </p>
 
-<p align="center">
-  <a href="https://zhgyqc.site/">zhgyqc.site</a> ·
-  <a href="https://zhgyqc.site/moments/">Moments</a> ·
-  <a href="https://zhgyqc.site/blogs/">Blog</a> ·
-  <a href="https://zhgyqc.site/photos/">Photo wall</a>
-</p>
-
 ## Quick start
 
 Install [Hugo Extended 0.128.0](https://github.com/gohugoio/hugo/releases/tag/v0.128.0), Git, and Make.
@@ -46,6 +39,8 @@ Open [localhost:1313](http://localhost:1313/). To preview published content only
 
 ## Where to edit
 
+<div align="center">
+
 | Area | Source |
 | :---: | :---: |
 | Homepage | [Bio](content/_index.md) · [CV](data/home.yaml) · [Publications](data/publications.yaml) |
@@ -53,6 +48,8 @@ Open [localhost:1313](http://localhost:1313/). To preview published content only
 | Photo wall | [Photos](content/photos/) · [Layout](content/photos/_index.md) |
 | Theme | [Tokens](assets/css/tokens.css) · [Fonts](assets/css/webfonts.css) · [Templates](layouts/) |
 | Weather | [City settings](config.toml) |
+
+</div>
 
 ## Build and verify
 
@@ -66,4 +63,7 @@ Verification requires Python 3. Tests also use Node.js 18+. No npm install is ne
 
 ---
 
-© Qingchen Yu · [CC BY-SA 4.0](LICENSE) · [hugo-ht and derivatives (MIT)](themes/hugo-ht/LICENSE.md) · [Font licenses](static/fonts/)
+<p align="center">
+  © Qingchen Yu · <a href="LICENSE">CC BY-SA 4.0</a><br>
+  <a href="themes/hugo-ht/LICENSE.md" title="hugo-ht and derivatives">hugo-ht (MIT)</a> · <a href="static/fonts/">Font licenses</a>
+</p>
