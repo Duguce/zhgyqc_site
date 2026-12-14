@@ -1,20 +1,30 @@
 /* One continuous sky behind the navigation, content, and footer. */
+:root[data-theme="light"] { --site-bg: #f9f8f5; }
+:root[data-theme="dark"] { --site-bg: #151e27; }
 body:has(.weather-layer) { isolation: isolate; }
 .weather-layer {
-  --sky-clear: #f7e6c8;
-  --sky-cloud: #c3d0dd;
+  --sky-clear: #f5e5c9;
+  --sky-cloud: #bbcddb;
   --sky-grey: #b9c5cd;
   --sky-mist: #d0d7da;
-  --sky-rain: #a6bfce;
-  --sky-snow: #afd4f1;
-  --sky-slush: #c5d2dc;
-  --air: #adcfea;
-  --rain-air: #37678f;
+  --sky-rain: #9cbdd9;
+  --sky-snow: #a6cff0;
+  --sky-slush: #cbd8df;
+  --sky-night: #aebfdb;
+  --cool: #a8d3f5;
+  --warm: #ffd5a2;
+  --warm-rain: #aed7c9;
+  --glow-cool: #c5e1ef;
+  --glow-warm: #ffe3b3;
+  --glow-night: #c4cfe2;
+  --strength: .69;
   --rain-ink: #56788f;
-  --flake-ink: #709fcc;
-  --flake-wet: #879da9;
-  --snow-rim: #a0bfd9;
-  --snow-top: #fff;
+  --rain-cold: #447b9c;
+  --rain-warm: #447b76;
+  --flake-ink: #719fc7;
+  --flake-wet: #7d9bac;
+  --snow-rim: #92b6d2;
+  --snow-top: #fcfeff;
   position: fixed;
   inset: 0;
   z-index: -1;
@@ -24,61 +34,107 @@ body:has(.weather-layer) { isolation: isolate; }
   color: var(--rain-ink);
   color: color-mix(in srgb, var(--rain-ink), var(--rain-air) var(--tint));
 }
-.weather-layer[data-tone="warm"] {
-  --air: #ffcb80;
-  --rain-air: #467d78;
-}
-.weather-layer[data-tone="warm"][data-sky="rain"] { --air: #c6e6d8; }
 :root[data-theme="dark"] .weather-layer {
-  --sky-clear: #474239;
+  --sky-clear: #444956;
   --sky-cloud: #374959;
   --sky-grey: #363f4a;
   --sky-mist: #435060;
-  --sky-rain: #345066;
-  --sky-snow: #385878;
-  --sky-slush: #435360;
-  --air: #304e6d;
-  --rain-air: #93c5f5;
+  --sky-rain: #244b66;
+  --sky-snow: #305477;
+  --sky-slush: #384c61;
+  --sky-night: #363f68;
+  --cool: #294e70;
+  --warm: #574545;
+  --warm-rain: #285357;
+  --glow-cool: #25445b;
+  --glow-warm: #634936;
+  --glow-night: #284260;
+  --strength: .74;
   --rain-ink: #a6c9e2;
-  --flake-ink: #c5e2fa;
-  --flake-wet: #b0c3cc;
-  --snow-rim: #9dbdd7;
-  --snow-top: #d8ebfb;
+  --rain-cold: #a5cfe6;
+  --rain-warm: #97ccc3;
+  --flake-ink: #e1f1fd;
+  --flake-wet: #a3c2d4;
+  --snow-rim: #7199b9;
+  --snow-top: #b7d5e7;
 }
-:root[data-theme="dark"] .weather-layer[data-tone="warm"] {
-  --air: #56422a;
-  --rain-air: #a3d6c9;
+
+/* The scene supplies the neutral hue. Temperature shifts it continuously
+   toward the cold or warm endpoint, with a separate thaw range for snow. */
+.weather-layer {
+  --air: var(--cool);
+  --rain-air: var(--rain-cold);
+  --sky: color-mix(in srgb, var(--scene), var(--air) calc(var(--tint) * .48));
+  --wash: var(--sky);
+  --glow: color-mix(in srgb, var(--glow-cool), var(--glow-warm) var(--warmth));
+  --light: calc(var(--strength) * var(--coverage));
 }
-:root[data-theme="dark"] .weather-layer[data-tone="warm"][data-sky="rain"] { --air: #2e5955; }
+.weather-layer[data-tone="warm"] {
+  --air: var(--warm);
+  --rain-air: var(--rain-warm);
+}
+.weather-layer[data-sky="clear"] {
+  --scene: var(--sky-clear);
+  --sky: color-mix(in srgb, var(--scene), var(--air) var(--tint));
+}
+.weather-layer[data-sky="clouds"] { --scene: var(--sky-cloud); }
+.weather-layer[data-sky="overcast"] { --scene: var(--sky-grey); }
+.weather-layer[data-sky="fog"] { --scene: var(--sky-mist); }
+.weather-layer[data-sky="rain"] { --scene: var(--sky-rain); }
+.weather-layer[data-sky="rain"][data-tone="warm"] { --air: var(--warm-rain); }
+.weather-layer[data-sky="snow"] {
+  --scene: var(--sky-snow);
+  --sky: color-mix(in srgb, var(--scene), var(--sky-slush) var(--thaw));
+}
+.weather-layer[data-period="night"] {
+  --wash: color-mix(in srgb, var(--sky), var(--sky-night) 42%);
+  --glow: var(--glow-night);
+  --light: calc(var(--strength) * var(--coverage) * .77);
+}
 
-.weather-layer[data-sky="clear"] { --sky-tint: var(--sky-clear); }
-.weather-layer[data-sky="clouds"] { --sky-tint: var(--sky-cloud); }
-.weather-layer[data-sky="overcast"] { --sky-tint: var(--sky-grey); }
-.weather-layer[data-sky="fog"] { --sky-tint: var(--sky-mist); }
-.weather-layer[data-sky="rain"] { --sky-tint: var(--sky-rain); }
-.weather-layer[data-sky="snow"] { --sky-tint: var(--sky-snow); }
-
-.weather-layer::before {
+/* Separate the weather wash and reflected light so each color can fade
+   between forecasts. Keep the center quiet for reading. */
+.weather-layer::before,
+.weather-layer::after {
   content: "";
   position: absolute;
   inset: 0;
-  background-color: var(--sky-tint);
-  background-color: color-mix(in srgb, var(--sky-tint), var(--air) calc(var(--tint) * .48));
-  opacity: var(--sky-strength, 0);
-  mask-image: radial-gradient(ellipse 70% 82% at 94% 0%, #000, transparent 96%),
-              radial-gradient(ellipse 62% 82% at 0% 90%, #0008, transparent 98%);
 }
-.weather-layer[data-sky="clear"]::before {
-  background-color: color-mix(in srgb, var(--sky-clear), var(--air) var(--tint));
+.weather-layer::before {
+  background-color: var(--scene);
+  opacity: var(--light);
+  mask-image: radial-gradient(ellipse 72% 67% at 102% -8%, #000, transparent 97%),
+              radial-gradient(ellipse 68% 63% at -10% 96%, #0008, transparent 95%);
 }
-.weather-layer[data-sky="snow"]::before {
-  background-color: color-mix(in srgb, var(--sky-snow), var(--sky-slush) var(--thaw));
+@supports (color: color-mix(in srgb, black, white)) {
+  .weather-layer::before { background-color: var(--wash); }
+}
+.weather-layer::after {
+  background-color: var(--glow);
+  opacity: .25;
+  mask-image: radial-gradient(ellipse 50% 36% at 14% 0%, #000, transparent),
+              radial-gradient(ellipse 65% 57% at -10% 96%, #0005, transparent);
+}
+.weather-layer[data-period="night"]::before {
+  mask-image: radial-gradient(ellipse 64% 55% at 97% 15%, #000, transparent 98%),
+              radial-gradient(ellipse 49% 67% at -7% 76%, #0008, transparent);
+}
+.weather-layer[data-period="night"]::after {
+  opacity: .17;
+  mask-image: linear-gradient(#000, transparent 44%);
 }
 .weather-layer[data-sky="fog"]::before {
+  opacity: calc(var(--light) * .7);
   mask-image: linear-gradient(to right, #000, #0002 35%, #0002 65%, #000);
 }
+@supports not (mask-image: linear-gradient(black, transparent)) {
+  .weather-layer::before, .weather-layer::after {
+    -webkit-mask-image: radial-gradient(ellipse 90% 75% at 100% 0%, #000, transparent);
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
-  .weather-layer.changing::before { transition: opacity 4s ease, background-color 4s ease; }
+  .weather-layer.changing::before,
+  .weather-layer.changing::after { transition: opacity 4s ease, background-color 4s ease; }
   .weather-layer:is([data-scope="home"], [data-scope="list"])[data-sky="clouds"]::before {
     inset: -10%;
     animation: cloud-drift 36s ease-in-out infinite alternate;
@@ -90,12 +146,14 @@ body:has(.weather-layer) { isolation: isolate; }
 }
 .weather-layer canvas {
   position: absolute;
+  z-index: 1;
   width: 100%;
   height: 100%;
   inset: 0;
   color: var(--flake-ink);
   color: color-mix(in srgb, var(--flake-ink), var(--flake-wet) var(--thaw));
 }
+:root[data-theme="dark"] .weather-layer canvas { opacity: .78; }
 /* Only the 2px gaps reveal the ambient color on the wall. */
 body:has(.weather-layer) .photo-wall__grid { background: transparent; }
 @media print, (forced-colors: active) {

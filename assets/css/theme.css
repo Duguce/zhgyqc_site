@@ -45,3 +45,8 @@
 @media (prefers-reduced-motion: reduce) {
   .theme-toggle { transition: none; }
 }
+
+/* Don't interpolate foreground colors against an already switched background. */
+:root.switching-theme :is(a, button, .fa, .pub-item, .entry-card) {
+  transition-duration: 0s !important;
+}

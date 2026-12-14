@@ -102,6 +102,8 @@ export function createWeather(layer, scope, onIdle) {
       let alpha = visibility(x, y, scroll);
       if (wet && alpha > 0) alpha = Math.min(alpha, visibility(x - length * slope, y - length, scroll));
       if (alpha <= 0) continue;
+      // Keep open space near the text quieter than the outer margins.
+      alpha *= .33 + .67 * Math.min(1, Math.abs(p.x - .5) * 2.6);
       ctx.beginPath();
       if (wet) {
         ctx.globalAlpha = alpha * rainAlpha * (.16 + .25 * size);

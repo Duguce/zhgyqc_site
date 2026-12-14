@@ -2,6 +2,25 @@
    Home page · hero, section headings and record lists
    ═══════════════════════════════════════════════════════════════ */
 
+/* Keep the stronger home accents out of the publication cards. */
+:root[data-theme="light"] :is(.hero, .section-title, .timeline) {
+  --site-ink: #203142;
+  --site-ink-soft: #40505c;
+  --site-muted: #586b76;
+  --site-accent: #245d7b;
+  --site-border: #d5dee1;
+  --site-border-soft: #e2e7e7;
+}
+
+:root[data-theme="dark"] :is(.hero, .section-title, .timeline) {
+  --site-ink: #e8edf0;
+  --site-ink-soft: #c5d1d8;
+  --site-muted: #a3b6c1;
+  --site-accent: #a2d5eb;
+  --site-border: #364754;
+  --site-border-soft: #2e3e4a;
+}
+
 .hero {
   display: grid;
   grid-template-columns: 132px 1fr;
@@ -74,6 +93,7 @@
   border: 1px solid var(--site-border);
   border-radius: 999px;
   background-color: var(--site-surface);
+  background-color: color-mix(in srgb, var(--site-surface) 84%, transparent);
   background-image: none;
   font-size: 14.5px;
   color: var(--site-ink-soft);
@@ -123,6 +143,9 @@
   flex: 1 1 auto;
   height: 1px;
   background: var(--site-border);
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--site-border), var(--site-accent) 22%),
+    var(--site-border) 46%, color-mix(in srgb, var(--site-border) 45%, transparent));
 }
 
 .timeline {
@@ -205,9 +228,18 @@
   flex: 0 0 auto;
 }
 
-/* Links inside records keep the text colour and carry a faint rule so they stay
-   discoverable without shouting; the rule turns accent blue on hover. */
-.content .timeline-title a,
+/* School names are headings. Keep the shared keyboard focus ring and
+   reserve the persistent underline for links embedded in prose. */
+.content .timeline-title a {
+  color: inherit;
+  text-decoration: none;
+  transition: color .16s ease;
+}
+
+.content .timeline-title a:is(:hover, :active, :focus-visible) {
+  color: var(--site-accent);
+}
+
 .content .fact-list a {
   color: inherit;
   background-image: none;
@@ -221,7 +253,6 @@
   transition: color 0.25s ease, text-decoration-color 0.25s ease;
 }
 
-.content .timeline-title a:hover,
 .content .fact-list a:hover {
   color: var(--site-accent);
   text-decoration-color: var(--site-accent);
@@ -465,4 +496,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .content .hero-links a:hover { transform: none; }
+  .content .timeline-title a { transition: none; }
+}
+
+@media (forced-colors: active) {
+  .content .timeline-title a { text-decoration: underline; }
 }

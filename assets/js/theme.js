@@ -3,6 +3,7 @@
 
   var root = document.documentElement;
   var media = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+  var switchFrame;
 
   function preference() {
     return root.dataset.themePreference || 'system';
@@ -22,6 +23,16 @@
   function apply(value, save) {
     var chosen = value === 'light' || value === 'dark' ? value : 'system';
     var resolved = chosen === 'system' ? (media && media.matches ? 'dark' : 'light') : chosen;
+    // Paint text and surfaces together before reenabling hover transitions.
+    if (root.dataset.theme !== resolved) {
+      root.classList.add('switching-theme');
+      cancelAnimationFrame(switchFrame);
+      switchFrame = requestAnimationFrame(function () {
+        switchFrame = requestAnimationFrame(function () {
+          root.classList.remove('switching-theme');
+        });
+      });
+    }
     root.dataset.themePreference = chosen;
     root.dataset.theme = resolved;
     document.querySelectorAll('[data-theme-toggle]').forEach(function (button) {

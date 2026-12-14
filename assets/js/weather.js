@@ -42,16 +42,20 @@
     // more sensitive to temperatures near freezing than the general tint.
     const temperature = Number.isFinite(data.temperature) ? data.temperature : null;
     const delta = (temperature ?? 18) - 18;
-    const tint = Math.min(1, Math.abs(delta) / (delta < 0 ? 21 : 16));
+    const cold = Math.min(1, Math.max(0, -delta / 22));
+    const warm = Math.min(1, Math.max(0, delta / 16));
     const thaw = temperature === null ? .5 : Math.max(0, Math.min(1, (temperature + 6) / 10));
     current = { ...data, thaw };
     if (!layer.isConnected) document.body.prepend(layer);
     layer.dataset.sky = data.sky;
     layer.dataset.tone = delta < 0 ? 'cool' : 'warm';
-    layer.style.setProperty('--tint', (tint * 100) + '%');
+    // Local daylight changes the direction of the light, never the reader's theme.
+    layer.dataset.period = data.day ? 'day' : 'night';
+    layer.style.setProperty('--tint', ((cold + warm) * 100) + '%');
+    layer.style.setProperty('--warmth', ((.32 * (1 - cold) + .68 * warm) * 100) + '%');
     layer.style.setProperty('--thaw', (thaw * 100) + '%');
-    const strength = data.sky === 'clear' ? .15 + .23 * tint : .30 + .15 * data.clouds;
-    layer.style.setProperty('--sky-strength', strength * (data.day ? 1 : .68));
+    const coverage = Math.max(0, Math.min(1, data.clouds));
+    layer.style.setProperty('--coverage', data.sky === 'clear' ? 1 : .9 + .1 * coverage);
     animate();
   }
   // A manual light/dark switch should never wait for the weather transition,
@@ -108,7 +112,8 @@
   if (preview) {
     const value = Number(params.get('temp')?.trim() || NaN);
     const temperature = Number.isFinite(value) ? value : ({ snow: -6, rain: 6 }[sample] ?? 21);
-    show({ sky: sample, temperature, intensity: .72, wind: .32, clouds: .8, day: true });
+    show({ sky: sample, temperature, intensity: .72, wind: .32, clouds: .8,
+           day: params.get('period') !== 'night' });
   } else {
     refreshWeather();
   }
