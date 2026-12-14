@@ -1,0 +1,89 @@
+{{- $weather := .Site.Params.weather -}}
+{{- $country := upper (trim $weather.country " ") -}}
+{{- $city := lower (trim $weather.city " ") -}}
+{{- $landmark := index .Site.Data.home.landmarks (printf "%s/%s" $country $city) -}}
+<svg class="landscape" viewBox="0 0 400 265" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <defs>
+    {{/* Dissolve into the page at the text edge and into mist below each ridge. */}}
+    <linearGradient id="ridge-fade">
+      <stop offset=".1" stop-color="white" stop-opacity="0"/>
+      <stop offset=".37" stop-color="white" stop-opacity=".14"/>
+      <stop offset=".61" stop-color="white" stop-opacity=".83"/>
+      <stop offset=".82" stop-color="white"/>
+    </linearGradient>
+    <mask id="ridge-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="400" height="265">
+      <rect width="400" height="265" fill="url(#ridge-fade)"/>
+    </mask>
+    <linearGradient id="ridge-ink" x2="0" y2="1">
+      <stop stop-color="currentColor"/>
+      <stop offset=".48" stop-color="currentColor" stop-opacity=".55"/>
+      <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ridge-mist" x2="0" y2="1">
+      <stop stop-color="currentColor"/>
+      <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ridge-sun" x2="0" y2="1">
+      <stop stop-color="#ffdfae"/>
+      <stop offset="1" stop-color="currentColor"/>
+    </linearGradient>
+    <radialGradient id="ridge-halo">
+      <stop stop-color="currentColor" stop-opacity=".34"/>
+      <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+    </radialGradient>
+    <path id="ridge-far" d="M0 120 51 99 66 93 78 98 91 96 114 104 129 97 135 97 148 86 151 86 158 80 165 83 169 82 185 91 193 92 200 88 205 89 214 83 219 82 223 87 227 87 237 96 242 96 249 103 255 99 264 98 272 90 277 91 286 86 294 86 302 79 306 80 312 76 317 79 322 78 329 83 336 80 341 75 345 76 353 69 357 70 361 69 366 73 374 81 382 82 387 87 400 81V133H0Z"/>
+    <path id="ridge-mid" d="M0 127 70 138 102 114 119 116 144 133 150 132 160 136 176 125 183 125 191 116 199 116 211 111 216 111 223 116 230 116 236 121 242 121 253 126 261 122 268 122 276 113 281 114 290 106 299 108 304 106 311 111 319 107 324 107 331 100 337 99 341 94 350 90 355 94 362 93 368 97 378 87 383 88 393 78 400 77V155H0Z"/>
+    <path id="ridge-near" d="M0 119 73 112 111 129 134 121 151 115 161 116 172 122 183 124 192 131 210 129 218 137 224 137 232 143 242 141 256 147 266 140 271 140 277 133 283 134 295 125 303 126 314 132 320 130 330 133 346 129 354 124 365 125 372 120 379 121 390 107 393 108 400 100V175H0Z"/>
+    <path id="ridge-wall" d="M0 167 120 154 152 169 196 160 221 165 238 168 249 165 259 164 271 155 281 151 296 153 303 149 319 137 326 136 335 127 345 125 356 130 368 141 377 146 390 143 400 139V201H0Z"/>
+    {{- if eq $landmark "great-wall" }}
+      <linearGradient id="ridge-trail">
+        <stop stop-color="white" stop-opacity="0"/>
+        <stop offset=".4" stop-color="white"/>
+      </linearGradient>
+      <mask id="ridge-trail-mask">
+        <rect x="205" y="90" width="205" height="90" fill="url(#ridge-trail)"/>
+      </mask>
+      <path id="ridge-parapet" d="M220 162q17 9 27 3l13-4q14-11 24-11l11 1q7-1 21-14l10-4 14-10 13 3q18 19 25 18l22-7"/>
+      <g id="ridge-tower">
+        <path fill="var(--masonry)" d="M-11 4-8-10H-9.5V-14H-7V-12H-5V-14H-2V-12H0V-14H3V-12H5V-14H8V-12H9V-14H10V-10H8L11 4Z"/>
+        <path fill="#ffe2ad" opacity=".28" d="M-8-9H-4L-5 2H-10Z"/>
+        <path fill="#172832" d="M-2-2V-5a1 1 0 0 1 2 0v3zm4 0V-5a1 1 0 0 1 2 0v3zm4 0V-5a1 1 0 0 1 2 0v3z"/>
+        <path fill="var(--window, none)" d="M-2-2V-5a1 1 0 0 1 2 0v3zm8 0V-5a1 1 0 0 1 2 0v3z"/>
+        <path stroke="var(--snow-cap, none)" stroke-width="1.5" d="M-10-12H10"/>
+      </g>
+    {{- end }}
+  </defs>
+  <g class="ridge-disc">
+    <circle cx="244" cy="66" r="92" fill="url(#ridge-halo)"/>
+    <circle class="ridge-day" cx="244" cy="66" r="20" fill="url(#ridge-sun)"/>
+    <path class="ridge-night" fill="#fff2ce" d="M244 51a15.5 15.5 0 1 0 15 21A14 14 0 0 1 244 51"/>
+  </g>
+  <g mask="url(#ridge-mask)">
+    <g fill="url(#ridge-mist)" class="ridge-distance">
+      <use href="#ridge-far" opacity=".31"/>
+      <use href="#ridge-mid" opacity=".4"/>
+    </g>
+    <g fill="url(#ridge-ink)">
+      <use href="#ridge-near" opacity=".48"/>
+      <use href="#ridge-wall" opacity=".64"/>
+    </g>
+    <g class="ridge-snow" fill="var(--snow-top)">
+      <path opacity=".64" d="M199 89 214 83 219 82 227 87 221 86 218 90 215 85 210 89 210 86ZM286 86 302 79 306 80 312 76 322 78 329 83 321 81 316 84 312 79 305 87 305 82 301 85 300 82ZM336 80 341 75 345 76 353 69 357 70 361 69 366 73 374 81 364 76 359 79 355 73 350 82 350 76 346 79 345 78Z"/>
+      <path opacity=".44" d="M273 116 290 106 299 108 304 106 311 111 300 110 296 114 290 109 284 115 283 112ZM331 100 341 94 350 90 355 94 362 93 368 97 355 96 353 98 350 93 345 100 345 95ZM379 88 393 78 400 77 400 83 395 81 391 85 391 82Z"/>
+      <path opacity=".62" d="M271 140 277 133 283 134 295 125 303 126 314 132 298 128 295 132 292 129 282 137 279 136ZM372 120 379 121 390 107 393 108 400 100 400 105 392 112 391 110 382 124Z"/>
+    </g>
+    {{- if eq $landmark "great-wall" }}
+      <g class="ridge-landmark" mask="url(#ridge-trail-mask)">
+        <g fill="none" stroke="var(--masonry)" stroke-width="3.8">
+          <use href="#ridge-parapet"/>
+          <use href="#ridge-parapet" y="-2" stroke-dasharray="1.65 1.7" opacity=".72"/>
+          <use href="#ridge-parapet" stroke="var(--snow-cap, var(--wall-edge))" stroke-width=".85"/>
+        </g>
+        <use href="#ridge-tower" transform="translate(284 150) scale(.54)"/>
+        <use href="#ridge-tower" x="342" y="123"/>
+      </g>
+    {{- end }}
+    <path fill="url(#ridge-ink)" opacity=".78" d="M0 214 159 203 203 183 234 181 254 172 261 174 262 171 263 175 269 177 271 173 272 177 282 181 291 178 292 175 293 177 299 174 305 173 306 169 307 172 312 168 317 168 318 164 319 168 323 166 325 161 326 166 335 164 340 160 341 154 343 160 347 161 348 157 349 160 354 156 358 155 359 149 360 154 363 151 364 147 365 150 372 144 374 139 375 144 383 138 385 131 386 137 389 134 392 128 393 132 400 127V233H0Z"/>
+    <path class="ridge-lights" fill="none" stroke="#ffd68b" stroke-linecap="round" stroke-width="1.45" d="M310 181h.1m5-1h.1m8 2h.1M360 165h.1m3-1h.1m6 2h.1m6 3h.1m3-2h.1"/>
+  </g>
+</svg>

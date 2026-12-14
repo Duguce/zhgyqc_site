@@ -24,8 +24,9 @@ export function createWeather(layer, scope, onIdle) {
 
   // Cache document coordinates, so scrolling only requires reading scrollY.
   function measure() {
-    width = layer.clientWidth;
-    height = layer.clientHeight;
+    // Only the canvas is viewport-sized when the home landscape scrolls.
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
     gutter = main.getBoundingClientRect().left;
     const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(3200000 / (width * height)));
     canvas.width = Math.round(width * ratio);
@@ -208,7 +209,7 @@ export function createWeather(layer, scope, onIdle) {
   }
 
   const sizeObserver = new ResizeObserver(measure);
-  sizeObserver.observe(layer);
+  sizeObserver.observe(canvas);
   sizeObserver.observe(main);
   sizeObserver.observe(header);
   sizeObserver.observe(footer);

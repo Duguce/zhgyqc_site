@@ -10,6 +10,8 @@
   layer.className = 'weather-layer';
   layer.dataset.scope = scope;
   layer.setAttribute('aria-hidden', 'true');
+  const landscape = document.getElementById('home-landscape');
+  if (landscape) layer.append(landscape.content);
   let current, animation, timer, pending, nextCheck = 0;
 
   async function animate() {

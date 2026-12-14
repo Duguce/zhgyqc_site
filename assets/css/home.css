@@ -502,3 +502,92 @@
 @media (forced-colors: active) {
   .content .timeline-title a { text-decoration: underline; }
 }
+
+/* The landscape scrolls out with the profile. The existing sky and rain/snow
+   keep their viewport coordinates, on either side of the landscape. */
+.home-page .weather-layer {
+  position: absolute;
+  overflow: visible;
+}
+.home-page .weather-layer::before,
+.home-page .weather-layer::after,
+.home-page .weather-layer canvas {
+  position: fixed;
+}
+.home-page .weather-layer canvas { z-index: 2; }
+
+.landscape {
+  position: absolute;
+  top: clamp(58px, 6.5vw, 82px);
+  right: 0;
+  width: min(44%, 540px);
+  height: auto;
+  z-index: 1;
+  overflow: visible;
+  --foothills: #3b6275;
+  --distant: #83979f;
+  --masonry: #536663;
+  --wall-edge: #c2b69e;
+}
+:root[data-theme="dark"] .landscape {
+  --foothills: #061423;
+  --distant: #50668a;
+  --masonry: #102235;
+  --wall-edge: #607892;
+}
+
+/* Reuse the weather layer's continuous temperature, daylight and thaw values. */
+#ridge-ink {
+  color: var(--foothills);
+  color: color-mix(in srgb, var(--foothills), var(--wash) 15%);
+}
+#ridge-mist {
+  color: var(--distant);
+  color: color-mix(in srgb, var(--distant), var(--wash) 42%);
+}
+#ridge-halo, #ridge-sun {
+  color: #f49860;
+  color: color-mix(in srgb, #ffd596, #f38249 var(--warmth));
+}
+[data-period="night"] #ridge-halo { color: #ffedae; }
+[data-period="night"] .ridge-disc circle:first-child { opacity: .45; }
+[data-period="night"] .landscape { --window: #ffcf87; }
+.ridge-disc { display: none; }
+:is([data-sky="clear"], [data-sky="clouds"]) .ridge-disc { display: inline; }
+[data-sky="clouds"] .ridge-disc { opacity: .48; }
+[data-period="night"] .ridge-day,
+[data-period="day"] :is(.ridge-night, .ridge-lights) { display: none; }
+.ridge-landmark { opacity: .84; }
+.ridge-snow { display: none; }
+[data-sky="snow"] .ridge-snow {
+  display: inline;
+  opacity: calc(100% - var(--thaw) * .72);
+}
+[data-sky="snow"] .landscape {
+  --snow-cap: color-mix(in srgb, var(--snow-top), var(--wall-edge) var(--thaw));
+}
+[data-sky="fog"] .ridge-distance { opacity: .18; }
+[data-sky="fog"] .landscape { opacity: .42; }
+[data-sky="rain"] .landscape {
+  --distant: var(--warm-rain);
+  opacity: .78;
+}
+
+/* Leave room for the biography as its column narrows. */
+@media (max-width: 900px) {
+  .landscape {
+    top: 48px;
+    width: 39%;
+    mask-image: linear-gradient(#000 82px, transparent 120px);
+  }
+}
+@media (max-width: 620px) {
+  .landscape {
+    width: min(65%, 294px);
+    top: clamp(19px, 56px - 8vw, 30px);
+    mask-image: linear-gradient(#000 60px, transparent 110px);
+    opacity: .55;
+  }
+  [data-sky="rain"] .landscape { opacity: .36; }
+  [data-sky="fog"] .landscape { opacity: .22; }
+}
