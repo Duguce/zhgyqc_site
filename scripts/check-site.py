@@ -12,6 +12,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 import xml.etree.ElementTree as ET
 
 from stats_snapshot import SnapshotError, validate_snapshot
+from subset_fonts import FONTS, characters
 
 
 class Document(HTMLParser):
@@ -199,6 +200,11 @@ def main():
         for error in sorted(errors):
             print("  - " + error, file=sys.stderr)
         return 1
+    known = set((FONTS / "characters.txt").read_text(encoding="utf-8"))
+    additional = set.union(*characters(root).values()) - known
+    if additional:
+        print("New characters may use system fallback fonts. Refresh with scripts/subset_fonts.py:",
+              "".join(sorted(additional)), file=sys.stderr)
     print("Verified {} HTML pages and {} legacy media URLs: links, resources, sitemap, structure, anchors, language and pagination.".format(len(documents), len(legacy_sources)))
     return 0
 

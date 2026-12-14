@@ -15,6 +15,12 @@
   ],
   "headers": [
     {
+      "source": "/:asset(.*\\.[0-9a-f]{64}\\.(?:css|js|woff2)|.*_hu[0-9a-f]{32}_[0-9]+_[a-z0-9_]+\\.webp)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
       "source": "/stats/data.json",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300" },

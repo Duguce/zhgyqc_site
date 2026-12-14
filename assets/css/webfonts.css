@@ -1,0 +1,45 @@
+{{/* Keep the original CSS weight stops for Noto. Interpolating a range
+     here changes how 520, 550 and 650 are matched by the browser. */}}
+{{- $latin := "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD" -}}
+{{- $extended := "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF" -}}
+{{- $greek := "U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF" -}}
+{{- $arrows := "U+2190,U+2192,U+2194-21FF" -}}
+{{- $articles := "U+2B50,U+3000-9FFF,U+F900-FAFF,U+FF01-FFEF" -}}
+{{- $listing := (resources.Get "fonts/listing.txt").Content -}}
+{{- $common := (resources.Get "fonts/common.txt").Content -}}
+{{- range $family := slice "Source Serif 4" "JetBrains Mono" "Noto Sans SC" "Noto Serif SC" -}}
+  {{- $styles := slice "normal" "italic" -}}
+  {{- $weights := slice "400 700" -}}
+  {{- $sets := slice (slice "greek" $greek) (slice "latin-ext" $extended) (slice "latin" $latin) -}}
+  {{- if hasPrefix $family "Noto" -}}
+    {{- $styles = slice "normal" -}}
+    {{- $weights = slice "400" "500" "600" "700" -}}
+    {{/* Specific ranges take precedence over the broader article range. */}}
+    {{- $sets = slice (slice "articles" $articles) (slice "listing" $listing) (slice "common" $common) (slice "arrows" $arrows) (slice "latin" $latin) -}}
+  {{- end -}}
+  {{- range $style := $styles -}}
+    {{- range $set := $sets -}}
+      {{- $name := printf "fonts/%s%s-%s.woff2" (replace $family " " "") (cond (eq $style "italic") "-italic" "") (index $set 0) -}}
+      {{- $font := resources.Get $name | fingerprint -}}
+      {{- range $weight := $weights }}
+@font-face {
+  font-family: "{{ $family }}";
+  font-style: {{ $style }};
+  font-weight: {{ $weight }};
+  font-display: swap;
+  src: url("{{ $font.RelPermalink }}") format("woff2");
+  unicode-range: {{ index $set 1 }};
+}
+      {{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+/* One author mark would otherwise request the entire extended Latin face. */
+@font-face {
+  font-family: "Source Serif 4";
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("{{ (resources.Get "fonts/PublicationMark.woff2" | fingerprint).RelPermalink }}") format("woff2");
+  unicode-range: U+2020;
+}

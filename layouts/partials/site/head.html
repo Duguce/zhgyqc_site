@@ -2,8 +2,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ if eq .Kind "404" }}Page not found{{ else if .IsHome }}{{ .Site.Title }}{{ else }}{{ .Title | default .Site.Title }}{{ end }}</title>
 {{ partial "site/theme-bootstrap.html" . }}
-{{ if or .IsHome (eq .Type "list-single") }}
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+{{ if ne .Type "photos" }}
+  {{ $font := resources.Get "fonts/NotoSansSC-latin.woff2" | fingerprint }}
+  <link rel="preload" href="{{ $font.RelPermalink }}" as="font" type="font/woff2" crossorigin>
 {{ end }}
 {{ partialCached "site/styles.html" . }}
 {{ if .IsHome }}

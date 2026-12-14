@@ -1,5 +1,8 @@
 .wrapper > .photo-wall { margin: 0; }
 
+/* Only the viewer controls display text and have their own font. */
+body { font-family: system-ui, sans-serif; }
+
 .photo-wall__grid {
   position: relative;
   display: grid;

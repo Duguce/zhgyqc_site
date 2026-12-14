@@ -6,11 +6,12 @@
 
   const grid = wall.querySelector('.photo-wall__grid');
   const exhibit = JSON.parse(grid.dataset.exhibit);
-  const ratios = tiles.map(tile => {
-    const img = tile.querySelector('img');
-    return exhibit.ratios[tile.dataset.print] ||
-      Number(img.getAttribute('width')) / Number(img.getAttribute('height'));
+  const thumbnails = tiles.map(tile => {
+    const image = tile.querySelector('img');
+    const ratio = Number(image.getAttribute('width')) / Number(image.getAttribute('height'));
+    return { image, ratio, sizes: image.sizes };
   });
+  const ratios = tiles.map((tile, i) => exhibit.ratios[tile.dataset.print] || thumbnails[i].ratio);
   function join(a, b) {
     return { a, b, weight: a.weight + b.weight };
   }
@@ -107,7 +108,11 @@
       Object.assign(tile.style, {
         left: x + 'px', top: y + 'px', width: box.w + 'px', height: box.h + 'px'
       });
-      tile.querySelector('img').sizes = box.w + 'px';
+      // Use the entire image width before object-fit crops it. Never cancel
+      // an in-flight thumbnail to fetch a smaller one after layout.
+      const { image, ratio, sizes } = thumbnails[box.index];
+      const width = Math.ceil(Math.max(box.w, box.h * ratio));
+      image.sizes = sizes.replace(/\d+vw/g, hint => `max(${hint}, ${width}px)`);
     }
     const layout = fit(collection.tree, width, height);
     if (!Number.isFinite(layout.score)) {

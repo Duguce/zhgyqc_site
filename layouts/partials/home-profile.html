@@ -4,7 +4,7 @@
     {{ $portrait := partial "media/image.html" (dict "page" $ "src" .) }}
     {{/* Keep the original portrait URL available for existing links. */}}
     {{ $portrait.Publish }}
-    {{ partial "responsive-image.html" (dict "resource" $portrait "class" "hero-photo" "alt" (printf "Portrait of %s" $.Title) "widths" (slice 132 264 396) "defaultWidth" 264 "sizes" "(max-width: 620px) clamp(78px, 22vw, 100px), 132px" "loading" "eager") }}
+    {{ partial "responsive-image.html" (dict "resource" $portrait "class" "hero-photo" "alt" (printf "Portrait of %s" $.Title) "widths" (slice 132 264 396) "defaultWidth" 264 "sizes" "(max-width: 620px) clamp(78px, 22vw, 100px), 132px" "loading" "eager" "priority" "high") }}
   {{ end }}
   <div class="hero-body">
     <h1 class="hero-name">{{ .Title }}</h1>

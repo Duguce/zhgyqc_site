@@ -65,7 +65,10 @@
          data-width="{{ $large.Width }}" data-height="{{ $large.Height }}"
          {{- if $trim }} data-preview="{{ ($image.Resize "480x webp q82").RelPermalink }}"{{ end }}
          {{- if $focus }} style="{{ printf "--photo-focus: %s" $focus | safeCSS }}"{{ end }}>
-        {{ partial "responsive-image.html" (dict "resource" $thumbnail "alt" .alt "widths" (slice 480 800 1200) "defaultWidth" 480 "sizes" "(orientation: portrait) 40vw, 25vw" "loading" "eager") }}
+        {{/* The lake pair stacks in portrait and spans about 46% of the
+             wall. Hint that width before JS to avoid fetching two sizes. */}}
+        {{ $portrait := cond (in $.Params.exhibit.groups.lake $key) "46vw" "40vw" }}
+        {{ partial "responsive-image.html" (dict "resource" $thumbnail "alt" .alt "widths" (slice 480 800 1200) "defaultWidth" 480 "sizes" (printf "(orientation: portrait) %s, 25vw" $portrait) "loading" "eager") }}
       </a>
     {{ end }}
   </div>

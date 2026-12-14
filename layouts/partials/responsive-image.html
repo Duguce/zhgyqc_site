@@ -15,4 +15,4 @@
      srcset="{{ delimit ($candidates | uniq) ", " }}"
      sizes="{{ .sizes | default "(max-width: 720px) calc(100vw - 6rem), 640px" }}"
      width="{{ $fallback.Width }}" height="{{ $fallback.Height }}"
-     alt="{{ .alt }}" loading="{{ .loading | default "lazy" }}" decoding="async"{{ if .zoom }} data-full-src="{{ $image.RelPermalink }}"{{ end }}>
+     alt="{{ .alt }}" loading="{{ .loading | default "lazy" }}" decoding="async"{{ with .priority }} fetchpriority="{{ . }}"{{ end }}{{ if .zoom }} data-full-src="{{ $image.RelPermalink }}"{{ end }}>

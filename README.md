@@ -80,6 +80,21 @@ Feature pages live in `content/features/`, the statistics page in `content/stats
 - The shared head loads `assets/css/theme.css` and `assets/js/theme.js`; the header uses `layouts/partials/site/theme-control.html`. Standalone templates should include `site/theme-bootstrap.html` before styles, then the shared theme stylesheet, script, and control.
 - The initial theme follows the device setting. The icon button then switches directly between light and dark; a manual choice is saved in local storage.
 
+### Fonts and browser caching
+
+Hugo serves the WOFF2 files in `assets/fonts/` from the same origin. The weight stops and Unicode ranges live in `assets/css/webfonts.css`. Vercel gives fingerprinted CSS, JavaScript, fonts and Hugo-generated WebP variants a one-year browser cache. Keep mutable URLs such as HTML, weather and the statistics snapshot out of that rule.
+
+`make verify` reports new Chinese characters that may need a font refresh. Until refreshed, the existing system font stack handles them. To refresh the checked-in subsets, save the pinned [Noto Sans SC](https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf) and [Noto Serif SC](https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notoserifsc/NotoSerifSC%5Bwght%5D.ttf) as `.audit/fonts/NotoSansSC.ttf` and `.audit/fonts/NotoSerifSC.ttf`. Run these commands in a Python virtual environment.
+
+```sh
+make build
+python3 -m pip install 'fonttools[woff]==4.69.1' 'brotli==1.2.1'
+python3 scripts/subset_fonts.py .audit/fonts
+make verify
+```
+
+Normal builds work offline without FontTools. The refresh script verifies source hashes and keeps the original weight axes and layout features. Font credits and licenses are in [static/fonts](static/fonts/).
+
 ### Ambient weather
 
 Set `city` and the two-letter `country` in `[params.weather]` in `config.toml`, then redeploy. The default is Beijing, CN. Set `enabled = false` to disable weather site-wide. The public repository contains the configured city, so use a city name only.
