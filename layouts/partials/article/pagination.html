@@ -1,0 +1,33 @@
+{{ $zh := .zh }}
+{{ with .pager }}
+  {{ if gt .TotalPages 1 }}
+    {{ $current := .PageNumber }}
+    {{ $count := .TotalPages }}
+    <nav class="scholar-pagination" aria-label="{{ if $zh }}分页导航{{ else }}Pagination{{ end }}">
+      {{ $newer := cond $zh "较新文章" "Newer" }}
+      {{ $older := cond $zh "更早文章" "Earlier" }}
+      {{ with .Prev }}
+        <a class="scholar-pagination__button" rel="prev" href="{{ .URL }}" aria-label="{{ $newer }}">←</a>
+      {{ else }}
+        <span class="scholar-pagination__button" aria-disabled="true" aria-label="{{ $newer }}">←</span>
+      {{ end }}
+      <div class="pagination-pages">
+        {{ range .Pagers }}
+          {{ $n := .PageNumber }}
+          {{ if or (le $count 7) (eq $n 1) (eq $n $count) (le (math.Abs (sub $current $n)) 1) }}
+            <a class="scholar-pagination__button" href="{{ .URL }}" aria-label="{{ if $zh }}第 {{ $n }} 页{{ else }}Page {{ $n }}{{ end }}"{{ if eq $current $n }} aria-current="page"{{ end }}>{{ $n }}</a>
+          {{ else if and (eq $n 2) (gt $current 3) }}
+            <span aria-hidden="true">…</span>
+          {{ else if and (eq $n (sub $count 1)) (lt $current (sub $count 2)) }}
+            <span aria-hidden="true">…</span>
+          {{ end }}
+        {{ end }}
+      </div>
+      {{ with .Next }}
+        <a class="scholar-pagination__button" rel="next" href="{{ .URL }}" aria-label="{{ $older }}">→</a>
+      {{ else }}
+        <span class="scholar-pagination__button" aria-disabled="true" aria-label="{{ $older }}">→</span>
+      {{ end }}
+    </nav>
+  {{ end }}
+{{ end }}

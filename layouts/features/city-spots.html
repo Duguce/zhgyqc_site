@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ (partial "site/language.html" .).code }}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,20 +24,8 @@
         <div class="city-spots-map-shell">
           <div class="city-spots-map" id="city-spots-map"></div>
           <div class="city-spots-map-overlay">
-            <div class="city-spots-hero">
-              <div class="city-spots-kicker">DIY 地图小工具</div>
-              <h1>{{ .Title }}</h1>
-              <p>{{ .Params.subtitle }}. {{ with .Params.description }}{{ . }}{{ else }}{{ .Summary }}{{ end }}</p>
-            </div>
-            <div class="city-spots-badge-row">
-              <span class="city-spots-chip">默认城市：北京</span>
-              <span class="city-spots-chip">切换城市自动清空点位</span>
-              <span class="city-spots-chip">沉浸式全屏布局</span>
-            </div>
-          </div>
-          <div class="city-spots-map-toolbar">
-            <span class="city-spots-map-pill">高德地图服务已连接</span>
-            <span class="city-spots-map-pill">点击地图选择点位</span>
+            <a href="{{ .Parent.RelPermalink }}" lang="en">← Features</a>
+            <h1 lang="en">{{ .Title }}</h1>
           </div>
           <div class="city-spots-pending is-hidden" id="pending-point-panel" aria-live="polite">
             <div class="city-spots-pending__meta">
@@ -49,15 +37,18 @@
               <button class="city-spots-confirm-btn city-spots-confirm-btn--cancel" id="cancel-point" type="button" aria-label="取消添加点位">×</button>
             </div>
           </div>
-          <!-- debug panel removed -->
-          <p class="city-spots-status" id="map-status">地图尚未初始化。</p>
+          <div class="city-spots-status">
+            <span id="map-status" role="status"></span>
+            <button id="retry-map" type="button" hidden>重试</button>
+            <noscript>请启用 JavaScript 以使用地图。</noscript>
+          </div>
         </div>
 
-        <aside class="city-spots-panel" aria-label="Control panel">
+        <aside class="city-spots-panel" aria-label="路线规划">
           <div class="city-spots-panel__top">
             {{ partial "site/theme-control.html" . }}
-            <h2>City Spots</h2>
-            <p>选择城市并检索地点，快速建立你的收藏点位。</p>
+            <h2>路线规划</h2>
+            <p>搜索地点或在地图上选点，按添加顺序生成路线。</p>
           </div>
 
           <div class="city-spots-panel__stats">
@@ -77,7 +68,7 @@
               <span class="city-spots-help">切换后会清空已添加点</span>
             </div>
             <div class="city-spots-inline">
-              <input class="city-spots-input city-spots-input--static" id="city-input" type="text" placeholder="直接输入城市名，如：西安" />
+              <input class="city-spots-input city-spots-input--static" id="city-input" aria-label="城市名称" type="text" placeholder="输入城市，如西安" />
               <button class="city-spots-btn" id="apply-city" type="button">切换城市</button>
             </div>
           </div>
@@ -88,7 +79,7 @@
               <span class="city-spots-help">仅检索当前城市</span>
             </div>
             <div class="city-spots-inline">
-              <input class="city-spots-input" id="poi-keyword" type="text" placeholder="输入关键词，如：博物馆、咖啡馆" />
+              <input class="city-spots-input" id="poi-keyword" aria-label="搜索地点" type="text" placeholder="博物馆、咖啡馆…" />
               <button class="city-spots-btn city-spots-btn--primary" id="search-poi" type="button">搜索</button>
             </div>
             <ul class="city-spots-list" id="search-results"></ul>
@@ -97,7 +88,7 @@
           <div class="city-spots-section city-spots-stack">
             <div class="city-spots-section__title">
               <strong>已添加地点</strong>
-              <div style="display:flex;align-items:center;gap:0.5rem;">
+              <div class="city-spots-actions">
                 <button class="city-spots-btn city-spots-btn--ghost" id="clear-pins" type="button">清空</button>
                 <button class="city-spots-btn city-spots-btn--ghost" id="optimize-route" type="button">生成路线</button>
                 <button class="city-spots-btn city-spots-btn--ghost" id="export-route-image" type="button">导出路线</button>
@@ -119,7 +110,8 @@
       </section>
     </main>
 
-    {{ partial "script.html" "js/city-spots.js" }}
+    {{ $map := resources.Get "js/city-spots.js" | js.Build (dict "minify" true "target" "es2020") | fingerprint }}
+    <script defer src="{{ $map.RelPermalink }}" integrity="{{ $map.Data.Integrity }}" crossorigin="anonymous"></script>
 
   </body>
 </html>

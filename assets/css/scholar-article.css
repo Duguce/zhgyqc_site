@@ -21,7 +21,7 @@
   font-family: var(--site-font-body);
   color: var(--sa-ink);
   box-sizing: border-box;
-  padding: clamp(1.25rem, 4vw, 2.5rem);
+  padding: 0;
   background: transparent;
 }
 .scholar-article[data-variant="moments"] {
@@ -48,6 +48,8 @@
   font-weight: 650;
   line-height: 1.32;
   letter-spacing: -0.012em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
   margin: 0 0 0.8rem 0;
   color: var(--sa-ink);
 }
@@ -272,10 +274,10 @@
   background: var(--sa-surface);
   border: none;
   border-radius: var(--sa-radius);
-  padding: 1.5rem 1.5rem 1.4rem;
+  padding: 2.75rem 1.15rem 1.1rem;
   color: var(--site-ink);
   font-size: 0.9rem;
-  font-family: "JetBrains Mono", "Fira Code", "SF Mono", "Cascadia Code", monospace;
+  font-family: var(--site-font-code);
   overflow-x: auto;
   overflow-y: hidden;
   position: relative;
@@ -314,22 +316,12 @@
 }
 .code-block .code-lang {
   position: absolute;
-  top: 0.5rem;
-  right: 0.9rem;
-  font-size: 0.64rem;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  top: .82rem;
+  left: 1.15rem;
   color: var(--sa-muted);
-  opacity: 0.45;
-  font-family: system-ui, -apple-system, sans-serif;
-  pointer-events: none;
-  transition: opacity 0.2s ease;
-  z-index: 3;
-}
-.code-block:hover .code-lang,
-.code-block:focus-within .code-lang {
-  opacity: 0;
+  font: 500 .7rem/1.5 var(--site-font-ui);
+  letter-spacing: .06em;
+  text-transform: uppercase;
 }
 .scholar-body__content pre code {
   background: transparent;
@@ -337,44 +329,44 @@
   border: none;
   font-size: inherit;
 }
-/* Sits where the language label was: one corner, one job at a time. */
 .code-copy {
   position: absolute;
-  top: 0.4rem;
-  right: 0.55rem;
+  top: .4rem;
+  right: .55rem;
+  z-index: 1;
+  min-height: 2rem;
+  padding: .2rem .7rem;
+  font: 500 .75rem/1.5 var(--site-font-ui);
   border: 1px solid var(--sa-border);
-  border-radius: 999px;
+  border-radius: var(--sa-radius-sm);
   background: var(--sa-card-bg);
-  color: var(--sa-muted);
-  font-size: 0.72rem;
-  padding: 0.22rem 0.85rem;
+  color: var(--sa-ink-soft);
   cursor: pointer;
-  font-family: system-ui, -apple-system, sans-serif;
-  opacity: 0;
-  transition: opacity 0.2s ease, background 0.25s ease, color 0.25s ease,
-    border-color 0.25s ease;
-  z-index: 4;
 }
-.code-block:hover .code-copy,
-.code-copy:focus-visible,
-.code-copy.is-copied {
-  opacity: 1;
-}
-/* Touch devices never hover, so the button has to be there from the start. */
-@media (hover: none) {
-  .code-block .code-lang { opacity: 0; }
-  .code-copy { opacity: 1; }
-}
-.code-copy:hover {
-  background: var(--sa-ink-soft);
-  color: #fff;
-  border-color: var(--sa-ink-soft);
-}
-.code-copy.is-copied {
-  color: #fff;
+.code-copy:hover, .code-copy.is-copied {
   background: var(--sa-accent);
+  color: var(--site-on-accent);
   border-color: var(--sa-accent);
 }
+
+/* Hugo Chroma tokens inherit the site's appearance, even on theme changes. */
+.chroma {
+  --syntax-keyword: #6c3c92;
+  --syntax-string: #196646;
+  --syntax-name: #215f90;
+  --syntax-number: #93461e;
+}
+:root[data-theme="dark"] .chroma {
+  --syntax-keyword: #d9adff;
+  --syntax-string: #96d9b9;
+  --syntax-name: #91ccff;
+  --syntax-number: #ffc19a;
+}
+.chroma :is(.k,.kc,.kd,.kn,.kp,.kr,.kt,.ow) { color: var(--syntax-keyword); font-weight: 600; }
+.chroma :is(.s,.sa,.sb,.sc,.dl,.sd,.s1,.s2,.se,.sh,.si,.sx,.sr,.ss) { color: var(--syntax-string); }
+.chroma :is(.nb,.nf,.nc,.nd,.nn,.nt,.fm,.bp) { color: var(--syntax-name); }
+.chroma :is(.m,.mf,.mh,.mi,.mo,.mb,.il) { color: var(--syntax-number); }
+.chroma :is(.c,.ch,.cm,.cp,.cpf,.c1,.cs) { color: var(--site-muted); font-style: italic; }
 .scholar-body__content :not(pre) > code {
   background: var(--sa-surface);
   padding: 0.14rem 0.45rem;
@@ -491,7 +483,6 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.5rem;
 }
-/* Extra class needed to outdo `.content a`, which would paint these blue. */
 .scholar-article .scholar-nav__card,
 .scholar-article .scholar-nav__card:visited {
   min-width: 0;
@@ -528,7 +519,7 @@
 /* ── Responsive ── */
 @media (max-width: 720px) {
   .content.scholar-content { padding: 0 16px; }
-  .scholar-article { padding: 1.4rem 1.2rem; }
+  .scholar-content + .footer { --footer-inset: 16px; }
   .scholar-hero {
     padding-bottom: 1.4rem;
     margin-bottom: 1.4rem;
@@ -562,7 +553,7 @@ html { scroll-behavior: smooth; }
 }
 .scholar-body__content .heading-anchor {
   position: absolute;
-  left: -1.4rem;
+  left: -1.15rem;
   top: 0;
   font-size: 1rem;
   color: var(--sa-muted);
@@ -583,50 +574,19 @@ html { scroll-behavior: smooth; }
   color: var(--sa-accent);
 }
 
-/* ═══ List styling ═══ */
-.scholar-body__content ul,
-.scholar-body__content ol {
-  padding-left: 1.4rem;
-  margin: 0.8rem 0 1.2rem;
+/* Native list markers preserve numbering across nested lists and ol[start]. */
+.scholar-body__content :is(ul, ol):not(.scholar-tags ul) {
+  padding-inline-start: 1.5rem;
+  margin: .8rem 0 1.2rem;
 }
-.scholar-body__content ul {
-  list-style: none;
+.scholar-body__content :is(ul, ol):not(.scholar-tags ul) > li {
+  padding-inline-start: .2rem;
+  margin-bottom: .45rem;
 }
-.scholar-body__content ul li {
-  position: relative;
-  padding-left: 0.3rem;
-  margin-bottom: 0.45rem;
-}
-.scholar-body__content ul li::before {
-  content: "";
-  position: absolute;
-  left: -1.2rem;
-  top: 0.62em;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--sa-accent);
-  opacity: 0.5;
-}
-.scholar-body__content ol {
-  counter-reset: scholar-ol;
-  list-style: none;
-}
-.scholar-body__content ol li {
-  counter-increment: scholar-ol;
-  position: relative;
-  padding-left: 0.3rem;
-  margin-bottom: 0.45rem;
-}
-.scholar-body__content ol li::before {
-  content: counter(scholar-ol);
-  position: absolute;
-  left: -1.6rem;
-  top: 0;
-  font-size: 0.82rem;
-  font-weight: 600;
+.scholar-body__content li::marker {
   color: var(--sa-accent);
-  font-family: "Source Serif 4", "Noto Serif SC", Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 
 /* ═══ Table styling ═══ */
@@ -676,9 +636,6 @@ html { scroll-behavior: smooth; }
   display: block;
   margin-inline: auto;
   border-radius: var(--site-radius-sm);
-}
-.scholar-body__content img.is-zoomable {
-  cursor: zoom-in;
 }
 .scholar-body__content figure {
   margin: 1.6rem 0;
@@ -753,6 +710,15 @@ mjx-container[jax="CHTML"] svg:focus {
 .photo--medium .scholar-image-trigger { max-width: 75%; }
 .photo--wide .scholar-image-trigger { max-width: 80%; }
 .photo .scholar-image-trigger img { max-width: 100%; }
+.scholar-body__content > figure.photo:first-child { margin-top: 0; }
+@media (max-width: 640px) {
+  .photo--wide img, .photo--medium img,
+  .photo--wide .scholar-image-trigger, .photo--medium .scholar-image-trigger { max-width: 100%; }
+  .photo--narrow img, .photo--narrow .scholar-image-trigger { max-width: 85%; }
+  .photo .scholar-image-trigger img { max-width: 100%; }
+  .scholar-body__content .heading-anchor { left: -.9rem; font-size: .8rem; }
+  .scholar-hero h1 { font-size: 1.6rem; }
+}
 /* The modal is in the browser's top layer, above navigation and comments. */
 .scholar-lightbox {
   position: fixed;
@@ -768,7 +734,7 @@ mjx-container[jax="CHTML"] svg:focus {
   align-items: center;
   justify-content: center;
   gap: var(--site-space-2);
-  padding: 3rem 2rem;
+  padding: 4.5rem clamp(1rem, 4vw, 2rem) 1.5rem;
   background: rgba(12, 16, 26, 0.86);
   color: #fff;
   cursor: zoom-out;
@@ -777,13 +743,17 @@ mjx-container[jax="CHTML"] svg:focus {
 .scholar-lightbox::backdrop { background: transparent; }
 .scholar-lightbox img {
   max-width: min(100%, 1200px);
-  max-height: 82vh;
+  max-height: min(82vh, 100%);
+  min-height: 0;
+  object-fit: contain;
   width: auto;
   border-radius: var(--site-radius-sm);
 }
 .scholar-lightbox__caption {
   margin: 0;
   max-width: 46rem;
+  max-height: 25vh;
+  overflow: auto;
   text-align: center;
   font-size: 0.9rem;
   font-style: normal;

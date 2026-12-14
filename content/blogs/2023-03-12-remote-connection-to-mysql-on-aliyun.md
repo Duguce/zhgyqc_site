@@ -1,5 +1,6 @@
 ---
 title: "远程连接阿里云上的MySQL"
+summary: "记录在阿里云服务器上安装 MySQL 8.0 和配置远程连接的步骤。"
 date: 2023-03-12
 lastmod: 2025-11-29T17:10:46+08:00
 author: Yu Ching San

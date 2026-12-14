@@ -38,6 +38,7 @@ make serve
     <tr><td align="center" nowrap><code>make serve</code></td><td align="center">Live preview at localhost:1313</td></tr>
     <tr><td align="center" nowrap><code>make build</code></td><td align="center">Production output in <code>public/</code></td></tr>
     <tr><td align="center" nowrap><code>make verify</code></td><td align="center">Build and validate the site</td></tr>
+    <tr><td align="center" nowrap><code>make test</code></td><td align="center">Run Python and Node.js unit tests</td></tr>
     <tr><td align="center" nowrap><code>make preview</code></td><td align="center">Build unpublished content</td></tr>
     <tr><td align="center" nowrap><code>make clean</code></td><td align="center">Clear generated output</td></tr>
     <tr><td align="center" nowrap><code>sh ./update.sh</code></td><td align="center">Commit and push to <code>master</code></td></tr>
@@ -45,6 +46,14 @@ make serve
 </table>
 
 Preview includes unpublished content; use `make serve DRAFTS=false` for published posts only. Override the Hugo binary with `HUGO=/path/to/hugo`.
+
+## Site structure
+
+- `layouts/_default/baseof.html` provides the shared frame. The partials in `layouts/partials/site/` handle the head, navigation, theme, weather, and footer. The photo wall omits the header and footer to use the whole viewport.
+- `layouts/partials/site/styles.html` bundles shared styles into one fingerprinted file. Load page-specific CSS in `site/head.html` and keep page scripts next to their template calls.
+- `layouts/partials/article/` contains the list, card, pagination, and reading templates shared by Blog and Moments. Set `summary` in an article's front matter if the first paragraph is a table or code block.
+- `layouts/_default/terms.html` lists tags and categories. `layouts/_default/list.html` groups entries within each one by year.
+- `layouts/features/city-spots.html` is a standalone map. Hugo bundles its controller, service loaders, and route calculations from `assets/js/city-spots.js` and `assets/js/city-spots/`. Keep local map settings in the ignored `static/config/config.local.js`.
 
 ## Content
 
@@ -141,10 +150,12 @@ sh ./update.sh "docs: update site"
 ```sh
 make verify BUILD_DIR=.audit/root
 make verify BASE_URL=https://duguce.github.io/zhgyqc_site/ BUILD_DIR=.audit/pages
-python3 -m unittest discover -s tests -p 'test_*.py'
+make test
 ```
 
-Checks cover local links, media, sitemap, headings, language, pagination, and statistics aggregation. Builds clear `BUILD_DIR`; use a dedicated output folder.
+`make verify` checks local links, anchors, duplicate IDs, media, sitemap, page structure, language and pagination. Builds clear `BUILD_DIR`, so use a dedicated output folder.
+
+`make test` uses Python and Node.js 18+ with no npm dependencies. The local weather endpoint requires Python 3.11+ for `tomllib`. A local build without a statistics snapshot displays the unavailable state at `/stats/`.
 
 </details>
 

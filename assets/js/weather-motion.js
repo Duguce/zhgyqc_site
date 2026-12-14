@@ -58,7 +58,7 @@ export function createWeather(layer, scope, onIdle) {
         edges.push({ x, y: box.top + offset + box.height / 2, length: box.right - x });
       }
     }
-    for (const el of main.querySelectorAll('.timeline-main, .timeline-meta, .pub-list, .fact-list, .scholar-pagination')) {
+    for (const el of main.querySelectorAll('.timeline-main, .timeline-meta, .pub-list, .fact-list, .scholar-shell > .scholar-hero, .scholar-pagination')) {
       mask(el.getBoundingClientRect());
     }
     for (const el of main.querySelectorAll('.hero-photo, .scholar-shell > .scholar-hero, .entry-grid')) {

@@ -1,22 +1,15 @@
-{{ partial "header.html" . }}
+{{ define "main" }}
 
 {{ $style := default "spotlight" .Params.style }}
 {{ $accent := default "#7268ff" .Params.accent }}
-{{ $summary := default .Summary .Params.description }}
-{{ $subtitle := default "Standalone product page" .Params.subtitle }}
 
 <main class="content feature-page feature-page--{{ $style }}" role="main" style="--feature-accent: {{ $accent }};">
 
   <div class="feature-shell">
     <section class="feature-hero">
-      <div class="feature-hero__eyebrow">{{ $subtitle }}</div>
+      {{ with .Params.subtitle }}<div class="feature-hero__eyebrow">{{ . }}</div>{{ end }}
       <h1>{{ .Title }}</h1>
-      <p class="feature-hero__summary">{{ $summary }}</p>
-      <div class="feature-hero__meta">
-        <span class="feature-chip">Style: {{ $style }}</span>
-        <span class="feature-chip">Route: {{ .RelPermalink }}</span>
-        <span class="feature-chip">Section: features</span>
-      </div>
+      {{ with .Description }}<p class="feature-hero__summary">{{ . }}</p>{{ end }}
     </section>
 
     <section class="feature-layout">
@@ -27,27 +20,18 @@
       </article>
 
       <aside class="feature-sidebar">
-        <div class="feature-sidebar__section">
-          <span class="feature-sidebar__eyebrow">About this page</span>
-          <h3>{{ .Title }}</h3>
-          <p>{{ $summary }}</p>
-        </div>
-        <div class="feature-sidebar__section">
-          <span class="feature-sidebar__eyebrow">Style</span>
-          <p>This page uses the <strong>{{ $style }}</strong> variant, so you can make the next product page feel completely different without leaving the section.</p>
-        </div>
-        {{ with .Params.tags }}
+        {{ with .GetTerms "tags" }}
         <div class="feature-sidebar__section">
           <span class="feature-sidebar__eyebrow">Tags</span>
           <div class="feature-sidebar__list">
-            {{ range . }}<span>{{ . }}</span>{{ end }}
+            {{ range . }}<a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>{{ end }}
           </div>
         </div>
         {{ end }}
         <div class="feature-sidebar__section">
           <span class="feature-sidebar__eyebrow">Actions</span>
           <div class="feature-links">
-            <a class="feature-link" href="{{ "features/" | relURL }}">Back to hub</a>
+            <a class="feature-link" href="{{ .Parent.RelPermalink }}">Features</a>
             <a class="feature-link" href="{{ "" | relURL }}">Home</a>
           </div>
         </div>
@@ -56,4 +40,4 @@
   </div>
 </main>
 
-{{ partial "footer.html" . }}
+{{ end }}

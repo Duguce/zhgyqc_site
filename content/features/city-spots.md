@@ -3,6 +3,7 @@ title: "City Spots"
 description: "Select a city, search local places, and pin them on the map."
 type: "features"
 layout: "city-spots"
+contentLanguage: zh-CN
 slug: "city-spots"
 url: "/features/city-spots/"
 style: "spotlight"

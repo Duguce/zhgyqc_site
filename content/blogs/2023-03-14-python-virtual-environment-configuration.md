@@ -1,5 +1,6 @@
 ---
 title: "Python虚拟环境配置"
+summary: "记录 Python 虚拟环境的安装、激活、依赖管理，以及在 PyCharm 中的配置方法。"
 date: 2023-03-14
 lastmod: 2025-11-29T17:10:46+08:00
 author: Yu Ching San

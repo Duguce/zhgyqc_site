@@ -1,13 +1,22 @@
-{{ partial "header.html" . }}
-
-<main class="content features-index" role="main">
-
-  <div class="features-shell">
-    <section class="features-center" aria-label="Features home message">
-      <h2 class="features-title">Project Overview</h2>
-      <p class="features-tagline">Unified entry for projects and experiments</p>
-    </section>
-  </div>
+{{ define "main" }}
+<main class="content features-index">
+  <header class="page-heading">
+    <h1>{{ .Title }}</h1>
+    <p>Personal tools and experiments.</p>
+  </header>
+  {{ with .Content }}{{ . }}{{ end }}
+  <ul class="feature-directory" role="list">
+    {{ range .RegularPages }}
+    <li>
+      <a href="{{ .RelPermalink }}">
+        {{ if eq .Layout "city-spots" }}
+        <img src="{{ "media/city-spots-icon.png" | relURL }}" alt="" width="52" height="52">
+        {{ end }}
+        <div><h2>{{ .Title }}</h2><p>{{ .Description }}</p></div>
+        <span aria-hidden="true">→</span>
+      </a>
+    </li>
+    {{ end }}
+  </ul>
 </main>
-
-{{ partial "footer.html" . }}
+{{ end }}

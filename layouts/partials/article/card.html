@@ -1,0 +1,23 @@
+{{ $zh := (partial "site/language.html" .).isChinese }}
+{{ $cover := false }}
+{{ if and (eq .Type "moments") .Params.cover }}
+  {{ $cover = partial "media/image.html" (dict "page" . "src" .Params.cover) }}
+{{ end }}
+<article class="entry-card">
+  <div class="entry-meta">
+    <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format (cond $zh "2006年1月2日" "Jan 2, 2006") }}</time>
+    {{ with .Params.location }}<span>· {{ . }}</span>{{ end }}
+  </div>
+  <h2><a href="{{ .RelPermalink }}">{{ .Title }}</a></h2>
+  {{ if $cover }}
+    <figure>
+      {{ partial "responsive-image.html" (dict "resource" $cover "alt" (default .Title .Params.cover_alt) "widths" (slice 480 800 1200) "defaultWidth" 480 "sizes" "(max-width: 640px) calc(100vw - 4rem), 400px") }}
+      {{ with .Params.cover_caption }}<figcaption>{{ . }}</figcaption>{{ end }}
+    </figure>
+  {{ else }}
+    {{/* Generate a text excerpt only for entries without a cover. */}}
+    {{ $summary := or .Params.summary .Description (.Summary | plainify) }}
+    {{ with $summary }}<p>{{ truncate 150 . }}</p>{{ end }}
+  {{ end }}
+  <span class="entry-more" aria-hidden="true">{{ if $zh }}阅读文章{{ else }}Open moment{{ end }} <span>→</span></span>
+</article>

@@ -1,0 +1,13 @@
+{{- /* A few early posts use Markdown h1 for sections. Keep their published IDs
+      and dates, and shift the outline along with the rendered headings. */ -}}
+{{- $html := .Content -}}
+{{- $outline := .TableOfContents -}}
+{{- if findRE `<h1[ >]` $html 1 -}}
+  {{- range seq 5 -1 1 -}}
+    {{- $html = replaceRE (printf `<(/?)h%d([ >])` .) (printf `<${1}h%d${2}` (add . 1)) $html -}}
+  {{- end -}}
+  {{- $outline = .Fragments.ToHTML 1 2 true -}}
+{{- end -}}
+{{- $auto := and (eq .Type "blogs") (ge (len (findRE `<h[23][ >]` $html 3)) 3) -}}
+{{- $show := and (or (eq .Params.toc true) $auto) (in $outline "<a ") -}}
+{{- return (dict "html" ($html | safeHTML) "outline" ($outline | safeHTML) "showToc" $show) -}}

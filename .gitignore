@@ -63,3 +63,4 @@ public/
 
 # Hugo generates responsive images and compiled resources during builds.
 resources/_gen/
+/assets/jsconfig.json

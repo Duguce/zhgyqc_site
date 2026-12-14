@@ -1,0 +1,312 @@
+/* Shared page frame. The map uses its own full-screen layout. */
+.wrapper {
+  /* Clip overflow without creating a scroll container that disables sticky navigation. */
+  overflow: clip;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.wrapper > main {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: clamp(2.5rem, 5vw, 4rem);
+}
+
+.content {
+  max-width: var(--site-content-width);
+  margin: clamp(1.6rem, 5vw, 4rem) auto 0;
+  padding: 0 15px;
+  font-size: 19px;
+  line-height: 1.75;
+}
+
+body.home-page .content {
+  max-width: var(--site-home-width);
+}
+
+.header {
+  padding: 11px 0;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+/* Keep a readable, solid header without JS or backdrop-filter. */
+.header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--site-bg);
+  box-shadow: 0 1px 0 var(--site-shadow), 0 5px 20px var(--site-shadow);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (background: color-mix(in srgb, white, transparent)) {
+  .header::before {
+    background: color-mix(in srgb, var(--site-bg) 80%, transparent);
+    -webkit-backdrop-filter: blur(16px) saturate(115%);
+    backdrop-filter: blur(16px) saturate(115%);
+  }
+}
+
+:root[data-theme] .header:not(.is-scrolled)::before { opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .header::before { transition: opacity .25s ease; }
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .header::before {
+    background: var(--site-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* navigation bar positioning */
+.nav {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 20px;
+  text-align: right;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.75rem, 2vw, 1.5rem);
+}
+
+.nav-logo {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  transition: opacity 150ms ease-out;
+}
+
+.nav-logo:hover {
+  opacity: 0.8;
+}
+
+.nav-logo img {
+  display: block;
+  max-height: 34px;
+  width: auto;
+  border-radius: 50%;
+}
+
+.nav-links {
+  margin: 0;
+  padding: 0;
+  font-size: clamp(.9rem, 1.45vw, 1.125rem);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2vw, 24px);
+}
+
+.nav-links li {
+  display: block;
+  margin: 0;
+}
+
+.nav-links a {
+  display: inline-block;
+  text-decoration: none;
+  color: var(--site-ink-soft);
+  font-weight: 520;
+  letter-spacing: 0.025em;
+  padding: 8px 0;
+  transition: color 0.25s ease;
+  position: relative;
+}
+
+.nav-links a:hover,
+.nav-links a.is-current {
+  color: var(--site-accent);
+}
+
+.nav-links a::after {
+  content: '';
+  position: absolute;
+  width: 0;
+  height: 1px;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--site-accent);
+  opacity: 0;
+  transition: width 0.32s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.22s ease;
+}
+
+.nav-links a:hover::after,
+.nav-links a.is-current::after {
+  width: 100%;
+  opacity: 1;
+}
+
+.nav-links a:focus-visible {
+  outline: 2px solid var(--site-accent);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+/* Keep the added theme control clear of the existing links on narrow phones. */
+@media (max-width: 360px) {
+  .nav { padding-inline: 12px; }
+  .nav-actions { gap: 6px; }
+  .nav-links { gap: 6px; font-size: .875rem; }
+  .theme-toggle { width: 32px; height: 32px; }
+  .theme-toggle__glyph { width: 20px; height: 20px; }
+}
+
+.footer {
+  --footer-width: var(--site-content-width);
+  --footer-inset: 15px;
+  width: calc(min(100%, var(--footer-width)) - 2 * var(--footer-inset));
+  margin: auto auto 0;
+  padding-block: 1.125rem max(1.625rem, env(safe-area-inset-bottom));
+  position: relative;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--site-ink-soft);
+}
+
+.home-page .footer { --footer-width: var(--site-home-width); }
+.scholar-content + .footer {
+  --footer-width: var(--site-reading-width);
+  --footer-inset: 20px;
+}
+
+.footer::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--site-border-hover) 25% 75%, transparent);
+  opacity: .55;
+}
+
+.footer-primary,
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 .75rem;
+}
+
+.footer-primary { min-block-size: 2rem; }
+
+.footer-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.footer-links::before {
+  content: "";
+  height: 0.85em;
+  border-inline-start: 1px solid var(--site-border-hover);
+}
+
+.footer-links li {
+  margin: 0;
+  font-size: inherit;
+}
+
+.footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-block-size: 1.625rem;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.25em;
+  transition: color 0.2s ease, text-decoration-color 0.2s ease;
+}
+
+.footer-links a {
+  min-block-size: 2rem;
+  min-width: 2rem;
+  justify-content: center;
+}
+
+.footer a:hover,
+.footer a:focus-visible {
+  color: var(--site-accent-hover);
+  text-decoration-color: currentColor;
+}
+
+.footer a:focus-visible {
+  outline: 2px solid var(--site-accent);
+  outline-offset: 3px;
+}
+
+.copyright-text {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .012em;
+}
+
+.weather-credit {
+  color: var(--site-muted);
+  font-size: .75rem;
+}
+
+.weather-credit span { padding-inline: .25rem; }
+.footer-short { display: none; }
+
+@media (max-width: 440px) {
+  .footer-primary, .footer-links { column-gap: .375rem; }
+  .footer-label { display: none; }
+  .footer-short { display: inline; }
+}
+
+
+/* Common heading for directories and the error page. */
+.page-heading { margin-bottom: 1.75rem; }
+.page-heading h1, .not-found h1 {
+  font-size: clamp(1.9rem, 4vw, 2.35rem);
+  font-weight: 600;
+  letter-spacing: -.025em;
+  margin: 0;
+  text-align: inherit;
+  overflow-wrap: anywhere;
+}
+.page-heading p, .not-found p {
+  color: var(--site-muted);
+  margin: .4rem 0 0;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+.page-kicker, .not-found .page-kicker {
+  font: 500 .8rem/1.6 var(--site-font-ui);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  margin: 0 0 .6rem;
+  color: var(--site-accent);
+}
+.wrapper > .not-found {
+  text-align: center;
+  margin-block: auto;
+  padding-block: 4rem;
+}
+.not-found a {
+  display: inline-block;
+  margin-top: 1.5rem;
+  font: 500 .925rem/2 var(--site-font-ui);
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-logo, .nav-links a, .nav-links a::after, .footer a { transition: none; }
+}

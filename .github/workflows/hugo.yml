@@ -44,8 +44,8 @@ jobs:
           fetch-depth: 0
           # Queued refreshes must not republish an older source revision.
           ref: master
-      - name: Check statistics aggregation
-        run: python3 -m unittest discover -s tests -p 'test_*.py'
+      - name: Test statistics, weather and map routes
+        run: make test
       - name: Install Hugo CLI
         run: |
           HUGO_VERSION="$(cat .hugo-version)"

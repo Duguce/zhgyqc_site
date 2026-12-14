@@ -44,6 +44,7 @@
 {{ $photos := (sort $featured "rank") | append $recent }}
 {{ $ids := slice }}
 <main class="photo-wall" aria-label="{{ .Title }}">
+  <h1 class="visually-hidden">{{ .Title }}</h1>
   <div class="photo-wall__grid" data-exhibit="{{ .Params.exhibit | jsonify }}">
     {{ range $photos }}
       {{ if in $ids .id }}{{ errorf "Photos: duplicate photo link identifier %q" .id }}{{ end }}

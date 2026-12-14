@@ -1,0 +1,12 @@
+{{- /* One contract for the head, the motion bundle and the data credit. */ -}}
+{{- $scope := "" -}}
+{{- if .Site.Params.weather.enabled -}}
+  {{- if .IsHome -}}
+    {{- $scope = "home" -}}
+  {{- else if in (slice "blogs" "moments") .Type -}}
+    {{- $scope = cond .IsPage "article" "list" -}}
+  {{- else if in (slice "stats" "photos") .Type -}}
+    {{- $scope = "ambient" -}}
+  {{- end -}}
+{{- end -}}
+{{- return $scope -}}

@@ -1,5 +1,6 @@
 ---
 title: "上传大模型到huggingface的方法（不用梯子）"
+summary: "使用 Git LFS 管理大文件，从配置 Hugging Face 到上传模型，记录完整的操作步骤。"
 date: 2024-08-09
 lastmod: 2025-11-30T09:29:35+08:00
 author: Yu Ching San

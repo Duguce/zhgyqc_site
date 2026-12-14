@@ -1,5 +1,6 @@
 HUGO ?= hugo
 PYTHON ?= python3
+NODE ?= node
 # Leave empty to use config.toml; hosting providers may override the base URL.
 BASE_URL ?=
 BUILD_DIR ?= public
@@ -16,13 +17,14 @@ ifeq ($(DRAFTS),true)
 DRAFT_FLAGS = --buildDrafts --buildFuture --buildExpired
 endif
 
-.PHONY: help check build verify serve preview clean publish deploy
+.PHONY: help check build verify test serve preview clean publish deploy
 
 help:
 	@echo "Available targets:"
 	@echo "  make check    Check the Hugo Extended version against .hugo-version."
 	@echo "  make build    Render the production site into $(BUILD_DIR)."
 	@echo "  make verify   Build and check local links, resources, and critical pages."
+	@echo "  make test     Test weather, statistics, and route calculations."
 	@echo "  make serve    Run the Hugo live-reload server."
 	@echo "  make preview  Build drafts and future-dated posts for review."
 	@echo "  make clean    Remove generated output and the build lock."
@@ -38,6 +40,10 @@ build: check
 
 verify: build
 	"$(PYTHON)" scripts/check-site.py "$(BUILD_DIR)" $(VERIFY_URL_FLAG)
+
+test:
+	"$(PYTHON)" -m unittest discover -s tests -p 'test_*.py'
+	"$(NODE)" --test tests/*.test.mjs
 
 serve: check
 	"$(HUGO)" server $(DRAFT_FLAGS) --bind 0.0.0.0 --port "$(PORT)"

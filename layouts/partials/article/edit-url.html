@@ -1,0 +1,9 @@
+{{- $url := "" -}}
+{{- with .Site.Params.GithubEdit -}}
+  {{- with $.File -}}
+    {{- $source := printf "%s%s.Rmd" .Dir .BaseFileName -}}
+    {{- $path := cond (fileExists (printf "content/%s" $source)) $source .Path -}}
+    {{- $url = printf "%s%s" $.Site.Params.GithubEdit $path -}}
+  {{- end -}}
+{{- end -}}
+{{- return $url -}}

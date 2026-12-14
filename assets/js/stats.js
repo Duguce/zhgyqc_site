@@ -241,6 +241,10 @@
     renderChart(p.daily); renderPages(p.pages, p.total); renderSources(p.sources, p.total);
   }
   async function load() {
+    root.dataset.state = 'loading';
+    byId('retry').hidden = true;
+    byId('status').textContent = 'Loading statistics…';
+    notice('');
     const abort = new AbortController(), timeout = setTimeout(() => abort.abort(), 8000);
     try {
       const source = new URL(root.dataset.source, location.href);
@@ -251,8 +255,8 @@
       if (text.length > 100000) throw new Error('Snapshot too large');
       const data = JSON.parse(text); validate(data);
       if (data.state === 'not_configured') {
-        byId('status').textContent = 'Awaiting the first update';
-        notice('Statistics will appear after the first successful update.');
+        root.dataset.state = 'pending';
+        byId('status').textContent = 'Statistics will appear after the first successful update.';
         return;
       }
       snapshot = data;
@@ -262,8 +266,9 @@
       if (data.demo === true) notice('This preview uses sample data.');
       else if (Date.now() - Date.parse(data.generatedAt) > 86400000) notice('The last update is over 24 hours old.');
       else notice('');
-      buttons.forEach(button => { button.disabled = false; button.addEventListener('click', () => { period = button.dataset.period; render(); }); });
+      root.dataset.state = 'ready';
       render();
+      buttons.forEach(button => { button.disabled = false; });
       byId('chart-caption').hidden = false;
       const status = byId('status');
       status.textContent = 'Statistics loaded. Updated every 6 hours.';
@@ -276,9 +281,16 @@
         }).observe(byId('chart'));
       }
     } catch (_) {
-      byId('status').textContent = 'Statistics are temporarily unavailable';
-      notice('Please try again later.');
+      root.dataset.state = 'error';
+      notice('');
+      byId('status').textContent = 'Statistics are temporarily unavailable.';
+      byId('retry').hidden = false;
     } finally { clearTimeout(timeout); }
   }
+  buttons.forEach(button => button.addEventListener('click', () => {
+    period = button.dataset.period;
+    render();
+  }));
+  byId('retry').addEventListener('click', load);
   load();
 })();

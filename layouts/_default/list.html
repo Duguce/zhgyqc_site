@@ -1,30 +1,28 @@
 {{ define "main" }}
-  {{ $name := .Data.Plural -}}
-  {{ if eq $name "tags" -}}
-  <h1>{{ .Title | markdownify }}</h1>
+{{ $entries := where .Pages "Type" "ne" "stats" }}
+<main class="content archive">
+  <header class="page-heading">
+    {{ with .Parent }}<a class="archive-parent" href="{{ .RelPermalink }}">← {{ .Title }}</a>{{ end }}
+    <h1>{{ .Title }} <span class="archive-count">{{ len $entries }}</span></h1>
+    {{ .Content }}
+  </header>
+  {{ range $entries.GroupByDate "2006" }}
+  <section class="archive-year">
+    <h2>{{ if eq .Key "0001" }}Undated{{ else }}{{ .Key }}{{ end }}</h2>
+    <ul role="list">
+      {{ range .Pages }}
+      <li>
+        <a href="{{ .RelPermalink }}">
+          {{ if .Date.IsZero }}<span aria-hidden="true">—</span>{{ else }}
+            <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "Jan 02" }}</time>
+          {{ end }}
+          <span lang="{{ (partial "site/language.html" .).code }}">{{ .Title }}</span>
+          <span aria-hidden="true">→</span>
+        </a>
+      </li>
+      {{ end }}
+    </ul>
+  </section>
   {{ end }}
-
-  <main class = "content">
-  <div class="list-page">
-  {{ .Content }}
-
-  <ul>
-    {{ range (where .Pages "Type" "ne" "stats").GroupByDate "2006" }}
-    <h2 style="text-align: left;">{{ .Key }}</h2>
-    {{ range .Pages.GroupByDate "2006-01-02" }}
-    {{ range .Pages }}
-    <p>
-      <span class="date">
-      {{ .Date.Format "2006-01-02" }}
-      </span>
-      <a href="{{ .RelPermalink }}">
-      {{ .Title }}
-      </a>
-    </p>
-    {{ end }}
-    {{ end }}
-    {{ end }}
-  </ul>
-  </div>
-  </main>
+</main>
 {{ end }}

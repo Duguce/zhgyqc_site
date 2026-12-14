@@ -1,11 +1,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ if .IsHome }}{{ .Site.Title }}{{ else }}{{ .Title | default .Site.Title }}{{ end }}</title>
+<title>{{ if eq .Kind "404" }}Page not found{{ else if .IsHome }}{{ .Site.Title }}{{ else }}{{ .Title | default .Site.Title }}{{ end }}</title>
 {{ partial "site/theme-bootstrap.html" . }}
+{{ if or .IsHome (eq .Type "list-single") }}
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-{{ partial "stylesheet.html" "css/tokens.css" }}
-{{ partial "stylesheet.html" "css/base.css" }}
-{{ partial "stylesheet.html" "css/fonts.css" }}
+{{ end }}
+{{ partialCached "site/styles.html" . }}
 {{ if .IsHome }}
   {{ partial "stylesheet.html" "css/home.css" }}
 {{ else if eq .Type "stats" }}
@@ -16,12 +16,11 @@
   {{ if .IsPage }}{{ partial "stylesheet.html" "css/feature.css" }}{{ else }}{{ partial "stylesheet.html" "css/features-index.css" }}{{ end }}
 {{ else if in (slice "blogs" "moments") .Type }}
   {{ if .IsPage }}{{ partial "stylesheet.html" "css/scholar-article.css" }}{{ else }}{{ partial "stylesheet.html" "css/scholar-list.css" }}{{ end }}
-{{ else if eq .Kind "taxonomy" }}
+{{ else if in (slice "taxonomy" "term") .Kind }}
   {{ partial "stylesheet.html" "css/terms.css" }}
 {{ end }}
-{{ partial "stylesheet.html" "css/theme.css" }}
 {{ partial "script.html" "js/theme.js" }}
-{{ if and .Site.Params.weather.enabled (or .IsHome (in (slice "blogs" "moments" "photos" "stats") .Type)) }}
+{{ if partial "site/weather-scope.html" . }}
   {{ partial "site/weather.html" . }}
 {{ end }}
 {{ partial "head_custom.html" . }}

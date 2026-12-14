@@ -37,16 +37,28 @@
     btn.className = 'code-copy';
     btn.type = 'button';
     btn.textContent = zh ? '复制' : 'Copy';
-    btn.addEventListener('click', () => {
-      const text = codeEl ? codeEl.innerText : block.innerText;
-      navigator.clipboard.writeText(text).then(() => {
+    btn.setAttribute('aria-live', 'polite');
+    let reset;
+    btn.addEventListener('click', async () => {
+      const code = codeEl || block;
+      try {
+        await navigator.clipboard.writeText(code.innerText);
         btn.classList.add('is-copied');
         btn.textContent = zh ? '已复制' : 'Copied';
-        setTimeout(() => {
-          btn.classList.remove('is-copied');
-          btn.textContent = zh ? '复制' : 'Copy';
-        }, 1600);
-      });
+      } catch (_) {
+        // Users can still copy manually if the browser denies clipboard access.
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        btn.textContent = zh ? '已选中，请手动复制' : 'Selected · copy manually';
+      }
+      clearTimeout(reset);
+      reset = setTimeout(() => {
+        btn.classList.remove('is-copied');
+        btn.textContent = zh ? '复制' : 'Copy';
+      }, 2200);
     });
     wrap.appendChild(btn);
 
@@ -142,6 +154,7 @@
     a.href = '#' + h.id;
     a.textContent = '#';
     a.title = zh ? '链接到此章节' : 'Link to this section';
+    a.setAttribute('aria-label', a.title + ' · ' + h.textContent.trim());
     h.prepend(a);
   });
 })();

@@ -11,7 +11,7 @@
 {{- $largest := $image.Resize (printf "%dx webp q82" (int (math.Min $maxWidth $image.Width))) -}}
 {{- $candidates = $candidates | append (printf "%s %dw" $largest.RelPermalink $largest.Width) -}}
 {{- $fallback := $image.Resize (printf "%dx webp q82" (int (math.Min (.defaultWidth | default 800) $image.Width))) -}}
-<img src="{{ $fallback.RelPermalink }}"
+<img{{ with .class }} class="{{ . }}"{{ end }} src="{{ $fallback.RelPermalink }}"
      srcset="{{ delimit ($candidates | uniq) ", " }}"
      sizes="{{ .sizes | default "(max-width: 720px) calc(100vw - 6rem), 640px" }}"
      width="{{ $fallback.Width }}" height="{{ $fallback.Height }}"

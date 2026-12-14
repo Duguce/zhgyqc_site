@@ -102,7 +102,8 @@
   font-size: clamp(2.2rem, 5vw, 4.4rem);
   line-height: 0.95;
   letter-spacing: -0.05em;
-  max-width: 10ch;
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 .feature-hero__summary {
   margin: 1rem 0 0;
@@ -113,30 +114,6 @@
 }
 .feature-page--immersive .feature-hero__summary {
   color: rgba(255, 255, 255, 0.78);
-}
-.feature-hero__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
-  margin-top: 1.25rem;
-}
-.feature-chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.4rem;
-  padding: 0.5rem 0.85rem;
-  border-radius: 999px;
-  border: 1px solid var(--page-line);
-  background: var(--site-surface);
-  color: var(--page-ink);
-  font-weight: 600;
-  text-decoration: none;
-  box-shadow: 0 8px 20px rgba(16, 20, 31, 0.05);
-}
-.feature-page--immersive .feature-chip {
-  background: rgba(255, 255, 255, 0.08);
-  color: #f6f7fb;
-  border-color: rgba(255, 255, 255, 0.12);
 }
 .feature-layout {
   display: grid;
@@ -183,25 +160,12 @@
 .feature-page--immersive .feature-sidebar__eyebrow {
   color: rgba(255, 255, 255, 0.66);
 }
-.feature-sidebar h3 {
-  margin: 0 0 0.3rem;
-  font-size: 1rem;
-}
-.feature-sidebar p {
-  margin: 0;
-  color: var(--page-muted);
-  line-height: 1.65;
-  font-size: 0.92rem;
-}
-.feature-page--immersive .feature-sidebar p {
-  color: rgba(255, 255, 255, 0.76);
-}
 .feature-sidebar__list {
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
 }
-.feature-sidebar__list span {
+.feature-sidebar__list a {
   display: inline-flex;
   align-items: center;
   padding: 0.28rem 0.65rem;
@@ -210,7 +174,7 @@
   color: var(--page-ink);
   font-size: 0.75rem;
 }
-.feature-page--immersive .feature-sidebar__list span {
+.feature-page--immersive .feature-sidebar__list a {
   background: rgba(255, 255, 255, 0.08);
   color: rgba(255, 255, 255, 0.86);
 }
@@ -279,3 +243,13 @@
     border-radius: 1.5rem;
   }
 }
+
+:root[data-theme="dark"] .feature-hero::before {
+  opacity: 0.14;
+}
+:root[data-theme="dark"] .feature-hero__eyebrow,
+:root[data-theme="dark"] .feature-hero__summary { color: var(--site-ink-soft); }
+:root[data-theme="dark"] .feature-page--immersive .feature-hero__eyebrow,
+:root[data-theme="dark"] .feature-page--immersive .feature-hero__summary { color: #cbd5df; }
+:root[data-theme="dark"] .feature-page--immersive .feature-content pre { color: #e8e9e5; }
+:root[data-theme="dark"] .feature-page--immersive .feature-sidebar__list a { color: #e8e9e5; }

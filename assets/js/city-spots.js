@@ -1,3 +1,6 @@
+import { formatDuration, routePoints, routeSummary } from "./city-spots/route.mjs";
+import { loadMap, loadHtml2Canvas } from "./city-spots/services.js";
+
 (function () {
   var cityCatalog = {
     beijing: { label: "北京", searchCity: "北京", center: [116.407394, 39.904211] },
@@ -10,15 +13,6 @@
     wuhan: { label: "武汉", searchCity: "武汉", center: [114.305393, 30.593099] }
   };
 
-  var amapConfig = window.AMAP_CONFIG || {
-    key: "01c62dbb840ff3a9608824515767257a",
-    securityJsCode: "15ad4d83b7c5222fb9809fcb2d3b9d58"
-  };
-
-  if (window.AMAP_CONFIG) {
-    amapConfig.securityJsCode = window.AMAP_CONFIG.securityJsCode || window.AMAP_CONFIG.securityCode || amapConfig.securityJsCode;
-  }
-
   var ui = {
     cityInput: document.getElementById("city-input"),
     applyCityButton: document.getElementById("apply-city"),
@@ -27,6 +21,7 @@
     resultsList: document.getElementById("search-results"),
     pinnedList: document.getElementById("pinned-places"),
     clearPinsButton: document.getElementById("clear-pins"),
+    retry: document.getElementById("retry-map"),
     status: document.getElementById("map-status"),
     statCity: document.getElementById("stat-city"),
     statPins: document.getElementById("stat-pins"),
@@ -62,7 +57,9 @@
   // per-segment polylines are stored in segmentPolylines
   var isRouteActive = false;
   var dragFromIndex = -1;
-  var html2CanvasLoading = null;
+  var searchVersion = 0;
+  var results = [];
+  var routeVersion = 0;
   var driving = null;
   var walking = null;
   var riding = null;
@@ -98,8 +95,10 @@
     ui.cityInput.disabled = isBusy;
     ui.applyCityButton.disabled = isBusy;
     ui.searchButton.disabled = isBusy;
+    ui.keywordInput.disabled = isBusy;
 
     if (isBusy) {
+      resetSearch();
       ui.applyCityButton.classList.add("is-loading");
       ui.applyCityButton.textContent = "切换中...";
       setStatus("正在切换到" + cityName + "...");
@@ -113,59 +112,13 @@
     ui.status.textContent = message;
   }
 
-  function formatTimeForPoster(totalMin) {
-    if (!totalMin || totalMin <= 0) { return "待生成"; }
-    if (totalMin >= 60) {
-      return Math.floor(totalMin / 60) + "h" + (totalMin % 60) + "min";
-    }
-    return totalMin + "分钟";
-  }
-
-  function getRouteSummary() {
-    var totalKm = 0;
-    var totalMin = 0;
-    var hasTraffic = false;
-
-    for (var i = 0; i < pinnedPlaces.length - 1; i++) {
-      var st = pinnedPlaces[i].segmentTraffic;
-      if (!st) { continue; }
-      var kmMatch = st.match(/([\d.]+)\s*km/);
-      var minMatch = st.match(/(\d+)\s*(分钟|min)/) || st.match(/(\d+)h(\d+)?min/);
-      if (kmMatch) {
-        totalKm += parseFloat(kmMatch[1]);
-        hasTraffic = true;
-      }
-      if (minMatch) {
-        if (minMatch[2]) { totalMin += parseInt(minMatch[1], 10); }
-        else { totalMin += parseInt(minMatch[1], 10) * 60 + (parseInt(minMatch[2], 10) || 0); }
-      }
-    }
-
-    if (!hasTraffic && pinnedPlaces.length >= 2) {
-      for (var j = 1; j < pinnedPlaces.length; j++) {
-        totalKm += haversineKm(
-          pinnedPlaces[j - 1].lng,
-          pinnedPlaces[j - 1].lat,
-          pinnedPlaces[j].lng,
-          pinnedPlaces[j].lat
-        );
-      }
-    }
-
-    return {
-      totalKm: totalKm,
-      totalMin: totalMin,
-      hasTraffic: hasTraffic
-    };
-  }
-
   function buildPosterHtml() {
     var city = escapeHtml(getCurrentCity().label);
-    var summary = getRouteSummary();
+    var summary = routeSummary(pinnedPlaces);
     var now = new Date();
     var dateText = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
     var kmText = summary.totalKm > 0 ? summary.totalKm.toFixed(1) + " km" : "--";
-    var timeText = formatTimeForPoster(summary.totalMin);
+    var timeText = formatDuration(summary.seconds);
 
     var placesHtml = pinnedPlaces.map(function (place, idx) {
       var name = escapeHtml(place.name || "未命名地点");
@@ -200,7 +153,7 @@
         "<span class='city-spots-export-badge'>ROUTE BRIEF</span>" +
       "</div>" +
       "<div class='city-spots-export-summary'>" +
-        "<div class='city-spots-export-metric'><label>路线总里程</label><strong>" + kmText + "</strong></div>" +
+        "<div class='city-spots-export-metric'><label>" + summary.distanceLabel + "</label><strong>" + kmText + "</strong></div>" +
         "<div class='city-spots-export-metric'><label>预计总耗时</label><strong>" + timeText + "</strong></div>" +
         "<div class='city-spots-export-metric'><label>停靠点数量</label><strong>" + pinnedPlaces.length + " 个</strong></div>" +
       "</div>" +
@@ -218,43 +171,24 @@
       "</div>";
   }
 
-  function loadHtml2Canvas() {
-    if (window.html2canvas) { return Promise.resolve(window.html2canvas); }
-    if (html2CanvasLoading) { return html2CanvasLoading; }
-
-    html2CanvasLoading = new Promise(function (resolve, reject) {
-      var existing = document.getElementById("html2canvas-lib");
-      if (existing) {
-        existing.addEventListener("load", function () { resolve(window.html2canvas); });
-        existing.addEventListener("error", function () { reject(new Error("截图组件加载失败")); });
-        return;
-      }
-
-      var script = document.createElement("script");
-      script.id = "html2canvas-lib";
-      script.src = "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js";
-      script.async = true;
-      script.onload = function () { resolve(window.html2canvas); };
-      script.onerror = function () { reject(new Error("截图组件加载失败")); };
-      document.head.appendChild(script);
-    });
-
-    return html2CanvasLoading;
-  }
-
   function exportRoutePoster() {
     if (!isRouteActive || pinnedPlaces.length < 2) {
       setStatus("请先生成路线，再导出路线。");
       return;
     }
 
+    if (pinnedPlaces.some(place => place.segmentTrafficLoading)) {
+      setStatus("正在计算路段信息，请稍后再导出。");
+      return;
+    }
+    const poster = buildPosterHtml();
     ui.exportRouteImageButton.disabled = true;
     ui.exportRouteImageButton.classList.add("is-loading");
     setStatus("正在生成路线图片...");
 
     loadHtml2Canvas()
       .then(function (html2canvasRef) {
-        ui.routePoster.innerHTML = buildPosterHtml();
+        ui.routePoster.innerHTML = poster;
         return html2canvasRef(ui.routePoster, {
           backgroundColor: null,
           useCORS: true,
@@ -282,8 +216,6 @@
         ui.exportRouteImageButton.classList.remove("is-loading");
       });
   }
-
-  // riding debug removed
 
   function syncStats() {
     var city = getCurrentCity();
@@ -497,11 +429,13 @@
     applyCityInputs(nextCity);
     setCitySwitching(true, nextCity.label);
 
+    var finished = false;
     function finalizeSwitch() {
-      if (localSwitchToken !== citySwitchToken || !map) {
+      if (finished || localSwitchToken !== citySwitchToken || !map) {
         return;
       }
 
+      finished = true;
       if (typeof map.setZoomAndCenter === "function") {
         map.setZoomAndCenter(11, nextCity.center);
       } else {
@@ -514,7 +448,6 @@
       }
 
       clearAllPins();
-      ui.resultsList.innerHTML = "";
       syncStats();
       setCitySwitching(false);
       setStatus("已切换到" + nextCity.label + "，已清空当前点位。");
@@ -594,7 +527,6 @@
       }
 
       clearAllPins();
-      ui.resultsList.innerHTML = "";
       syncStats();
       applyCityInputs(currentCity);
       setCitySwitching(false);
@@ -754,12 +686,20 @@
     }
   }
 
+  function resetSearch() {
+    searchVersion++;
+    results = [];
+    ui.resultsList.replaceChildren();
+  }
+
   function searchPlaces() {
     if (!map || !placeSearch) {
       setStatus("地图尚未就绪。");
       return;
     }
 
+    resetSearch();
+    var version = searchVersion;
     var keyword = (ui.keywordInput.value || "").trim();
     if (!keyword) {
       setStatus("请先输入关键词。");
@@ -770,98 +710,30 @@
     setStatus("正在“" + city.label + "”搜索“" + keyword + "”...");
     placeSearch.setCity(city.searchCity);
     placeSearch.search(keyword, function (status, result) {
+      if (version !== searchVersion) return;
       if (status !== "complete" || !result || !result.poiList || !Array.isArray(result.poiList.pois)) {
         renderSearchResults([]);
         setStatus("未找到相关地点。");
         return;
       }
 
-      var pois = result.poiList.pois.filter(function (poi) {
+      results = result.poiList.pois.filter(function (poi) {
         return poi && poi.location && Number.isFinite(Number(poi.location.lng)) && Number.isFinite(Number(poi.location.lat));
       });
 
-      renderSearchResults(pois);
-      ui.resultsList.dataset.raw = JSON.stringify(pois.map(function (p) {
-        return {
-          name: p.name,
-          address: p.address,
-          district: p.district,
-          location: {
-            lng: p.location.lng,
-            lat: p.location.lat
-          }
-        };
-      }));
-
-      setStatus("在" + city.label + "找到 " + pois.length + " 个地点。");
+      renderSearchResults(results);
+      setStatus("在" + city.label + "找到 " + results.length + " 个地点。");
     });
   }
 
   /* ── Route Optimization ── */
 
-  function haversineKm(lng1, lat1, lng2, lat2) {
-    var R = 6371;
-    var dLat = (lat2 - lat1) * Math.PI / 180;
-    var dLng = (lng2 - lng1) * Math.PI / 180;
-    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-      Math.sin(dLng / 2) * Math.sin(dLng / 2);
-    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  }
-
-  function buildDistanceMatrix(places) {
-    var n = places.length;
-    var matrix = [];
-    for (var i = 0; i < n; i++) {
-      matrix[i] = [];
-      for (var j = 0; j < n; j++) {
-        if (i === j) { matrix[i][j] = 0; }
-        else { matrix[i][j] = haversineKm(places[i].lng, places[i].lat, places[j].lng, places[j].lat); }
-      }
-    }
-    return matrix;
-  }
-
-  function nearestNeighborOrder(matrix) {
-    var n = matrix.length;
-    if (n <= 1) { return Array.from({ length: n }, function (_, i) { return i; }); }
-
-    var visited = new Array(n).fill(false);
-    var order = [0];
-    visited[0] = true;
-
-    for (var step = 1; step < n; step++) {
-      var last = order[step - 1];
-      var best = -1;
-      var bestDist = Infinity;
-      for (var j = 0; j < n; j++) {
-        if (!visited[j] && matrix[last][j] < bestDist) {
-          bestDist = matrix[last][j];
-          best = j;
-        }
-      }
-      if (best >= 0) {
-        visited[best] = true;
-        order.push(best);
-      }
-    }
-    return order;
-  }
-
-  function totalRouteDistance(order, matrix) {
-    var dist = 0;
-    for (var i = 1; i < order.length; i++) {
-      dist += matrix[order[i - 1]][order[i]];
-    }
-    return dist;
-  }
-
   function clearRouteDisplay() {
     clearPolylines();
     isRouteActive = false;
-    // riding debug removed
 
     pinnedPlaces.forEach(function (place) {
+      place.segment = null;
       place.segmentTraffic = null;
       place.segmentTrafficLoading = false;
       if (place.marker) {
@@ -875,6 +747,7 @@
   }
 
   function clearPolylines() {
+    routeVersion++;
     routePolylines.forEach(function (line) { line.setMap(null); });
     routePolylines = [];
     segmentPolylines = [];
@@ -891,7 +764,7 @@
     // cleared per-segment polylines above
   }
 
-  function displayRoute(orderedPlaces, totalKm) {
+  function displayRoute(orderedPlaces) {
     clearRouteDisplay();
     isRouteActive = true;
 
@@ -901,10 +774,6 @@
 
       var isStart = (idx === 0);
       var isEnd = (idx === orderedPlaces.length - 1);
-      var cssClass = "city-spots-seq-badge";
-      if (isStart) { cssClass += " city-spots-seq-badge--start"; }
-      else if (isEnd) { cssClass += " city-spots-seq-badge--end"; }
-
       var labelContent = "<div style='" +
         "display:inline-flex;align-items:center;justify-content:center;" +
         "width:22px;height:22px;border-radius:999px;" +
@@ -921,11 +790,8 @@
         offset: new AMap.Pixel(0, -8)
       });
 
-      // route order follows current pinnedPlaces sequence
     });
 
-    var infoText = "路线总长度约 <strong>" + totalKm.toFixed(1) + "</strong> km · 共 <strong>" + orderedPlaces.length + "</strong> 个地点";
-    ui.routeInfo.innerHTML = infoText;
     ui.routeInfo.classList.remove("is-hidden");
     ui.routeMode.classList.remove("is-hidden");
 
@@ -951,14 +817,18 @@
     // Clear old route lines before drawing new ones
     clearPolylines();
 
+    var version = routeVersion;
     // Mark all segments as loading, clear previous results
     for (var i = 0; i < pinnedPlaces.length - 1; i++) {
+      pinnedPlaces[i].segment = null;
       pinnedPlaces[i].segmentTraffic = null;
       pinnedPlaces[i].segmentTrafficLoading = true;
     }
     renderPinnedPlaces();
+    updateRouteInfoSummary();
 
     function querySegment(index) {
+      if (version !== routeVersion) return;
       if (index >= pinnedPlaces.length - 1) {
         updateRouteInfoSummary();
         return;
@@ -995,6 +865,9 @@
     var to = pinnedPlaces[index + 1];
     if (!from || !to) { callback(); return; }
 
+    var version = routeVersion;
+    var request = {};
+    from.request = request;
     var svc = getSegmentService(index);
     if (!svc.service) {
       from.segmentTraffic = "路线不可用";
@@ -1008,7 +881,9 @@
       [from.lng, from.lat],
       [to.lng, to.lat],
       function (status, result) {
-        if (!isRouteActive) { return; }
+        if (!isRouteActive || version !== routeVersion) return;
+        // A newer mode for this segment wins without stalling the rest of the queue.
+        if (from.request !== request) { callback(); return; }
 
         try {
           var route = null;
@@ -1036,13 +911,14 @@
               distMeters = distMeters || result.rides[0].distance;
               timeSec = timeSec || result.rides[0].time;
             }
-            var distKm = distMeters ? (distMeters / 1000).toFixed(1) : "-";
-            var min = timeSec ? Math.round(timeSec / 60) : 0;
-            var timeText = min >= 60
-              ? Math.floor(min / 60) + "h" + (min % 60) + "min"
-              : min + "分钟";
-            var distText = distKm === "-" ? "-" : distKm + "km";
-            var timeLabel = min ? "约" + timeText : "-";
+            var meters = Number(distMeters);
+            var seconds = Number(timeSec);
+            from.segment = {
+              meters: Number.isFinite(meters) && meters > 0 ? meters : 0,
+              seconds: Number.isFinite(seconds) && seconds > 0 ? seconds : 0
+            };
+            var distText = from.segment.meters ? (from.segment.meters / 1000).toFixed(1) + "km" : "-";
+            var timeLabel = from.segment.seconds ? "约" + formatDuration(from.segment.seconds) : "-";
             from.segmentTraffic = svc.emoji + " " + svc.label + " " + distText + " · " + timeLabel;
 
             var drawn = false;
@@ -1062,14 +938,11 @@
               drawStraightSegment(route || result, index);
             }
 
-            // riding debug removed
           } else {
             from.segmentTraffic = svc.label + "路线不可用";
-            // riding debug removed
           }
         } catch (err) {
           from.segmentTraffic = svc.label + "绘制异常";
-          // riding debug removed
         } finally {
           from.segmentTrafficLoading = false;
           renderPinnedPlaces();
@@ -1082,99 +955,7 @@
   function drawSegmentPolyline(route, segmentIndex) {
     if (!route || !map) { return 0; }
 
-    var pathPoints = [];
-
-    // Prefer a full extraction summary when available (fixes cases where
-    // route contains many points but the step-based parser only picks a few)
-    try {
-      var extracted = extractRoutePoints(route);
-      if (extracted && extracted.length >= 2) {
-        pathPoints = extracted;
-      }
-    } catch (e) {
-      // ignore and continue with original parsing
-    }
-
-    // Helper: push clean coords
-    function pushPt(pt) {
-      var lng, lat;
-      if (!pt) { return; }
-      if (typeof pt.getLng === "function") {
-        lng = pt.getLng(); lat = pt.getLat();
-      } else if (typeof pt.lng === "number" && typeof pt.lat === "number") {
-        lng = pt.lng; lat = pt.lat;
-      } else if (Array.isArray(pt) && pt.length >= 2) {
-        lng = Number(pt[0]); lat = Number(pt[1]);
-      } else {
-        return;
-      }
-      if (Number.isFinite(lng) && Number.isFinite(lat)) {
-        pathPoints.push([lng, lat]);
-      }
-    }
-
-    // Helper: normalize path payloads (array, string, or single point)
-    function pushPathValue(pathValue) {
-      if (!pathValue) { return; }
-      if (typeof pathValue === "string") {
-        var pairs = pathValue.split(";");
-        for (var i = 0; i < pairs.length; i++) {
-          var parts = pairs[i].split(",");
-          if (parts.length >= 2) {
-            pushPt([Number(parts[0]), Number(parts[1])]);
-          }
-        }
-        return;
-      }
-      if (Array.isArray(pathValue)) {
-        for (var j = 0; j < pathValue.length; j++) {
-          pushPt(pathValue[j]);
-        }
-        return;
-      }
-      pushPt(pathValue);
-    }
-
-    // Strategy 0: route.rides[] (Riding API variants)
-    if (route.rides && route.rides.length) {
-      for (var r = 0; r < route.rides.length; r++) {
-        var ride = route.rides[r];
-        if (!ride) { continue; }
-        if (ride.steps && ride.steps.length) {
-          for (var rs = 0; rs < ride.steps.length; rs++) {
-            pushPathValue(ride.steps[rs].path);
-          }
-        }
-        if (pathPoints.length < 2 && ride.path) {
-          pushPathValue(ride.path);
-        }
-        if (pathPoints.length < 2 && ride.paths) {
-          pushPathValue(ride.paths);
-        }
-      }
-    }
-
-    // Strategy 1: route.steps[].path (Driving, Walking, Riding)
-    if (pathPoints.length < 2 && route.steps && route.steps.length) {
-      for (var s = 0; s < route.steps.length; s++) {
-        pushPathValue(route.steps[s].path);
-      }
-    }
-
-    // Strategy 2: route.path / route.paths as flat array (some API versions)
-    if (pathPoints.length < 2 && route.path) {
-      pushPathValue(route.path);
-    }
-    if (pathPoints.length < 2 && route.paths) {
-      pushPathValue(route.paths);
-    }
-
-    // Strategy 3: route.start + route.end as fallback straight line
-    if (pathPoints.length < 2) {
-      pushPt(route.origin);
-      pushPt(route.destination);
-    }
-
+    var pathPoints = routePoints(route);
     if (pathPoints.length < 2) { return 0; }
 
     // Color per mode
@@ -1247,68 +1028,7 @@
     // Store per-segment polylines
     segmentPolylines[segmentIndex] = lines;
     routePolylines = routePolylines.concat(lines);
-    // riding mid-point debug marker removed
     return pathPoints.length;
-  }
-
-  // Extract route points without drawing — used for debug summaries
-  function extractRoutePoints(route) {
-    var pts = [];
-    if (!route) { return pts; }
-
-    function pushPtDebug(pt) {
-      if (!pt) { return; }
-      if (typeof pt.getLng === 'function') {
-        pts.push([+pt.getLng(), +pt.getLat()]);
-      } else if (typeof pt.lng === 'number' && typeof pt.lat === 'number') {
-        pts.push([+pt.lng, +pt.lat]);
-      } else if (Array.isArray(pt) && pt.length >= 2) {
-        pts.push([+pt[0], +pt[1]]);
-      }
-    }
-
-    function pushPathValueDebug(pathValue) {
-      if (!pathValue) { return; }
-      if (typeof pathValue === 'string') {
-        var pairs = pathValue.split(';');
-        for (var i = 0; i < pairs.length; i++) {
-          var parts = pairs[i].split(',');
-          if (parts.length >= 2) { pushPtDebug([Number(parts[0]), Number(parts[1])]); }
-        }
-        return;
-      }
-      if (Array.isArray(pathValue)) {
-        for (var j = 0; j < pathValue.length; j++) { pushPtDebug(pathValue[j]); }
-        return;
-      }
-      pushPtDebug(pathValue);
-    }
-
-    // ride-level
-    if (route.rides && route.rides.length) {
-      for (var r = 0; r < route.rides.length; r++) {
-        var ride = route.rides[r];
-        if (!ride) { continue; }
-        if (ride.steps && ride.steps.length) {
-          for (var rs = 0; rs < ride.steps.length; rs++) { pushPathValueDebug(ride.steps[rs].path); }
-        }
-        if (route.rides && route.rides.length && ride.path) { pushPathValueDebug(ride.path); }
-        if (ride.paths) { pushPathValueDebug(ride.paths); }
-      }
-    }
-
-    if (route.steps && route.steps.length) {
-      for (var s = 0; s < route.steps.length; s++) { pushPathValueDebug(route.steps[s].path); }
-    }
-    if (route.path) { pushPathValueDebug(route.path); }
-    if (route.paths) { pushPathValueDebug(route.paths); }
-    // fallback
-    if (pts.length < 2) {
-      if (route.origin) { pushPtDebug(route.origin); }
-      if (route.destination) { pushPtDebug(route.destination); }
-    }
-
-    return pts;
   }
 
   function drawStraightSegment(route, segmentIndex) {
@@ -1339,66 +1059,19 @@
   }
 
   function updateRouteInfoSummary() {
-    var totalKm = 0;
-    var totalMin = 0;
-    for (var i = 0; i < pinnedPlaces.length - 1; i++) {
-      var st = pinnedPlaces[i].segmentTraffic;
-      if (!st) { continue; }
-      var kmMatch = st.match(/([\d.]+)\s*km/);
-      var minMatch = st.match(/(\d+)\s*(分钟|min)/) || st.match(/(\d+)h(\d+)?min/);
-      if (kmMatch) { totalKm += parseFloat(kmMatch[1]); }
-      if (minMatch) {
-        if (minMatch[2]) { totalMin += parseInt(minMatch[1], 10); }
-        else { totalMin += parseInt(minMatch[1], 10) * 60 + (parseInt(minMatch[2], 10) || 0); }
-      }
-    }
-    if (totalKm > 0) {
-      var timeText = totalMin >= 60
-        ? Math.floor(totalMin / 60) + "h" + (totalMin % 60) + "min"
-        : totalMin + "分钟";
-      ui.routeInfo.innerHTML = "路线总长度约 <strong>" + totalKm.toFixed(1) + "</strong> km" +
-        (totalMin > 0 ? " · 预计耗时 <strong>" + timeText + "</strong>" : "") +
-        " · 共 <strong>" + pinnedPlaces.length + "</strong> 个地点";
-    } else {
-      ui.routeInfo.innerHTML = "路线总长度约 <strong>--</strong> km · 共 <strong>" + pinnedPlaces.length + "</strong> 个地点";
-    }
+    var summary = routeSummary(pinnedPlaces);
+    var time = summary.seconds ? " · 预计耗时 <strong>" + formatDuration(summary.seconds) + "</strong>" : "";
+    ui.routeInfo.innerHTML = summary.distanceLabel + "约 <strong>" + summary.totalKm.toFixed(1) +
+      "</strong> km" + time + " · 共 <strong>" + pinnedPlaces.length + "</strong> 个地点";
   }
 
   function optimizeRoute() {
-    clearRouteDisplay();
-
     if (pinnedPlaces.length < 2) {
       setStatus("至少需要 2 个地点才能规划路径。");
       return;
     }
-
-    var orderedPlaces = pinnedPlaces.slice();
-    var totalKm = 0;
-    for (var i = 1; i < orderedPlaces.length; i++) {
-      totalKm += haversineKm(
-        orderedPlaces[i - 1].lng,
-        orderedPlaces[i - 1].lat,
-        orderedPlaces[i].lng,
-        orderedPlaces[i].lat
-      );
-    }
-
-    displayRoute(orderedPlaces, totalKm);
-    renderPinnedPlaces();
+    displayRoute(pinnedPlaces);
     setStatus("路径已生成（按当前地点顺序）。");
-  }
-
-  function permutations(arr) {
-    if (arr.length <= 1) { return [arr]; }
-    var result = [];
-    for (var i = 0; i < arr.length; i++) {
-      var rest = arr.slice(0, i).concat(arr.slice(i + 1));
-      var subPerms = permutations(rest);
-      for (var j = 0; j < subPerms.length; j++) {
-        result.push([arr[i]].concat(subPerms[j]));
-      }
-    }
-    return result;
   }
 
   function bindEvents() {
@@ -1407,7 +1080,7 @@
     });
 
     ui.cityInput.addEventListener("keydown", function (event) {
-      if (event.key === "Enter") {
+      if (event.key === "Enter" && !event.isComposing) {
         event.preventDefault();
         moveToCustomCity(ui.cityInput.value);
       }
@@ -1427,7 +1100,7 @@
     });
 
     ui.keywordInput.addEventListener("keydown", function (event) {
-      if (event.key === "Enter") {
+      if (event.key === "Enter" && !event.isComposing) {
         event.preventDefault();
         searchPlaces();
       }
@@ -1439,10 +1112,7 @@
         return;
       }
 
-      var raw = ui.resultsList.dataset.raw;
-      var parsed = raw ? JSON.parse(raw) : [];
-      var index = Number(button.dataset.resultIndex);
-      var poi = parsed[index];
+      var poi = results[Number(button.dataset.resultIndex)];
       if (!poi) {
         return;
       }
@@ -1574,6 +1244,7 @@
       if (sid < 0 || sid >= pinnedPlaces.length - 1) { return; }
 
       pinnedPlaces[sid].segmentMode = mode;
+      pinnedPlaces[sid].segment = null;
       pinnedPlaces[sid].segmentTraffic = null;
       pinnedPlaces[sid].segmentTrafficLoading = true;
       renderPinnedPlaces();
@@ -1585,45 +1256,14 @@
     });
   }
 
-  function loadAmapScript(key, securityCode) {
-    if (window.AMap && typeof window.AMap.Map === "function") {
-      return Promise.resolve(window.AMap);
-    }
+  function bootstrapMap() {
+    ui.retry.hidden = true;
+    var controls = [ui.cityInput, ui.keywordInput, ui.applyCityButton, ui.searchButton,
+      ui.clearPinsButton, ui.optimizeRouteButton, ui.exportRouteImageButton];
+    controls.forEach(function (control) { control.disabled = true; });
+    setStatus("正在加载地图服务…");
 
-    window._AMapSecurityConfig = {
-      securityJsCode: securityCode
-    };
-
-    return new Promise(function (resolve, reject) {
-      var existing = document.getElementById("amap-jsapi-script");
-      if (existing) {
-        existing.addEventListener("load", function () {
-          resolve(window.AMap);
-        });
-        existing.addEventListener("error", function () {
-          reject(new Error("Failed to load AMap JS API."));
-        });
-        return;
-      }
-
-      var script = document.createElement("script");
-      script.id = "amap-jsapi-script";
-      script.src = "https://webapi.amap.com/maps?v=2.0&key=" + encodeURIComponent(key) + "&plugin=AMap.PlaceSearch,AMap.Geocoder,AMap.Driving,AMap.Walking,AMap.Riding";
-      script.async = true;
-      script.onload = function () {
-        resolve(window.AMap);
-      };
-      script.onerror = function () {
-        reject(new Error("Failed to load AMap JS API."));
-      };
-      document.head.appendChild(script);
-    });
-  }
-
-  function bootstrapMap(key, securityCode) {
-    setStatus("正在加载地图服务...");
-
-    loadAmapScript(key, securityCode)
+    loadMap()
       .then(function (AMapRef) {
         if (!map) {
           map = new AMapRef.Map("city-spots-map", {
@@ -1661,7 +1301,7 @@
         map.off("mapmove", positionPendingPanel);
         map.off("zoomchange", positionPendingPanel);
         map.on("click", function (event) {
-          addPinFromMapPoint(event.lnglat);
+          if (!ui.applyCityButton.disabled) addPinFromMapPoint(event.lnglat);
         });
         map.on("mapmove", positionPendingPanel);
         map.on("zoomchange", positionPendingPanel);
@@ -1669,15 +1309,17 @@
         renderPinnedPlaces();
         syncStats();
         applyCityInputs(getCurrentCity());
-        setStatus("地图已加载，当前城市：" + getCurrentCity().label + "。点击地图后可确认添加点位。");
+        controls.forEach(function (control) { control.disabled = false; });
+        setStatus("地图已就绪，点击地图选择地点。");
       })
-      .catch(function (error) {
-        setStatus(error && error.message ? error.message : "地图初始化失败。");
+      .catch(function () {
+        ui.retry.hidden = false;
+        setStatus("地图加载失败，请检查网络后重试。");
       });
   }
 
   bindEvents();
   renderPinnedPlaces();
-
-    bootstrapMap(amapConfig.key, amapConfig.securityJsCode);
+  ui.retry.addEventListener("click", bootstrapMap);
+  bootstrapMap();
 })();

@@ -1,5 +1,5 @@
 {{ define "main" }}
-<main class="content stats-page" id="site-statistics" data-source="{{ "stats/data.json" | relURL }}" data-site-root="{{ .Site.Home.RelPermalink }}">
+<main class="content stats-page" id="site-statistics" data-state="loading" data-source="{{ "stats/data.json" | relURL }}" data-site-root="{{ .Site.Home.RelPermalink }}">
   <header class="stats-header">
     <div>
       <h1>{{ .Title }}</h1>
@@ -11,9 +11,12 @@
       <button type="button" data-period="30" aria-pressed="false" disabled>30 days</button>
     </fieldset>
   </header>
-  <p class="stats-status" id="stats-status" role="status" aria-live="polite">Loading statistics…</p>
+  <div class="stats-feedback">
+    <span id="stats-status" role="status"></span>
+    <button id="stats-retry" type="button" hidden>Try again</button>
+    <noscript>Enable JavaScript to view statistics.</noscript>
+  </div>
   <p class="stats-notice" id="stats-notice" hidden></p>
-  <noscript><p class="stats-notice">Enable JavaScript to view statistics.</p></noscript>
 
   <section aria-label="Visit overview" class="stats-overview">
     <div class="stats-metric"><h2>Visits</h2><p id="stats-total">—</p></div>

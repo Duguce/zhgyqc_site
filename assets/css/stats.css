@@ -64,10 +64,29 @@
 }
 .stats-periods button:disabled { cursor: default; }
 .stats-periods button:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 3px; }
-.stats-status {
-  margin: 0 0 .75rem;
+.stats-page:not([data-state="ready"]) :is(.stats-periods, .stats-range, .stats-overview, .stats-panel, .stats-method) {
+  display: none;
+}
+.stats-page:not([data-state="ready"]) .stats-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  padding: 1.25rem;
+  background: var(--site-surface);
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius);
   color: var(--site-muted);
-  font: .75rem/1.5 var(--site-font-ui);
+  font: .9rem/1.6 var(--site-font-ui);
+}
+#stats-retry {
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius);
+  background: var(--site-accent-wash);
+  color: var(--site-accent);
+  font: inherit;
+  padding: .45rem .8rem;
+  cursor: pointer;
 }
 .stats-notice {
   margin: 0 0 .85rem;

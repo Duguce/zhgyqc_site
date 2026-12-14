@@ -31,6 +31,32 @@ class Document(HTMLParser):
         return any(a.get("http-equiv", "").lower() == "refresh" for a in self.attrs("meta"))
 
 
+def check_structure(doc, relative, errors):
+    """Check templates and same-page links before any browser scripts run."""
+    for tag in ("html", "main", "h1"):
+        if len(doc.attrs(tag)) != 1:
+            errors.add(f"{relative}: expected one <{tag}>")
+    # Inline SVGs may contain additional accessible titles.
+    if not doc.attrs("title"):
+        errors.add(f"{relative}: missing page title")
+    if relative not in ("photos/index.html", "features/city-spots/index.html"):
+        for tag in ("nav", "footer"):
+            if not any(tag in a.get("class", "").split() for a in doc.attrs(tag)):
+                errors.add(f"{relative}: missing site {tag}")
+
+    ids = set()
+    for _, attrs in doc.elements:
+        identifier = attrs.get("id")
+        if identifier:
+            if identifier in ids:
+                errors.add(f"{relative}: duplicate ID {identifier}")
+            ids.add(identifier)
+    for link in doc.attrs("a"):
+        href = link.get("href") or ""
+        if href.startswith("#") and len(href) > 1 and unquote(href[1:]) not in ids:
+            errors.add(f"{relative}: missing anchor {href}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
@@ -66,8 +92,9 @@ def main():
     for path in sorted(root.rglob("*.html")):
         relative = path.relative_to(root).as_posix()
         doc = Document(path)
-        if doc.is_redirect:
+        if doc.is_redirect or re.fullmatch(r"google[0-9a-f]+\.html", relative):
             continue
+        check_structure(doc, relative, errors)
         documents[relative] = doc
         origin = urljoin(base_url, relative)
         for tag, attrs in doc.elements:
@@ -88,10 +115,8 @@ def main():
                 if "data-preview" in attrs:
                     errors.add(f"{relative}: weather simulation enabled in a published build")
 
-        if relative == "index.html" or relative.startswith(("blogs/", "moments/")):
-            if not doc.attrs("h1"):
-                errors.add("{}: missing page heading (h1)".format(relative))
-            expected_language = "zh-CN" if relative.startswith("blogs/") else "en"
+        if relative in ("index.html", "features/city-spots/index.html") or relative.startswith(("blogs/", "moments/")):
+            expected_language = "zh-CN" if relative.startswith(("blogs/", "features/")) else "en"
             if not doc.attrs("html") or doc.attrs("html")[0].get("lang") != expected_language:
                 errors.add("{}: incorrect document language".format(relative))
             pagination = [
@@ -105,13 +130,13 @@ def main():
                 if any(tag == "a" and a.get("href") == "#" for tag, a in pagination):
                     errors.add("{}: disabled pagination must not link to #".format(relative))
 
-    for required in ("index.html", "blogs/index.html", "moments/index.html", "stats/index.html"):
+    for required in (
+        "index.html", "404.html", "blogs/index.html", "moments/index.html",
+        "stats/index.html", "photos/index.html", "features/index.html",
+        "features/city-spots/index.html", "tags/index.html", "categories/index.html",
+    ):
         if required not in documents:
             errors.add("Missing critical page: " + required)
-        elif len(documents[required].attrs("h1")) != 1:
-            errors.add("{}: expected one page heading (h1)".format(required))
-    if "photos/index.html" not in documents:
-        errors.add("Missing critical page: photos/index.html")
     stats_path = root / "stats/data.json"
     if stats_path.is_file():
         try:
@@ -174,7 +199,7 @@ def main():
         for error in sorted(errors):
             print("  - " + error, file=sys.stderr)
         return 1
-    print("Verified {} HTML pages and {} legacy media URLs: links, resources, sitemap, headings, language and pagination.".format(len(documents), len(legacy_sources)))
+    print("Verified {} HTML pages and {} legacy media URLs: links, resources, sitemap, structure, anchors, language and pagination.".format(len(documents), len(legacy_sources)))
     return 0
 
 
