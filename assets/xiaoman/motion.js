@@ -1,0 +1,127 @@
+// The original nine-layer character rig. All coordinates are in SVG space.
+export function createPose(root) {
+  const parts = new Map([...root.querySelectorAll('[id]')].map(el => [el.id, el]));
+  const $ = id => parts.get(id);
+  const pet = $('pet');
+  const { min, max, cos, sin, PI } = Math, tau = 2 * PI;
+  const clamp = x => max(0, min(1, x)), mix = (a, b, x) => a + (b - a) * x, fix = x => Math.round(x * 1000) / 1000;
+  const curve = x => clamp(x) ** 2 * (3 - 2 * clamp(x));
+  const rise = (t, s, d) => curve((t - s) / d);
+  const pulse = (t, s, a, h, d) => rise(t, s, a) - rise(t, s + a + h, d);
+  const attr = (id, name, val) => { const el = $(id); if (el.getAttribute(name) !== String(val)) el.setAttribute(name, val) };
+  const tf = (id, str) => attr(id, 'transform', str), path = (id, str) => attr(id, 'd', str);
+  const move = (x, y) => 'translate(' + fix(x) + ' ' + fix(y) + ') ';
+  const rotate = (a, x, y) => 'rotate(' + fix(a) + ' ' + x + ' ' + y + ') ';
+  const size = (a, b, x, y) => move(x, y) + 'scale(' + fix(a) + ' ' + fix(b) + ') ' + move(-x, -y);
+  // Interpolate only the eyelid contour. The iris stays behind the moving eyelid.
+  const opened = [605, 610, 601, 515, 665, 456, 737, 475, 765, 480, 785, 457, 782, 477, 768, 490, 788, 505, 811, 491, 799, 518, 774, 525, 788, 578, 726, 606, 783, 512, 676, 437, 623, 577, 617, 587, 612, 603, 608, 585];
+  const closed = [605, 597, 624, 550, 681, 530, 736, 563, 761, 578, 779, 553, 779, 567, 767, 571, 781, 583, 794, 573, 783, 591, 759, 586, 750, 585, 742, 581, 695, 557, 650, 559, 621, 589, 613, 594, 609, 600, 607, 596];
+  let lastBlink;
+  function eyelids(c) {
+    if (c === lastBlink) return;
+    lastBlink = c;
+    const p = opened.map((v, i) => fix(mix(v, closed[i], c)));
+    const seg = (i, j) => p.slice(i, j).join(' ');
+    const outline = 'M' + seg(0, 2) + 'C' + seg(2, 8) + 'Q' + seg(8, 12) + 'Q' + seg(12, 16) + 'Q' + seg(16, 20) + 'Q' + seg(20, 24) + 'Q' + seg(24, 28) + 'C' + seg(28, 34) + 'Q' + seg(34, 38) + 'L' + seg(38, 40) + 'Z';
+    const drop = curve(c * 1.46);
+    path('lid', 'M612 603C623 ' + fix(492 + 101 * drop) + ' 730 ' + fix(456 + 134 * drop) + ' 761 ' + fix(533 + 76 * drop) + ' Q762 598 726 606Q682 591 612 603Z');
+    for (const side of ['R', 'L']) {
+      path('lash_' + side, outline);
+      attr('open_' + side, 'opacity', fix(1 - curve((c - .29) * 2.55)));
+    }
+  }
+  const feathers = [[750, 839, 84, .55, .83], [753, 819, 75, .69, .89], [765, 823, 65, .91, 1], [791, 840, 55, 1.21, 1], [766, 800, 45, 1.01, .9]];
+  function wings(side, open, flap, lag, bank, idle, body) {
+    const a = side === 'R' ? 1 : -1;
+    const shoulder = idle * 1.2 - open * 62 + flap * 24 + a * bank * 6;
+    tf('wing_' + side, move(35 * open, body - 10 * open) + size(1 + .43 * open, 1 + .31 * open, 708, 796) + rotate(shoulder, 708, 796));
+    tf('fan_' + side, rotate(-4 * open + lag * 9, 772, 820));
+    feathers.forEach(([px, py, angle, sx, sy], i) => {
+      const spread = (2 - i) * 4.35 * open + lag * (i - 1.8) * 1.6;
+      const stretch = 1 + open * (.46 + i * .02) - .045 * flap;
+      tf('tip' + i + '_' + side, move(px, py) + rotate(angle + spread, 0, 0) + 'scale(' + fix(sx * stretch) + ' ' + fix(sy * (1 + .19 * open)) + ')');
+    });
+  }
+  // Base and tip have different phases. The tail's attachment point never leaves the rump.
+  function tail(t, u, lift, bank, flap, wag) {
+    const wave = sec => sin(sec * 1.55) + .26 * sin(sec * 2.81 + .2);
+    const swish = sec => wag * (sin(sec * tau * 1.03 - .67) + .19 * sin(sec * tau * 2.06 - .2));
+    const bend = wave(t) * 17 + swish(u) * 78;
+    const drift = wave(t - .23) * 19 + swish(u - .12) * 67;
+    const dx = fix(drift - 30 * bank - 24 * lift);
+    const dy = fix(11 * cos(t * 1.55) + .52 * drift + lift * 103 + flap * 7);
+    const waveAngle = fix(4 * wave(t - .31) + 13 * swish(u - .22) + lift * 12 - 8 * bank);
+    tf('cloud', move(dx, dy) + rotate(waveAngle, 1005, 832));
+    const base = fix(1098 + bend + lift * 57);
+    path('tailBase', 'M694 1051C850 ' + fix(1118 + lift * 63) + ' ' + fix(base - 54) + ' ' + fix(1015 + dy * .72) + ' ' + (927 + dx) + ' ' + (864 + dy) + 'L' + (1087 + dx) + ' ' + (784 + dy) + 'C' + fix(base + 117) + ' ' + fix(1036 + dy * .95) + ' ' + fix(1062 + bend * .35) + ' ' + fix(1255 + lift * 148) + ' 715 1171Z');
+    path('glint', 'M813 1107Q' + fix(base - 7) + ' ' + fix(1062 + dy * .8) + ' ' + (978 + dx) + ' ' + (863 + dy) + 'Q' + (base + 45) + ' ' + fix(1028 + dy * .88) + ' 813 1107');
+    path('tailInk', 'M802 1132Q1001 ' + fix(1213 + lift * 79) + ' ' + (base + 37) + ' ' + fix(956 + dy * .9) + 'Q1044 ' + fix(1190 + lift * 64) + ' 802 1132');
+  }
+  return function pose(s) {
+    const t = s.time, u = t - s.start;
+    const on = k => s.action === k;
+    const [x, y] = s.look, [gx, gy] = s.gaze || s.look;
+    // Glide from the feather to the current perch, then settle before folding the wings.
+    const flight = on('fly');
+    const arc = rise(u, .24, .9);
+    const crouch = flight ? pulse(u, 0, .14, .02, .15) + .84 * pulse(u, 1.02, .15, .02, .28) : 0;
+    const lift = flight ? pulse(u, .2, .39, .18, .36) : 0;
+    const open = flight ? pulse(u, .14, .3, .62, .38) : on('spread') ? pulse(u, .05, .66, 1.09, .83) : 0;
+    const bank = flight ? -sin(arc * PI) * lift * Math.sign(s.dx) : 0;
+    const beat = flight ? pulse(u, .2, .19, .57, .28) : 0;
+    const phase = (u - .26) * tau * 2.55;
+    const flap = beat * (sin(phase) + .14 * sin(phase * 2 - .4));
+    const lag = beat * sin(phase - .96);
+    const nod = on('tilt') ? pulse(u, .1, .46, .47, .61) - .56 * pulse(u, 1.18, .4, .13, .54) : 0;
+    const wag = on('wag') ? pulse(u, 0, .43, 1.57, .6) : 0;
+    const inhale = on('breath') ? pulse(u, 0, 1.18, .27, 2.13) : 0;
+    const { night, rain, snow, cold, fog, cloudy } = s.weather;
+    const tuck = (.45 * rain + .72 * snow + .15 * cloudy + .35 * cold + .23 * night) * (1 - lift);
+    const respire = sec => .82 * sin(sec * 1.78 + .34 * sin(sec * .59)) + .18 * sin(sec * 3.56 - .7);
+    const breath = (1 - .85 * lift) * (respire(t) + 1.72 * inhale);
+    const idle = sin(t * 1.21 + .15 * sin(t * .92)) + .21 * sin(t * 2.4);
+    const shake = rain && !s.action ? 6 * sin(t * 28) * pulse(t % 11, 4, .1, .32, .17) : 0;
+    const tilt = -12 + nod * 20 + 4 * x + 1.38 * idle + bank * 5 + lift * 10 + shake;
+    const bob = 32 * tuck - 7.4 * breath + 42 * crouch + 5.5 * lag - 12 * lift + 5 * y;
+    const body = bob * .46;
+    const cycle = t % 14.9;
+    const blink = on('blink') ? pulse(u, .06, .099, .065, .166) + pulse(u, .55, .076, .046, .18) : 0;
+    const natural = pulse(cycle, 2.61, .079, .04, .144) + pulse(cycle, 6.8, .086, .06, .158) + pulse(cycle, 7.23, .08, .019, .117) + pulse(cycle, 12.42, .075, .06, .182);
+    const close = max(.14 * fog, night * pulse(cycle, 9.1, .32, .72, .4), natural, blink, flight ? .95 * pulse(u, .032, .09, .048, .159) : 0);
+    const head = move(12 + x * 10 + bank * 10, bob + close * 4 - 6) + rotate(tilt, 560, 620);
+    for (const name of ['faceBase', 'eyes', 'ears']) tf(name, head);
+    tf('muzzle', move(7 * x + nod * 4, 9 + y * 4) + size(1, 1 + .18 * lift - .13 * nod, 560, 592));
+    tf('curl', rotate(-1.85 * nod + lag * 1.3 - .85 * idle, 560, 355));
+    tf('collar', move(0, bob * .68) + rotate(tilt * .2, 560, 744));
+    tf('torso', size(1 + .012 * breath + .035 * crouch, 1 - body / 456, 560, 1170));
+    tf('post', move(0, body - 6 * lift));
+    tf('letter', move(0, -129 * lift) + size(1 - .43 * lift, 1 - .43 * lift, 560, 931));
+    eyelids(close);
+    const rattle = sec => sin(sec * 22) * pulse(sec, 0, .09, .14, .28);
+    for (const side of ['R', 'L']) {
+      const a = side === 'R' ? 1 : -1;
+      const flick = rattle((t + 1.15) % 9.3 - 2.7 - (a === 1 ? 0 : .18)) + .58 * rattle((t + .4) % 10.6 - 6.5 - (a === 1 ? .22 : 0));
+      tf('ear_' + side, rotate(-a * tilt * .83 + 1.63 * sin(1.79 * t + a * .42) + 7 * flick + 9 * a * tuck + nod * 6.25 * a + lag * 3.35 + close * 3.1 + .12 * bob, 789, 394));
+      tf('pupil_' + side, move(a * (gx * 10 + bank * 5 + nod * 3), gy * 6.8 - lift * 2.4));
+      tf('brow_' + side, move(0, close * 7 - 10 * nod * a));
+      const reach = lift * (-111 - 24 * a + flap * 4 + bank * 10);
+      const arm = move(0, -lift * 13) + rotate(reach, 687, 821);
+      tf('sleeve_' + side, arm);
+      tf('hand_' + side, arm + rotate(-reach * .61, 667, 940));
+      attr('beans_' + side, 'opacity', fix(curve((lift - .52) * 2.3)));
+      tf('leg_' + side, move(9 + lift * (8 + 14 * a), lift * (7 + 20 * a) + lag * 6) + rotate(lift * (9 + 11 * a), 661, 1130));
+      wings(side, open, flap, lag, bank, idle + 4 * tuck, body);
+    }
+    tail(t, u, lift, bank, flap, wag);
+    tf('ribbons', move(0, body) + rotate(-13 * open, 676, 774));
+    tf('ribbonA', size(1 + lift * .84, 1, 680, 776) + rotate(4 * idle + 11 * lag, 680, 776));
+    tf('ribbonB', rotate(6 * sin(1.9 * t) + flap * 13, 684, 787));
+    const start = flight ? 1 - arc : 0;
+    const px = flight ? s.dx * start - sin(arc * PI) * 15 : 0;
+    const py = flight ? s.dy * start - lift * 28 + flap * 1.8 : 0;
+    const scale = 1 - .66 * start - .09 * lift;
+    pet.style.transform = 'translate(' + fix(px) + 'px,' + fix(py) + 'px) rotate(' + fix(bank * 7) + 'deg) scale(' + fix(scale) + ')';
+    pet.style.opacity = flight ? rise(u, 0, .22) : 1;
+    $('shade').style.opacity = fix(.32 * (1 - start) * (1 - lift));
+  };
+}

@@ -1,0 +1,53 @@
+/* Align the transparent hit target with (306, 134) on the 400 × 265 ridge.
+   Only the artwork belongs to the parallax layer, which is aria-hidden. */
+#xm {
+  --ridge: min(44vw, 540px);
+  position: absolute;
+  z-index: 3;
+  right: calc(var(--ridge) * .235);
+  top: calc(clamp(58px, 6.5vw, 82px) + var(--ridge) * .335);
+  width: 0;
+  height: 0;
+}
+#xm > button {
+  position: absolute;
+  inset: -22px auto auto -22px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+#xm > button:focus-visible { outline: 2px solid var(--site-accent); }
+#xm [aria-busy] { cursor: progress; }
+#xm-plume {
+  display: block;
+  margin: auto;
+  color: var(--site-muted);
+  opacity: .35;
+}
+.landscape #xm-plume {
+  transform: translate(300px, 127px) scale(.55);
+  color: var(--foothills);
+  color: color-mix(in srgb, var(--peak, var(--foothills)), var(--wash, var(--distant)) 28%);
+}
+:root[data-theme=dark] .landscape #xm-plume {
+  color: color-mix(in srgb, var(--wall-edge), var(--wash, var(--distant)) 30%);
+}
+body:has(#xm > button[hidden]) #xm-plume { display: none; }
+body:has(#xm > button:is(:hover,:focus-visible,[aria-busy])) #xm-plume {
+  color: var(--site-muted);
+  opacity: .72;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #xm-plume { transition: color .32s, opacity .32s ease-out; }
+}
+@media (max-width: 900px) {
+  #xm { --ridge: 39vw; top: calc(48px + var(--ridge) * .263); right: calc(var(--ridge) * .145); }
+  .landscape #xm-plume { transform: translate(332px, 94px) scale(.86); opacity: .48; }
+}
+@media (max-width: 620px) {
+  #xm { --ridge: min(65vw, 294px); top: calc(45px + var(--ridge) * .263); }
+}

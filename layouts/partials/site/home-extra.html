@@ -13,3 +13,7 @@
     {{- $alias.Publish -}}
   {{- end -}}
 {{- end -}}
+
+{{- if .Site.Params.companion.enabled -}}
+  {{- partial "xiaoman/entry.html" . -}}
+{{- end -}}

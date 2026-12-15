@@ -60,6 +60,9 @@ posts = "/posts/:filename/"
       accent = "slate"  # slate, jade, iris
       landscape = true
 
+    [params.companion]
+      enabled = true
+
     [params.weather]
       enabled = true
       city = "Beijing"

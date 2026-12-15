@@ -1,0 +1,67 @@
+/* Scoped to the messenger shadow root. Coordinates are relative to its feet. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+dialog {
+  --size: clamp(54px, 5.65vw, 84px);
+  --bottom: env(safe-area-inset-bottom, 0px);
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--site-ink);
+  font: 15px/1.45 var(--site-font-body);
+}
+button {
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  touch-action: manipulation;
+}
+button:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 3px; }
+.perch { position: absolute; bottom: 0; left: calc(var(--size) * -.5); }
+#messenger { display: block; position: relative; width: var(--size); height: var(--size); border-radius: 45%; cursor: grab; touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.dragging #messenger { cursor: grabbing; }
+.dragging #pet { translate: 0 -4px; }
+.dragging #shade { visibility: hidden; }
+#shade {
+  position: absolute;
+  bottom: -5%;
+  left: 5%;
+  width: 90%;
+  height: 13%;
+  background: radial-gradient(ellipse closest-side,#162433 35%, transparent);
+}
+#pet { position: absolute; inset: 0; transform-origin: 50% 80%; pointer-events: none; }
+#xiaoman { display: block; position: absolute; height: 114.87%; width: 164.1%; bottom: -5.64%; left: -32.05%; overflow: visible; }
+[data-period=night] #pet { filter: drop-shadow(0 0 5px #ffe4af70) saturate(.88); }
+[data-sky=snow] #pet { filter: drop-shadow(0 2px 3px #34556f44) saturate(.87); }
+[data-sky=rain] #pet { filter: saturate(.78); }
+#dismiss {
+  font: 20px/1 var(--site-font-ui);
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  color: var(--site-muted);
+}
+#dismiss { position: absolute; right: calc(var(--size) * .36); bottom: calc(var(--size) * .7); }
+.left #dismiss { left: calc(var(--size) * .36); right: auto; }
+.edge:not(.left) #dismiss { right: calc(var(--size) * -.76); }
+.edge.left #dismiss { left: calc(var(--size) * -.72); }
+.edge #dismiss { bottom: calc(var(--size) - 5px); font-size: 16px; }
+.dragging #dismiss, .flying #dismiss { visibility: hidden; }
+#dismiss:hover { background: var(--site-accent-wash); }
+@media (max-width: 359px) {
+  dialog { --size: 48px; }
+}
+@media (hover:hover) and (pointer:fine) {
+  #dismiss { transition: opacity .2s; }
+  dialog:not(:hover):not(:has(:focus-visible)) #dismiss { opacity: 0; transition-delay: .35s; }
+}
