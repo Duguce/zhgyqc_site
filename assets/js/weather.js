@@ -14,24 +14,15 @@ import { colorLandscape, observeLandscape } from './landscape.js';
   const template = document.querySelector('template#weather-landscape');
   if (template) layer.append(template.content);
   const landscape = layer.querySelector('.landscape');
-  const pause = document.querySelector('.weather-pause');
   let current, animation, stopLandscape, timer, pending, nextCheck = 0;
-  let paused = false;
-  try { paused = localStorage.getItem('weather-paused') === '1'; } catch (_) {}
-  const canMove = () => current && motion && !paused && !document.hidden && !reduced.matches;
+  const canMove = () => current && motion && !document.hidden && !reduced.matches;
   const wet = () => ['rain', 'snow'].includes(current?.sky);
 
   async function animate() {
-    layer.classList.toggle('paused', paused);
-    if (pause) {
-      pause.hidden = reduced.matches || !(landscape || wet() || animation);
-      pause.setAttribute('aria-pressed', String(paused));
-      pause.title = paused ? 'Resume weather animation' : 'Pause weather animation';
-    }
     if (!canMove()) {
       stopLandscape?.();
       stopLandscape = null;
-      if (!current || paused || reduced.matches) stopAnimation();
+      if (!current || reduced.matches) stopAnimation();
       return;
     }
     if (landscape && !stopLandscape && window.IntersectionObserver) {
@@ -50,7 +41,6 @@ import { colorLandscape, observeLandscape } from './landscape.js';
   function stopAnimation() {
     animation?.destroy();
     animation = null;
-    if (pause && !landscape && !wet()) pause.hidden = true;
   }
 
   function show(data) {
@@ -118,11 +108,6 @@ import { colorLandscape, observeLandscape } from './landscape.js';
     if (!document.hidden) timer = setTimeout(refreshWeather, nextCheck - Date.now());
   }
 
-  pause?.addEventListener('click', () => {
-    paused = !paused;
-    try { localStorage.setItem('weather-paused', paused ? '1' : '0'); } catch (_) {}
-    animate();
-  });
   reduced.addEventListener('change', animate);
   // Only Hugo's development server emits data-preview.
   const params = config.hasAttribute('data-preview') ? new URLSearchParams(location.search) : null;

@@ -133,39 +133,13 @@ body:has(.weather-layer) { isolation: isolate; }
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .weather-layer.changing:not(.paused)::before,
-  .weather-layer.changing:not(.paused)::after { transition: opacity 4s ease, background-color 4s ease; }
+  .weather-layer.changing::before,
+  .weather-layer.changing::after { transition: opacity 4s ease, background-color 4s ease; }
 }
 
 /* Keep the reading column quiet, particularly on screens without gutters. */
 .weather-layer[data-scope="article"] {
   --light: calc(var(--strength) * var(--coverage) * .55);
-}
-.weather-pause {
-  width: 26px;
-  height: 26px;
-  vertical-align: middle;
-  color: inherit;
-  background: none;
-  border: 0;
-  border-radius: 50%;
-  cursor: pointer;
-}
-.weather-pause:hover, .weather-pause:focus-visible { background: var(--site-accent-wash); }
-.weather-pause::after {
-  content: "";
-  display: block;
-  margin: auto;
-  width: 4px;
-  height: 10px;
-  border-inline: 2px solid;
-}
-.weather-pause[aria-pressed="true"]::after {
-  width: 0;
-  height: 0;
-  border: 5px solid transparent;
-  border-left: 8px solid;
-  border-right: 0;
 }
 .weather-layer canvas {
   position: absolute;
