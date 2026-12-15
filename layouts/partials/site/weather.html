@@ -5,7 +5,7 @@
 {{- else if eq (urls.Parse .Site.BaseURL).Hostname "duguce.github.io" -}}
   {{- $source = "https://zhgyqc.site/api/weather" -}}
 {{- end -}}
-{{- $version := substr (sha256 (printf "v3:%s" (jsonify $config))) 0 12 -}}
+{{- $version := substr (sha256 (printf "v4:%s" (jsonify $config))) 0 12 -}}
 {{- $scope := partial "site/weather-scope.html" . -}}
 <meta name="site-weather" content="{{ $source }}?v={{ $version }}" data-scope="{{ $scope }}"
       data-refresh="{{ $config.refreshMinutes }}"{{ if hugo.IsServer }} data-preview{{ end }}

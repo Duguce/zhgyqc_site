@@ -5,7 +5,13 @@
 {{ end }}
 <article class="entry-card">
   <div class="entry-meta">
-    <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format (cond $zh "2006年1月2日" "Jan 2, 2006") }}</time>
+    <time datetime="{{ .Date.Format "2006-01-02" }}">
+      {{ if eq .Type "moments" }}
+        <span class="moment-day">{{ .Date.Format "02" }}</span> {{ .Date.Format "Jan 2006" }}
+      {{ else }}
+        {{ .Date.Format (cond $zh "2006年1月2日" "Jan 2, 2006") }}
+      {{ end }}
+    </time>
     {{ with .Params.location }}<span>· {{ . }}</span>{{ end }}
   </div>
   <h2><a href="{{ .RelPermalink }}">{{ .Title }}</a></h2>

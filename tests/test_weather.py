@@ -40,19 +40,15 @@ class WeatherTests(unittest.TestCase):
                 self.assertEqual(result["sky"], "rain")
                 self.assertEqual(result["temperature"], expected)
 
-    def test_daylight_tracks_local_solar_times(self):
+    def test_absolute_solar_times_survive_caching(self):
         daily = {"sunrise": [10000], "sunset": [50000]}
-        for now, sun, tint in [(1000, 0, 0), (8200, 0, -.5), (10000, 0, -1),
-                               (30000, .5, 0), (50000, 1, 1), (51800, 1, .5),
-                               (60000, 1, 0)]:
-            with self.subTest(now=now):
-                self.assertEqual(weather.daylight(now, daily), {"sun": sun, "twilight": tint})
+        self.assertEqual(weather.solar_times(daily), {"sunrise": 10000, "sunset": 50000})
 
     def test_missing_solar_times_leave_day_flag_in_charge(self):
         for value in (None, {}, {"sunrise": [], "sunset": []},
                       {"sunrise": [None], "sunset": [None]},
                       {"sunrise": [0], "sunset": [0]}):
-            self.assertEqual(weather.daylight(10000, value), {})
+            self.assertEqual(weather.solar_times(value), {})
 
     @patch.object(weather, "time", return_value=10200)
     @patch.object(weather, "request_json")
@@ -61,9 +57,11 @@ class WeatherTests(unittest.TestCase):
         self.addCleanup(weather.coordinates.cache_clear)
         def place(lat, lon):
             return {"results": [{"country_code": "CN", "latitude": lat, "longitude": lon}]}
-        forecast = {"current": CURRENT}
+        forecast = {"current": CURRENT, "utc_offset_seconds": 28800}
         fetch.side_effect = [place(39.9, 116.4), forecast, forecast, place(31.2, 121.5), forecast]
-        weather.conditions(CONFIG)
+        result = weather.conditions(CONFIG)
+        self.assertEqual(result["issued"], 10200)
+        self.assertEqual(result["utcOffset"], 28800)
         weather.conditions(CONFIG)
         weather.conditions(dict(CONFIG, city="Shanghai"))
         self.assertEqual(fetch.call_count, 5)

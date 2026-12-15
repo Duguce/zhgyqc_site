@@ -10,6 +10,48 @@
     wrap.appendChild(table);
   });
 
+  if (article.dataset.variant === 'blogs') {
+    const header = document.querySelector('.wrapper > .header');
+    const end = article.querySelector('.scholar-lastupdate');
+    const progress = document.createElement('span');
+    progress.className = 'reading-progress';
+    progress.setAttribute('aria-hidden', 'true');
+    header.appendChild(progress);
+    let distance, frame;
+    function draw() {
+      frame = 0;
+      const fraction = distance > 0 ? Math.min(1, Math.max(0, scrollY / distance)) : 0;
+      progress.style.transform = 'scaleX(' + fraction + ')';
+    }
+    function measure() {
+      // End at the final paragraph, excluding tags, comments and navigation.
+      distance = end.getBoundingClientRect().top + scrollY - innerHeight;
+      article.style.setProperty('--heading-offset', header.offsetHeight + 20 + 'px');
+      draw();
+    }
+    window.addEventListener('scroll', () => {
+      if (!frame) frame = requestAnimationFrame(draw);
+    }, { passive: true });
+    window.addEventListener('resize', measure);
+    window.addEventListener('pageshow', measure);
+    if (window.ResizeObserver) {
+      const observer = new ResizeObserver(measure);
+      observer.observe(article);
+      observer.observe(header);
+    }
+    measure();
+
+    const links = article.querySelectorAll('.scholar-toc a[href^="#"]');
+    function markSection() {
+      for (const link of links) {
+        if (link.hash === location.hash) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      }
+    }
+    window.addEventListener('hashchange', markSection);
+    markSection();
+  }
+
   /* ── Code blocks ──
      The label and copy button live on a wrapper rather than inside <pre>, so
      they stay pinned to the visible corner while wide code scrolls under them. */
@@ -33,6 +75,12 @@
       wrap.appendChild(lbl);
     }
 
+    const tools = document.createElement('div');
+    tools.className = 'code-tools';
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.textContent = zh ? '换行' : 'Wrap';
+    toggle.setAttribute('aria-pressed', 'false');
     const btn = document.createElement('button');
     btn.className = 'code-copy';
     btn.type = 'button';
@@ -60,17 +108,25 @@
         btn.textContent = zh ? '复制' : 'Copy';
       }, 2200);
     });
-    wrap.appendChild(btn);
+    tools.append(toggle, btn);
+    wrap.appendChild(tools);
 
     const syncScroll = () => {
       const overflowing = block.scrollWidth - block.clientWidth > 4;
+      toggle.hidden = !overflowing && !wrap.classList.contains('is-wrapped');
       wrap.classList.toggle('is-scrollable', overflowing);
       wrap.classList.toggle(
         'is-at-end',
         overflowing && block.scrollLeft + block.clientWidth >= block.scrollWidth - 4
       );
     };
+    toggle.addEventListener('click', () => {
+      const wrapped = wrap.classList.toggle('is-wrapped');
+      toggle.setAttribute('aria-pressed', String(wrapped));
+      syncScroll();
+    });
     syncScroll();
+    document.fonts?.ready.then(syncScroll);
     block.addEventListener('scroll', syncScroll, { passive: true });
     window.addEventListener('resize', syncScroll, { passive: true });
   });

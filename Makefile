@@ -17,7 +17,7 @@ ifeq ($(DRAFTS),true)
 DRAFT_FLAGS = --buildDrafts --buildFuture --buildExpired
 endif
 
-.PHONY: help check build verify test serve preview clean publish deploy
+.PHONY: help check build verify test ui ui-update serve preview clean publish deploy
 
 help:
 	@echo "Available targets:"
@@ -25,6 +25,7 @@ help:
 	@echo "  make build    Render the production site into $(BUILD_DIR)."
 	@echo "  make verify   Build and check local links, resources, and critical pages."
 	@echo "  make test     Test weather, statistics, and route calculations."
+	@echo "  make ui       Compare browser screenshots (make ui-update sets references)."
 	@echo "  make serve    Run the Hugo live-reload server."
 	@echo "  make preview  Build drafts and future-dated posts for review."
 	@echo "  make clean    Remove generated output and the build lock."
@@ -44,6 +45,10 @@ verify: build
 test:
 	"$(PYTHON)" -m unittest discover -s tests -p 'test_*.py'
 	"$(NODE)" --test tests/*.test.mjs
+
+# Optional, requires Playwright and the selected browser.
+ui ui-update: build
+	"$(NODE)" scripts/check-ui.mjs "$(BUILD_DIR)" $(if $(filter ui-update,$@),--update)
 
 serve: check
 	"$(HUGO)" server $(DRAFT_FLAGS) --bind 0.0.0.0 --port "$(PORT)"

@@ -20,6 +20,7 @@
   z-index: 1;
   overflow: visible;
   --foothills: #3b6275;
+  --foliage: 68%;
   --distant: #83979f;
   --masonry: #536663;
   --wall-edge: #c2b69e;
@@ -28,6 +29,7 @@
 }
 :root[data-theme="dark"] .landscape {
   --foothills: #061423;
+  --foliage: 30%;
   --distant: #50668a;
   --masonry: #102235;
   --wall-edge: #607892;
@@ -35,14 +37,27 @@
   --spark: #fff5d9;
 }
 
+/* Seasonal pigment stays in the ridges and leaves the reading palette alone. */
+[data-season="spring"] .landscape { --leaf: #679c79; --peak: #9db9ad; }
+[data-season="summer"] .landscape { --leaf: #145b53; --peak: #6c9b9e; }
+[data-season="autumn"] .landscape { --leaf: #ae652b; --peak: #cfab80; }
+[data-season="winter"] .landscape { --leaf: #365979; --peak: #8ea8c1; }
+[data-sky="snow"] .landscape { --foliage: 16%; }
+.weather-layer:not([data-sky]) .landscape { --leaf: var(--foothills); --peak: var(--distant); --tint: 0%; --wash: var(--distant); }
+.weather-layer:not([data-sky]) :is(.ridge-disc, .ridge-cloud, .ridge-lights),
+.weather-layer:not([data-sky])::before,
+.weather-layer:not([data-sky])::after { display: none; }
+
 /* Reuse the weather layer's continuous temperature, daylight and thaw values. */
 #ridge-ink {
   color: var(--foothills);
-  color: color-mix(in srgb, var(--foothills), var(--air) calc(var(--tint) * .22));
+  --trees: color-mix(in srgb, var(--foothills), var(--leaf) var(--foliage));
+  color: color-mix(in srgb, var(--trees), var(--air) calc(var(--tint) * .22));
 }
 #ridge-mist {
   color: var(--distant);
-  color: color-mix(in srgb, var(--distant), var(--wash) 42%);
+  --peaks: color-mix(in srgb, var(--distant), var(--peak) var(--foliage));
+  color: color-mix(in srgb, var(--peaks), var(--wash) 42%);
 }
 #ridge-halo, #ridge-sun {
   color: #f49860;
@@ -51,21 +66,24 @@
 [data-sky="clear"]::before, [data-sky="clouds"]::before {
   background-color: color-mix(in srgb, var(--wash), var(--horizon) calc(var(--afterglow) * .64));
 }
-[data-period="day"] .ridge-orb { transform: translate(var(--sun-x), var(--sun-y)); }
+.ridge-orb { transform: translate(var(--sun-x), var(--sun-y)); }
 [data-period="night"] #ridge-halo { color: #ffedae; }
-[data-period="night"] .ridge-orb circle:first-child { opacity: .45; }
+[data-period="night"] .ridge-orb > circle:first-child { opacity: var(--moon-glow); }
+.tower-light { transform: scaleX(var(--light-side, 1)); opacity: var(--side-light, .18); }
 [data-period="night"] .landscape { --window: #ffcf87; }
-.ridge-disc { display: none; }
-:is([data-sky="clear"], [data-sky="clouds"]) .ridge-disc { display: inline; }
+/* Visibility delays hiding until opacity reaches zero during a forecast change. */
+.ridge-disc, .ridge-haze, .ridge-snow { opacity: 0; visibility: hidden; }
+:is([data-sky="clear"], [data-sky="clouds"]) .ridge-disc { opacity: 1; visibility: visible; }
 [data-sky="clouds"] .ridge-disc { opacity: .48; }
 [data-period="night"] .ridge-day,
-[data-period="day"] :is(.ridge-night, .ridge-lights, .ridge-stars) { display: none; }
+[data-period="day"] :is(.ridge-night, .ridge-lights, .ridge-stars) { opacity: 0; visibility: hidden; }
 .ridge-stars { stroke: var(--spark); opacity: var(--stars); }
-[data-sky="clouds"] .ridge-stars { display: none; }
+[data-sky="clouds"] .ridge-stars { opacity: 0; visibility: hidden; }
 .ridge-landmark { opacity: .84; }
-.ridge-snow { display: none; }
+
 [data-sky="snow"] .ridge-snow {
-  display: inline;
+  visibility: visible;
+  opacity: var(--cap, .6);
   fill-opacity: calc(100% - var(--thaw) * .72);
 }
 [data-sky="snow"] .landscape {
@@ -80,12 +98,12 @@
 #ridge-vapor { color: var(--vapor); }
 .ridge-cloud { opacity: .34; }
 [data-scene="moments"] .ridge-cloud { opacity: .64; }
-.ridge-haze, .ridge-birds { display: none; }
+.ridge-birds { display: none; }
 [data-sky="clouds"] .ridge-cloud { opacity: .68; }
 [data-sky="overcast"] .ridge-cloud { opacity: .52; }
-:is([data-sky="rain"], [data-sky="snow"], [data-sky="fog"]) .ridge-cloud { display: none; }
-[data-sky="fog"] .ridge-haze { display: inline; }
-[data-sky="rain"] .ridge-haze:not(.low) { display: inline; opacity: .35; }
+:is([data-sky="rain"], [data-sky="snow"], [data-sky="fog"]) .ridge-cloud { visibility: hidden; opacity: 0; }
+[data-sky="fog"] .ridge-haze { visibility: visible; opacity: 1; }
+[data-sky="rain"] .ridge-haze:not(.low) { visibility: visible; opacity: .35; }
 [data-wind="west"] { --direction: reverse; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -93,9 +111,14 @@
   .in-view .plane {
     transform: translate(calc(var(--depth) * var(--pan-x)),
       calc(var(--depth) * var(--pan-y) + (1 - var(--depth)) * var(--travel)));
-    transition: transform .36s ease-out;
+    transition: transform .72s cubic-bezier(.16,.84,.32,1.12);
   }
-  .ridge-cloud, .ridge-haze {
+  .in-view.tracking .plane {
+    transition: transform .28s cubic-bezier(.2,.62,.35,1);
+  }
+  :is([data-sky="clear"], [data-sky="clouds"], [data-sky="overcast"]) .ridge-cloud,
+  [data-sky="fog"] .ridge-haze,
+  [data-sky="rain"] .ridge-haze:not(.low) {
     animation: drift var(--drift) linear infinite var(--direction, normal) var(--running, paused);
     animation-delay: -15s;
   }
@@ -111,8 +134,13 @@
     animation-duration: 4s;
     animation-delay: -3s;
   }
-  .changing .in-view .ridge-orb { transition: transform 4s ease; }
-  .changing .in-view .ridge-snow { transition: fill-opacity 4s ease; }
+  .changing .in-view, .changing .in-view :is(.ridge-disc, .ridge-distance, .ridge-cloud,
+      .ridge-haze, .ridge-snow, .ridge-stars, .ridge-day, .ridge-night, .ridge-lights,
+      #ridge-ink, #ridge-mist, #ridge-sun, #ridge-halo, .tower-light) {
+    transition: opacity 3s ease, visibility 3s, fill-opacity 3s, color 3s;
+  }
+  .in-view .ridge-orb { transition: transform 5s ease; }
+  :root.switching-theme .in-view * { transition-duration: 0s; }
 }
 
 @keyframes drift {
@@ -173,7 +201,7 @@
     mask-image: linear-gradient(#000 52px, transparent 102px);
     opacity: .55;
   }
-  [data-period="day"] .ridge-orb { transform: translate(var(--sun-x), -6px); }
+  .ridge-orb { transform: translate(var(--sun-x), min(-6px, var(--sun-y))); }
   [data-sky="rain"] .landscape { opacity: .36; }
   [data-sky="fog"] .landscape { opacity: .22; }
   [data-scope="list"] .landscape { top: 55px; opacity: .42; }

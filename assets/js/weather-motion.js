@@ -9,6 +9,8 @@ export function createWeather(layer, scope, onIdle) {
   const footer = document.querySelector('.footer');
   const article = scope === 'article';
   const viewer = document.querySelector('.scholar-lightbox');
+  const economical = navigator.connection?.saveData || navigator.hardwareConcurrency <= 4;
+  const frameInterval = economical ? 49 : 32;
   const particles = [];
   const edges = [];
   const masks = [];
@@ -34,12 +36,12 @@ export function createWeather(layer, scope, onIdle) {
     canvas.height = Math.round(height * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.lineCap = 'round';
-    const density = scope === 'home' ? 1 : .58;
+    const density = (scope === 'home' ? 1 : .58) * (economical ? .72 : 1);
     count = Math.round(Math.min(190, Math.max(62, width * height / 7200)) *
                        density * (width <= 620 ? .4 : 1));
     while (particles.length < count) {
       particles.push({ x: Math.random(), y: Math.random(), size: Math.random(),
-                       phase: Math.random() * 2 * Math.PI, weight: Math.random() });
+                       phase: Math.random() * 2 * Math.PI, weight: Math.random(), mix: Math.random() });
     }
     edges.length = masks.length = 0;
     const offset = window.scrollY;
@@ -86,13 +88,17 @@ export function createWeather(layer, scope, onIdle) {
   }
 
   function fall(dt, scroll) {
+    // Fade individual particles through the changeover instead of switching
+    // every drop to a snowflake on the same frame.
+    const strength = rain + snow;
+    const fraction = rain / strength;
     for (let i = 0; i < count; i++) {
       const p = particles[i];
       const { size, phase, weight } = p;
-      const rainAlpha = Math.min(1, Math.max(0, (rain - weight * .64) * 4));
-      const snowAlpha = Math.min(1, Math.max(0, (snow - weight * .64) * 4));
-      if (!rainAlpha && !snowAlpha) continue;
-      const wet = rainAlpha > snowAlpha;
+      const wet = p.mix < fraction;
+      let opacity = Math.min(1, (strength - weight * .64) * 4);
+      if (rain && snow) opacity *= Math.min(1, Math.abs(fraction - p.mix) * 12);
+      if (opacity <= 0) continue;
       const slope = wind * .42;
       const speed = wet ? 290 + 240 * size + rain * 85 : 14 + 27 * size + 12 * target.thaw;
       const drift = wet ? speed * slope : 25 * wind + (11 - 5 * target.thaw) * Math.sin(phase + elapsed * .85);
@@ -108,7 +114,7 @@ export function createWeather(layer, scope, onIdle) {
       alpha *= .33 + .67 * Math.min(1, Math.abs(p.x - .5) * 2.6);
       ctx.beginPath();
       if (wet) {
-        ctx.globalAlpha = alpha * rainAlpha * (.16 + .25 * size);
+        ctx.globalAlpha = alpha * opacity * (.16 + .25 * size);
         ctx.strokeStyle = palette.rain;
         ctx.lineWidth = .55 + size * .55;
         ctx.moveTo(x - length * slope, y - length);
@@ -116,7 +122,7 @@ export function createWeather(layer, scope, onIdle) {
         ctx.stroke();
       } else {
         const radius = .7 + size * (1.65 - .45 * target.thaw);
-        ctx.globalAlpha = alpha * snowAlpha * (.34 + .48 * size);
+        ctx.globalAlpha = alpha * opacity * (.34 + .48 * size);
         ctx.fillStyle = palette.snow;
         if (size > .89 + .08 * target.thaw) {
           // A few slowly turning ice crystals among the softer, distant flakes.
@@ -177,7 +183,7 @@ export function createWeather(layer, scope, onIdle) {
 
   function paint(now) {
     frame = 0;
-    if (now - lastTime < 32) {
+    if (now - lastTime < frameInterval) {
       frame = requestAnimationFrame(paint);
       return;
     }
@@ -205,7 +211,7 @@ export function createWeather(layer, scope, onIdle) {
   function resume() {
     cancelAnimationFrame(frame);
     if (!target || document.hidden || viewer?.open || (article && gutter < 16)) return;
-    lastTime = performance.now() - 33;
+    lastTime = performance.now() - frameInterval;
     frame = requestAnimationFrame(paint);
   }
 

@@ -1,4 +1,15 @@
 /* Keep the site-wide canvas and navigation continuous around each article. */
+.reading-progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--site-accent);
+  opacity: .56;
+  pointer-events: none;
+  transform-origin: left;
+  transform: scaleX(0);
+}
+@media print { .reading-progress { display: none; } }
 .content.scholar-content {
   max-width: var(--site-reading-width);
   padding: 0 20px;
@@ -347,11 +358,15 @@
   border: none;
   font-size: inherit;
 }
-.code-copy {
+.code-tools {
   position: absolute;
   top: .4rem;
   right: .55rem;
   z-index: 1;
+  display: flex;
+  gap: .35rem;
+}
+.code-tools button {
   min-height: 2rem;
   padding: .2rem .7rem;
   font: 500 .75rem/1.5 var(--site-font-ui);
@@ -361,10 +376,22 @@
   color: var(--sa-ink-soft);
   cursor: pointer;
 }
-.code-copy:hover, .code-copy.is-copied {
+.code-tools button:hover, .code-tools button[aria-pressed="true"], .code-copy.is-copied {
   background: var(--sa-accent);
   color: var(--site-on-accent);
   border-color: var(--sa-accent);
+}
+.code-tools button:focus-visible {
+  outline: 2px solid var(--sa-accent);
+  outline-offset: 2px;
+}
+.code-block.is-wrapped :is(pre, code, .line) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .code-tools button { padding-inline: .5rem; }
+  .code-block .code-lang { max-width: 32%; overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* Hugo Chroma tokens inherit the site's appearance, even on theme changes. */
@@ -567,8 +594,10 @@ html { scroll-behavior: smooth; }
 .scholar-body__content h3 {
   position: relative;
   /* Clears the sticky site header when jumping from the outline. */
-  scroll-margin-top: 5.5rem;
+  scroll-margin-top: var(--heading-offset, 5.5rem);
 }
+.scholar-toc nav a[aria-current="location"],
+.scholar-body__content :target:is(h2, h3) { color: var(--sa-accent); }
 .scholar-body__content .heading-anchor {
   position: absolute;
   left: -1.15rem;

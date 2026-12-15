@@ -75,6 +75,30 @@
   color: var(--site-muted);
   font-size: .78rem;
 }
+[data-variant="moments"] .entry-meta time {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .42rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  font-size: .72rem;
+  font-weight: 500;
+}
+.moment-day {
+  color: var(--site-accent);
+  font: 600 1.42rem/1 var(--site-font-body);
+  letter-spacing: -.02em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-variant="moments"] .entry-card {
+    animation: moment-arrival .38s ease-out backwards;
+  }
+  [data-variant="moments"] .entry-card:nth-child(even) { animation-delay: 55ms; }
+}
+@keyframes moment-arrival {
+  from { transform: translateY(5px); opacity: .76; }
+}
 .entry-card h2 {
   font-size: clamp(1.18rem, 2.4vw, 1.32rem);
   line-height: 1.4;

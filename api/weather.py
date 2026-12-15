@@ -69,19 +69,15 @@ def describe(current):
     }
 
 
-def daylight(now, daily):
-    """Use the configured city's day, independent of the reader's timezone."""
+def solar_times(daily):
+    """Absolute times let cached responses follow sunrise and sunset on the client."""
     try:
         rise, setting = daily["sunrise"][0], daily["sunset"][0]
-        if not (math.isfinite(rise) and math.isfinite(setting) and rise < setting):
-            return {}
+        if math.isfinite(rise) and math.isfinite(setting) and 0 < setting - rise < 86400:
+            return {"sunrise": rise, "sunset": setting}
     except (KeyError, IndexError, TypeError):
-        return {}
-    # Signed twilight fades over the hour on either side of sunrise or sunset.
-    dawn = max(0, 1 - abs(now - rise) / 3600)
-    dusk = max(0, 1 - abs(now - setting) / 3600)
-    progress = max(0, min(1, (now - rise) / (setting - rise)))
-    return {"sun": round(progress, 3), "twilight": round(dusk - dawn, 3)}
+        pass
+    return {}
 
 
 def conditions(config):
@@ -93,9 +89,11 @@ def conditions(config):
                         current="weather_code,temperature_2m,rain,showers,snowfall,wind_speed_10m,"
                                 "wind_direction_10m,cloud_cover,is_day")
     current = data["current"]
-    if not -900 <= time() - current["time"] < 3600:
+    now = int(time())
+    if not -900 <= now - current["time"] < 3600:
         raise ValueError("Stale observation")
-    return {**describe(current), **daylight(current["time"], data.get("daily"))}
+    return {**describe(current), **solar_times(data.get("daily")),
+            "issued": now, "utcOffset": data.get("utc_offset_seconds")}
 
 
 class handler(BaseHTTPRequestHandler):

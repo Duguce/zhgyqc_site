@@ -165,6 +165,7 @@
   let previousOverflow;
   let closing = false;
   let swipeStart;
+  let transition;
 
   function neighbor(direction) {
     const count = orderedTiles.length;
@@ -188,7 +189,40 @@
     load.image.removeAttribute('src');
   }
 
+  function enterPhoto(tile, opening, direction) {
+    transition?.cancel();
+    if (!motion.matches || !frame.animate || document.hidden) return;
+    const end = { transform: 'none', opacity: 1, clipPath: 'inset(0)' };
+    let start = { ...end, transform: 'translateX(' + direction * 12 + 'px)', opacity: .36 };
+    if (opening && opener === tile) {
+      // Animate the frame so decoding the full image never interrupts the zoom.
+      // Scale uniformly and uncover the portion hidden by the thumbnail crop.
+      const box = frame.getBoundingClientRect();
+      const thumb = tile.getBoundingClientRect();
+      const { width, height } = tile.dataset;
+      const image = tile.querySelector('img');
+      const [fx, fy] = getComputedStyle(image).objectPosition.split(' ').map(value => parseFloat(value) / 100);
+      // Some prints omit a strip at the bottom. Align the top of the uncut photo.
+      const cropHeight = tile.dataset.preview ? width / thumbnails[tiles.indexOf(tile)].ratio : height;
+      const fit = Math.min(1, box.width / width, box.height / height);
+      const cover = Math.max(thumb.width / width, thumb.height / cropHeight);
+      const scale = cover / fit;
+      const left = (box.width - width * fit) / 2 + (width * cover - thumb.width) * fx / scale;
+      const top = (box.height - height * fit) / 2 + (cropHeight * cover - thumb.height) * fy / scale;
+      const right = box.width - thumb.width / scale - left;
+      const bottom = box.height - thumb.height / scale - top;
+      const x = thumb.left - box.left - box.width / 2 + (box.width / 2 - left) * scale;
+      const y = thumb.top - box.top - box.height / 2 + (box.height / 2 - top) * scale;
+      start = { transform: 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')',
+                clipPath: 'inset(' + [top, right, bottom, left].join('px ') + 'px)', opacity: .9 };
+    }
+    transition = frame.animate([start, end], {
+      duration: opening ? 320 : 175, easing: 'cubic-bezier(.2,.72,.25,1)'
+    });
+  }
+
   async function show(tile, direction = 1) {
+    const previous = current;
     current = tile;
     updatePosition();
     frame.style.setProperty('--photo-width', tile.dataset.width + 'px');
@@ -200,6 +234,7 @@
     if (document.activeElement === retry) close.focus({ preventScroll: true });
     retry.hidden = true;
 
+    if (previous !== tile) enterPhoto(tile, !previous, direction);
     discard(activeLoad);
     if (prefetched?.tile === tile) {
       activeLoad = prefetched;
@@ -246,6 +281,7 @@
     const tile = tileFromLocation();
     if (!tile) {
       if (!dialog.open) return;
+      transition?.cancel();
       dialog.close();
       document.documentElement.style.overflow = previousOverflow;
       (opener || current).focus({ preventScroll: Boolean(opener) });
