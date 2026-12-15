@@ -188,6 +188,54 @@ async function checkPhone() {
   await page.close();
 }
 
+async function checkInteractions(page) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(site + '/moments/');
+  await page.evaluate(() => document.fonts.ready);
+  const photos = page.locator('.collection-photos');
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 780 });
+    const link = await photos.boundingBox();
+    const row = await page.locator(width > 480 ? '.collection-intro p' : '.collection-intro h1').boundingBox();
+    assert.ok(link.height >= 44 && link.x > row.x + row.width);
+    assert.ok(Math.abs(link.y + link.height / 2 - row.y - row.height / 2) < 2);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+
+  await photos.press('Enter');
+  await page.waitForURL(site + '/photos/');
+  const tiles = page.locator('.photo-wall__tile');
+  await tiles.first().press('Enter');
+  const full = page.locator('dialog[open] img:not([data-preview])');
+  await full.waitFor();
+  await page.keyboard.press('ArrowRight');
+  const next = await tiles.nth(1).evaluate(tile => tile.href);
+  await page.waitForFunction(url => document.querySelector('dialog img:not([data-preview])')?.src === url, next);
+  assert.equal(await full.count(), 1);
+  await page.keyboard.press('Escape');
+  await page.locator('dialog').waitFor({ state: 'hidden' });
+  assert.ok(await tiles.first().evaluate(tile => document.activeElement === tile));
+
+  await page.goto(site + '/blogs/');
+  await page.locator('.scholar-pagination [rel="next"]').click();
+  await page.waitForURL('**/blogs/page/2/');
+  assert.equal(await page.locator('.pagination-pages [aria-current]').textContent(), '2');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+  // This post includes Chinese section IDs and several code blocks.
+  await page.goto(site + '/blogs/2023-03-18-steps-to-run-a-django-blog-project-in-aliyun/');
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator('.scholar-toc summary').click();
+  const links = page.locator('.scholar-toc a');
+  await links.first().click();
+  await page.locator('.scholar-toc a[aria-current="location"]').waitFor({ state: 'attached' });
+  const hash = new URL(page.url()).hash;
+  await links.nth(1).evaluate(link => document.getElementById(decodeURIComponent(link.hash.slice(1))).scrollIntoView());
+  await page.waitForFunction(() => document.querySelectorAll('.scholar-toc a')[1].ariaCurrent === 'location');
+  assert.equal(new URL(page.url()).hash, hash);
+  assert.equal(await page.locator('.landscape, .weather-layer canvas').count(), 0);
+}
+
 try {
   // A fixed high-DPI viewport keeps thumbnail sampling consistent across runs.
   const page = await browser.newPage({ reducedMotion: 'reduce', deviceScaleFactor: 2 });
@@ -255,6 +303,7 @@ try {
   forecast = rain;
   await page.evaluate(() => dispatchEvent(new Event('online')));
   await page.locator('.weather-layer canvas').waitFor();
+  await checkInteractions(page);
   await page.close();
   if (engine === 'webkit') await checkPhone();
   forecast = rain;

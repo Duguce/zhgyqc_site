@@ -62,7 +62,9 @@
   var header = document.querySelector('.wrapper > .header');
   if (header) {
     function syncHeader() {
-      header.classList.toggle('is-scrolled', window.scrollY > 6);
+      // Leave a small gap between thresholds so trackpad jitter cannot flicker the glass.
+      var y = window.scrollY;
+      if (y <= 2 || y > 8) header.classList.toggle('is-scrolled', y > 8);
     }
     syncHeader();
     window.addEventListener('scroll', syncHeader, { passive: true });

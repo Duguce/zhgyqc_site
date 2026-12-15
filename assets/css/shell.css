@@ -56,7 +56,7 @@ body.home-page .content {
 :root[data-theme] .header:not(.is-scrolled)::before { opacity: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .header::before { transition: opacity .25s ease; }
+  .header::before { transition: opacity var(--site-duration-card) ease-out; }
 }
 
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
@@ -88,11 +88,11 @@ body.home-page .content {
   display: inline-flex;
   align-items: center;
   flex: none;
-  transition: opacity 150ms ease-out;
+  transition: opacity var(--site-duration-color) ease-out;
 }
 
-.nav-logo:hover {
-  opacity: 0.8;
+@media (hover: hover) {
+  .nav-logo:hover { opacity: .88; }
 }
 
 .nav-logo img {
@@ -124,45 +124,54 @@ body.home-page .content {
   font-weight: 520;
   letter-spacing: 0.025em;
   padding: 8px 0;
-  transition: color 0.25s ease;
+  transition: color var(--site-duration-color);
   position: relative;
 }
 
-.nav-links a:hover,
-.nav-links a.is-current {
-  color: var(--site-accent);
-}
+.nav-links a.is-current { color: var(--site-accent); }
+.nav-links a:is(:hover, :focus-visible) { color: var(--site-accent-hover); }
 
-.nav-links a::after {
-  content: '';
+.nav-links a.is-current::after {
+  content: "";
   position: absolute;
-  width: 0;
-  height: 1px;
+  width: 1.65em;
+  height: 2px;
   bottom: 2px;
   left: 50%;
   transform: translateX(-50%);
-  background: var(--site-accent);
-  opacity: 0;
-  transition: width 0.32s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.22s ease;
+  background: linear-gradient(90deg, transparent, currentColor 28% 72%, transparent);
 }
 
-.nav-links a:hover::after,
-.nav-links a.is-current::after {
-  width: 100%;
-  opacity: 1;
+@media (forced-colors: active) {
+  .nav-links a.is-current { text-decoration: underline; }
 }
 
+.nav-logo:focus-visible,
 .nav-links a:focus-visible {
   outline: 2px solid var(--site-accent);
   outline-offset: 4px;
   border-radius: 2px;
 }
 
+/* Expand the hit areas without changing the height of the sticky header. */
+@media (any-pointer: coarse) {
+  .nav-logo, .nav .theme-toggle { position: relative; }
+  .nav-logo::before, .nav .theme-toggle::before, .nav-links a::before {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    width: 100%;
+    min-width: 44px;
+    height: 44px;
+  }
+}
+
 /* Keep the added theme control clear of the existing links on narrow phones. */
 @media (max-width: 360px) {
   .nav { padding-inline: 12px; }
-  .nav-actions { gap: 6px; }
-  .nav-links { gap: 6px; font-size: .875rem; }
+  .nav-actions { gap: 14px; }
+  .nav-links { gap: 10px; font-size: .875rem; }
   .theme-toggle { width: 32px; height: 32px; }
   .theme-toggle__glyph { width: 20px; height: 20px; }
 }
@@ -233,7 +242,7 @@ body.home-page .content {
   text-decoration: underline;
   text-decoration-color: transparent;
   text-underline-offset: 0.25em;
-  transition: color 0.2s ease, text-decoration-color 0.2s ease;
+  transition: color var(--site-duration-color), text-decoration-color var(--site-duration-link);
 }
 
 .footer-links a {
@@ -306,7 +315,4 @@ body.home-page .content {
   display: inline-block;
   margin-top: 1.5rem;
   font: 500 .925rem/2 var(--site-font-ui);
-}
-@media (prefers-reduced-motion: reduce) {
-  .nav-logo, .nav-links a, .nav-links a::after, .footer a { transition: none; }
 }

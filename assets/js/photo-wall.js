@@ -160,6 +160,8 @@
   const close = dialog.querySelector('[data-close]');
   const tilesById = new Map(tiles.map(tile => [tile.id, tile]));
   let activeLoad;
+  let displayed;
+  let previewTimer;
   let prefetched;
   let opener;
   let previousOverflow;
@@ -189,11 +191,15 @@
     load.image.removeAttribute('src');
   }
 
+  motion.addEventListener('change', () => {
+    if (!motion.matches) transition?.cancel();
+  });
+
   function enterPhoto(tile, opening, direction) {
     transition?.cancel();
     if (!motion.matches || !frame.animate || document.hidden) return;
     const end = { transform: 'none', opacity: 1, clipPath: 'inset(0)' };
-    let start = { ...end, transform: 'translateX(' + direction * 12 + 'px)', opacity: .36 };
+    let start = { ...end, transform: 'translateX(' + direction * 8 + 'px)', opacity: .86 };
     if (opening && opener === tile) {
       // Animate the frame so decoding the full image never interrupts the zoom.
       // Scale uniformly and uncover the portion hidden by the thumbnail crop.
@@ -217,7 +223,7 @@
                 clipPath: 'inset(' + [top, right, bottom, left].join('px ') + 'px)', opacity: .9 };
     }
     transition = frame.animate([start, end], {
-      duration: opening ? 320 : 175, easing: 'cubic-bezier(.2,.72,.25,1)'
+      duration: opening ? 240 : 180, easing: 'cubic-bezier(.2,.72,.25,1)'
     });
   }
 
@@ -225,16 +231,9 @@
     const previous = current;
     current = tile;
     updatePosition();
-    frame.style.setProperty('--photo-width', tile.dataset.width + 'px');
-    frame.style.setProperty('--photo-height', tile.dataset.height + 'px');
-    const thumbnail = tile.querySelector('img');
-    preview.src = tile.dataset.preview || thumbnail.currentSrc || thumbnail.src;
-    preview.alt = thumbnail.alt;
-    preview.hidden = false;
+    clearTimeout(previewTimer);
     if (document.activeElement === retry) close.focus({ preventScroll: true });
     retry.hidden = true;
-
-    if (previous !== tile) enterPhoto(tile, !previous, direction);
     discard(activeLoad);
     if (prefetched?.tile === tile) {
       activeLoad = prefetched;
@@ -246,15 +245,50 @@
     prefetched = undefined;
 
     const request = activeLoad;
+    // Keep the last decoded frame until the next image is ready. A slow
+    // connection still gets a preview, but a cache hit never flashes a thumbnail.
+    let changed = false;
+    let previewStarted = false;
+    function present() {
+      if (changed) return;
+      changed = true;
+      discard(displayed);
+      displayed = undefined;
+      frame.style.setProperty('--photo-width', tile.dataset.width + 'px');
+      frame.style.setProperty('--photo-height', tile.dataset.height + 'px');
+      if (previous !== tile) enterPhoto(tile, !previous, direction);
+    }
+
+    async function showPreview() {
+      previewStarted = true;
+      const thumbnail = tile.querySelector('img');
+      preview.src = tile.dataset.preview || thumbnail.currentSrc || thumbnail.src;
+      preview.alt = thumbnail.alt;
+      if (displayed) {
+        // On failure the alt text and retry control belong to this tile too.
+        try { await preview.decode(); } catch { /* use the image fallback */ }
+        if (request !== activeLoad) return;
+      }
+      present();
+      preview.hidden = false;
+    }
+    if (displayed) previewTimer = setTimeout(showPreview, 180);
+    else showPreview();
+
     const loaded = await request.ready;
     if (request !== activeLoad || !dialog.open) return;
+    clearTimeout(previewTimer);
     if (!loaded) {
+      if (!previewStarted) showPreview();
       retry.hidden = false;
       status.textContent = 'The full-size image could not load.';
       return;
     }
+    present();
     preview.after(request.image);
     preview.hidden = true;
+    displayed = request;
+    activeLoad = undefined;
 
     const next = neighbor(direction);
     if (next !== tile && !navigator.connection?.saveData) {
@@ -285,7 +319,10 @@
       dialog.close();
       document.documentElement.style.overflow = previousOverflow;
       (opener || current).focus({ preventScroll: Boolean(opener) });
+      clearTimeout(previewTimer);
       discard(activeLoad);
+      discard(displayed);
+      displayed = undefined;
       discard(prefetched);
       current = undefined;
       activeLoad = undefined;
@@ -338,11 +375,13 @@
   });
 
   frame.addEventListener('touchstart', event => {
-    swipeStart = event.touches.length === 1 && event.target instanceof HTMLImageElement ? event.touches[0] : null;
+    // A pan on a magnified photo belongs to the browser.
+    swipeStart = event.touches.length === 1 && event.target instanceof HTMLImageElement &&
+      !(window.visualViewport?.scale > 1) ? event.touches[0] : null;
   }, { passive: true });
   frame.addEventListener('touchcancel', () => { swipeStart = null; });
   frame.addEventListener('touchend', event => {
-    if (!swipeStart) return;
+    if (!swipeStart || event.touches.length || window.visualViewport?.scale > 1) return;
     const dx = event.changedTouches[0].clientX - swipeStart.clientX;
     const dy = event.changedTouches[0].clientY - swipeStart.clientY;
     swipeStart = null;
@@ -353,6 +392,7 @@
     button.addEventListener('click', () => step(Number(button.dataset.step)));
   });
   dialog.addEventListener('keydown', event => {
+    if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     step(event.key === 'ArrowRight' ? 1 : -1);

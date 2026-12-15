@@ -11,6 +11,9 @@
       {{ else }}
         <span class="scholar-pagination__button" aria-disabled="true" aria-label="{{ $newer }}">←</span>
       {{ end }}
+      {{ if gt $count 4 }}
+        <span class="pagination-position" aria-current="page">{{ $current }} / {{ $count }}</span>
+      {{ end }}
       <div class="pagination-pages">
         {{ range .Pagers }}
           {{ $n := .PageNumber }}

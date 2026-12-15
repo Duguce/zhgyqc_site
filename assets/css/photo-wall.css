@@ -46,7 +46,7 @@ body { font-family: system-ui, sans-serif; }
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .photo-wall:not(:has(dialog[open])) .photo-wall__tile img { transition: transform .36s ease-out; }
+  .photo-wall:not(:has(dialog[open])) .photo-wall__tile img { transition: transform var(--site-duration-card) ease-out; }
   .photo-wall__tile:hover:not(:focus-visible) {
     z-index: 1;
     outline: 1px solid var(--site-border-hover);
@@ -119,6 +119,7 @@ body { font-family: system-ui, sans-serif; }
   background: transparent;
   color: var(--site-ink-soft);
   cursor: pointer;
+  transition: background-color var(--site-duration-color), color var(--site-duration-color);
 }
 .photo-wall__control[data-close] { place-self: center end; }
 .photo-wall__control[data-step]::before {
@@ -143,7 +144,15 @@ body { font-family: system-ui, sans-serif; }
 @media (hover: hover) {
   .photo-wall__control:hover { background: var(--site-accent-wash); }
 }
-.photo-wall__control:focus-visible { outline: 2px solid var(--site-accent); }
+.photo-wall__control:active {
+  color: var(--site-accent-hover);
+  background: var(--site-accent-wash);
+  transition-duration: var(--site-duration-press);
+}
+.photo-wall__control:focus-visible {
+  outline: 2px solid var(--site-accent);
+  outline-offset: 2px;
+}
 .photo-wall__control[hidden] { display: none; }
 .photo-wall__control.photo-wall__retry {
   grid-area: 1 / 1;

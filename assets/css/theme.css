@@ -23,7 +23,7 @@
   background: transparent;
   color: var(--site-ink-soft);
   cursor: pointer;
-  transition: background 160ms ease, color 160ms ease;
+  transition: background-color var(--site-duration-color), color var(--site-duration-color);
 }
 .theme-toggle:hover {
   background: var(--site-surface-soft);
@@ -34,16 +34,18 @@
   outline-offset: 3px;
 }
 .theme-toggle__glyph {
-  display: none;
+  grid-area: 1 / 1;
+  opacity: 0;
+  transform: rotate(-24deg);
+  transition: opacity var(--site-duration-color), transform var(--site-duration-theme) ease-out;
   width: 23px;
   height: 23px;
 }
 :root[data-theme-preference="system"] .theme-toggle__glyph[data-theme-icon="system"],
 :root[data-theme-preference="light"] .theme-toggle__glyph[data-theme-icon="light"],
-:root[data-theme-preference="dark"] .theme-toggle__glyph[data-theme-icon="dark"] { display: block; }
-
-@media (prefers-reduced-motion: reduce) {
-  .theme-toggle { transition: none; }
+:root[data-theme-preference="dark"] .theme-toggle__glyph[data-theme-icon="dark"] {
+  opacity: 1;
+  transform: none;
 }
 
 /* Don't interpolate foreground colors against an already switched background. */

@@ -19,6 +19,12 @@
   --site-radius: 0.5rem;
   --site-radius-lg: 0.5rem;
   --site-radius-xl: 0.5rem;
+  --site-duration-press: 80ms;
+  --site-duration-color: 150ms;
+  --site-duration-link: 180ms;
+  --site-duration-card: 220ms;
+  --site-duration-arrival: 240ms;
+  --site-duration-theme: 300ms;
   --site-space-1: 0.5rem;
   --site-space-2: 1rem;
   --site-space-3: 1.5rem;
@@ -72,4 +78,15 @@
   --site-shadow: rgba(0, 0, 0, 0.18);
   --site-on-accent: #17212a;
   color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --site-duration-press: 0s;
+    --site-duration-color: 0s;
+    --site-duration-link: 0s;
+    --site-duration-card: 0s;
+    --site-duration-arrival: 0s;
+    --site-duration-theme: 0s;
+  }
 }

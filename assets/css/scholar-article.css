@@ -175,30 +175,28 @@
 .scholar-body__content a {
   color: var(--sa-accent);
   text-decoration: underline;
-  text-decoration-thickness: 1.2px;
-  text-underline-offset: 0.2em;
-  text-decoration-color: var(--sa-border);
-  transition: text-decoration-color 0.25s ease, text-underline-offset 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  text-decoration-thickness: 1px;
+  text-underline-offset: .22em;
+  text-decoration-color: var(--site-border-hover);
 }
-.scholar-body__content a:hover {
-  text-decoration-color: var(--sa-accent);
-  text-underline-offset: 0.32em;
+.scholar-body__content a:is(:hover, :focus-visible) {
+  color: var(--site-accent-hover);
+  text-decoration-color: currentColor;
 }
 .scholar-body__content blockquote {
   background: var(--sa-surface);
   margin: 1.8rem 0;
-  padding: 1.4rem 1.7rem;
+  padding: 1.15rem clamp(1rem, 4vw, 1.7rem);
   border-radius: var(--sa-radius);
   color: var(--sa-ink-soft);
-  font-style: italic;
+  font-style: normal;
   border: none;
-  border-left: 2px solid var(--site-border-hover);
+  border-left: 2px solid var(--sa-accent);
   box-shadow: none;
   position: static;
 }
-.scholar-body__content blockquote p {
-  margin: 0;
-}
+.scholar-body__content blockquote > :first-child { margin-top: 0; }
+.scholar-body__content blockquote > :last-child { margin-bottom: 0; }
 
 /* ── Outline ── */
 .scholar-body__toc {
@@ -224,7 +222,7 @@
   list-style: none;
   cursor: pointer;
   color: var(--sa-ink);
-  transition: color 0.2s ease;
+  transition: color var(--site-duration-color);
 }
 .scholar-body__toc summary:hover { color: var(--sa-accent); }
 .scholar-body__toc summary:focus-visible {
@@ -246,7 +244,7 @@
   border-right: 1.2px solid currentColor;
   border-bottom: 1.2px solid currentColor;
   transform: translateY(-70%) rotate(45deg);
-  transition: transform 0.25s ease;
+  transition: transform var(--site-duration-link);
 }
 .scholar-toc[open] .scholar-toc__chevron {
   transform: translateY(-25%) rotate(225deg);
@@ -280,14 +278,12 @@
 }
 .scholar-body__toc a {
   display: block;
-  padding: 0.4rem 0;
+  padding: .4rem .5rem;
+  margin-inline: -.5rem;
   line-height: 1.55;
   color: var(--sa-muted);
   text-decoration: none;
-  transition: color 0.2s ease;
-}
-.scholar-body__toc a:hover {
-  color: var(--sa-accent);
+  transition: color var(--site-duration-color);
 }
 .scholar-body__toc nav > ul > li > a,
 .scholar-body__toc nav > ol > li > a { font-size: 0.95rem; font-weight: 550; color: var(--sa-ink-soft); }
@@ -338,7 +334,7 @@
   background: linear-gradient(90deg, transparent, var(--sa-surface) 72%);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.25s ease;
+  transition: opacity var(--site-duration-color);
 }
 .code-block.is-scrollable:not(.is-at-end)::after {
   opacity: 1;
@@ -368,7 +364,9 @@
 }
 .code-tools button {
   min-height: 2rem;
+  min-width: 3.6rem;
   padding: .2rem .7rem;
+  transition: background-color var(--site-duration-color), color var(--site-duration-color);
   font: 500 .75rem/1.5 var(--site-font-ui);
   border: 1px solid var(--sa-border);
   border-radius: var(--sa-radius-sm);
@@ -391,7 +389,7 @@
 }
 @media (max-width: 480px) {
   .code-tools button { padding-inline: .5rem; }
-  .code-block .code-lang { max-width: 32%; overflow: hidden; text-overflow: ellipsis; }
+  .code-block .code-lang { max-width: 24%; overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* Hugo Chroma tokens inherit the site's appearance, even on theme changes. */
@@ -479,7 +477,7 @@
   font-family: var(--site-font-ui);
   font-size: 0.79rem;
   color: var(--sa-muted);
-  transition: color 0.25s ease, text-decoration-color 0.25s ease;
+  transition: color var(--site-duration-color), text-decoration-color var(--site-duration-link);
 }
 .scholar-tags a:hover {
   color: var(--sa-accent);
@@ -533,10 +531,14 @@
   min-width: 0;
   text-decoration: none;
   color: var(--sa-ink);
-  transition: color 0.2s ease;
+  transition: color var(--site-duration-color);
 }
-.scholar-article .scholar-nav__card:hover {
-  color: var(--sa-accent);
+.scholar-article .scholar-nav__card:is(:hover, :focus-visible) {
+  color: var(--site-accent-hover);
+}
+.scholar-nav__card:is(:hover, :focus-visible) .scholar-nav__label {
+  color: inherit;
+  opacity: 1;
 }
 .scholar-nav__card.is-next { grid-column: 2; text-align: right; }
 .scholar-nav__label {
@@ -546,18 +548,21 @@
   margin-top: 0.45rem;
   font-size: 0.98rem;
   font-weight: 600;
-  color: var(--sa-ink);
+  color: inherit;
+  overflow-wrap: anywhere;
 }
 
 .scholar-backtotop {
-  display: block;
   width: fit-content;
-  margin: 1.8rem auto 0;
+  margin: 1.2rem auto 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
   text-decoration: none;
   color: var(--sa-muted);
   font-size: 0.8rem;
 }
-.scholar-backtotop:hover {
+.scholar-backtotop:is(:hover, :focus-visible) {
   color: var(--sa-accent);
 }
 
@@ -596,8 +601,13 @@ html { scroll-behavior: smooth; }
   /* Clears the sticky site header when jumping from the outline. */
   scroll-margin-top: var(--heading-offset, 5.5rem);
 }
-.scholar-toc nav a[aria-current="location"],
-.scholar-body__content :target:is(h2, h3) { color: var(--sa-accent); }
+/* Top-level entries have a stronger base color than nested entries. */
+.scholar-body__toc nav a:is(:hover, :focus-visible, [aria-current]),
+.scholar-body__content :target:is(h2, h3) { color: var(--site-accent-hover); }
+.scholar-body__toc a[aria-current] {
+  box-shadow: -2px 0 var(--sa-accent);
+  background: linear-gradient(90deg, var(--site-accent-wash), transparent);
+}
 .scholar-body__content .heading-anchor {
   position: absolute;
   left: -1.15rem;
@@ -606,7 +616,7 @@ html { scroll-behavior: smooth; }
   color: var(--sa-muted);
   text-decoration: none;
   opacity: 0;
-  transition: opacity 0.2s ease;
+  transition: opacity var(--site-duration-color);
   line-height: inherit;
   font-weight: 400;
 }
@@ -616,7 +626,7 @@ html { scroll-behavior: smooth; }
 .scholar-body__content h3:focus-within .heading-anchor {
   opacity: 0.5;
 }
-.scholar-body__content .heading-anchor:hover {
+.scholar-body__content .heading-anchor:is(:hover, :focus-visible) {
   opacity: 1;
   color: var(--sa-accent);
 }
@@ -808,10 +818,10 @@ mjx-container[jax="CHTML"] svg:focus {
 }
 .scholar-lightbox__close {
   position: absolute;
-  top: 1.2rem;
-  right: 1.6rem;
-  width: 40px;
-  height: 40px;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.28);
   background: rgba(255, 255, 255, 0.08);
@@ -819,7 +829,7 @@ mjx-container[jax="CHTML"] svg:focus {
   font-size: 1.4rem;
   line-height: 1;
   cursor: pointer;
-  transition: background 0.22s ease;
+  transition: background-color var(--site-duration-color);
 }
 .scholar-lightbox__close:hover {
   background: rgba(255, 255, 255, 0.2);

@@ -35,7 +35,15 @@
   height: auto;
   border-radius: var(--site-radius);
   border: 1px solid var(--site-border);
-  box-shadow: 0 2px 8px rgba(45, 42, 33, 0.04);
+  box-shadow: 0 2px 8px var(--site-shadow);
+  transition: border-color var(--site-duration-color), box-shadow var(--site-duration-card);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero-photo:hover {
+    border-color: var(--site-border-hover);
+    box-shadow: 0 4px 14px var(--site-shadow);
+  }
 }
 
 .hero-name {
@@ -101,29 +109,34 @@
   box-shadow: none;
   text-shadow: none;
   letter-spacing: 0;
-  transition: color 0.22s ease, border-color 0.22s ease,
-    background-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
+  transition: color var(--site-duration-color), border-color var(--site-duration-color),
+    background-color var(--site-duration-color), box-shadow var(--site-duration-card), transform var(--site-duration-link);
 }
 
-.content .hero-links a:hover {
-  color: var(--site-accent);
+.content .hero-links a:is(:hover, :focus-visible, :active) {
+  color: var(--site-accent-hover);
   border-color: var(--site-border-hover);
   background-color: var(--site-surface-soft);
-  box-shadow: 0 1px 5px rgba(45, 42, 33, 0.04);
-  transform: translateY(-1px);
-  letter-spacing: 0;
-  text-shadow: none;
+  box-shadow: 0 2px 6px var(--site-shadow);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .content .hero-links a:hover:not(:active) { transform: translateY(-1px); }
+}
+
+.content .hero-links a:active {
+  background-color: var(--site-accent-wash);
+  box-shadow: none;
+  transition-duration: var(--site-duration-press);
 }
 
 .hero-links .fa {
   font-size: 14px;
   color: var(--site-muted);
-  transition: color 0.22s ease;
+  transition: color var(--site-duration-color);
 }
 
-.content .hero-links a:hover .fa {
-  color: var(--site-accent);
-}
+.content .hero-links a:is(:hover, :focus-visible, :active) .fa { color: inherit; }
 
 .section-title {
   display: flex;
@@ -145,7 +158,7 @@
   background: var(--site-border);
   background: linear-gradient(90deg,
     color-mix(in srgb, var(--site-border), var(--site-accent) 22%),
-    var(--site-border) 46%, color-mix(in srgb, var(--site-border) 45%, transparent));
+    var(--site-border) 46%, transparent);
 }
 
 .timeline {
@@ -233,7 +246,7 @@
 .content .timeline-title a {
   color: inherit;
   text-decoration: none;
-  transition: color .16s ease;
+  transition: color var(--site-duration-color);
 }
 
 .content .timeline-title a:is(:hover, :active, :focus-visible) {
@@ -250,7 +263,7 @@
   text-decoration-thickness: 1.5px;
   text-underline-offset: 0.16em;
   text-decoration-color: rgba(82, 109, 130, 0.26);
-  transition: color 0.25s ease, text-decoration-color 0.25s ease;
+  transition: color var(--site-duration-color), text-decoration-color var(--site-duration-link);
 }
 
 .content .fact-list a:hover {
@@ -295,12 +308,12 @@
   border: 1px solid var(--site-border);
   border-radius: var(--site-radius);
   background: var(--site-surface);
-  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  transition: border-color var(--site-duration-color), box-shadow var(--site-duration-card);
 }
 
-.pub-item:hover {
+.pub-item:is(:hover, :focus-within) {
   border-color: var(--site-border-hover);
-  box-shadow: 0 2px 8px rgba(45, 42, 33, 0.04);
+  box-shadow: 0 3px 12px var(--site-shadow);
 }
 
 .pub-thumb {
@@ -393,7 +406,7 @@
   text-shadow: none;
   letter-spacing: 0;
   white-space: nowrap;
-  transition: color 0.25s ease, text-decoration-color 0.25s ease;
+  transition: color var(--site-duration-color), text-decoration-color var(--site-duration-link);
 }
 
 .content .pub-links a:hover {
@@ -493,11 +506,6 @@
   }
 }
 
-
-@media (prefers-reduced-motion: reduce) {
-  .content .hero-links a:hover { transform: none; }
-  .content .timeline-title a { transition: none; }
-}
 
 @media (forced-colors: active) {
   .content .timeline-title a { text-decoration: underline; }

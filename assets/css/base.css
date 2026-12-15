@@ -82,7 +82,7 @@ div.splitbox div.right {
   text-decoration-thickness: 1px;
   text-underline-offset: .18em;
   text-decoration-color: var(--site-border-hover);
-  transition: color .2s, text-decoration-color .2s;
+  transition: color var(--site-duration-color), text-decoration-color var(--site-duration-link);
 }
 :where(.content) a:hover {
   color: var(--site-accent-hover);
@@ -310,8 +310,4 @@ hr {
   pre, code {
     font-size: 12px;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :where(.content) a { transition: none; }
 }

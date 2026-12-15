@@ -17,21 +17,45 @@
     progress.className = 'reading-progress';
     progress.setAttribute('aria-hidden', 'true');
     header.appendChild(progress);
-    let distance, frame;
+    const sections = Array.from(article.querySelectorAll('.scholar-toc a[href^="#"]'), link => ({
+      link, heading: document.getElementById(decodeURIComponent(link.hash.slice(1)))
+    })).filter(section => section.heading);
+    let distance, frame, active;
+    const linkedSection = () => sections.find(item => item.link.hash === location.hash);
+
     function draw() {
       frame = 0;
       const fraction = distance > 0 ? Math.min(1, Math.max(0, scrollY / distance)) : 0;
       progress.style.transform = 'scaleX(' + fraction + ')';
+
+      // Follow the reading position without writing a history entry on scroll.
+      let section;
+      for (const item of sections) {
+        if (item.top > scrollY + 1) break;
+        section = item;
+      }
+      // At the top the outline should still mark the link the reader followed.
+      if (!section && location.hash) section = linkedSection();
+      if (section !== active) {
+        active?.link.removeAttribute('aria-current');
+        section?.link.setAttribute('aria-current', 'location');
+        active = section;
+      }
     }
     function measure() {
       // End at the final paragraph, excluding tags, comments and navigation.
       distance = end.getBoundingClientRect().top + scrollY - innerHeight;
-      article.style.setProperty('--heading-offset', header.offsetHeight + 20 + 'px');
+      const offset = header.offsetHeight + 20;
+      article.style.setProperty('--heading-offset', offset + 'px');
+      for (const section of sections) {
+        section.top = section.heading.getBoundingClientRect().top + scrollY - offset;
+      }
       draw();
     }
     window.addEventListener('scroll', () => {
       if (!frame) frame = requestAnimationFrame(draw);
     }, { passive: true });
+    window.addEventListener('hashchange', draw);
     window.addEventListener('resize', measure);
     window.addEventListener('pageshow', measure);
     if (window.ResizeObserver) {
@@ -40,16 +64,6 @@
       observer.observe(header);
     }
     measure();
-
-    const links = article.querySelectorAll('.scholar-toc a[href^="#"]');
-    function markSection() {
-      for (const link of links) {
-        if (link.hash === location.hash) link.setAttribute('aria-current', 'location');
-        else link.removeAttribute('aria-current');
-      }
-    }
-    window.addEventListener('hashchange', markSection);
-    markSection();
   }
 
   /* ── Code blocks ──
@@ -89,6 +103,8 @@
     let reset;
     btn.addEventListener('click', async () => {
       const code = codeEl || block;
+      clearTimeout(reset);
+      btn.classList.remove('is-copied');
       try {
         await navigator.clipboard.writeText(code.innerText);
         btn.classList.add('is-copied');
@@ -100,9 +116,8 @@
         const selection = window.getSelection();
         selection.removeAllRanges();
         selection.addRange(range);
-        btn.textContent = zh ? '已选中，请手动复制' : 'Selected · copy manually';
+        btn.textContent = zh ? '请手动复制' : 'Copy manually';
       }
-      clearTimeout(reset);
       reset = setTimeout(() => {
         btn.classList.remove('is-copied');
         btn.textContent = zh ? '复制' : 'Copy';
