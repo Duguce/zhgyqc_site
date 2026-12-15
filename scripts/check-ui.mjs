@@ -75,7 +75,21 @@ async function checkStarter(directory) {
     assert.equal(await page.locator('.weather-layer').count(), 0);
     const images = page.locator('.hero-photo, .pub-thumb img');
     assert.equal(await images.count(), 2);
-    await images.evaluateAll(items => Promise.all(items.map(img => img.decode())));
+    // WebKit can replace a srcset candidate during the first layout after a
+    // viewport change. Decode only loaded sources and verify the final choice.
+    await page.waitForFunction(async () => {
+      const images = [...document.querySelectorAll('.hero-photo, .pub-thumb img')];
+      if (images.length !== 2 || images.some(img => !img.complete || !img.currentSrc)) return false;
+      const urls = images.map(img => img.currentSrc);
+      try {
+        await Promise.all(images.map(img => img.decode()));
+      } catch (error) {
+        if (error.name !== 'EncodingError') throw error;
+        return false;
+      }
+      await new Promise(requestAnimationFrame);
+      return images.every((img, i) => img.currentSrc === urls[i] && img.complete && img.naturalWidth);
+    }, null, { timeout: 8000 });
     if (width === 1280) {
       await checkAccessibility(page);
       await checkSkipLink(page);
