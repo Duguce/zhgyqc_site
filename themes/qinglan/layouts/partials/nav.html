@@ -1,0 +1,20 @@
+{{ $language := partial "site/language.html" . }}
+<nav class="nav" aria-label="{{ if $language.isChinese }}主导航{{ else }}Main navigation{{ end }}">
+      <a href="{{ .Site.Home.RelPermalink }}" class="nav-logo">
+        <img src="{{ .Site.Params.logo.url | default "media/qinglan.svg" | relURL }}"
+         width="{{ .Site.Params.logo.width | default 34 }}"
+         height="{{ .Site.Params.logo.height | default 34 }}"
+         alt="{{ .Site.Title }}">
+      </a>
+
+      <div class="nav-actions">
+         <ul class="nav-links" lang="en">
+            {{ $current := .Type }}
+            {{ if .IsHome }}{{ $current = "home" }}{{ end }}
+            {{ range .Site.Menus.main }}
+                <li><a href="{{ .URL | relURL }}"{{ if eq .Identifier $current }} class="is-current" aria-current="{{ if $.IsPage }}location{{ else }}page{{ end }}"{{ end }}>{{ .Name }}</a></li>
+            {{ end }}
+         </ul>
+         {{ partial "site/theme-control.html" . }}
+      </div>
+</nav>

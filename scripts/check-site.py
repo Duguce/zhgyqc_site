@@ -74,6 +74,7 @@ def check_structure(doc, relative, errors):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--starter", action="store_true", help="Check the standalone Qinglan example site.")
     parser.add_argument("--base-url", help="Use the same override supplied to Hugo.")
     parser.add_argument("--require-stats-data", action="store_true", help="Require the public Pages statistics snapshot.")
     args = parser.parse_args()
@@ -144,11 +145,13 @@ def main():
                 if any(tag == "a" and a.get("href") == "#" for tag, a in pagination):
                     errors.add("{}: disabled pagination must not link to #".format(relative))
 
-    for required in (
+    required_pages = [
         "index.html", "404.html", "blogs/index.html", "moments/index.html",
-        "stats/index.html", "photos/index.html", "features/index.html",
-        "features/city-spots/index.html", "tags/index.html", "categories/index.html",
-    ):
+        "photos/index.html", "tags/index.html", "categories/index.html",
+    ]
+    if not args.starter:
+        required_pages.extend(["stats/index.html", "features/index.html", "features/city-spots/index.html"])
+    for required in required_pages:
         if required not in documents:
             errors.add("Missing critical page: " + required)
     stats_path = root / "stats/data.json"
@@ -185,7 +188,9 @@ def main():
             check_url(value, origin, relative)
 
     # Historical raw media must remain available after source files move.
-    manifest = json.loads((project / "data/legacy_media.json").read_text())
+    manifest = {"shared": {}, "static": {}, "bundles": []}
+    if not args.starter:
+        manifest = json.loads((project / "data/legacy_media.json").read_text())
     legacy_sources = {
         name: project / "assets" / src for name, src in manifest["shared"].items()
     }

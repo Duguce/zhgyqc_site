@@ -17,7 +17,7 @@ ifeq ($(DRAFTS),true)
 DRAFT_FLAGS = --buildDrafts --buildFuture --buildExpired
 endif
 
-.PHONY: help check build verify test ui ui-update serve preview clean publish deploy
+.PHONY: help check demo template verify-template build verify test ui ui-update serve preview clean publish deploy
 
 help:
 	@echo "Available targets:"
@@ -26,6 +26,9 @@ help:
 	@echo "  make verify   Build and check local links, resources, and critical pages."
 	@echo "  make test     Test weather, statistics, and route calculations."
 	@echo "  make ui       Compare browser screenshots (make ui-update sets references)."
+	@echo "  make demo     Preview the standalone Qinglan starter."
+	@echo "  make template Export dist/qinglan.zip."
+	@echo "  make verify-template  Build and test the exported starter."
 	@echo "  make serve    Run the Hugo live-reload server."
 	@echo "  make preview  Build drafts and future-dated posts for review."
 	@echo "  make clean    Remove generated output and the build lock."
@@ -49,6 +52,15 @@ test:
 # Optional, requires Playwright and the selected browser.
 ui ui-update: build
 	"$(NODE)" scripts/check-ui.mjs "$(BUILD_DIR)" $(if $(filter ui-update,$@),--update)
+
+demo: check
+	"$(HUGO)" server --source starter --themesDir "$(CURDIR)/themes" --bind 127.0.0.1 --port "$(PORT)"
+
+template:
+	"$(PYTHON)" scripts/export_template.py
+
+verify-template: check
+	"$(PYTHON)" scripts/export_template.py --verify --hugo "$(HUGO)"
 
 serve: check
 	"$(HUGO)" server $(DRAFT_FLAGS) --bind 0.0.0.0 --port "$(PORT)"

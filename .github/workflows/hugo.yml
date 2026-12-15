@@ -57,7 +57,7 @@ jobs:
           path: |
             ${{ runner.temp }}/hugo_cache
             resources/_gen
-          key: ${{ runner.os }}-hugo-${{ hashFiles('.hugo-version', 'assets/**', 'content/**', 'data/**', 'layouts/**') }}
+          key: ${{ runner.os }}-hugo-${{ hashFiles('.hugo-version', 'assets/**', 'content/**', 'data/**', 'layouts/**', 'themes/**') }}
           restore-keys: ${{ runner.os }}-hugo-
       - name: Setup Pages
         id: pages

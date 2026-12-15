@@ -1,0 +1,38 @@
+/* ══════════════════════════════════════════════════════
+   Font System · Qinglan
+   ────────────────────────────────────────────────────
+   English prose  → Source Serif 4
+   Chinese prose  → Noto Serif SC
+   Chinese UI     → Noto Sans SC
+   Code           → JetBrains Mono
+   ══════════════════════════════════════════════════════ */
+
+body {
+  font-family: var(--site-font-body);
+  font-weight: 400;
+}
+
+/* UI elements (nav, buttons, labels) */
+.nav,
+.nav-links,
+.nav-links a,
+.footer,
+.footer-links,
+.scholar-tags__label,
+.scholar-comments__title,
+.scholar-nav__label,
+.code-copy,
+.code-lang,
+.scholar-pagination__button {
+  font-family: var(--site-font-ui);
+}
+
+code,
+pre,
+pre code,
+kbd,
+samp {
+  font-family: var(--site-font-code);
+  font-size: 0.9em;
+}
+

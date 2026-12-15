@@ -1,7 +1,7 @@
 baseURL = "https://zhgyqc.site/"
 languageCode = "en"
 title = "Qingchen Yu"
-theme = "hugo-ht"
+theme = "qinglan"
 footnotereturnlinkcontents = "↩"
 enableGitInfo = true
 enableRobotsTXT = true
@@ -38,13 +38,12 @@ posts = "/posts/:filename/"
 
 [params]
     description = "Personal website of Qingchen Yu"
-    homeText = "You just need a Hugo blog from scratch"
-    blogDirName = "blogs"
-    defaultLang = "en"
+    showAuthorNote = true
     MathJaxCDN = "https://cdnjs.cloudflare.com/ajax/libs"
     MathJaxVersion = "3.2.2"
     favicon = "/media/logo.png"
     copyright = "&copy;"
+    contentLicense = "https://creativecommons.org/licenses/by-sa/4.0/"
     copyrightYear = "2022–2026"
 
     [params.weather]
@@ -52,6 +51,8 @@ posts = "/posts/:filename/"
       city = "Beijing"
       country = "CN"
       refreshMinutes = 15
+      allowedOrigin = "https://duguce.github.io"
+      endpoint = "https://zhgyqc.site/api/weather"
 
     [params.analytics]
       enabled = true
@@ -78,40 +79,6 @@ posts = "/posts/:filename/"
     url = "media/logo.svg"
     width = 34.0
     height = 34.0
-    alt = "Hugo-ht"
-
-[params.lang]
-    [params.lang.author]
-      en = "Qingchen Yu"
-      cn = "Qingchen Yu"
-
-    [params.lang.madeWith]
-      en = "Made with"
-      cn = "本站驱动"
-
-    [params.lang.edit]
-      en = "Suggest an edit of this page"
-      cn = "编辑本页"
-
-    [params.lang.lastupdate]
-      en = "Last modified on"
-      cn = "最后一次修改于"
-
-    [params.lang.Sitelastupdate]
-      en = "Site last updated on"
-      cn = "最近一次更新于"
-
-    [params.lang.sourceCode]
-      en = "Content in"
-      cn = "内容存于"
-
-    [params.lang.subscribe]
-      en = "Subscribe"
-      cn = "订阅"
-
-    [params.lang.license]
-      en = "License"
-      cn = "版权"
 
 [markup]
     defaultMarkdownHandler = "goldmark"

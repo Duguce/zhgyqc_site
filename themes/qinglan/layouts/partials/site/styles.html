@@ -1,0 +1,11 @@
+{{- /* Keep shared styles independently editable and serve one fingerprinted file. */ -}}
+{{- $styles := slice -}}
+{{- range slice "webfonts" "icons" -}}
+  {{- $css := resources.Get (printf "css/core/%s.css" .) | resources.ExecuteAsTemplate (printf "css/generated-%s.css" .) $ -}}
+  {{- $styles = $styles | append $css -}}
+{{- end -}}
+{{- range slice "tokens" "base" "fonts" "theme" "shell" -}}
+  {{- $styles = $styles | append (resources.Get (printf "css/core/%s.css" .)) -}}
+{{- end -}}
+{{- $asset := $styles | resources.Concat "css/site.css" | minify | fingerprint -}}
+<link rel="stylesheet" href="{{ $asset.RelPermalink }}" integrity="{{ $asset.Data.Integrity }}" crossorigin="anonymous">

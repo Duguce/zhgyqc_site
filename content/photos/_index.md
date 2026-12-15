@@ -3,6 +3,7 @@ title: Photo Wall
 outputs: [HTML]
 # Paired prints stay together; unlisted photos fill the remaining space.
 exhibit:
+  portrait_stack: lake
   groups:
     lake: [beihai-white-dagoba-night, beihai-white-dagoba-day]
     ridge: [fenghuangling-heavenly-ladder, [fenghuangling-autumn-leaves, fenghuangling-white-dog]]

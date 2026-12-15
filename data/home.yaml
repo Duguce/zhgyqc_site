@@ -1,9 +1,3 @@
-# Weather location aliases for the profile illustration. Other cities use mountains only.
-landmarks:
-  CN/beijing: great-wall
-  CN/北京: great-wall
-  CN/北京市: great-wall
-
 education:
   - institution: "Beihang University"
     url: "https://ev.buaa.edu.cn"

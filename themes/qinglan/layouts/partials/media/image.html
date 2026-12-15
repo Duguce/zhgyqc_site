@@ -1,0 +1,10 @@
+{{/* Resolve page images before shared assets and optional site aliases. */}}
+{{- $page := .page -}}
+{{- $src := .src -}}
+{{- $image := $page.Resources.GetMatch $src -}}
+{{- if not $image -}}{{- $image = resources.Get $src -}}{{- end -}}
+{{- if and (not $image) (templates.Exists "partials/media/alias.html") -}}
+  {{- $image = partial "media/alias.html" . -}}
+{{- end -}}
+{{- if not $image -}}{{- errorf "Image %q not found for %s" $src $page.RelPermalink -}}{{- end -}}
+{{- return $image -}}

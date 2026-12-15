@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { frameBudget } from '../assets/js/frame-budget.mjs';
+import { frameBudget } from '../themes/qinglan/assets/js/weather/frame-budget.mjs';
 
 test('occasional spikes are ignored, sustained pressure backs off and sustained recovery restores cadence', () => {
   const budget = frameBudget(false);

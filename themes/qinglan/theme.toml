@@ -1,0 +1,8 @@
+name = "Qinglan"
+description = "A Hugo theme for research, writing, and photography."
+license = "MIT"
+min_version = "0.128.0"
+tags = ["academic", "blog", "photography", "responsive", "dark mode"]
+
+[author]
+  name = "Qingchen Yu"

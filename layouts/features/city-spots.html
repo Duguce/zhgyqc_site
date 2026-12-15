@@ -12,10 +12,10 @@
     {{ else }}
     <script src="{{ "config/config.js" | relURL }}"></script>
     {{ end }}
-    {{ partial "stylesheet.html" "css/tokens.css" }}
+    {{ partial "stylesheet.html" "css/core/tokens.css" }}
     {{ partial "stylesheet.html" "css/city-spots.css" }}
-    {{ partial "stylesheet.html" "css/theme.css" }}
-    {{ partial "script.html" "js/theme.js" }}
+    {{ partial "stylesheet.html" "css/core/theme.css" }}
+    {{ partial "script.html" "js/core/theme.js" }}
     <link rel="icon" type="image/png" href="{{ "media/city-spots-icon.png" | relURL }}">
   </head>
   <body>

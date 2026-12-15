@@ -1,0 +1,5 @@
+{{- $image := false -}}
+{{- with index .page.Site.Data.legacy_media.shared .src -}}
+  {{- $image = resources.Get . -}}
+{{- end -}}
+{{- return $image -}}

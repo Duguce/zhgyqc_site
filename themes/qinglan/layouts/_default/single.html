@@ -1,0 +1,22 @@
+{{ define "main" }}
+{{ $language := partial "site/language.html" . }}
+<main id="top" class="content">
+  <header class="page-heading">
+    <h1>{{ .Title }}</h1>
+    {{ with .Params.subtitle }}<p>{{ . }}</p>{{ end }}
+    {{ with .Params.author }}<p>{{ . }}</p>{{ end }}
+    {{ with .Params.date }}<p>{{ $.Date.Format "2006-01-02" }}</p>{{ end }}
+    {{ with partial "article/edit-url.html" . }}
+      <a href="{{ . }}" target="_blank" rel="noopener">{{ $language.labels.edit }}</a>
+    {{ end }}
+  </header>
+  {{ if .Params.toc }}<aside class="toc">{{ .TableOfContents }}</aside>{{ end }}
+  {{ .Content | partial "add-header-anchors" }}
+  <p>{{ $language.labels.modified }} {{ .Lastmod.Format "2006-01-02" }}</p>
+  {{ with .GetTerms "tags" }}
+    <ul>{{ range . }}<li><a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a></li>{{ end }}</ul>
+  {{ end }}
+  <a href="#top">↑ {{ if $language.isChinese }}返回顶部{{ else }}Back to top{{ end }}</a>
+</main>
+{{ if partial "has-math.html" . }}{{ partial "math.html" . }}{{ end }}
+{{ end }}

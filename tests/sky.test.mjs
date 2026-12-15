@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { localSky, moonPath, moonPhase, seasonBlend } from '../assets/js/sky.mjs';
+import { localSky, moonPath, moonPhase, seasonBlend } from '../themes/qinglan/assets/js/weather/sky.mjs';
 
 test('daylight and twilight follow absolute city times across a cached sunrise', () => {
   const forecast = { sunrise: 10000, sunset: 50000, day: false };

@@ -7,7 +7,8 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
-FONTS = ROOT / "assets/fonts"
+THEME = ROOT / "themes/qinglan"
+FONTS = THEME / "assets/fonts"
 # Match the revisions of the original Google Fonts CSS. Keep the entire
 # weight axis, kerning, shaping features and hinting when removing glyphs.
 SOURCES = {
@@ -41,7 +42,8 @@ class Text(HTMLParser):
 
 def characters(site):
     common = set()
-    for file in [*ROOT.glob("layouts/**/*.html"), ROOT / "assets/js/scholar-article.js"]:
+    for file in [*ROOT.glob("layouts/**/*.html"), *THEME.glob("layouts/**/*.html"),
+                 THEME / "assets/js/article/scholar-article.js"]:
         if file.name != "city-spots.html":  # Standalone app with system fonts.
             common.update(SC.findall(file.read_text(encoding="utf-8")))
     listing, article = set(), set()

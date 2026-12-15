@@ -1,0 +1,39 @@
+{{ $zh := (partial "site/language.html" .).isChinese }}
+{{ $entries := .RegularPages.ByDate.Reverse }}
+{{ $paginator := .Paginate $entries 4 }}
+<main class="content">
+  <div class="scholar-shell" data-variant="{{ .Type }}">
+    <header class="scholar-hero page-heading">
+      <div class="collection-intro">
+        <h1>{{ .Title }}</h1>
+        <p>{{ if .Description }}{{ .Description }}{{ else if $zh }}记录阅读、技术与生活中的思考。{{ else if eq .Type "moments" }}Short notes from daily life and travel.{{ else }}Essays and notes.{{ end }}</p>
+        {{ if eq .Type "moments" }}
+          {{ with .Site.GetPage "/photos" }}
+          <a class="collection-photos" href="{{ .RelPermalink }}">
+            <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="16" height="14" rx="2.3"/>
+              <circle cx="7" cy="7.7" r="1.3"/>
+              <path d="m3 15 4-4 2.5 2.3 4.6-5 3.7 4"/>
+            </svg>
+            <span>{{ .Title }}</span>
+          </a>
+          {{ end }}
+        {{ end }}
+      </div>
+      {{ .Content }}
+      <dl class="collection-stats">
+        <div><dt>{{ if $zh }}文章数{{ else }}Entries{{ end }}</dt><dd>{{ len $entries }}</dd></div>
+        <div><dt>{{ if $zh }}写作年份{{ else }}Active years{{ end }}</dt><dd>{{ len ($entries.GroupByDate "2006") }}</dd></div>
+        <div><dt>{{ if $zh }}最新发布{{ else }}Latest post{{ end }}</dt><dd>{{ with $entries }}{{ (index . 0).Date.Format "2006-01-02" }}{{ else }}—{{ end }}</dd></div>
+      </dl>
+    </header>
+    <section class="entry-grid" aria-label="{{ if $zh }}文章列表{{ else }}Moment entries{{ end }}">
+      {{ range $paginator.Pages }}
+        {{ partial "article/card.html" . }}
+      {{ else }}
+        <p>{{ if $zh }}暂无文章。{{ else }}No moments published yet.{{ end }}</p>
+      {{ end }}
+    </section>
+    {{ partial "article/pagination.html" (dict "pager" $paginator "zh" $zh) }}
+  </div>
+</main>

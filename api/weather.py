@@ -111,6 +111,7 @@ class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             config = settings()
+            self.allowed_origin = config.get("allowedOrigin")
             if not config["enabled"]:
                 self.reply(204, b"", "no-store")
                 return
@@ -125,8 +126,9 @@ class handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", cache)
-        self.send_header("Access-Control-Allow-Origin",
-                         "*" if __name__ == "__main__" else "https://duguce.github.io")
+        origin = "*" if __name__ == "__main__" else getattr(self, "allowed_origin", None)
+        if origin:
+            self.send_header("Access-Control-Allow-Origin", origin)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)

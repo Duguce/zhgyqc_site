@@ -1,0 +1,54 @@
+{{ $language := partial "site/language.html" . }}
+<footer class="footer">
+  {{ $rssLink := "" }}
+  {{ if and (not .IsHome) (ne .Kind "404") (not .Params.hideFeed) }}
+    {{ with .CurrentSection }}
+      {{ with .OutputFormats.Get "RSS" }}{{ $rssLink = .RelPermalink }}{{ end }}
+    {{ end }}
+  {{ end }}
+
+  {{ partial "foot_custom.html" . }}
+  <div class="footer-primary">
+    <p class="copyright-text" lang="en">
+      {{ with .Site.Params.copyright }}{{ . | markdownify }}{{ end }}
+      {{ .Site.Params.authorName | default .Site.Title }}
+      {{ with .Site.Params.copyrightYear }}{{ . | markdownify }}{{ end }}
+    </p>
+    {{ $repo := "" }}
+    {{ if .IsHome }}{{ $repo = .Site.Params.GithubRepo | default "" }}{{ end }}
+    {{ if or $repo $rssLink }}
+      <ul class="footer-links" role="list">
+        {{ with $repo }}
+        <li>
+          <a href="{{ . }}" target="_blank" rel="noopener">
+            {{ $language.labels.source }}
+            <i class="fa fa-github" aria-hidden="true"></i>
+          </a>
+        </li>
+        {{ end }}
+        {{ if $rssLink }}
+        <li>
+          <a href="{{ $rssLink }}" type="application/rss+xml" aria-label="{{ if $language.isChinese }}RSS 订阅{{ else }}Subscribe via RSS{{ end }}">
+            <span class="footer-label">{{ $language.labels.subscribe }}</span>
+            <span class="footer-short">RSS</span>
+          </a>
+        </li>
+        {{ with .Site.Params.contentLicense }}
+        <li>
+          <a href="{{ . }}" target="_blank" rel="noopener" aria-label="{{ if $language.isChinese }}内容版权{{ else }}Content license{{ end }}">
+            {{ $language.labels.license }}
+          </a>
+        </li>
+        {{ end }}
+        {{ end }}
+      </ul>
+    {{ end }}
+  </div>
+  {{ with partial "site/weather-scope.html" . }}
+    <small class="weather-credit" lang="en" hidden>
+      Weather by <a href="https://open-meteo.com/" rel="noopener" target="_blank">Open-Meteo</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank" aria-label="Weather data license · CC BY 4.0">CC BY 4.0</a>
+    </small>
+  {{ end }}
+</footer>

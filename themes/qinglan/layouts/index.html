@@ -1,0 +1,10 @@
+{{ define "main" }}
+{{ if templates.Exists "partials/site/home-extra.html" }}{{ partial "site/home-extra.html" . }}{{ end }}
+<main class="content">
+  <div class="list-page home-list-page">
+    {{ partial "home-profile.html" . }}
+    {{ .Content }}
+    {{ partial "home-records.html" . }}
+  </div>
+</main>
+{{ end }}

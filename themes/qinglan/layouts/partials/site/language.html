@@ -1,0 +1,5 @@
+{{- $code := .Params.contentLanguage | default .Site.LanguageCode | default "en" -}}
+{{- $zh := hasPrefix (lower $code) "zh" -}}
+{{- $key := .Params.menuKey | default (cond $zh "cn" "en") -}}
+{{- $labels := .Site.Data.qinglan.labels -}}
+{{- return (dict "code" $code "isChinese" $zh "labels" (index $labels $key | default $labels.en)) -}}

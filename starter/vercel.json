@@ -1,0 +1,9 @@
+{
+  "buildCommand": "hugo --minify",
+  "outputDirectory": "public",
+  "functions": {
+    "api/weather.py": {
+      "excludeFiles": "{assets,content,data,layouts,public,resources,static,themes}/**"
+    }
+  }
+}

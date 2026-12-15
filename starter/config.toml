@@ -1,0 +1,53 @@
+baseURL = "https://example.org/"
+languageCode = "en"
+title = "Alex Chen"
+theme = "qinglan"
+enableRobotsTXT = true
+timeout = "120s"
+
+[permalinks]
+blogs = "/blogs/:filename/"
+moments = "/moments/:filename/"
+
+[[menu.main]]
+identifier = "home"
+name = "Home"
+url = "/"
+weight = 1
+
+[[menu.main]]
+identifier = "moments"
+name = "Moments"
+url = "/moments/"
+weight = 2
+
+[[menu.main]]
+identifier = "blogs"
+name = "Blog"
+url = "/blogs/"
+weight = 3
+
+[params]
+copyright = "&copy;"
+favicon = "media/qinglan.svg"
+
+[params.weather]
+enabled = false
+city = "Beijing"
+country = "CN"
+refreshMinutes = 15
+
+[params.analytics]
+enabled = false
+
+[params.giscus]
+enabled = false
+
+[markup.highlight]
+noClasses = false
+
+[markup.tableOfContents]
+ordered = true
+
+[imaging]
+quality = 100
