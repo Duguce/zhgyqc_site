@@ -1,0 +1,7 @@
+{{- $links := slice -}}
+{{- range . -}}
+  {{- if partial "site/link-visible.html" .url -}}
+    {{- $links = $links | append . -}}
+  {{- end -}}
+{{- end -}}
+{{- return $links -}}

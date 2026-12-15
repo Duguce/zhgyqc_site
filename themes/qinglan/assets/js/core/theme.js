@@ -45,8 +45,7 @@
     });
     if (save) {
       try {
-        if (chosen === 'system') localStorage.removeItem('site-theme');
-        else localStorage.setItem('site-theme', chosen);
+        localStorage.setItem('site-theme', chosen);
       } catch (_) {}
     }
     syncGiscus();

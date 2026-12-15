@@ -1,0 +1,7 @@
+{{- /* Each optional destination needs both an enabled link and a page. */ -}}
+{{- $features := site.Params.features -}}
+{{- return (dict
+  "blogs" (and (ne $features.blog false) (site.GetPage "/blogs"))
+  "moments" (and (ne $features.moments false) (site.GetPage "/moments"))
+  "photos" (and (ne $features.photoWall false) (site.GetPage "/photos"))
+) -}}

@@ -3,6 +3,7 @@ name: Visual regression
 on:
   push:
     branches: [master]
+    tags: ["v*.*.*"]
   pull_request:
   workflow_dispatch:
 
@@ -20,22 +21,37 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Test site and template tooling
+        run: make test
       - name: Build the Beijing weather fixture
         env:
           HUGO_PARAMS_WEATHER_ENABLED: "true"
           HUGO_PARAMS_WEATHER_CITY: Beijing
           HUGO_PARAMS_WEATHER_COUNTRY: CN
+          HUGO_PARAMS_APPEARANCE_LANDSCAPE: "true"
+          HUGO_PARAMS_APPEARANCE_THEME: auto
+          HUGO_PARAMS_APPEARANCE_ACCENT: slate
+          HUGO_PARAMS_FEATURES_PUBLICATIONS: "true"
+          HUGO_PARAMS_FEATURES_MOMENTS: "true"
+          HUGO_PARAMS_FEATURES_PHOTOWALL: "true"
         run: |
           version="$(cat .hugo-version)"
           curl -fsSL "https://github.com/gohugoio/hugo/releases/download/v${version}/hugo_extended_${version}_linux-amd64.tar.gz" |
             tar -xz -C "$RUNNER_TEMP" hugo
-          make build HUGO="$RUNNER_TEMP/hugo"
+          make verify HUGO="$RUNNER_TEMP/hugo"
       - name: Verify the exported Qinglan site
-        run: make verify-template HUGO="$RUNNER_TEMP/hugo"
+        run: |
+          make verify-template HUGO="$RUNNER_TEMP/hugo"
+          make init SITE="$RUNNER_TEMP/starter"
+          HUGO_PARAMS_APPEARANCE_THEME=dark HUGO_PARAMS_APPEARANCE_ACCENT=jade \
+            "$RUNNER_TEMP/hugo" --source "$RUNNER_TEMP/starter" --minify --baseURL https://example.org/project/
       - uses: actions/upload-artifact@v4
         with:
           name: qinglan-starter
-          path: dist/qinglan.zip
+          path: |
+            dist/qinglan.zip
+            dist/qinglan.zip.sha256
+          if-no-files-found: error
           compression-level: 0
       - name: Install browser test tools
         run: |
@@ -43,6 +59,7 @@ jobs:
           "$RUNNER_TEMP/ui/node_modules/.bin/playwright" install --with-deps chromium webkit
       - name: Compare landscapes and check high-DPI publications
         run: |
+          export UI_STARTER="$RUNNER_TEMP/starter/public"
           export UI_OUTPUT="$RUNNER_TEMP/ui-results"
           export NODE_PATH="$RUNNER_TEMP/ui/node_modules"
           UI_BROWSER=chromium node scripts/check-ui.mjs public --ci
@@ -54,3 +71,26 @@ jobs:
           path: ${{ runner.temp }}/ui-results/*/*.actual.png
           if-no-files-found: ignore
           retention-days: 7
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: website
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: qinglan-starter
+          path: dist
+      - name: Publish the tested starter and checksum
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          sha256sum --check qinglan.zip.sha256
+          gh release create "$GITHUB_REF_NAME" qinglan.zip qinglan.zip.sha256 \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "Qinglan · 晴岚 $GITHUB_REF_NAME" \
+            --notes 'For a new site, download **qinglan.zip**. The automatic source archives include the personal site.'

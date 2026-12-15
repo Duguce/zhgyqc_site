@@ -7,7 +7,6 @@
   --site-ink: #203142;
   --site-ink-soft: #40505c;
   --site-muted: #586b76;
-  --site-accent: #245d7b;
   --site-border: #d5dee1;
   --site-border-soft: #e2e7e7;
 }
@@ -16,10 +15,12 @@
   --site-ink: #e8edf0;
   --site-ink-soft: #c5d1d8;
   --site-muted: #a3b6c1;
-  --site-accent: #a2d5eb;
   --site-border: #364754;
   --site-border-soft: #2e3e4a;
 }
+
+:root:not([data-accent])[data-theme="light"] :is(.hero, .section-title, .timeline) { --site-accent: #245d7b; }
+:root:not([data-accent])[data-theme="dark"] :is(.hero, .section-title, .timeline) { --site-accent: #a2d5eb; }
 
 .hero {
   display: grid;
@@ -289,6 +290,8 @@
 }
 
 .pub-list {
+  --site-accent: var(--site-paper-link);
+  --site-accent-hover: var(--site-paper-link-hover);
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -355,11 +358,6 @@
   line-height: 1.5;
   color: var(--site-ink);
   letter-spacing: -0.003em;
-}
-
-/* Keeps hyphenated compounds in a title from splitting across lines. */
-.pub-title .nowrap {
-  white-space: nowrap;
 }
 
 .pub-authors {

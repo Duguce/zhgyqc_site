@@ -11,7 +11,7 @@
     {{ with $profile.role }}<p class="hero-role">{{ . }}</p>{{ end }}
     {{ with $profile.intro }}<p class="hero-intro">{{ . }}</p>{{ end }}
     {{ with $profile.email }}<p class="hero-contact"><span class="hero-contact-label">Email</span> {{ . }}</p>{{ end }}
-    {{ with $profile.links }}
+    {{ with partial "site/visible-links.html" $profile.links }}
       <p class="hero-links">
         {{ range . }}
           <a href="{{ strings.TrimPrefix "/" .url | relURL }}">{{ with .icon }}<i class="fa fa-{{ . }}" aria-hidden="true"></i>{{ end }}{{ .label }}</a>

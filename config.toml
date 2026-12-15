@@ -46,6 +46,20 @@ posts = "/posts/:filename/"
     contentLicense = "https://creativecommons.org/licenses/by-sa/4.0/"
     copyrightYear = "2022–2026"
 
+    [params.features]
+      education = true
+      publications = true
+      awards = true
+      services = true
+      moments = true
+      blog = true
+      photoWall = true
+
+    [params.appearance]
+      theme = "auto"    # auto, light, dark
+      accent = "slate"  # slate, jade, iris
+      landscape = true
+
     [params.weather]
       enabled = true
       city = "Beijing"

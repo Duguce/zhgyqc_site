@@ -12,7 +12,9 @@
             {{ $current := .Type }}
             {{ if .IsHome }}{{ $current = "home" }}{{ end }}
             {{ range .Site.Menus.main }}
+              {{ if partial "site/link-visible.html" .URL }}
                 <li><a href="{{ .URL | relURL }}"{{ if eq .Identifier $current }} class="is-current" aria-current="{{ if $.IsPage }}location{{ else }}page{{ end }}"{{ end }}>{{ .Name }}</a></li>
+              {{ end }}
             {{ end }}
          </ul>
          {{ partial "site/theme-control.html" . }}

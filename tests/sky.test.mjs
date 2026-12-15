@@ -65,3 +65,18 @@ test('the four primary moon phases agree with the almanac', () => {
   assert.notEqual(moonPath(0), moonPath(.5));
   assert.notEqual(moonPath(.25), moonPath(.75));
 });
+
+test('southern cities follow the opposite season at local midnight', () => {
+  const south = { southern: true, utcOffset: 39600 };
+  const midnight = Date.UTC(2026, 2, 1, -11);
+  assert.equal(localSky(south, midnight - 1).season, 'summer');
+  assert.equal(localSky(south, midnight).season, 'autumn');
+  for (const year of [2024, 2026]) {
+    for (let month = 0; month < 12; month++) {
+      const now = Date.UTC(year, month, 15);
+      const weights = seasonBlend(south, now);
+      const north = seasonBlend({ ...south, southern: false }, now);
+      assert.ok(weights.every((w, i) => Math.abs(w - north[(i + 2) % 4]) < 1e-8));
+    }
+  }
+});

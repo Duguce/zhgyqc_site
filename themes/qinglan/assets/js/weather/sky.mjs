@@ -25,12 +25,12 @@ export function moonPath(phase) {
 // One turn of the local calendar, with the coolest point in mid-January.
 // A mild spring advances leafing, a mild autumn delays leaf fall. Limit the
 // shift to about ten days, and let it vanish near midsummer and midwinter.
-export function seasonBlend({ utcOffset, recentTemperature }, now) {
-  const local = now + (utcOffset ?? 28800) * 1000;
+export function seasonBlend({ utcOffset, recentTemperature, southern }, now) {
+  const local = now + (utcOffset ?? 0) * 1000;
   const year = new Date(local).getUTCFullYear();
   const start = Date.UTC(year, 0, 1);
   const fraction = (local - start) / (Date.UTC(year + 1, 0, 1) - start);
-  let phase = (fraction - .04) * 4;
+  let phase = (fraction - .04) * 4 + (southern ? 2 : 0);
   if (Number.isFinite(recentTemperature)) {
     const angle = phase * Math.PI / 2;
     const reference = 13 - 15 * Math.cos(angle);
@@ -47,8 +47,9 @@ export function seasonBlend({ utcOffset, recentTemperature }, now) {
 
 // Keep the calendar label for diagnostics. Only seasonBlend drives the artwork.
 export function localSky(data, now) {
-  const { sunrise, sunset, utcOffset } = data;
-  const month = new Date(now + (utcOffset ?? 28800) * 1000).getUTCMonth();
+  const { sunrise, sunset, utcOffset, southern } = data;
+  const localMonth = new Date(now + (utcOffset ?? 0) * 1000).getUTCMonth();
+  const month = southern ? (localMonth + 6) % 12 : localMonth;
   const season = ['winter', 'spring', 'summer', 'autumn', 'winter'][Math.floor((month + 1) / 3)];
   const seconds = now / 1000;
   const length = sunset - sunrise;

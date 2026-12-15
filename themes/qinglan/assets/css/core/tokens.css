@@ -4,8 +4,10 @@
   --site-ink: #243343;
   --site-ink-soft: #414e58;
   --site-muted: #596871;
-  --site-accent: #445f77;
-  --site-accent-hover: #344d61;
+  --site-paper-link: #445f77;
+  --site-paper-link-hover: #344d61;
+  --site-accent: var(--site-paper-link);
+  --site-accent-hover: var(--site-paper-link-hover);
   --site-border: #dce1e3;
   --site-border-soft: #e9edee;
   --site-border-hover: #b7c0c3;
@@ -25,10 +27,7 @@
   --site-duration-card: 220ms;
   --site-duration-arrival: 240ms;
   --site-duration-theme: 300ms;
-  --site-space-1: 0.5rem;
   --site-space-2: 1rem;
-  --site-space-3: 1.5rem;
-  --site-space-4: 2rem;
   --site-content-width: 880px;
   --site-home-width: 900px;
   --site-reading-width: 760px;
@@ -46,8 +45,8 @@
     --site-ink: #e8e9e5;
     --site-ink-soft: #c5cbd0;
     --site-muted: #a7b1b8;
-    --site-accent: #a7c1d2;
-    --site-accent-hover: #d0dfeb;
+    --site-paper-link: #a7c1d2;
+    --site-paper-link-hover: #d0dfeb;
     --site-border: #39444d;
     --site-border-soft: #303a43;
     --site-border-hover: #647784;
@@ -66,8 +65,8 @@
   --site-ink: #e8e9e5;
   --site-ink-soft: #c5cbd0;
   --site-muted: #a7b1b8;
-  --site-accent: #a7c1d2;
-  --site-accent-hover: #d0dfeb;
+  --site-paper-link: #a7c1d2;
+  --site-paper-link-hover: #d0dfeb;
   --site-border: #39444d;
   --site-border-soft: #303a43;
   --site-border-hover: #647784;
@@ -78,6 +77,28 @@
   --site-shadow: rgba(0, 0, 0, 0.18);
   --site-on-accent: #17212a;
   color-scheme: dark;
+}
+
+/* Optional accents leave the publication palette intact. */
+:root[data-accent="jade"] {
+  --site-accent: #236858;
+  --site-accent-hover: #13493d;
+  --site-accent-wash: rgba(35, 104, 88, .14);
+}
+:root[data-accent="iris"] {
+  --site-accent: #645092;
+  --site-accent-hover: #493875;
+  --site-accent-wash: rgba(100, 80, 146, .14);
+}
+:root[data-theme="dark"][data-accent="jade"] {
+  --site-accent: #93d5be;
+  --site-accent-hover: #bfefdb;
+  --site-accent-wash: rgba(147, 213, 190, .16);
+}
+:root[data-theme="dark"][data-accent="iris"] {
+  --site-accent: #c8b5f3;
+  --site-accent-hover: #e2d5ff;
+  --site-accent-wash: rgba(200, 181, 243, .16);
 }
 
 @media (prefers-reduced-motion: reduce) {

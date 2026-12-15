@@ -1,0 +1,5 @@
+{{- /* Hugo menu URLs can include the deployment subpath. */ -}}
+{{- $sections := partialCached "site/sections.html" site -}}
+{{- $path := strings.TrimPrefix site.Home.RelPermalink . | strings.TrimPrefix "/" -}}
+{{- $key := index (split (urls.Parse $path).Path "/") 0 -}}
+{{- return (or (not (isset $sections $key)) (index $sections $key)) -}}

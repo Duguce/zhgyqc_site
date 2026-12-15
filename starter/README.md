@@ -16,6 +16,11 @@ Set `baseURL` and `title` in [config.toml](config.toml) before publishing.
 | Posts and language | [content/blogs/](content/blogs/) and [content/moments/](content/moments/) |
 | Gallery | [Moment images](content/moments/the-ridge/index.md) or a bundle in [content/photos/](content/photos/) |
 
+Use `[params.features]` to hide home sections and navigation links. To stop
+publishing a section, remove its directory from `content/`. Set the default
+theme, accent, and landscape in `[params.appearance]`. See `themes/qinglan/README.md`
+in the exported site for all options.
+
 Delete unused data files to hide their sections. For a portrait or a paper thumbnail,
 put an image in `assets/images/` and set `profile.portrait` or the paper's `image`
 to `images/filename.jpg`. Set `image_alt` for paper thumbnails.

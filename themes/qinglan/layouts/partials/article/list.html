@@ -8,7 +8,7 @@
         <h1>{{ .Title }}</h1>
         <p>{{ if .Description }}{{ .Description }}{{ else if $zh }}记录阅读、技术与生活中的思考。{{ else if eq .Type "moments" }}Short notes from daily life and travel.{{ else }}Essays and notes.{{ end }}</p>
         {{ if eq .Type "moments" }}
-          {{ with .Site.GetPage "/photos" }}
+          {{ with (partialCached "site/sections.html" site).photos }}
           <a class="collection-photos" href="{{ .RelPermalink }}">
             <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
               <rect x="2" y="3" width="16" height="14" rx="2.3"/>

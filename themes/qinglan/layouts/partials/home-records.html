@@ -1,4 +1,4 @@
-{{ with .Site.Data.home.education }}
+{{ with and (ne site.Params.features.education false) .Site.Data.home.education }}
 <h2 class="section-title">Education</h2>
 <div class="timeline">
   {{ range . }}
@@ -16,7 +16,7 @@
 </div>
 {{ end }}
 
-{{ with .Site.Data.publications }}
+{{ with and (ne site.Params.features.publications false) .Site.Data.publications }}
 <h2 class="section-title">Selected Publications</h2>
 {{ if $.Site.Params.showAuthorNote }}
 <p class="pub-note"><sup>*</sup> Contributed Equally; <sup>&dagger;</sup> Corresponding Author</p>
@@ -34,7 +34,7 @@
       <span class="pub-title">{{ .title }}</span>
       <span class="pub-authors">{{ range $index, $author := .authors }}{{ if $index }}, {{ end }}{{ if .self }}<strong><u>{{ .name }}</u></strong>{{ else }}{{ .name }}{{ end }}{{ if .equal }}<sup>*</sup>{{ end }}{{ if .corresponding }}<sup>&dagger;</sup>{{ end }}{{ end }}</span>
       <span class="pub-venue">{{ .venue }} {{ with .venue_short }}<span class="pub-venue-short">({{ . }})</span>{{ end }}</span>
-      {{ with .links }}
+      {{ with partial "site/visible-links.html" .links }}
       <span class="pub-links">{{ range . }}<a href="{{ strings.TrimPrefix "/" .url | relURL }}">{{ .label }}</a>{{ end }}</span>
       {{ end }}
     </div>
@@ -43,7 +43,7 @@
 </div>
 {{ end }}
 
-{{ with .Site.Data.home.awards }}
+{{ with and (ne site.Params.features.awards false) .Site.Data.home.awards }}
 <h2 class="section-title">Honors and Awards</h2>
 <ul class="fact-list">
   {{ range . }}
@@ -52,7 +52,7 @@
 </ul>
 {{ end }}
 
-{{ with .Site.Data.home.services }}
+{{ with and (ne site.Params.features.services false) .Site.Data.home.services }}
 <h2 class="section-title">Academic Services</h2>
 <ul class="fact-list">
   {{ range . }}

@@ -104,7 +104,7 @@ def conditions(config):
         raise ValueError("Stale observation")
     daily = data.get("daily")
     return {**describe(current), **solar_times(daily), **recent_temperature(daily),
-            "issued": now, "utcOffset": data.get("utc_offset_seconds")}
+            "issued": now, "utcOffset": data.get("utc_offset_seconds"), "southern": lat < 0}
 
 
 class handler(BaseHTTPRequestHandler):

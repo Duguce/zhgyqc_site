@@ -1,10 +1,9 @@
 """Package Qinglan from known starter files, without reading the live site's content."""
 
 import argparse
+from hashlib import sha256
 import os
 from pathlib import Path
-import subprocess
-import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -59,43 +58,26 @@ def package(archive):
             output.writestr(entry, data, compress_type=ZIP_DEFLATED)
 
 
-def verify(archive, hugo, site):
-    with ZipFile(archive) as bundle:
-        bundle.extractall(site)
-    env = {k: v for k, v in os.environ.items() if not k.startswith("HUGO_")}
-    if Path(hugo).is_file():
-        hugo = str(Path(hugo).resolve())
-
-    def build(url):
-        subprocess.run([hugo, "--minify", "--panicOnWarning", "--printPathWarnings",
-                        "--cleanDestinationDir", "--baseURL", url], cwd=site, env=env, check=True)
-        subprocess.run([sys.executable, str(ROOT / "scripts/check-site.py"), "public",
-                        "--base-url", url, "--starter"], cwd=site, check=True)
-
-    build("https://example.org/project/")
-    public = site / "public"
-    for page in public.rglob("*.html"):
-        html = page.read_text(encoding="utf-8")
-        if any(tag in html for tag in ("site-weather", "data-analytics-site", "giscus.app")):
-            raise ValueError(f"Optional integration active by default in {page.name}")
-    if (public / "photos/index.html").read_text().count("photo-wall__tile") != 2:
-        raise ValueError("The sample gallery must contain two prints")
-
-    # Exercise a fresh author's site without sample records or posts.
-    for path in ("data", "content/moments/the-ridge", "content/blogs/sketches.md", "content/_index.md"):
-        (site / path).rename(site.parent / Path(path).name)
-    env["HUGO_PARAMS_WEATHER_ENABLED"] = "true"
-    build("https://example.org/")
-    home = (public / "index.html").read_text()
-    if "ridge-tower" not in home or "pub-item" in home or "timeline-item" in home:
-        raise ValueError("Unexpected weather or records on the empty home page")
-    if "No photos yet" not in (public / "photos/index.html").read_text():
-        raise ValueError("Gallery is missing its empty state")
+def initialize(archive, destination):
+    """Publish a fully unpacked starter without merging into an existing project."""
+    destination = destination.expanduser().absolute()
+    if destination.is_symlink() or (destination.exists() and
+            (not destination.is_dir() or any(destination.iterdir()))):
+        raise FileExistsError(f"Choose a new or empty directory: {destination}")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=destination.parent) as stage:
+        with ZipFile(archive) as bundle:
+            bundle.extractall(stage)
+        # On Windows rename cannot replace an empty directory.
+        if os.name == "nt" and destination.is_dir():
+            destination.rmdir()
+        Path(stage).rename(destination)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--init", type=Path, metavar="DIRECTORY")
     parser.add_argument("--hugo", default="hugo")
     args = parser.parse_args()
     OUTPUT.parent.mkdir(exist_ok=True)
@@ -103,9 +85,21 @@ def main():
         archive = Path(temp) / OUTPUT.name
         package(archive)
         if args.verify:
-            verify(archive, args.hugo, Path(temp) / "site")
+            from check_starter import verify
+            site = Path(temp) / "site"
+            initialize(archive, site)
+            verify(site, args.hugo)
+        if args.init:
+            try:
+                initialize(archive, args.init)
+            except OSError as exc:
+                parser.error(str(exc))
+            print(f"Created {args.init}. Run hugo server from that directory.")
+            return
+        digest = sha256(archive.read_bytes()).hexdigest()
         archive.replace(OUTPUT)
-    print(f"Exported {OUTPUT.relative_to(ROOT)}")
+        OUTPUT.with_suffix(".zip.sha256").write_bytes(f"{digest}  {OUTPUT.name}\n".encode("ascii"))
+    print(f"Exported {OUTPUT.relative_to(ROOT)} and SHA-256 checksum")
 
 
 if __name__ == "__main__":

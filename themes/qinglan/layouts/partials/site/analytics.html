@@ -1,11 +1,10 @@
 {{- $tracked := or .IsHome (and (in (slice "blogs" "moments") .Type) (in (slice "page" "section") .Kind)) -}}
-{{- if and $tracked .Site.Params.analytics.enabled -}}
+{{- $analytics := .Site.Params.analytics -}}
+{{- if and $tracked $analytics.enabled -}}
 <meta name="stats-scope" content="{{ if .IsHome }}home{{ else }}{{ .Type }}{{ end }}">
 <meta name="stats-title" content="{{ .Title }}">
-{{- with .Site.Params.analytics -}}
-  {{- if and .site (eq hugo.Environment "production") (not hugo.IsServer) -}}
+  {{- if and $analytics.site (eq hugo.Environment "production") (not hugo.IsServer) -}}
     {{- $asset := resources.Get "js/core/analytics.js" | minify | fingerprint -}}
-<script defer src="{{ $asset.RelPermalink }}" integrity="{{ $asset.Data.Integrity }}" crossorigin="anonymous" data-analytics-site="{{ .site }}" data-analytics-host="{{ .hostname }}"></script>
+<script defer src="{{ $asset.RelPermalink }}" integrity="{{ $asset.Data.Integrity }}" crossorigin="anonymous" data-analytics-site="{{ $analytics.site }}" data-analytics-host="{{ $analytics.hostname }}"></script>
   {{- end -}}
-{{- end -}}
 {{- end -}}

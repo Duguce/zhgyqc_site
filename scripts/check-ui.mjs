@@ -32,6 +32,40 @@ async function localResponse(route) {
   await route.fulfill({ path: file });
 }
 
+// The clean starter is built with a dark default and jade accent in CI.
+async function checkStarter(directory) {
+  const page = await browser.newPage({ colorScheme: 'light', reducedMotion: 'reduce' });
+  page.on('pageerror', error => errors.push(error.message));
+  const base = 'https://example.org/project/';
+  await page.route('**/*', route => {
+    const url = route.request().url();
+    assert.ok(url.startsWith(base), 'Unexpected starter request: ' + url);
+    const path = new URL(url).pathname.slice('/project/'.length);
+    return route.fulfill({ path: join(directory, (path || './').replace(/\/$/, '/index.html')) });
+  });
+  for (const width of [1280, 768, 320]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto(base);
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+    assert.equal(await page.locator('html').getAttribute('data-accent'), 'jade');
+    assert.equal(await page.locator('.hero-photo, .pub-thumb, .weather-layer').count(), 0);
+    assert.equal(await page.locator('.pub-item--text').count(), 1);
+    const paperLink = page.locator('.pub-links a').first();
+    assert.equal(await paperLink.evaluate(el => getComputedStyle(el).color), palette.dark[4]);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.locator('[data-theme-toggle]').click();
+    await page.locator('.nav-links a[href$="/moments/"]').click();
+    await page.waitForURL(base + 'moments/');
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+    await page.locator('.collection-photos').click();
+    await page.locator('.photo-wall__grid.is-arranged').waitFor();
+    assert.equal(await page.locator('.photo-wall__tile').count(), 2);
+    await page.evaluate(() => localStorage.clear());
+  }
+  await page.close();
+}
+
 // Measure only the local fixture. No telemetry or test hooks ship to readers.
 async function profile() {
   // Use an independent browser clock. The visual fixtures freeze the date.
@@ -114,7 +148,7 @@ async function landscapes(page) {
     await page.clock.setFixedTime(new Date(midnight + hour * 3600000));
     await page.emulateMedia({ colorScheme: hour < 18 ? 'light' : 'dark' });
     forecast = {
-      sky: 'clear', temperature, recentTemperature: temperature, wind: .3, clouds: .1,
+      sky: 'clear', utcOffset: 28800, temperature, recentTemperature: temperature, wind: .3, clouds: .1,
       intensity: 0, day: hour < 18, sunrise: midnight / 1000 + 21600, sunset: midnight / 1000 + 64800
     };
     await page.goto(site);
@@ -193,7 +227,7 @@ async function checkInteractions(page) {
   await page.goto(site + '/moments/');
   await page.evaluate(() => document.fonts.ready);
   const photos = page.locator('.collection-photos');
-  for (const width of [1280, 390, 320]) {
+  for (const width of [1280, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 780 });
     const link = await photos.boundingBox();
     const row = await page.locator(width > 480 ? '.collection-intro p' : '.collection-intro h1').boundingBox();
@@ -205,13 +239,24 @@ async function checkInteractions(page) {
   await photos.press('Enter');
   await page.waitForURL(site + '/photos/');
   const tiles = page.locator('.photo-wall__tile');
+  // Reject one full-size request, including a possible prefetch. The preview
+  // must remain usable, and retry must load the same tile without navigating.
+  const next = await tiles.nth(1).evaluate(tile => tile.href);
+  const rejectPhoto = route => route.fulfill({ status: 503, body: 'temporarily unavailable' });
+  await page.route(next, rejectPhoto);
   await tiles.first().press('Enter');
   const full = page.locator('dialog[open] img:not([data-preview])');
   await full.waitFor();
   await page.keyboard.press('ArrowRight');
-  const next = await tiles.nth(1).evaluate(tile => tile.href);
+  const retry = page.locator('dialog [data-retry]');
+  await retry.waitFor();
+  await page.locator('dialog [data-preview]').waitFor();
+  await page.unroute(next, rejectPhoto);
+  await retry.click();
   await page.waitForFunction(url => document.querySelector('dialog img:not([data-preview])')?.src === url, next);
   assert.equal(await full.count(), 1);
+  assert.ok(await retry.isHidden());
+  assert.equal(await page.locator('.landscape, .weather-layer canvas').count(), 0);
   await page.keyboard.press('Escape');
   await page.locator('dialog').waitFor({ state: 'hidden' });
   assert.ok(await tiles.first().evaluate(tile => document.activeElement === tile));
@@ -237,12 +282,29 @@ async function checkInteractions(page) {
 }
 
 try {
+  if (process.env.UI_STARTER) await checkStarter(process.env.UI_STARTER);
   // A fixed high-DPI viewport keeps thumbnail sampling consistent across runs.
   const page = await browser.newPage({ reducedMotion: 'reduce', deviceScaleFactor: 2 });
   page.setDefaultTimeout(8000);
   await page.route('**/*', localResponse);
   page.on('pageerror', error => errors.push(error.message));
   if (ci) await landscapes(page);
+  // The same tablet layout must survive a thaw and a palette change.
+  await page.setViewportSize({ width: 768, height: 1024 });
+  let tablet;
+  for (const [temperature, colorScheme] of [[-12, 'light'], [3, 'dark']]) {
+    forecast = { sky: 'snow', utcOffset: 28800, temperature, day: colorScheme === 'light', wind: .3, clouds: .5, intensity: .7 };
+    await page.emulateMedia({ colorScheme });
+    await page.goto(site);
+    const layer = page.locator('.weather-layer[data-sky="snow"]');
+    await layer.waitFor({ state: 'attached' });
+    assert.equal(await layer.evaluate(el => el.style.getPropertyValue('--thaw')), temperature < 0 ? '0%' : '90%');
+    await page.evaluate(() => document.fonts.ready);
+    const layout = await checkPublications(page, colorScheme);
+    if (tablet) assert.deepEqual(layout, tablet);
+    tablet = layout;
+  }
+
   const layouts = new Map();
   for (const [index, sky] of ['clear', 'clouds', 'overcast', 'fog', 'rain', 'snow'].entries()) {
     for (const day of [true, false]) {
@@ -251,7 +313,7 @@ try {
       const width = (index % 2 === 0) === day ? 1360 : 390;
       await page.setViewportSize({ width, height: 844 });
       await page.emulateMedia({ colorScheme: day ? 'light' : 'dark' });
-      forecast = { sky, day, temperature: [15, 29, 17, 2, 24, -7][index], wind: .3, clouds: .5, intensity: .7 };
+      forecast = { sky, day, utcOffset: 28800, temperature: [15, 29, 17, 2, 24, -7][index], wind: .3, clouds: .5, intensity: .7 };
       await page.goto(site);
       await page.locator('.weather-layer[data-sky="' + sky + '"]').waitFor({ state: 'attached' });
       await page.evaluate(async () => {

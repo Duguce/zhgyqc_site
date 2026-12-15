@@ -17,17 +17,18 @@ ifeq ($(DRAFTS),true)
 DRAFT_FLAGS = --buildDrafts --buildFuture --buildExpired
 endif
 
-.PHONY: help check demo template verify-template build verify test ui ui-update serve preview clean publish deploy
+.PHONY: help check demo init template verify-template build verify test ui ui-update serve preview clean publish deploy
 
 help:
 	@echo "Available targets:"
 	@echo "  make check    Check the Hugo Extended version against .hugo-version."
 	@echo "  make build    Render the production site into $(BUILD_DIR)."
 	@echo "  make verify   Build and check local links, resources, and critical pages."
-	@echo "  make test     Test weather, statistics, and route calculations."
+	@echo "  make test     Test weather, statistics, routes, and template export."
 	@echo "  make ui       Compare browser screenshots (make ui-update sets references)."
 	@echo "  make demo     Preview the standalone Qinglan starter."
-	@echo "  make template Export dist/qinglan.zip."
+	@echo "  make init SITE=../my-site  Create a standalone site from the starter."
+	@echo "  make template Export dist/qinglan.zip and its SHA-256 checksum."
 	@echo "  make verify-template  Build and test the exported starter."
 	@echo "  make serve    Run the Hugo live-reload server."
 	@echo "  make preview  Build drafts and future-dated posts for review."
@@ -55,6 +56,9 @@ ui ui-update: build
 
 demo: check
 	"$(HUGO)" server --source starter --themesDir "$(CURDIR)/themes" --bind 127.0.0.1 --port "$(PORT)"
+
+init:
+	"$(PYTHON)" scripts/export_template.py --init "$${SITE:-../my-site}"
 
 template:
 	"$(PYTHON)" scripts/export_template.py

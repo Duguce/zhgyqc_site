@@ -31,6 +31,20 @@ weight = 3
 copyright = "&copy;"
 favicon = "media/qinglan.svg"
 
+[params.features]
+  education = true
+  publications = true
+  awards = true
+  services = true
+  moments = true
+  blog = true
+  photoWall = true
+
+[params.appearance]
+  theme = "auto"    # auto, light, dark
+  accent = "slate"  # slate, jade, iris
+  landscape = true
+
 [params.weather]
 enabled = false
 city = "Beijing"

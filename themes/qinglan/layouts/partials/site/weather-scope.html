@@ -11,4 +11,7 @@
     {{- $scope = "ambient" -}}
   {{- end -}}
 {{- end -}}
+{{- if and (in (slice "home" "list" "error") $scope) (eq .Site.Params.appearance.landscape false) -}}
+  {{- $scope = "plain" -}}
+{{- end -}}
 {{- return $scope -}}

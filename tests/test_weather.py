@@ -82,6 +82,16 @@ class WeatherTests(unittest.TestCase):
         self.assertEqual(fetch.call_args.kwargs["forecast_days"], 1)
         self.assertIn("temperature_2m", fetch.call_args.kwargs["current"].split(","))
 
+    @patch.object(weather, "coordinates", return_value=(-33.9, 151.2))
+    @patch.object(weather, "request_json", return_value={"current": CURRENT, "utc_offset_seconds": 39600})
+    @patch.object(weather, "time", return_value=10200)
+    def test_southern_city_sets_hemisphere_without_publishing_coordinates(self, *_):
+        result = weather.conditions(dict(CONFIG, city="Sydney", country="AU"))
+        self.assertTrue(result["southern"])
+        self.assertEqual(result["utcOffset"], 39600)
+        self.assertNotIn("latitude", result)
+        self.assertNotIn("longitude", result)
+
     @patch.object(weather, "coordinates", return_value=(39.9, 116.4))
     @patch.object(weather, "request_json", return_value={"current": CURRENT})
     @patch.object(weather, "time", return_value=15000)

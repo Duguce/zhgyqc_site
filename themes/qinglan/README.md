@@ -13,6 +13,19 @@ A Hugo theme for research profiles, essays, and photography. Requires Hugo Exten
 | [assets/js](assets/js/) | Theme switch, reading tools, gallery, and weather |
 | [data/qinglan](data/qinglan/) | English and Chinese labels, landmark aliases |
 
+## Settings
+
+In `config.toml`, use `[params.features]` to show or hide `education`, `publications`,
+`awards`, and `services`. The `blog`, `moments`, and `photoWall` switches control
+navigation and related links. Turning off Moments also removes its covers from
+the photo wall. Direct URLs remain public while the content is published.
+
+| `[params.appearance]` | Options | Default |
+| --- | --- | --- |
+| `theme` | `auto` follows the device, `light` or `dark` sets the initial theme. A saved choice takes priority. | `auto` |
+| `accent` | `slate`, `jade`, or `iris`. Publication cards keep their own palette. | `slate` |
+| `landscape` | Set to `false` to hide illustrations while keeping weather tints and precipitation. | `true` |
+
 ## Customization
 
 Keep personal content and settings in the Hugo project root. A project file at

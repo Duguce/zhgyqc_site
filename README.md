@@ -39,7 +39,12 @@ Open [localhost:1313](http://localhost:1313/). With `make serve`, try [rain](htt
   <img src="tests/landscape/winter-night.png" width="23%" alt="Winter night">
 </p>
 
-Run `make template` to export the [starter](starter/) as `dist/qinglan.zip` with sample content.
+Create a [starter](starter/) with sample content in a new or empty folder. Both commands require Python 3.9+.
+
+```sh
+make init SITE=../my-site  # Create a standalone site
+make template              # Export dist/qinglan.zip and its SHA-256 checksum
+```
 
 <details>
 <summary><strong>Where to edit</strong></summary>
@@ -71,7 +76,8 @@ make verify-template  # Test the exported starter
 make test             # Run unit tests
 ```
 
-Verification and export require Python 3.9+. Tests also use Node.js 18+.
+Verification requires Python 3.9+. Tests also use Node.js 18+.
+Pushing a `vX.Y.Z` tag publishes the verified starter and checksum after CI passes.
 
 The [MIT License](themes/qinglan/LICENSE) covers the theme, starter, examples, archetypes, and weather API.
 
