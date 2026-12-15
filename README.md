@@ -2,10 +2,7 @@
   <a href="https://zhgyqc.site/moments/2026-08-23-beihai-park-stroll/"><img src=".github/beihai.svg" width="100%" alt="From Day to Dusk at Beihai Park — a photo journal from Beijing"></a>
 </p>
 
-<h1 align="center">
-  <img src="static/media/logo.svg" alt="" width="32" height="32" align="absmiddle">
-  Qingchen Yu
-</h1>
+<h1 align="center">Qingchen Yu</h1>
 
 <p align="center">Language model research, essays in Chinese, and a photo journal.</p>
 
@@ -19,18 +16,20 @@
 
 ## Quick start
 
-Install [Hugo Extended 0.128.0](https://github.com/gohugoio/hugo/releases/tag/v0.128.0), Git, and Make. From the repo root, choose one preview.
+Install [Hugo Extended 0.128.0](https://github.com/gohugoio/hugo/releases/tag/v0.128.0), Git, and Make. From the repository root, choose a preview.
 
 ```sh
-make serve     # Personal site
-make demo      # Sample site
+make serve    # Personal site
+make demo     # Qinglan starter
 ```
 
-Open [localhost:1313](http://localhost:1313/). With `make serve`, try [rain](http://localhost:1313/?weather=rain) or [snow](http://localhost:1313/?weather=snow&temp=-8).
+Open [localhost:1313](http://localhost:1313/). On the personal site, try [rain](http://localhost:1313/?weather=rain) or [snow](http://localhost:1313/?weather=snow&temp=-8).
 
-## Qinglan · 晴岚
+<h2 align="center">Qinglan</h2>
 
-[Qinglan](themes/qinglan/) brings Beijing’s weather, daylight, and seasons to the Great Wall illustration.
+<p align="center">
+  A Hugo theme that brings Beijing’s weather and seasons to the Great Wall.
+</p>
 
 <p align="center">
   <img src="tests/landscape/spring-dawn.png" width="23%" alt="Spring dawn over the Great Wall">
@@ -39,15 +38,23 @@ Open [localhost:1313](http://localhost:1313/). With `make serve`, try [rain](htt
   <img src="tests/landscape/winter-night.png" width="23%" alt="Winter night">
 </p>
 
-Create a [starter](starter/) with sample content in a new or empty folder. Both commands require Python 3.9+.
+<p align="center">
+  <a href="themes/qinglan/README.md">Theme settings</a> &nbsp;·&nbsp;
+  <a href="starter/README.md">Starter guide</a>
+</p>
+
+### Create your own site
+
+Use Python 3.9+ to start with sample content in a new or empty directory.
 
 ```sh
-make init SITE=../my-site  # Create a standalone site
-make template              # Export dist/qinglan.zip and its SHA-256 checksum
+make init SITE=../my-site
+cd ../my-site
+hugo server
 ```
 
 <details>
-<summary><strong>Where to edit</strong></summary>
+<summary><strong>Personal site files</strong></summary>
 
 <div align="center">
 
@@ -64,19 +71,20 @@ make template              # Export dist/qinglan.zip and its SHA-256 checksum
 </details>
 
 <details>
-<summary><strong>Development and licensing</strong></summary>
+<summary><strong>Build, test, and export</strong></summary>
 
 ```sh
 git clone https://github.com/Duguce/zhgyqc_site.git
 cd zhgyqc_site
 
-make build            # Generate public/
+make build            # Build the personal site
 make verify           # Check pages, links, and assets
-make verify-template  # Test the exported starter
 make test             # Run unit tests
+make template         # Export dist/qinglan.zip and its SHA-256 checksum
+make verify-template  # Build and check the exported starter
 ```
 
-Verification requires Python 3.9+. Tests also use Node.js 18+.
+Run these commands from the repository root with Python 3.9+. Tests also use Node.js 18+.
 Pushing a `vX.Y.Z` tag publishes the verified starter and checksum after CI passes.
 
 The [MIT License](themes/qinglan/LICENSE) covers the theme, starter, examples, archetypes, and weather API.

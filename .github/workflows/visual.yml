@@ -92,5 +92,5 @@ jobs:
           sha256sum --check qinglan.zip.sha256
           gh release create "$GITHUB_REF_NAME" qinglan.zip qinglan.zip.sha256 \
             --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
-            --title "Qinglan · 晴岚 $GITHUB_REF_NAME" \
+            --title "Qinglan $GITHUB_REF_NAME" \
             --notes 'For a new site, download **qinglan.zip**. The automatic source archives include the personal site.'

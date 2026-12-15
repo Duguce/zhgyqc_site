@@ -1,47 +1,85 @@
-# Qinglan · 晴岚
+<h1 align="center">Qinglan</h1>
 
-A Hugo theme for research profiles, essays, and photography. Requires Hugo Extended
-0.128.0. Set `theme = "qinglan"` in your Hugo configuration.
+<p align="center">A Hugo theme for academic profiles, essays, and photography.</p>
 
-## Structure
+<p align="center">
+  <a href="https://github.com/gohugoio/hugo/releases/tag/v0.128.0"><img src="https://img.shields.io/badge/Hugo_Extended-0.128.0-c34877?style=flat&amp;labelColor=364b60&amp;logo=hugo&amp;logoColor=white" alt="Hugo Extended 0.128.0"></a>
+  <a href="data/qinglan/"><img src="https://img.shields.io/badge/Labels-EN_%C2%B7_ZH-377bad?style=flat&amp;labelColor=364b60" alt="English and Chinese labels"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-287f74?style=flat&amp;labelColor=364b60" alt="MIT License"></a>
+</p>
+
+## Appearance
+
+Set `theme = "qinglan"` at the top of `config.toml`, then customize `[params.appearance]`.
+
+<div align="center">
+
+| Setting | Default | Options |
+| :---: | :---: | :---: |
+| `theme` | `auto` | `light` · `dark` |
+| `accent` | `slate` | `jade` · `iris` |
+| `landscape` | `true` | `false` |
+
+</div>
+
+- **Theme** follows the device in `auto` mode. A visitor’s saved choice takes priority.
+- **Accent** changes links and controls. Publication cards keep their own palette.
+- **Landscape** controls the illustration. Turn it off to keep just the weather tint, rain, and snow.
+
+## Sections
+
+Set individual switches to `false` under `[params.features]`. All are on by default.
+
+<div align="center">
+
+| Area | Switches |
+| :---: | :---: |
+| Homepage | `education` · `publications` · `awards` · `services` |
+| Navigation | `blog` · `moments` · `photoWall` |
+
+</div>
+
+Empty homepage sections disappear automatically. Navigation switches hide links, but published URLs remain accessible. Turning off `moments` also removes its covers from the photo wall.
+
+<details>
+<summary><strong>Content and photos</strong></summary>
+
+- **Profile** uses `profile` in `content/_index.md`. Portraits and paper thumbnails are optional.
+- **Writing** uses `content/blogs/` and `content/moments/`. Set `cascade.contentLanguage` to `zh-CN` or `en` in each section’s `_index.md`.
+- **Photo wall** combines photo bundles with Moment covers. Use `wall_photos` to select images or `wall_photos: []` to exclude a Moment. Ungrouped photos are placed automatically.
+
+</details>
+
+<details>
+<summary><strong>Weather and landscapes</strong></summary>
+
+Configure a weather API before enabling `[params.weather]`. Qinglan uses the configured city and never requests a visitor’s location.
+
+The homepage, journal indexes, and 404 page support landscapes. The photo wall uses only a subtle tint.
+
+</details>
+
+<details>
+<summary><strong>Theme files and overrides</strong></summary>
+
+<div align="center">
 
 | Directory | Purpose |
-| --- | --- |
-| [layouts](layouts/) | Page types, shared partials, and shortcodes |
-| [assets/css/core](assets/css/core/) | Color tokens, typography, and the site shell |
-| [assets/css/pages](assets/css/pages/) | Page layouts and responsive rules |
-| [assets/js](assets/js/) | Theme switch, reading tools, gallery, and weather |
-| [data/qinglan](data/qinglan/) | English and Chinese labels, landmark aliases |
+| :---: | :---: |
+| [layouts](layouts/) | Templates and shortcodes |
+| [assets/css/core](assets/css/core/) | Colors, type, and spacing |
+| [assets/css/pages](assets/css/pages/) | Page layouts |
+| [assets/js](assets/js/) | Reading, gallery, and weather |
+| [data/qinglan](data/qinglan/) | Labels and landmarks |
 
-## Settings
+</div>
 
-In `config.toml`, use `[params.features]` to show or hide `education`, `publications`,
-`awards`, and `services`. The `blog`, `moments`, and `photoWall` switches control
-navigation and related links. Turning off Moments also removes its covers from
-the photo wall. Direct URLs remain public while the content is published.
+To override a theme file, copy it to the same path under your project root. Add metadata in `layouts/partials/site/extra-head.html` or homepage resources in `layouts/partials/site/home-extra.html`.
 
-| `[params.appearance]` | Options | Default |
-| --- | --- | --- |
-| `theme` | `auto` follows the device, `light` or `dark` sets the initial theme. A saved choice takes priority. | `auto` |
-| `accent` | `slate`, `jade`, or `iris`. Publication cards keep their own palette. | `slate` |
-| `landscape` | Set to `false` to hide illustrations while keeping weather tints and precipitation. | `true` |
+</details>
 
-## Customization
+---
 
-Keep personal content and settings in the Hugo project root. A project file at
-the same relative path overrides its theme counterpart. For example, add
-`layouts/partials/site/extra-head.html` for page-specific metadata or
-`layouts/partials/site/home-extra.html` for extra home resources.
-
-- **Profile** reads `profile` in `content/_index.md`. Portraits and paper
-  thumbnails are optional. Empty education, publications, awards, and services
-  sections are hidden.
-- **Writing** uses the `blogs` and `moments` sections. Set `cascade.contentLanguage`
-  to `zh-CN` or `en` in a section's `_index.md`.
-- **Photos** combines standalone photo bundles and Moment covers. Use
-  `wall_photos` for a custom selection. Unlisted photos are placed automatically.
-- **Weather** uses `params.weather`. Enable it only after providing an API.
-  The home page, journal indexes, and 404 support landscapes. The photo wall
-  receives only an ambient tint. The site never asks for a visitor's position.
-
-[MIT](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+<p align="center">
+  <a href="LICENSE">MIT License</a> · <a href="THIRD_PARTY_NOTICES.md">Notices</a> · <a href="static/fonts/">Fonts</a>
+</p>
