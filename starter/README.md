@@ -21,7 +21,7 @@ Open [localhost:1313](http://localhost:1313/). In the original repository, use `
 
 ## Personalize
 
-Set `title` and `baseURL` in [config.toml](config.toml), then replace the examples.
+Check `title` and `baseURL` in [config.toml](config.toml). Replace the fictional profile, publications, and artwork before publishing.
 
 <div align="center">
 
@@ -47,7 +47,7 @@ Set the initial theme, accent, and landscape in `[params.appearance]`. See `them
 <details>
 <summary><strong>Portraits, paper thumbnails, and photos</strong></summary>
 
-Put images in `assets/images/`. Set `profile.portrait` or a paper’s `image` to `images/filename.jpg`. Add `image_alt` for each paper thumbnail.
+Replace [the sample images](assets/images/) in `assets/images/`. Set `profile.portrait` or a paper’s `image` to `images/filename.jpg`. Add `image_alt` for each paper thumbnail.
 
 The photo wall uses each Moment’s cover by default. Set `wall_photos` to choose images or `wall_photos: []` to skip that Moment.
 
@@ -63,7 +63,7 @@ Run `hugo --minify` to build `public/` locally.
 <details>
 <summary><strong>Optional weather setup</strong></summary>
 
-Weather, analytics, and comments are off by default. To enable weather, set `enabled = true`, `city`, and `country` under `[params.weather]`.
+Weather, analytics, and comments are off by default. To enable weather, set `enabled = true`, `city`, and `country` under `[params.weather]`. A blank country uses the first matching city. Specify the two-letter country code for ambiguous names.
 
 - **Local preview** — Run `python3.11 api/weather.py` alongside Hugo.
 - **Vercel** — The starter includes the weather API.

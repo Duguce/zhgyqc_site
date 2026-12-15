@@ -1,7 +1,7 @@
 {{ $zh := (partial "site/language.html" .).isChinese }}
 {{ $entries := .RegularPages.ByDate.Reverse }}
 {{ $paginator := .Paginate $entries 4 }}
-<main class="content">
+<main id="top" class="content" tabindex="-1">
   <div class="scholar-shell" data-variant="{{ .Type }}">
     <header class="scholar-hero page-heading">
       <div class="collection-intro">

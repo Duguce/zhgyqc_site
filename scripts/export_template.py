@@ -2,9 +2,12 @@
 
 import argparse
 from hashlib import sha256
+import json
 import os
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,6 +15,8 @@ THEME = Path("themes/qinglan")
 OUTPUT = ROOT / "dist/qinglan.zip"
 STARTER_FILES = (
     ".github/workflows/pages.yml", ".gitignore", "README.md", "config.toml", "vercel.json",
+    "assets/images/alex.png", "assets/images/route.png", "content/blogs/landmarks.md",
+    "content/photos/dusk/index.md", "content/photos/dusk/dusk.png",
     "content/_index.md", "content/blogs/_index.md", "content/blogs/sketches.md",
     "content/moments/_index.md", "content/moments/the-ridge/index.md",
     "content/moments/the-ridge/images/dawn.png", "content/moments/the-ridge/images/night.png",
@@ -31,7 +36,8 @@ def sources():
                  "archetypes/moments/index.md", "archetypes/moments/images/.gitkeep",
                  "archetypes/photo/index.md"):
         files[Path(name)] = ROOT / name
-    for name in ("theme.toml", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md"):
+    for name in ("theme.toml", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md",
+                 "images/seasons.svg", "images/desktop.png", "images/mobile.png"):
         files[THEME / name] = ROOT / THEME / name
     for directory, suffixes in THEME_TYPES.items():
         for path in (ROOT / THEME / directory).rglob("*"):
@@ -58,7 +64,43 @@ def package(archive):
             output.writestr(entry, data, compress_type=ZIP_DEFLATED)
 
 
-def initialize(archive, destination):
+def personalize(site, name="", base_url="", city="", country=""):
+    """Only edit the temporary copy. JSON strings work in both TOML and YAML."""
+    def replace(path, key, value):
+        path = site / path
+        text = path.read_text(encoding="utf-8")
+        line = re.compile(rf"^([ ]*{re.escape(key)} )[^\n]*$", re.MULTILINE)
+        quoted = json.dumps(value, ensure_ascii=False)
+        text, count = line.subn(lambda m: m[1] + quoted, text)
+        if count != 1:
+            raise ValueError(f"Expected one {key} setting in {path.name}")
+        path.write_text(text, encoding="utf-8")
+
+    for key, value in (("NAME", name), ("CITY", city), ("COUNTRY", country), ("BASE_URL", base_url)):
+        if value and (not value.strip() or not value.isprintable()):
+            raise ValueError(f"{key} must be a non-empty single line")
+    if name:
+        replace("config.toml", "title =", name.strip())
+        replace("content/_index.md", "title:", name.strip())
+        replace("data/publications.yaml", "name:", name.strip())
+    if base_url:
+        url = urlsplit(base_url)
+        if (url.scheme not in ("https", "http") or not url.hostname or url.username is not None
+                or any(c.isspace() or c in "?#\\" for c in base_url) or url.port == 0):
+            raise ValueError("BASE_URL must be a full HTTP(S) URL without credentials, query or fragment")
+        replace("config.toml", "baseURL =", base_url.rstrip("/") + "/")
+    if country and not re.fullmatch("[A-Za-z]{2}", country):
+        raise ValueError("COUNTRY must be a two-letter code such as GB")
+    if country and not city:
+        raise ValueError("Set CITY together with COUNTRY")
+    if city:
+        replace("config.toml", "city =", city.strip())
+        # Do not constrain a new city to the example's country.
+        if country or city.strip().lower() not in ("beijing", "北京", "北京市"):
+            replace("config.toml", "country =", country.upper())
+
+
+def initialize(archive, destination, **settings):
     """Publish a fully unpacked starter without merging into an existing project."""
     destination = destination.expanduser().absolute()
     if destination.is_symlink() or (destination.exists() and
@@ -68,6 +110,7 @@ def initialize(archive, destination):
     with TemporaryDirectory(dir=destination.parent) as stage:
         with ZipFile(archive) as bundle:
             bundle.extractall(stage)
+        personalize(Path(stage), **settings)
         # On Windows rename cannot replace an empty directory.
         if os.name == "nt" and destination.is_dir():
             destination.rmdir()
@@ -79,7 +122,12 @@ def main():
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--init", type=Path, metavar="DIRECTORY")
     parser.add_argument("--hugo", default="hugo")
+    for option in ("name", "base-url", "city", "country"):
+        parser.add_argument("--" + option, default="")
     args = parser.parse_args()
+    settings = {k: getattr(args, k) for k in ("name", "base_url", "city", "country")}
+    if not args.init and any(settings.values()):
+        parser.error("Personal settings require --init DIRECTORY")
     OUTPUT.parent.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=OUTPUT.parent) as temp:
         archive = Path(temp) / OUTPUT.name
@@ -91,8 +139,8 @@ def main():
             verify(site, args.hugo)
         if args.init:
             try:
-                initialize(archive, args.init)
-            except OSError as exc:
+                initialize(archive, args.init, **settings)
+            except (OSError, ValueError) as exc:
                 parser.error(str(exc))
             print(f"Created {args.init}. Run hugo server from that directory.")
             return

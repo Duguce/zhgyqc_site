@@ -19,7 +19,7 @@ Django博客项目是来源于GitHub上的一个开源项目：https://github.co
 
 # 基本步骤
 
-{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/snipaste_20230318_194728.jpg" width="500">}}
+{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/snipaste_20230318_194728.jpg" alt="在阿里云运行 Django 博客的基本步骤" width="500">}}
 
 ## 下载项目
 
@@ -88,7 +88,7 @@ DATABASES = {
 
 接下来选择上文中新建的Ubuntu内的虚拟环境的解释器，配置成功的效果如下图：
 
-{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/snipaste_20230318_200949.jpg" width="500">}}
+{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/snipaste_20230318_200949.jpg" alt="项目配置完成后的 Ubuntu 虚拟环境解释器" width="500">}}
 
 然后在本地运行该项目，但这时候可能在本地还是无法访问。出现这种情况的原因一般是阿里云服务器的8000端口没有开启，解决方法有以下几种：
 
@@ -99,6 +99,6 @@ DATABASES = {
 
 一般经过以上操作，项目就可以正常运行啦！运行效果图如下：
 
-{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/snipaste_20230318_201814.jpg" width="500">}}
+{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/snipaste_20230318_201814.jpg" alt="Django 博客运行后的页面" width="500">}}
 
 以上就是本次的分享，感谢阅读！

@@ -1,8 +1,13 @@
 {{- /* Retain the linked figure markup used in older posts. */ -}}
 {{- $src := .Get "src" -}}
+{{- $alt := or (.Get "alt") (.Get "caption") (.Get "title") -}}
+{{- if not $alt -}}
+  {{- $label := cond (partial "site/language.html" .Page).isChinese "查看图片" "View image" -}}
+  {{- $alt = printf "%s %d" $label (add .Ordinal 1) -}}
+{{- end -}}
 <figure{{ with .Get "class" }} class="{{ . }}"{{ end }} itemprop="associatedMedia" itemscope itemtype="http://schema.org/ImageObject">
   <a href="{{ .Get "link" | default $src }}"{{ with .Get "size" }} data-size="{{ . }}"{{ end }} itemprop="contentUrl">
-    <img itemprop="thumbnail" src="{{ .Get "thumb" | default $src }}" alt="{{ .Get "alt" | default (.Get "caption") | default "" }}"{{ with .Get "width" }} width="{{ . }}"{{ end }}>
+    <img itemprop="thumbnail" src="{{ .Get "thumb" | default $src }}" alt="{{ $alt | plainify }}"{{ with .Get "width" }} width="{{ . }}"{{ end }}>
   </a>
   {{ if or (.Get "title") (.Get "caption") (.Get "attr") }}
     <figcaption>

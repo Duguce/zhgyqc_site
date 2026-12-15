@@ -8,7 +8,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-const playwright = createRequire(import.meta.url)('playwright');
+const require = createRequire(import.meta.url);
+const playwright = require('playwright');
 const engine = process.env.UI_BROWSER || 'chromium';
 const update = process.argv.includes('--update');
 const ci = process.argv.includes('--ci');
@@ -32,6 +33,28 @@ async function localResponse(route) {
   await route.fulfill({ path: file });
 }
 
+// Optional for local runs. CI injects axe into the offline browser only.
+async function checkAccessibility(page) {
+  if (!process.env.UI_A11Y || engine !== 'chromium') return;
+  await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
+  const failures = await page.evaluate(async () => {
+    const result = await axe.run({ runOnly: {
+      type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']
+    } });
+    return result.violations.map(v => [v.id, v.nodes.map(n => n.target), v.nodes[0].failureSummary]);
+  });
+  assert.deepEqual(failures, [], page.url() + ': ' + JSON.stringify(failures));
+}
+
+async function checkSkipLink(page) {
+  // WebKit on macOS can skip links during plain Tab navigation.
+  if (engine === 'webkit') await page.locator('.skip-link').focus();
+  else await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'skip-link');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement.matches('main'));
+}
+
 // The clean starter is built with a dark default and jade accent in CI.
 async function checkStarter(directory) {
   const page = await browser.newPage({ colorScheme: 'light', reducedMotion: 'reduce' });
@@ -49,8 +72,14 @@ async function checkStarter(directory) {
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
     assert.equal(await page.locator('html').getAttribute('data-accent'), 'jade');
-    assert.equal(await page.locator('.hero-photo, .pub-thumb, .weather-layer').count(), 0);
-    assert.equal(await page.locator('.pub-item--text').count(), 1);
+    assert.equal(await page.locator('.weather-layer').count(), 0);
+    const images = page.locator('.hero-photo, .pub-thumb img');
+    assert.equal(await images.count(), 2);
+    await images.evaluateAll(items => Promise.all(items.map(img => img.decode())));
+    if (width === 1280) {
+      await checkAccessibility(page);
+      await checkSkipLink(page);
+    }
     const paperLink = page.locator('.pub-links a').first();
     assert.equal(await paperLink.evaluate(el => getComputedStyle(el).color), palette.dark[4]);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -60,7 +89,7 @@ async function checkStarter(directory) {
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
     await page.locator('.collection-photos').click();
     await page.locator('.photo-wall__grid.is-arranged').waitFor();
-    assert.equal(await page.locator('.photo-wall__tile').count(), 2);
+    assert.equal(await page.locator('.photo-wall__tile').count(), 3);
     await page.evaluate(() => localStorage.clear());
   }
   await page.close();
@@ -71,7 +100,7 @@ async function profile() {
   // Use an independent browser clock. The visual fixtures freeze the date.
   const page = await browser.newPage();
   await page.route('**/*', localResponse);
-  await page.goto(site);
+  await page.goto(site, { waitUntil: 'networkidle' });
   await page.locator('.weather-layer canvas').waitFor();
   const metrics = await page.evaluate(async () => {
     const canvas = document.querySelector('.weather-layer canvas');
@@ -92,15 +121,28 @@ async function profile() {
       precipitationFps: Math.round(paints / seconds),
       assets: performance.getEntriesByType('resource')
         .map(entry => new URL(entry.name)).filter(url => url.origin === location.origin &&
-          /^\/(css|js)\//.test(url.pathname)).map(url => url.pathname)
+          /\.(css|js|woff2|webp|png|svg|jpe?g)$/.test(url.pathname)).map(url => url.pathname)
     };
   });
   const { assets, ...report } = metrics;
   const files = ['index.html', ...new Set(assets)];
-  report.htmlCssJsGzipBytes = 0;
-  for (const file of files) report.htmlCssJsGzipBytes += gzipSync(await readFile(join(root, file))).length;
+  report.htmlCssJsGzipBytes = report.fontBytes = report.imageBytes = 0;
+  for (const file of files) {
+    const data = await readFile(join(root, file));
+    if (/\.(html|css|js)$/.test(file)) report.htmlCssJsGzipBytes += gzipSync(data).length;
+    else if (file.endsWith('.woff2')) report.fontBytes += data.length;
+    else report.imageBytes += data.length;
+  }
   await writeFile(join(output, 'profile.json'), JSON.stringify(report, null, 2) + '\n');
   console.log('Local rain sample', report);
+  // Cold Chromium homepage, 1280 × 720 at 1x. Timings are diagnostic only.
+  if (ci && engine === 'chromium') {
+    for (const [metric, limit] of Object.entries({
+      htmlCssJsGzipBytes: 32 * 1024, fontBytes: 320 * 1024, imageBytes: 120 * 1024
+    })) {
+      assert.ok(report[metric] > 0 && report[metric] <= limit, metric + ': ' + report[metric]);
+    }
+  }
 }
 
 // Compare decoded pixels, ignoring small differences in text antialiasing.
@@ -289,6 +331,18 @@ try {
   await page.route('**/*', localResponse);
   page.on('pageerror', error => errors.push(error.message));
   if (ci) await landscapes(page);
+  if (process.env.UI_A11Y && engine === 'chromium') {
+    forecast = null;
+    for (const colorScheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme });
+      for (const path of ['/', '/moments/', '/blogs/', '/photos/', '/404.html',
+        '/blogs/2023-03-18-steps-to-run-a-django-blog-project-in-aliyun/']) {
+        await page.goto(site + path, { waitUntil: 'networkidle' });
+        await checkAccessibility(page);
+        if (path !== '/photos/' && path !== '/404.html') await checkSkipLink(page);
+      }
+    }
+  }
   // The same tablet layout must survive a thaw and a palette change.
   await page.setViewportSize({ width: 768, height: 1024 });
   let tablet;

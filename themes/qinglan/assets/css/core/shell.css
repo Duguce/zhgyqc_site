@@ -27,6 +27,22 @@ body.home-page .content {
   max-width: var(--site-home-width);
 }
 
+.skip-link {
+  position: absolute;
+  inset: .5rem auto auto .75rem;
+  z-index: 1;
+  padding: .5rem 1rem;
+  color: var(--site-ink);
+  background: var(--site-surface);
+  border-radius: var(--site-radius);
+  outline: 2px solid var(--site-accent);
+}
+/* An offscreen Chinese label must not fetch the long-form article font. */
+.skip-link:not(:focus) {
+  transform: translateY(-200%);
+  font-family: system-ui, sans-serif;
+}
+
 .header {
   padding: 11px 0;
   position: sticky;

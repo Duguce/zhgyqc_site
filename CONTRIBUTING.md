@@ -1,0 +1,71 @@
+# Contributing to Qinglan
+
+Use the [starter](starter/) to reproduce issues with the theme. Keep personal
+content, analytics identifiers, and private API keys out of examples and bug reports.
+
+## Local setup
+
+Use Hugo Extended from [.hugo-version](.hugo-version), Make, Python 3.9+, and
+Node.js 18+. The optional local weather API needs Python 3.11+.
+
+```sh
+make demo             # Standalone example at http://localhost:1313/
+make serve            # Personal site on the same port, run separately
+```
+
+Edit shared layouts and assets in [themes/qinglan](themes/qinglan/).
+Keep site-specific overrides under the root `layouts/` and `assets/`.
+When adding example files, update the explicit export list in
+[scripts/export_template.py](scripts/export_template.py).
+
+## Before submitting
+
+```sh
+make test
+make verify
+make verify-template
+```
+
+For UI work, include light and dark previews at desktop and mobile widths.
+Check keyboard access, reduced motion, long text, and empty sections.
+Keep original image detail and publication wrapping intact.
+
+<details>
+<summary><strong>Browser checks and performance</strong></summary>
+
+Use the Playwright and axe-core versions in the [visual workflow](.github/workflows/visual.yml).
+Install them in a disposable directory and set `NODE_PATH` to its `node_modules`.
+Run the following from the repository root after `make verify`.
+
+```sh
+UI_A11Y=1 UI_BROWSER=chromium node scripts/check-ui.mjs public --ci
+UI_BROWSER=webkit node scripts/check-ui.mjs public --ci
+```
+
+To include the starter, follow the workflow’s build step and set `UI_STARTER`
+to the resulting `public/` directory. CI uses a dark default and jade accent.
+
+The offline rain fixture measures a cold Chromium homepage at 1280 × 720 and
+1× pixel density. It counts unique local resources. Time and frame-rate
+measurements are diagnostic because machines vary.
+
+| Resource | Limit |
+| :---: | :---: |
+| HTML, CSS, and JS combined, gzip | 32 KiB |
+| WOFF2 fonts | 320 KiB |
+| Images | 120 KiB |
+
+Review a size increase before changing a limit. Inspect visual differences
+before refreshing any screenshot references.
+
+</details>
+
+## Pull requests
+
+Keep each change focused. Explain the problem, list checks run, and use
+a short commit message such as `fix(gallery): restore focus after closing a photo`.
+Leave version tags and releases to the maintainer.
+
+The [theme license](themes/qinglan/LICENSE) covers the theme and examples.
+The personal site's original content uses a [separate license](LICENSE).
+Preserve [third-party notices](themes/qinglan/THIRD_PARTY_NOTICES.md).

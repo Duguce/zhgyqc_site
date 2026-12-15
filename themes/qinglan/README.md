@@ -1,11 +1,20 @@
+<p align="center">
+  <img src="images/seasons.svg" width="100%" alt="A mountain lake from spring dawn to a snowy winter night">
+</p>
+
 <h1 align="center">Qinglan</h1>
 
-<p align="center">A Hugo theme for academic profiles, essays, and photography.</p>
+<p align="center">A personal homepage shaped by weather and seasons.</p>
 
 <p align="center">
   <a href="https://github.com/gohugoio/hugo/releases/tag/v0.128.0"><img src="https://img.shields.io/badge/Hugo_Extended-0.128.0-c34877?style=flat&amp;labelColor=364b60&amp;logo=hugo&amp;logoColor=white" alt="Hugo Extended 0.128.0"></a>
   <a href="data/qinglan/"><img src="https://img.shields.io/badge/Labels-EN_%C2%B7_ZH-377bad?style=flat&amp;labelColor=364b60" alt="English and Chinese labels"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-287f74?style=flat&amp;labelColor=364b60" alt="MIT License"></a>
+</p>
+
+<p align="center">
+  <a href="images/desktop.png"><img src="images/desktop.png" width="70%" alt="Desktop preview in light mode"></a>
+  <a href="images/mobile.png"><img src="images/mobile.png" width="25.3%" alt="Mobile preview in dark mode"></a>
 </p>
 
 ## Appearance

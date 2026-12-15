@@ -3,3 +3,10 @@ education:
     url: https://example.edu/
     degree: Ph.D. in Computer Science
     dates: 2022 – 2026
+
+awards:
+  - text: Student Design Award, Example University
+    year: 2025
+
+services:
+  - text: Mentor, Campus Mapping Club

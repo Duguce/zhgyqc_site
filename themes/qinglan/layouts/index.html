@@ -1,6 +1,6 @@
 {{ define "main" }}
 {{ if templates.Exists "partials/site/home-extra.html" }}{{ partial "site/home-extra.html" . }}{{ end }}
-<main class="content">
+<main id="top" class="content" tabindex="-1">
   <div class="list-page home-list-page">
     {{ partial "home-profile.html" . }}
     {{ .Content }}

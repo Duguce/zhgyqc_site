@@ -448,7 +448,6 @@
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--sa-muted);
-  opacity: 0.72;
 }
 .scholar-tags__label {
   display: inline-block;
@@ -538,7 +537,6 @@
 }
 .scholar-nav__card:is(:hover, :focus-visible) .scholar-nav__label {
   color: inherit;
-  opacity: 1;
 }
 .scholar-nav__card.is-next { grid-column: 2; text-align: right; }
 .scholar-nav__label {

@@ -1,7 +1,6 @@
 {{- $theme := .Site.Params.appearance.theme | default "auto" -}}
 {{- $accent := .Site.Params.appearance.accent | default "slate" -}}
-{{- if not (in (slice "auto" "dark" "light") $theme) }}{{ errorf "Invalid appearance.theme %q" $theme }}{{ end -}}
-{{- if not (in (slice "slate" "jade" "iris") $accent) }}{{ errorf "Invalid appearance.accent %q" $accent }}{{ end -}}
+{{- partialCached "site/validate.html" .Site -}}
 <script>
   (function () {
     var preference = {{ cond (eq $theme "auto") "system" $theme }};

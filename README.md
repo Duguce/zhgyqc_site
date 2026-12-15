@@ -48,10 +48,13 @@ Open [localhost:1313](http://localhost:1313/). On the personal site, try [rain](
 Use Python 3.9+ to start with sample content in a new or empty directory.
 
 ```sh
-make init SITE=../my-site
+make init SITE=../my-site NAME="Alex Chen" \
+  BASE_URL=https://example.org/ CITY=London COUNTRY=GB
 cd ../my-site
 hugo server
 ```
+
+All settings are optional. Weather starts disabled. See the [starter guide](starter/README.md) for setup.
 
 <details>
 <summary><strong>Personal site files</strong></summary>
@@ -86,6 +89,8 @@ make verify-template  # Build and check the exported starter
 
 Run these commands from the repository root with Python 3.9+. Tests also use Node.js 18+.
 Pushing a `vX.Y.Z` tag publishes the verified starter and checksum after CI passes.
+
+[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 The [MIT License](themes/qinglan/LICENSE) covers the theme, starter, examples, archetypes, and weather API.
 

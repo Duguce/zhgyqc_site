@@ -1,3 +1,4 @@
+# Public site URL including any project path and a trailing slash.
 baseURL = "https://example.org/"
 languageCode = "en"
 title = "Alex Chen"
@@ -9,6 +10,7 @@ timeout = "120s"
 blogs = "/blogs/:filename/"
 moments = "/moments/:filename/"
 
+# Use root-relative paths even when deploying to a subdirectory.
 [[menu.main]]
 identifier = "home"
 name = "Home"
@@ -31,6 +33,7 @@ weight = 3
 copyright = "&copy;"
 favicon = "media/qinglan.svg"
 
+# Empty records disappear automatically. Navigation switches do not unpublish URLs.
 [params.features]
   education = true
   publications = true
@@ -40,22 +43,27 @@ favicon = "media/qinglan.svg"
   blog = true
   photoWall = true
 
+# A saved visitor preference overrides the initial theme.
 [params.appearance]
   theme = "auto"    # auto, light, dark
   accent = "slate"  # slate, jade, iris
   landscape = true
 
+# Configure the API before enabling weather. Use a city, never a street address.
 [params.weather]
-enabled = false
-city = "Beijing"
-country = "CN"
-refreshMinutes = 15
+  enabled = false
+  city = "Beijing"
+  country = "CN"      # Two-letter country code, or "" for the first city match
+  refreshMinutes = 15 # 1–60
+  # endpoint = "https://example.org/api/weather"
+  # allowedOrigin = "https://example.org"
 
+# Optional integrations require your own provider settings.
 [params.analytics]
-enabled = false
+  enabled = false
 
 [params.giscus]
-enabled = false
+  enabled = false
 
 [markup.highlight]
 noClasses = false

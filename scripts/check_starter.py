@@ -35,14 +35,14 @@ def verify(site, hugo):
         html = page.read_text(encoding="utf-8")
         if any(tag in html for tag in ("site-weather", "data-analytics-site", "giscus.app")):
             raise ValueError(f"Optional integration active by default in {page.name}")
-    expect("photos", "photo-wall__tile", 2)
-    expect("", "pub-item--text", 1)
+    expect("photos", "photo-wall__tile", 3)
+    expect("", "class=hero-photo", 1)
+    expect("", "class=pub-thumb", 1)
+    expect("", "fact-list", 2)
     expect("moments", "collection-photos", 1)
 
     # Hide records while the data still exists. Check links in the menu,
     # profile, papers, and Moments on a non-root deployment.
-    with (site / "data/home.yaml").open("a") as f:
-        f.write("\nawards: [{text: Award example, year: 2025}]\nservices: [{text: Service example}]\n")
     build(features_education=False, features_publications=False, features_awards=False,
           features_services=False, features_moments=False, features_blog=False,
           features_photowall=False, weather_enabled=True, appearance_landscape=False)
@@ -51,23 +51,37 @@ def verify(site, hugo):
         expect("", marker, 0)
     expect("", "data-scope=plain", 1)
     expect("moments", "collection-photos", 0)
-    expect("photos", "No photos yet", 1)
+    expect("photos", "photo-wall__tile", 1)
 
     # Cross the four-entry pagination boundary and exercise cover fallbacks.
     papers = site / "data/publications.yaml"
-    papers.write_text(papers.read_text() * 5)
+    # A text-only profile and publication list need no placeholders.
+    profile = site / "content/_index.md"
+    profile.write_text(profile.read_text().replace("  portrait: images/alex.png\n", ""))
+    text_only = papers.read_text().split("  image:")[0]
+    papers.write_text(text_only * 5)
+    (site / "content/photos/dusk").rename(site.parent / "dusk")
     bundle = site / "content/moments/the-ridge"
-    for i in range(4):
+    for i in range(3):
         (site / f"content/blogs/post-{i}.md").write_text(f"---\ntitle: Post {i}\ndate: 2025-01-01\n---\n")
     (bundle / "index.md").write_text("---\ntitle: Dawn\ndate: 2025-01-01\ncover: images/dawn.png\n---\n")
     build(weather_enabled=True, weather_city="London", weather_country="GB")
     expect("", "pub-item--text", 5)
+    expect("", "hero--text", 1)
     expect("", "fact-list", 2)
     expect("", "weather-landscape", 1)
     expect("", "ridge-tower", 0)
     expect("photos", "photo-wall__tile", 1)
     expect("blogs", "class=entry-card", 4)
     expect("blogs/page/2", "class=entry-card", 1)
+
+    for option, invalid in (("weather_refreshminutes", "90"), ("weather_country", "XYZ"),
+                            ("appearance_accent", "purple")):
+        result = subprocess.run([hugo], cwd=site, capture_output=True, text=True,
+                                env={**env, "HUGO_PARAMS_WEATHER_ENABLED": "true",
+                                     "HUGO_PARAMS_" + option.upper(): invalid})
+        if not result.returncode or option.replace("_", ".") not in (result.stderr + result.stdout).lower():
+            raise ValueError(f"Missing diagnostic for {option}")
 
     # The user can remove all sample data, including the home front matter.
     for path in [site / "data", bundle, site / "content/_index.md",

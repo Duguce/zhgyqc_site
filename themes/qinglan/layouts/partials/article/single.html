@@ -3,7 +3,7 @@
 {{ $body := partial "article/body.html" . }}
 {{ $editURL := partial "article/edit-url.html" . }}
 
-<main id="top" class="content scholar-content">
+<main id="top" tabindex="-1" class="content scholar-content">
   <article class="scholar-article" data-variant="{{ if $isMoment }}moments{{ else }}blogs{{ end }}" data-language="{{ if $language.isChinese }}zh{{ else }}en{{ end }}">
     <header class="scholar-hero">
       <div class="scholar-hero__body">
@@ -45,7 +45,7 @@
         {{ partial "article/comments.html" . }}
       </div>
       {{ if $body.showToc }}
-      <aside class="scholar-body__toc">
+      <div class="scholar-body__toc">
         <details class="scholar-toc">
           <summary>
             <span class="scholar-toc__label">{{ if $language.isChinese }}文章目录{{ else }}Contents{{ end }}</span>
@@ -53,7 +53,7 @@
           </summary>
           {{ $body.outline }}
         </details>
-      </aside>
+      </div>
       {{ end }}
     </section>
 
@@ -62,7 +62,7 @@
     {{ if or $prev $next }}
     {{ $prevLabel := cond ($language.isChinese) "上一篇" "Previous" }}
     {{ $nextLabel := cond ($language.isChinese) "下一篇" "Next" }}
-    <nav class="scholar-nav">
+    <nav class="scholar-nav" aria-label="{{ if $language.isChinese }}相邻文章{{ else }}Related posts{{ end }}">
       {{ if $prev }}
       <a class="scholar-nav__card is-prev" href="{{ $prev.RelPermalink }}">
         <div class="scholar-nav__label">{{ $prevLabel }}</div>

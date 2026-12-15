@@ -23,10 +23,11 @@ def request_json(endpoint, **params):
 
 @lru_cache(maxsize=4)
 def coordinates(city, country):
+    filters = {"countryCode": country} if country else {}
     result = request_json("https://geocoding-api.open-meteo.com/v1/search",
-                          name=city, countryCode=country, count=1, language="en")
+                          name=city, count=1, language="en", **filters)
     place = result["results"][0]
-    if place["country_code"] != country:
+    if country and place["country_code"] != country:
         raise ValueError("Unexpected country")
     return place["latitude"], place["longitude"]
 

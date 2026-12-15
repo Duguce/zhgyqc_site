@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -34,6 +35,35 @@ class StarterTests(unittest.TestCase):
                 initialize(self.archive, destination)
             self.assertEqual(config.read_text(), "customized")
 
+    def test_custom_site(self):
+        name = '李 "Mei" Chen'
+        destination = self.root / "custom"
+        initialize(self.archive, destination, name=name, base_url="https://example.com/lab",
+                   city="New York", country="us")
+        config = (destination / "config.toml").read_text()
+        self.assertIn('baseURL = "https://example.com/lab/"', config)
+        self.assertIn('city = "New York"', config)
+        self.assertIn('country = "US"', config)
+        self.assertIn('enabled = false', config)
+        for path in ("config.toml", "content/_index.md", "data/publications.yaml"):
+            text = (destination / path).read_text()
+            self.assertIn(json.dumps(name, ensure_ascii=False), text)
+            self.assertNotIn("Alex Chen", text)
+
+    def test_city_only_drops_default_country(self):
+        destination = self.root / "london"
+        initialize(self.archive, destination, city="London")
+        self.assertIn('country = ""', (destination / "config.toml").read_text())
+
+    def test_bad_settings_leave_no_partial_project(self):
+        destination = self.root / "invalid"
+        for options in (dict(base_url="javascript:void(0)"), dict(base_url="https://host/?id=1"),
+                        dict(name="A\nB"), dict(city=" "), dict(country="DE"),
+                        dict(city="London", country="GBR")):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                initialize(self.archive, destination, **options)
+            self.assertFalse(destination.exists())
+
     def test_private_files_and_production_workflows_are_excluded(self):
         with ZipFile(self.archive) as bundle:
             names = set(bundle.namelist())
@@ -41,10 +71,16 @@ class StarterTests(unittest.TestCase):
                              {".github/workflows/pages.yml"})
             self.assertEqual({n for n in names if n.startswith("data/")},
                              {"data/home.yaml", "data/publications.yaml"})
-            self.assertFalse(any(n.startswith((".git/", ".env", "static/", "assets/", "public/",
+            self.assertFalse(any(n.startswith((".git/", ".env", "static/", "public/",
                                               "layouts/", "content/features/", "content/stats")) for n in names))
+            self.assertEqual({n for n in names if n.startswith("assets/")},
+                             {"assets/images/alex.png", "assets/images/route.png"})
             self.assertEqual(bundle.read("LICENSE"), bundle.read("themes/qinglan/LICENSE"))
             self.assertIn("themes/qinglan/THIRD_PARTY_NOTICES.md", names)
             self.assertIn("themes/qinglan/static/fonts/README.txt", names)
-            self.assertNotIn(b"Qingchen Yu", bundle.read("content/_index.md"))
+            for asset in ("seasons.svg", "desktop.png", "mobile.png"):
+                self.assertIn("themes/qinglan/images/" + asset, names)
+            for path in names:
+                if path not in {"LICENSE", "themes/qinglan/LICENSE", "themes/qinglan/theme.toml"}:
+                    self.assertFalse(b"qingchen yu" in bundle.read(path).lower(), path)
             self.assertNotIn(b"repoId", bundle.read("config.toml"))

@@ -12,6 +12,16 @@ CURRENT = {"time": 10000, "weather_code": 0, "temperature_2m": -3.2,
 
 
 class WeatherTests(unittest.TestCase):
+    def test_city_without_country(self):
+        result = {"results": [{"latitude": 51.5, "longitude": -0.1, "country_code": "GB"}]}
+        with patch.object(weather, "request_json", return_value=result) as fetch:
+            weather.coordinates.cache_clear()
+            self.addCleanup(weather.coordinates.cache_clear)
+            self.assertEqual(weather.coordinates("London", ""), (51.5, -0.1))
+            self.assertNotIn("countryCode", fetch.call_args.kwargs)
+            with self.assertRaises(ValueError):
+                weather.coordinates("London", "CN")
+
     def test_scenes(self):
         for code, sky in [(0, "clear"), (1, "clear"), (2, "clouds"), (3, "overcast"),
                           (45, "fog"), (48, "fog"), (51, "rain"), (67, "rain"),

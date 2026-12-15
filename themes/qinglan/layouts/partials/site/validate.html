@@ -1,0 +1,26 @@
+{{- /* Run once per site, including direct hugo server builds. */ -}}
+{{- $params := .Params -}}
+{{- with $params.appearance -}}
+  {{- if and (isset . "theme") (not (in (slice "auto" "dark" "light") .theme)) -}}
+    {{- errorf "Qinglan: params.appearance.theme must be auto, light or dark" -}}
+  {{- end -}}
+  {{- if and (isset . "accent") (not (in (slice "slate" "jade" "iris") .accent)) -}}
+    {{- errorf "Qinglan: params.appearance.accent must be slate, jade or iris" -}}
+  {{- end -}}
+{{- end -}}
+{{- $features := slice "education" "publications" "awards" "services" "moments" "blog" "photowall" -}}
+{{- range $group, $keys := dict "features" $features "appearance" (slice "landscape") "weather" (slice "enabled") "analytics" (slice "enabled") "giscus" (slice "enabled") -}}
+  {{- $options := index $params $group -}}
+  {{- range $key := $keys -}}
+    {{- if and $options (isset $options $key) (ne (printf "%T" (index $options $key)) "bool") -}}
+      {{- errorf "Qinglan: params.%s.%s must be true or false without quotes" $group $key -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- with $params.weather -}}
+  {{- if and (eq (printf "%T" .enabled) "bool") .enabled -}}
+    {{- if not (trim (.city | default "") " ") }}{{ errorf "Qinglan: set params.weather.city before enabling weather" }}{{ end -}}
+    {{- if not (and (isset . "country") (findRE "^([a-zA-Z]{2})?$" .country)) }}{{ errorf "Qinglan: set params.weather.country to a two-letter code or an empty string" }}{{ end -}}
+    {{- if not (findRE "^([1-9]|[1-5][0-9]|60)$" (printf "%v" .refreshMinutes)) }}{{ errorf "Qinglan: params.weather.refreshMinutes must be 1–60" }}{{ end -}}
+  {{- end -}}
+{{- end -}}

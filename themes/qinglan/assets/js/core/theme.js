@@ -4,12 +4,14 @@
   var root = document.documentElement;
   var media = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
   var switchFrame;
+  var comments = document.getElementById('giscus-comments');
 
   function preference() {
     return root.dataset.themePreference || 'system';
   }
 
   function syncGiscus() {
+    if (!comments) return;
     var theme = root.dataset.theme;
     var script = document.querySelector('script[src="https://giscus.app/client.js"]');
     if (script) script.dataset.theme = theme;
@@ -78,7 +80,6 @@
     else if (media.addListener) media.addListener(onSystemChange);
   }
 
-  var comments = document.getElementById('giscus-comments');
   if (comments && window.MutationObserver) {
     new MutationObserver(syncGiscus).observe(comments, { childList: true, subtree: true });
   }

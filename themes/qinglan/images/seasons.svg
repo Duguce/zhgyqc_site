@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 226" width="1200" height="226" role="img" aria-labelledby="title desc">
+  <title id="title">Qinglan — four seasons on the ridge</title>
+  <desc id="desc">A mountain lake from the first pink light of spring through summer mist and amber autumn to a snowy winter night.</desc>
+  <defs>
+    <linearGradient id="sky">
+      <stop stop-color="#e4acb7"/><stop offset=".15" stop-color="#f6d5be"/><stop offset=".34" stop-color="#91c7cc"/>
+      <stop offset=".58" stop-color="#ffda9f"/><stop offset=".75" stop-color="#857899"/><stop offset=".91" stop-color="#273e63"/><stop offset="1" stop-color="#132c48"/>
+    </linearGradient>
+    <linearGradient id="ridge">
+      <stop stop-color="#744d69"/><stop offset=".24" stop-color="#375d62"/><stop offset=".38" stop-color="#245155"/>
+      <stop offset=".58" stop-color="#935134"/><stop offset=".72" stop-color="#443d5c"/><stop offset="1" stop-color="#102843"/>
+    </linearGradient>
+    <linearGradient id="mist" x2="0" y2="1">
+      <stop stop-color="#fff4db" stop-opacity="0"/><stop offset="1" stop-color="#fff4db" stop-opacity=".62"/>
+    </linearGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#dee7da" stop-opacity=".4"/><stop offset="1" stop-color="#183c55" stop-opacity=".55"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="1200" height="226" rx="18"/></clipPath>
+    <path id="pine" d="m0 0-4 11h2l-6 10h4l-7 11h9v7h4v-7h9L4 21h4L2 11h2z"/>
+    <path id="snow" d="m0 0-4 11 4-2 4 2zm0 12-8 9 8-3 8 3zm0 10-11 10 11-4 11 4z"/>
+    <g id="stars" fill="#fff7cd"><circle cx="0" r="1.6"/><circle cx="26" cy="33" r="1"/><circle cx="104" cy="14" r="1.2"/><circle cx="80" cy="48" r="1.8"/><path d="m50-9 1 5 4 1-4 1-1 5-1-5-4-1 4-1z"/></g>
+  </defs>
+  <g clip-path="url(#frame)">
+    <path fill="url(#sky)" d="M0 0h1200v226H0z"/>
+    <circle cx="215" cy="77" r="39" fill="#fff5cf"/>
+    <path fill="#fff1cc" d="M1047 29a27 27 0 1 0 31 36 26 26 0 0 1-31-36"/>
+    <use href="#stars" x="875" y="28"/><use href="#stars" x="1100" y="17"/>
+    <path fill="#fffaea" opacity=".52" d="M0 65q113-8 155-2l87 5H0zm226 28 130-11q47-1 76 5l94 5zm328-38 89-8 62 6 100 4z"/>
+    <path fill="url(#ridge)" opacity=".38" d="M0 95 54 77 141 114 221 121 323 73 361 84 420 50 509 103 568 78 652 107 713 84 784 96 853 50 903 69 981 34 1033 107 1102 81 1200 130V226H0Z"/>
+    <path fill="#e2f0f1" opacity=".82" d="m944 51 37-17 29 41-28-24-7 11-7-12-15 9zM827 67l26-17 30 11-29-3-5 6-2-5z"/>
+    <path fill="url(#ridge)" opacity=".55" d="M0 118 132 92 246 139 384 95 458 109 515 97 630 153 725 103 782 117 836 89 886 99 923 71 999 129 1136 75 1200 113V226H0Z"/>
+    <path fill="url(#mist)" d="M0 84h1200v98H0z"/>
+    <path fill="url(#ridge)" opacity=".86" d="M0 113q51-35 145 11l177 42 83-26 68-5 70 22 95-33 72 5 44 17 105-30 70 24 132-31 54 23 85-26v95H0Z"/>
+    <path fill="url(#sky)" d="M0 169h1200v57H0z"/><path fill="url(#lake)" d="M0 169h1200v57H0z"/>
+    <path fill="none" stroke="#fff1d1" stroke-width="2" opacity=".65" d="M147 174h132m-108 6h72m-39 6h58m-125 6h70m-16 6h33m-7 6h16m121-20h155m6-9h164m-59 15h45m65-12h114m-97 29h87m79-12h44"/>
+    <g fill="#284550"><path d="M448 190h67l-9 6h-46zm34-1v-49l-25 46zm4-4h23l-23-33z"/></g>
+    <path d="M570 62q8-3 12 4 4-8 14-9m5-15q7 0 10 6 6-7 12-6m-80 5q6-1 10 4 3-6 9-6" fill="none" stroke="#4a6066" stroke-width="2"/>
+    <g fill="url(#ridge)"><path d="M0 121q71 17 128 63l58 42H0zm734 105q122-27 180-28 79-3 166-46 81-8 120-57v131z"/></g>
+    <g fill="#15354a"><use href="#pine" transform="translate(1034 122) scale(1.6)"/><use href="#pine" transform="translate(1095 76) scale(2.4)"/><use href="#pine" transform="translate(1166 29) scale(3)"/><use href="#pine" transform="translate(1134 91) scale(1.5)"/></g>
+    <g fill="#cbdbea"><use href="#snow" transform="translate(1034 122) scale(1.6)"/><use href="#snow" transform="translate(1095 76) scale(2.4)"/><use href="#snow" transform="translate(1166 29) scale(3)"/><use href="#snow" transform="translate(1134 91) scale(1.5)"/></g>
+    <path stroke="#534052" fill="none" stroke-width="6" d="M0 10q76 62 137 32M50 39l44 42m-20-26 39 14M86 49l28-21"/>
+    <g fill="#ffddd6"><circle cx="36" cy="28" r="13"/><circle cx="67" cy="38" r="11"/><circle cx="74" cy="51" r="12"/><circle cx="102" cy="66" r="10"/><circle cx="96" cy="76" r="7"/><circle cx="118" cy="28" r="9"/><circle cx="141" cy="41" r="7"/><circle cx="153" cy="63" r="4"/><circle cx="131" cy="90" r="4"/></g>
+    <path fill="#a55728" d="m673 153 13-21 26 7 8 13 19-2 27 19H628z"/><g fill="#cd7c38"><circle cx="661" cy="147" r="14"/><circle cx="685" cy="139" r="19"/><circle cx="712" cy="149" r="13"/></g>
+  </g>
+</svg>

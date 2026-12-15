@@ -27,7 +27,7 @@ help:
 	@echo "  make test     Test weather, statistics, routes, and template export."
 	@echo "  make ui       Compare browser screenshots (make ui-update sets references)."
 	@echo "  make demo     Preview the standalone Qinglan starter."
-	@echo "  make init SITE=../my-site  Create a standalone site from the starter."
+	@echo "  make init SITE=../my-site  Create a starter (optional NAME, BASE_URL, CITY, COUNTRY)."
 	@echo "  make template Export dist/qinglan.zip and its SHA-256 checksum."
 	@echo "  make verify-template  Build and test the exported starter."
 	@echo "  make serve    Run the Hugo live-reload server."
@@ -57,8 +57,12 @@ ui ui-update: build
 demo: check
 	"$(HUGO)" server --source starter --themesDir "$(CURDIR)/themes" --bind 127.0.0.1 --port "$(PORT)"
 
+# Pass names and URLs as data, including spaces and quotes.
+init: export QINGLAN_NAME := $(if $(filter command line,$(origin NAME)),$(value NAME))
 init:
-	"$(PYTHON)" scripts/export_template.py --init "$${SITE:-../my-site}"
+	"$(PYTHON)" scripts/export_template.py --init "$${SITE:-../my-site}" \
+		--name="$$QINGLAN_NAME" --base-url="$$BASE_URL" \
+		--city="$$CITY" --country="$$COUNTRY"
 
 template:
 	"$(PYTHON)" scripts/export_template.py
