@@ -67,6 +67,7 @@ import { colorLandscape, lightLandscape, observeLandscape } from './landscape.js
         delete layer.dataset.wind;
         delete layer.dataset.period;
         delete layer.dataset.tone;
+        delete layer.dataset.temperature;
         delete layer.dataset.season;
         if (!layer.isConnected) document.body.prepend(layer);
       } else layer.remove();
@@ -82,6 +83,8 @@ import { colorLandscape, lightLandscape, observeLandscape } from './landscape.js
     current = { ...data, thaw };
     if (!layer.isConnected) document.body.prepend(layer);
     layer.dataset.sky = data.sky;
+    if (temperature === null) delete layer.dataset.temperature;
+    else layer.dataset.temperature = temperature;
     layer.dataset.tone = delta < 0 ? 'cool' : 'warm';
     layer.style.setProperty('--tint', ((cold + warm) * 100) + '%');
     layer.style.setProperty('--warmth', ((.32 * (1 - cold) + .68 * warm) * 100) + '%');

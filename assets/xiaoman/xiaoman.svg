@@ -91,12 +91,14 @@
   <path id="glint" fill="#5379b5" opacity=".68" stroke="none" d="M813 1107Q1091 1062 978 863Q1143 1028 813 1107"/>
   <path id="tailInk" fill="#152f58" stroke="none" d="M802 1132Q1001 1213 1135 956Q1044 1190 802 1132"/>
   <g id="cloud">
+    <g id="tuft">
     <path d="M922 847C818 838 804 697 923 650C912 557 1056 497 1116 561Q1142 586 1136 627C1261 636 1262 810 1187 829Q1156 883 1102 847Q1080 856 1092 909L1015 865Z" fill="url(#fur)"/>
     <path fill="#efc9ae" stroke="none" d="M847 775Q847 737 891 711Q871 740 902 794Q902 730 972 720L998 813L1073 864L1052 820Q1169 803 1166 707L1198 750Q1187 695 1143 675Q1217 684 1225 759Q1218 822 1157 849Q1116 855 1102 838L1082 878L971 824L928 843L901 837Q861 824 847 775M911 698Q933 632 999 655Q949 655 911 698M993 623Q1084 545 1127 619Q1094 581 993 623"/>
     <path fill="url(#gold)" stroke="none" d="M1042 845C938 775 1023 672 1090 702C1151 731 1113 804 1076 777Q1054 755 1086 744Q1069 758 1087 766C1120 767 1112 709 1070 712C1005 718 993 790 1042 845M1065 540Q1133 553 1131 622L1101 641Q1128 606 1060 597Q1098 587 1118 606Q1105 561 1065 540M1102 837Q1161 848 1190 789L1182 831Q1141 867 1102 837"/>
     <path fill="#30548a" d="M961 905C875 822 916 755 995 712Q944 769 979 847L976 783Q993 835 1013 846L1001 803Q1083 833 1108 925" stroke="none"/>
     <path d="M980 726Q896 787 945 870Q867 783 980 726M1076 855L1098 913Q1101 872 1109 832Q1089 841 1076 855" stroke="none" fill="#192e56"/>
     <path d="M945 782Q908 842 978 890Q915 857 945 782M963 758Q916 832 1014 889Q984 856 963 758M1023 827L1088 897L1060 851Z" stroke="none" fill="#5575ac"/>
+    </g>
   </g>
 </g>
 <!-- end -->
@@ -184,8 +186,14 @@
   </g>
   <g id="muzzle" transform="translate(0 9)">
     <path d="M545 581Q560 571 575 581Q571 594 560 595Q549 594 545 581" stroke="none" fill="#241b22"/>
+    <g id="smile">
     <path id="tongue" d="M536 620Q561 677 584 619L560 608Z" fill="#fa9372" stroke-width="6"/>
     <path d="M530 621Q550 623 560 609Q575 623 585 619Q571 645 530 621" fill="#c14437" stroke="none"/>
+    </g>
+    <g id="yawning" opacity="0">
+      <ellipse cx="560" cy="649" rx="39" ry="46" fill="#7a3540"/>
+      <path d="M533 673Q557 645 587 673Q560 706 533 673" fill="#ffa194" stroke="none"/>
+    </g>
     <path fill="none" stroke-width="7" d="M508 612Q523 635 560 607Q594 635 612 612"/>
   </g>
 </g>
@@ -237,11 +245,43 @@
     <path d="M542 928Q545 908 566 912Q550 913 542 928" fill="#fff7bc" stroke="none"/>
   </g>
 
+  <g id="forearm" visibility="hidden" stroke-width="116" fill="none">
+    <path id="elbow"/>
+    <path id="armFur" stroke="#ffe5cf" stroke-width="102"/>
+    <path id="armLight" stroke="#fff7ee" stroke-width="49"/>
+  </g>
   <g id="hand_R"><use xlink:href="#mitt"/><use xlink:href="#pads" id="beans_R" opacity="0"/></g>
   <g transform="translate(1120 0) scale(-1 1)">
   <g id="hand_L"><use xlink:href="#mitt"/><use xlink:href="#pads" id="beans_L" opacity="0"/></g>
   </g>
 </g>
 <!-- end -->
+<!-- Foreground arc of the same tail once it folds over the paws. -->
+<g id="blanket" visibility="hidden">
+  <g id="fold">
+  <path d="M827 894C1084 1114 845 1306 342 1160L389 995Q754 1111 827 894Z" fill="url(#navy)"/>
+  <path d="M857 961Q913 1100 422 1057Q854 1160 857 961" stroke="none" fill="#6892c8"/>
+  <path d="M865 1124Q769 1206 434 1166Q738 1241 865 1124" stroke="none" fill="#142e58"/>
+  </g>
+  <use id="frontTuft" xlink:href="#tuft"/>
+</g>
+<!-- Small accents stay in the character's coordinate system. -->
+<g id="petal" opacity="0" stroke="#c27684" stroke-width="6">
+  <path d="M43 -38C53 12 11 55 -34 36Q-61 4 -34 -34L-7 -18L-6 -45Q17 -55 43 -38Z" fill="#ffc5cf"/>
+  <path d="M-28 34Q-6 21 15 -21Q3 19 -28 34" stroke="none" fill="#fff7ed"/>
+</g>
+<g id="leaf" opacity="0" stroke="#a45229" stroke-width="6">
+  <path d="M-51 37Q-72 -32 56 -61Q49 48 -51 37" fill="#f1a23e"/>
+  <path d="M-72 57L31 -33M-26 17L-23 -10M-8 2L23 3" fill="none"/>
+</g>
+<g id="flake" opacity="0" fill="none" stroke="#74aace" stroke-width="19">
+  <path id="crystal" d="M0 -57V57M-49 -29L49 29M-49 29L49 -29"/>
+  <use xlink:href="#crystal" style="stroke:white;stroke-width:10"/>
+  <circle r="15" fill="white" stroke="none"/>
+</g>
+<g id="drops" opacity="0" stroke="#5695bf" stroke-width="5" fill="#bce4f9">
+  <path d="M180 499Q105 503 111 469Q120 436 180 499M928 383Q987 308 1000 344Q1012 375 928 383"/>
+  <circle cx="967" cy="490" r="19"/><circle cx="220" cy="369" r="16"/>
+</g>
 </g>
 </svg>

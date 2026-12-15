@@ -1,6 +1,7 @@
 // Run against a local Hugo server with params.companion.enabled set to true.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { gzipSync } from 'node:zlib';
 
 const playwright = createRequire(import.meta.url)('playwright');
 const browser = await playwright[process.env.UI_BROWSER || 'chromium'].launch({ channel: process.env.UI_CHANNEL });
@@ -119,6 +120,21 @@ async function motion() {
   await page.waitForTimeout(500);
   assert.notEqual(first, await pose());
   await page.locator('dialog:not(.flying) #messenger').waitFor();
+  const pet = page.locator('#messenger');
+  const action = name => page.locator('dialog[data-action="' + name + '"] #messenger').waitFor();
+  await pet.hover();
+  await action('curious');
+  await pet.click();
+  await action('happy');
+  await page.mouse.down();
+  await page.mouse.move(240, 430, { steps: 6 });
+  await action('drag');
+  await page.mouse.up();
+  await action('land');
+  await page.waitForTimeout(700);
+  assert.equal(await page.locator('#xm dialog').getAttribute('data-action'), 'idle');
+  assert.equal(await page.locator('dialog.left #messenger').count(), 1);
+  await pet.press('Home');
   const corner = await page.locator('#messenger').boundingBox();
   await page.evaluate(() => window.scrollTo({ top: 960, behavior: 'instant' }));
   await page.waitForTimeout(250);
@@ -135,6 +151,45 @@ async function motion() {
   await feather.waitFor();
   await page.close();
   console.log('Motion, reduced motion, scroll and dismissal OK');
+}
+
+async function sleepCycle() {
+  const page = await browser.newPage({ baseURL, viewport: { width: 1360, height: 768 } });
+  page.on('pageerror', err => errors.push(err.message));
+  // Advance through the idle sequence without a minute of wall-clock waits.
+  await page.clock.install({ time: new Date('2026-07-05T14:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-07-05T14:00:01Z'));
+  await page.goto('/?weather=clear&period=night&temp=33');
+  // Pin the first idle action so we can inspect the wings mid-stroke.
+  await page.evaluate(() => { Math.random = () => 0; });
+  const module = page.waitForResponse(r => new URL(r.url()).pathname.startsWith('/xiaoman/'));
+  await page.locator('#xm > button').evaluate(el => el.click());
+  assert.ok(gzipSync(await (await module).body()).length < 20 * 1024);
+  const pet = page.locator('#messenger');
+  await pet.waitFor();
+  assert.equal(await page.locator('.weather-layer').getAttribute('data-temperature'), '33');
+  const action = () => page.locator('#xm dialog').getAttribute('data-action');
+  await page.clock.runFor(5100);
+  assert.equal(await action(), 'fan');
+  await page.locator('.weather-layer').evaluate(el => {
+    Object.assign(el.dataset, { sky: 'snow', temperature: '-4', season: 'winter' });
+  });
+  await page.clock.runFor(12200);
+  assert.equal(await action(), 'flake');
+  assert.equal(await page.locator('#flake').getAttribute('opacity'), '1');
+  await page.clock.runFor(42700);
+  assert.equal(await action(), 'sleep');
+  assert.equal(await page.locator('#open_R').getAttribute('opacity'), '0');
+  assert.equal(await page.locator('#blanket').getAttribute('visibility'), 'visible');
+  await pet.evaluate(el => el.click());
+  await page.clock.runFor(300);
+  assert.equal(await action(), 'wake');
+  await page.clock.runFor(1500);
+  assert.equal(await action(), 'idle');
+  assert.equal(await page.locator('#blanket').getAttribute('visibility'), 'hidden');
+  assert.equal(await page.locator('#xm dialog article, #xm dialog a').count(), 0);
+  await page.close();
+  console.log('Night sleep, curled tail and wake OK');
 }
 
 async function recovery() {
@@ -166,6 +221,7 @@ try {
     [1160, 'clouds', 'day'], [1280, 'overcast', 'night'], [1360, 'clear', 'day'], [1920, 'snow', 'night']
   ]) await journey(width, sky, period);
   await motion();
+  await sleepCycle();
   await drag(false);
   if (browser.browserType().name() === 'chromium') await drag(true);
   await recovery();

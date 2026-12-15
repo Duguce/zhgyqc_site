@@ -64,6 +64,19 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/ui" --no-save playwright@1.62.1 axe-core@4.10.3
           "$RUNNER_TEMP/ui/node_modules/.bin/playwright" install --with-deps chromium webkit firefox
+      - name: Check Xiaoman interactions on the personal homepage
+        env:
+          HUGO_PARAMS_COMPANION_ENABLED: "true"
+          HUGO_PARAMS_WEATHER_ENABLED: "true"
+          HUGO_PARAMS_WEATHER_CITY: Beijing
+          HUGO_PARAMS_WEATHER_COUNTRY: CN
+          HUGO_PARAMS_APPEARANCE_LANDSCAPE: "true"
+        run: |
+          "$RUNNER_TEMP/hugo" server --bind 127.0.0.1 --port 1313 --renderToMemory --disableLiveReload --watch=false &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:1313/ -o /dev/null
+          NODE_PATH="$RUNNER_TEMP/ui/node_modules" node scripts/check-xiaoman.mjs
       - name: Check visuals, keyboard access, contrast and asset budgets
         run: |
           export UI_STARTER="$RUNNER_TEMP/starter/public"

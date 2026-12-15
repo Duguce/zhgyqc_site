@@ -37,7 +37,7 @@ function corner(bounds, size) {
   return { x, y: best };
 }
 
-export function perch(dialog, button, listen, land, signal) {
+export function perch(dialog, button, listen, interact, signal) {
   let bounds, size, point, press, moved = false, manual = false, timer;
 
   function place({ x, y }) {
@@ -46,7 +46,10 @@ export function perch(dialog, button, listen, land, signal) {
     point = { x, y };
     dialog.style.left = x + 'px';
     dialog.style.top = y + 'px';
-    dialog.classList.toggle('left', x < bounds.width / 2);
+    // A dead zone keeps the character from flipping back and forth mid-drag.
+    if (Math.abs(x - bounds.width / 2) > size / 2) {
+      dialog.classList.toggle('left', x < bounds.width / 2);
+    }
     dialog.classList.toggle('edge', x < size || x > bounds.width - size);
   }
 
@@ -67,8 +70,7 @@ export function perch(dialog, button, listen, land, signal) {
   listen(button, 'pointerdown', e => {
     if (!e.isPrimary || e.button !== 0 || press) return;
     moved = false;
-    land();
-    press = { id: e.pointerId, x: e.clientX, y: e.clientY, origin: point, manual };
+    press = { lastX: e.clientX, time: e.timeStamp, id: e.pointerId, x: e.clientX, y: e.clientY, origin: point, manual };
     button.setPointerCapture(e.pointerId);
   });
   listen(button, 'pointermove', e => {
@@ -79,6 +81,10 @@ export function perch(dialog, button, listen, land, signal) {
       moved = true;
       dialog.classList.add('dragging');
     }
+    const seconds = Math.max(.008, (e.timeStamp - press.time) / 1000);
+    interact('drag', (e.clientX - press.lastX) / seconds);
+    press.lastX = e.clientX;
+    press.time = e.timeStamp;
     moveTo(press.origin.x + dx, press.origin.y + dy);
   });
   function release(e) {
@@ -87,16 +93,21 @@ export function perch(dialog, button, listen, land, signal) {
       manual = press.manual;
       place(press.origin);
     }
+    if (moved) interact(e.type === 'pointerup' ? 'drop' : 'move');
     press = null;
     dialog.classList.remove('dragging');
   }
   for (const event of ['pointerup','pointercancel','lostpointercapture']) listen(button, event, release);
+  // Native click includes Enter and Space. Discard the synthetic click after a drag.
+  listen(button, 'click', e => {
+    if (!moved || e.detail === 0) interact('tap');
+  });
   listen(button, 'keydown', e => {
     const step = e.shiftKey ? 40 : 12;
     const delta = { ArrowLeft: [-step,0], ArrowRight: [step,0], ArrowUp: [0,-step], ArrowDown: [0,step] }[e.key];
     if (!delta && e.key !== 'Home') return;
     e.preventDefault();
-    land();
+    interact('move');
     if (delta) moveTo(point.x + delta[0], point.y + delta[1]);
     else { manual = false; resize(); }
   });
@@ -110,5 +121,5 @@ export function perch(dialog, button, listen, land, signal) {
   });
   signal.addEventListener('abort', () => clearTimeout(timer));
   resize();
-  return { get point() { return point; } };
+  return { get point() { return point; }, get size() { return size; } };
 }

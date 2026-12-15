@@ -1,3 +1,4 @@
+import { createBehavior, conditions } from './behavior.mjs';
 import { perch } from './perch.js';
 import { createPose } from './motion.js';
 
@@ -11,7 +12,7 @@ export function summon(feather) {
     <dialog aria-label="Xiaoman, the mountain messenger">
       <div class="perch">
         <span id="shade"></span>
-        <button id="messenger" aria-description="Drag or use the arrow keys to move. Home returns Xiaoman to the corner." aria-label="Move Xiaoman">
+        <button id="messenger" aria-description="Tap to play or wake. Drag or use the arrow keys to move. Home returns Xiaoman to the corner." aria-label="Play with Xiaoman">
           <span id="pet">${ART}</span>
         </button>
       </div>
@@ -22,72 +23,74 @@ export function summon(feather) {
   const pose = createPose(root);
   const lifetime = new AbortController();
   const listen = (target, type, fn) => target.addEventListener(type, fn, { signal: lifetime.signal });
-  const state = { time: 0, start: 0, action: '', gaze: [0,0], look: [0,0], weather: {} };
-  let frame, last, visible = true, target = [0,0], nextIdle = 5, turn = 0;
-
-  function act(action) {
-    state.action = action;
-    dialog.classList.toggle('flying', action === 'fly');
-    state.start = state.time;
-    if (reduced.matches) pose(state);
-  }
+  let behavior = createBehavior();
+  let state = behavior.state;
+  let frame, timer, last, visible = true, target = [0, 0], nearby = false;
 
   // Subscribe to the same conditions as the landscape, including offline fallback.
   function weather() {
-    const { sky, period, tone } = document.querySelector('.weather-layer')?.dataset || {};
-    dialog.dataset.sky = sky || '';
-    dialog.dataset.period = period || '';
-    state.weather = {
-      night: period === 'night', rain: sky === 'rain', snow: sky === 'snow',
-      cold: tone === 'cool', fog: sky === 'fog', cloudy: sky === 'clouds' || sky === 'overcast'
-    };
-    if (visible && reduced.matches) pose(state);
+    const data = document.querySelector('.weather-layer')?.dataset;
+    dialog.dataset.sky = data?.sky || '';
+    dialog.dataset.period = data?.period || '';
+    state.weather = conditions(data);
+    if (visible && reduced.matches) paint();
   }
   // The deferred weather script may still be loading on a fast first click.
-  const observer = new MutationObserver(watchWeather);
+  const observer = new MutationObserver(records => {
+    if (records.some(record => record.type === 'childList')) watchWeather();
+    else weather();
+  });
   function watchWeather() {
     observer.disconnect();
     const layer = document.querySelector('.weather-layer');
     observer.observe(document.body, { childList: true });
-    if (layer) observer.observe(layer, { attributes: true, attributeFilter: ['data-sky','data-period','data-tone'] });
+    if (layer) observer.observe(layer, { attributes: true, attributeFilter: ['data-sky','data-period','data-tone','data-season','data-temperature'] });
     weather();
   }
-  watchWeather();
 
-  const duration = { fly: 1.5, wag: 2.6, spread: 2.65, tilt: 2.3, blink: 1.35, breath: 3.6 };
   function animate(now) {
-    frame = requestAnimationFrame(animate);
-    const dt = Math.min(.06, (now - last) / 1000);
-    if (dt < .032) return;
-    last = now;
-    state.time += dt;
-    if (state.time - state.start >= duration[state.action]) act('');
-    if (state.time > nextIdle && !state.action) {
-      const { rain, snow, night, fog, cloudy } = state.weather;
-      const stretch = rain ? 'blink' : snow || night ? 'breath' : fog || cloudy || dialog.classList.contains('edge') ? 'tilt' : 'spread';
-      act(['wag', stretch, 'tilt'][turn++ % 3]);
-      nextIdle = state.time + (night ? 12 : 8);
+    const dt = (now - last) / 1000;
+    if (dt >= .032) {
+      last = now;
+      behavior.tick(Math.min(dt, .25), dialog.classList.contains('edge'));
+      const tracking = !['fly', 'sleep', 'drag', 'yawn'].includes(state.action);
+      const direction = dialog.classList.contains('left') ? -1 : 1;
+      for (let i = 0; i < 2; i++) {
+        const aim = tracking ? target[i] * (i === 0 ? direction : 1) : 0;
+        state.gaze[i] += (aim - state.gaze[i]) * (1 - Math.exp(-17 * dt));
+        state.look[i] += (state.gaze[i] - state.look[i]) * (1 - Math.exp(-6.8 * dt));
+      }
+      paint();
     }
-    for (let i = 0; i < 2; i++) {
-      const aim = state.action === 'fly' ? 0 : target[i];
-      state.gaze[i] += (aim - state.gaze[i]) * (1 - Math.exp(-17 * dt));
-      state.look[i] += (state.gaze[i] - state.look[i]) * (1 - Math.exp(-6.8 * dt));
-    }
-    paint();
+    // Once curled up, only the slow breathing cycle needs a frame.
+    if (state.action === 'sleep' && state.curl > .98) {
+      timer = setTimeout(() => { frame = requestAnimationFrame(animate); }, 135);
+    } else frame = requestAnimationFrame(animate);
+  }
+
+  function stop() {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
   }
 
   function sync() {
-    cancelAnimationFrame(frame);
-    if (!visible || document.hidden) return;
+    stop();
+    if (!visible || document.hidden || lifetime.signal.aborted) return;
     if (reduced.matches) {
-      state.look = [0,0];
-      state.gaze = [0,0];
-      state.time = 0;
-      act('');
+      behavior = createBehavior();
+      state = behavior.state;
+      weather();
     } else {
       last = performance.now();
       frame = requestAnimationFrame(animate);
     }
+  }
+
+  function interact(event, velocity) {
+    if (reduced.matches || !visible) return;
+    const sleeping = state.action === 'sleep';
+    behavior.interact(event, velocity);
+    if (sleeping && state.action !== 'sleep') sync();
   }
 
   const view = new IntersectionObserver(([entry]) => {
@@ -99,7 +102,7 @@ export function summon(feather) {
     lifetime.abort();
     view.disconnect();
     observer.disconnect();
-    cancelAnimationFrame(frame);
+    stop();
     if (restore && !reduced.matches && visible && state.action !== 'fly') {
       dialog.inert = true;
       get('#dismiss').hidden = true;
@@ -128,15 +131,18 @@ export function summon(feather) {
   });
 
   listen(window, 'pointermove', e => {
-    if (!visible || reduced.matches || e.pointerType !== 'mouse') return;
-    const rect = button.getBoundingClientRect();
+    if (!visible || reduced.matches || e.pointerType !== 'mouse' || e.buttons || state.action === 'sleep') return;
     const bound = n => Math.max(-1, Math.min(1, n / 175));
-    target = [bound(e.clientX - rect.left - rect.width/2), bound(e.clientY - rect.top - rect.height/2)];
+    const dx = e.clientX - dock.point.x;
+    const dy = e.clientY - dock.point.y + dock.size / 2;
+    target = [bound(dx), bound(dy)];
+    const distance = Math.hypot(dx, dy);
+    if (!nearby && distance < 108) {
+      nearby = true;
+      interact('near');
+    } else if (distance > 135) nearby = false;
   });
-  listen(document.documentElement, 'pointerleave', () => { target = [0,0]; });
-  listen(button, 'pointerenter', e => {
-    if (e.pointerType === 'mouse' && !reduced.matches && !state.action) act('tilt');
-  });
+  listen(document.documentElement, 'pointerleave', () => { target = [0,0]; nearby = false; });
   listen(document, 'visibilitychange', sync);
   listen(reduced, 'change', sync);
 
@@ -148,21 +154,25 @@ export function summon(feather) {
   feather.after(host);
   feather.hidden = true;
   dialog.show();
-  const dock = perch(dialog, button, listen, () => {
-    if (state.action === 'fly') {
-      act('');
-      pose(state);
-    }
-  }, lifetime.signal);
+  const dock = perch(dialog, button, listen, interact, lifetime.signal);
   function paint(frameState = state) {
+    const action = frameState.action || (frameState.rest > .5 ? 'rest' : 'idle');
+    if (dialog.dataset.action !== action) {
+      dialog.dataset.action = action;
+      dialog.classList.toggle('flying', action === 'fly');
+    }
+    frameState.mirror = dialog.classList.contains('left');
     if (frameState.action === 'fly') {
       frameState.dx = origin.x - dock.point.x;
       frameState.dy = origin.y - dock.point.y;
     }
     pose(frameState);
   }
-  if (!reduced.matches) act('fly');
-  paint();
+  watchWeather();
+  if (!reduced.matches) {
+    behavior.act('fly');
+    paint();
+  }
   view.observe(button);
   sync();
 }

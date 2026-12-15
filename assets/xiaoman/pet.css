@@ -29,8 +29,7 @@ button:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 3p
 .perch { position: absolute; bottom: 0; left: calc(var(--size) * -.5); }
 #messenger { display: block; position: relative; width: var(--size); height: var(--size); border-radius: 45%; cursor: grab; touch-action: none; user-select: none; -webkit-touch-callout: none; }
 .dragging #messenger { cursor: grabbing; }
-.dragging #pet { translate: 0 -4px; }
-.dragging #shade { visibility: hidden; }
+.left #xiaoman { transform: scaleX(-1); }
 #shade {
   position: absolute;
   bottom: -5%;
