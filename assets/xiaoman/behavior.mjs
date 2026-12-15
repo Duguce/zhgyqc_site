@@ -5,9 +5,14 @@ const duration = {
   petal: 3.8, leaf: 3.6, fan: 3.2, hug: 3.5, wipe: 2.3, shake: 1.4, flake: 3.5
 };
 
-export function conditions({ sky, period, season, temperature, tone } = {}) {
+const limit = n => Math.max(-1, Math.min(1, n));
+
+export function conditions({ sky, period, season, temperature, tone, flow, intensity, sun } = {}) {
   const c = temperature == null || temperature === '' ? NaN : Number(temperature);
   return {
+    wind: limit(+flow || 0), wet: Math.max(0, limit(+intensity || 0)),
+    light: limit((Number(sun ?? .5) - .5) * 2 || 0),
+    thaw: Number.isFinite(c) ? Math.max(0, limit((c + 6) / 10)) : .5,
     night: period === 'night', rain: sky === 'rain', snow: sky === 'snow',
     fog: sky === 'fog', cloudy: sky === 'clouds' || sky === 'overcast',
     cold: Number.isFinite(c) ? c <= 6 : tone === 'cool', hot: c >= 30, season
@@ -26,9 +31,10 @@ function accents(w) {
 export function createBehavior(random = Math.random) {
   const state = {
     time: 0, start: 0, action: '', weather: conditions(), gaze: [0, 0], look: [0, 0],
-    rest: 0, curl: 0, held: 0, sway: 0, trail: 0
+    rest: 0, curl: 0, held: 0, sway: 0, trail: 0,
+    vertical: 0, impact: 0, wind: 0, snow: 0, rain: 0
   };
-  let touched = 0, next = 4 + random() * 3, lastIdle = '', speed = 0, lastDrag = 0;
+  let touched = 0, next = 4 + random() * 3, lastIdle = '', speed = 0, vertical = 0, lastDrag = 0;
   const cooldown = new Map();
 
   function act(name) {
@@ -36,7 +42,7 @@ export function createBehavior(random = Math.random) {
     state.start = state.time;
   }
 
-  function interact(event, velocity = 0) {
+  function interact(event, vx = 0, vy = 0) {
     const { time, action } = state;
     if (event === 'near') {
       if (action || time < (cooldown.get('curious') || 0)) return;
@@ -47,10 +53,12 @@ export function createBehavior(random = Math.random) {
       act(action === 'sleep' || action === 'yawn' ? 'wake' : 'happy');
     } else if (event === 'drag') {
       if (action !== 'drag') act('drag');
-      speed = Math.max(-1, Math.min(1, velocity / 1100));
+      speed = limit(vx / 1100);
+      vertical = limit(vy / 1100);
       lastDrag = time;
       if (action === 'drag') return;
     } else if (event === 'drop') {
+      state.impact = time - lastDrag < .1 ? Math.max(0, vertical) + .25 * Math.abs(speed) : 0;
       act('land');
     } else if (event === 'move') {
       act('');
@@ -93,7 +101,17 @@ export function createBehavior(random = Math.random) {
     state.rest = ease(state.rest, +resting, resting ? 2 : 9);
     state.curl = ease(state.curl, +sleeping, sleeping ? 2.6 : 7);
     state.held = ease(state.held, +held, 16);
-    state.sway = ease(state.sway, held && time - lastDrag < .09 ? speed : 0, 13);
+    const moving = held && time - lastDrag < .09;
+    state.sway = ease(state.sway, moving ? speed : 0, 13);
+    state.vertical = ease(state.vertical, moving ? vertical : 0, 11);
+    state.wind = ease(state.wind, weather.wind, 2.5);
+    state.rain = ease(state.rain, weather.rain ? .45 + .55 * weather.wet : 0, 3);
+    // A jump or a shake sheds the snow. Wet snow builds up less and melts faster.
+    const shedding = state.action === 'happy' || held ||
+      (state.action === 'flake' && time - state.start > 2.18);
+    const depth = weather.snow ? (.55 + .45 * weather.wet) * (1 - .65 * weather.thaw) : 0;
+    state.snow = ease(state.snow, shedding ? 0 : depth,
+      shedding ? 16 : depth > state.snow ? .26 + .26 * weather.wet : .35 + weather.thaw);
     state.trail = ease(state.trail, state.sway, 7);
   }
 

@@ -94,3 +94,51 @@ test('Xiaoman rests, yawns, sleeps earlier at night and only wakes on direct inp
     assert.ok(pet.state.curl < .001);
   }
 });
+
+test('Wind and sun follow the landscape direction and ease back to calm offline', () => {
+  const pet = companion({ flow: '-1', sun: '0' });
+  pet.tick(.5);
+  assert.ok(pet.state.wind < 0);
+  assert.equal(pet.state.weather.light, -1);
+  pet.state.weather = conditions({ flow: '1', sun: '1' });
+  pet.tick(.04);
+  assert.ok(pet.state.wind < 0);
+  pet.tick(1);
+  assert.ok(pet.state.wind > 0);
+  assert.equal(pet.state.weather.light, 1);
+  pet.state.weather = conditions();
+  pet.tick(4);
+  assert.ok(Math.abs(pet.state.wind) < .001);
+  assert.equal(pet.state.weather.light, 0);
+});
+
+test('Dry snow builds a deeper cap, melts slowly and sheds on contact', () => {
+  const dry = companion({ sky: 'snow', temperature: '-8', intensity: '.8' });
+  const wet = companion({ sky: 'snow', temperature: '2', intensity: '.8' });
+  dry.tick(3);
+  wet.tick(3);
+  assert.ok(dry.state.snow > wet.state.snow && wet.state.snow > 0);
+  const depth = dry.state.snow;
+  dry.interact('tap');
+  dry.tick(.2);
+  assert.ok(dry.state.snow < depth * .1);
+  wet.state.weather = conditions({ sky: 'rain', temperature: '5', intensity: '.75' });
+  wet.tick(3);
+  assert.ok(wet.state.snow < .01 && wet.state.rain > .8);
+});
+
+test('Vertical drag distinguishes lifting, fast drops and a stationary release', () => {
+  const pet = companion();
+  pet.interact('drag', 0, -900);
+  pet.tick(.06);
+  assert.ok(pet.state.vertical < 0);
+  pet.interact('drag', 0, 1600);
+  pet.tick(.06);
+  assert.ok(pet.state.vertical > 0);
+  pet.interact('drop');
+  assert.equal(pet.state.impact, 1);
+  pet.interact('drag', 0, 1600);
+  pet.tick(.4);
+  pet.interact('drop');
+  assert.equal(pet.state.impact, 0);
+});

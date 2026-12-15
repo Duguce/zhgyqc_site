@@ -44,7 +44,11 @@ export function summon(feather) {
     observer.disconnect();
     const layer = document.querySelector('.weather-layer');
     observer.observe(document.body, { childList: true });
-    if (layer) observer.observe(layer, { attributes: true, attributeFilter: ['data-sky','data-period','data-tone','data-season','data-temperature'] });
+    if (layer) observer.observe(layer, {
+      attributes: true,
+      attributeFilter: ['data-sky', 'data-period', 'data-tone', 'data-season',
+        'data-temperature', 'data-flow', 'data-intensity', 'data-sun']
+    });
     weather();
   }
 
@@ -86,10 +90,10 @@ export function summon(feather) {
     }
   }
 
-  function interact(event, velocity) {
+  function interact(event, vx, vy) {
     if (reduced.matches || !visible) return;
     const sleeping = state.action === 'sleep';
-    behavior.interact(event, velocity);
+    behavior.interact(event, vx, vy);
     if (sleeping && state.action !== 'sleep') sync();
   }
 

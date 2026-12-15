@@ -40,6 +40,11 @@ button:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 3p
 }
 #pet { position: absolute; inset: 0; transform-origin: 50% 80%; pointer-events: none; }
 #xiaoman { display: block; position: absolute; height: 114.87%; width: 164.1%; bottom: -5.64%; left: -32.05%; overflow: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  #shade { transition: transform .55s; }
+  #face stop, #fur stop { transition: stop-color .55s; }
+  #pet { transition: filter .55s; }
+}
 [data-period=night] #pet { filter: drop-shadow(0 0 5px #ffe4af70) saturate(.88); }
 [data-sky=snow] #pet { filter: drop-shadow(0 2px 3px #34556f44) saturate(.87); }
 [data-sky=rain] #pet { filter: saturate(.78); }

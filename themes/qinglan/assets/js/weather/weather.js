@@ -50,6 +50,7 @@ import { colorLandscape, lightLandscape, observeLandscape } from './landscape.js
     const now = Date.now();
     const sky = localSky(current, now);
     layer.dataset.period = sky.day ? 'day' : 'night';
+    layer.dataset.sun = sky.progress;
     if (HAS_LANDSCAPE && landscape) lightLandscape(layer, landscape, current, sky, now);
   }
 
@@ -69,6 +70,9 @@ import { colorLandscape, lightLandscape, observeLandscape } from './landscape.js
         delete layer.dataset.tone;
         delete layer.dataset.temperature;
         delete layer.dataset.season;
+        delete layer.dataset.flow;
+        delete layer.dataset.intensity;
+        delete layer.dataset.sun;
         if (!layer.isConnected) document.body.prepend(layer);
       } else layer.remove();
       return;
@@ -83,6 +87,8 @@ import { colorLandscape, lightLandscape, observeLandscape } from './landscape.js
     current = { ...data, thaw };
     if (!layer.isConnected) document.body.prepend(layer);
     layer.dataset.sky = data.sky;
+    layer.dataset.flow = data.wind;
+    layer.dataset.intensity = data.intensity;
     if (temperature === null) delete layer.dataset.temperature;
     else layer.dataset.temperature = temperature;
     layer.dataset.tone = delta < 0 ? 'cool' : 'warm';

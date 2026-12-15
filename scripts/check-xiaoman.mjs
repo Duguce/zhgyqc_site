@@ -192,6 +192,70 @@ async function sleepCycle() {
   console.log('Night sleep, curled tail and wake OK');
 }
 
+async function environment() {
+  const page = await browser.newPage({ baseURL, viewport: { width: 1360, height: 844 } });
+  page.on('pageerror', err => errors.push(err.message));
+  await page.clock.install({ time: new Date('2026-07-05T14:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-07-05T14:00:01Z'));
+  await page.goto('/?weather=clear&period=dawn&wind=-1&temp=32');
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.locator('#xm > button').evaluate(el => el.click());
+  const pet = page.locator('#messenger');
+  await pet.waitFor();
+  const layer = page.locator('.weather-layer');
+  assert.equal(await layer.getAttribute('data-flow'), '-1');
+  await page.clock.runFor(4800);
+  const face = page.locator('#face');
+  const shadow = () => page.locator('#shade').evaluate(el => el.style.transform);
+  const dawn = await shadow();
+  assert.ok(Number(await face.getAttribute('cx')) < .3);
+  // Interrupt an extended wing. Its angle should carry into the next frame.
+  const wing = () => page.locator('#wing_R').getAttribute('transform');
+  const before = await wing();
+  await pet.evaluate(el => el.click());
+  await page.clock.runFor(32);
+  const angle = transform => Number(transform.match(/rotate[(]([-0-9.]+)/)[1]);
+  assert.ok(Math.abs(angle(before) - angle(await wing())) < 5);
+  await layer.evaluate(el => Object.assign(el.dataset, { sun: '1', flow: '1' }));
+  await page.clock.runFor(450);
+  assert.ok(Number(await face.getAttribute('cx')) > .7);
+  assert.notEqual(await shadow(), dawn);
+  await layer.evaluate(el => { el.dataset.sky = 'rain'; });
+  await page.clock.runFor(600);
+  assert.ok(Number(await page.locator('#rainR').getAttribute('opacity')) > .5);
+  await layer.evaluate(el => Object.assign(el.dataset, { sky: 'snow', temperature: '-8' }));
+  await page.clock.runFor(2200);
+  assert.equal(await page.locator('#snowcap').getAttribute('opacity'), '1');
+  assert.equal(await page.locator('#rainR').getAttribute('opacity'), '0');
+  await page.close();
+  console.log('Gesture blending, daylight, rainfall and snow cover OK');
+}
+
+async function avoidance() {
+  for (const width of [320, 390, 768, 1024]) {
+    const page = await browser.newPage({ baseURL, viewport: { width, height: 844 }, reducedMotion: 'reduce' });
+    page.on('pageerror', err => errors.push(err.message));
+    await page.goto('/?weather=clear');
+    await page.evaluate(() => document.fonts.ready);
+    await page.locator('#xm > button').click();
+    const pet = page.locator('#messenger');
+    await pet.waitFor();
+    for (const card of await page.locator('.pub-item').all()) {
+      await card.evaluate(el => window.scrollBy({ top: el.getBoundingClientRect().top - 485, behavior: 'instant' }));
+      await page.waitForTimeout(260);
+      const collisions = await pet.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return [...document.querySelectorAll('.pub-item a, .pub-item img')].filter(item =>
+          [...item.getClientRects()].some(r => r.left < box.right && r.right > box.left &&
+            r.top < box.bottom && r.bottom > box.top)).length;
+      });
+      assert.equal(collisions, 0, 'Publication link or thumbnail obscured at ' + width);
+    }
+    await page.close();
+  }
+  console.log('Automatic docking around publications OK');
+}
+
 async function recovery() {
   const page = await browser.newPage({ baseURL, viewport: { width: 1360, height: 768 } });
   page.setDefaultTimeout(4000);
@@ -221,6 +285,8 @@ try {
     [1160, 'clouds', 'day'], [1280, 'overcast', 'night'], [1360, 'clear', 'day'], [1920, 'snow', 'night']
   ]) await journey(width, sky, period);
   await motion();
+  await environment();
+  await avoidance();
   await sleepCycle();
   await drag(false);
   if (browser.browserType().name() === 'chromium') await drag(true);

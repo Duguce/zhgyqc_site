@@ -31,6 +31,10 @@
     <path fill="#fff7ca" opacity=".56" stroke="none" d="M123 22L181 10L153 21L212 10L175 22L99 29Z M80 -29Q158 -32 208 -15Q156 -25 80 -29"/>
     <path fill="#fff4b0" stroke="none" d="M67 1Q186 -8 229 -2Q124 -2 67 1"/>
   </g>
+  <g id="bead" fill="#9ed6fa" stroke="#477aae" stroke-width="6">
+    <path d="M0 -49Q-55 16 0 24Q55 16 0 -49Z"/>
+    <circle cx="-10" cy="0" r="8" fill="#fff" stroke="none"/>
+  </g>
   <g id="auricle" stroke="#162644" stroke-width="9">
     <path fill="url(#earBlue)" d="M747 343C743 254 723 207 814 181C900 156 897 88 832 42C909 32 1010 92 1003 207Q1030 177 1021 129C1062 176 1074 234 1039 284L1082 254Q1105 359 1025 376L1064 371C1045 432 989 449 933 430L958 455Q842 470 747 343Z"/>
     <path fill="#142e58" opacity=".65" stroke="none" d="M840 45C948 72 939 178 810 216C901 161 899 95 840 45M1000 154Q1022 255 921 290Q1000 245 1000 154M1079 274Q1060 365 957 358Q1033 396 1079 274M1020 161Q1059 270 964 308Q1049 255 1020 161"/>
@@ -160,7 +164,18 @@
 </g>
 <!-- end -->
 <!-- part ears -->
-<g id="ears" transform="translate(12 -6) rotate(-12 560 620)"><use id="ear_R" transform="rotate(10 789 394)" xlink:href="#auricle"/><g transform="translate(1120 0) scale(-1 1)"><use id="ear_L" transform="rotate(-10 789 394)" xlink:href="#auricle"/></g></g>
+<g id="ears" transform="translate(12 -6) rotate(-12 560 620)">
+  <g id="ear_R" transform="rotate(10 789 394)">
+    <use xlink:href="#auricle"/>
+    <use id="rainR" xlink:href="#bead" opacity="0"/>
+  </g>
+  <g transform="translate(1120 0) scale(-1 1)">
+    <g id="ear_L" transform="rotate(-10 789 394)">
+      <use xlink:href="#auricle"/>
+      <use id="rainL" xlink:href="#bead" opacity="0"/>
+    </g>
+  </g>
+</g>
 <!-- end -->
 <!-- part head -->
 <g id="faceBase" transform="translate(12 -6) rotate(-12 560 620)">
@@ -183,6 +198,10 @@
     <path d="M645 346C536 274 454 397 520 424C577 449 597 384 556 388C577 377 602 409 580 430C553 467 483 433 497 381C516 317 612 299 645 346Z" fill="#b67032" stroke="none"/>
     <path d="M518 411C545 449 593 400 552 391Q584 374 586 406C586 445 508 445 507 393C509 340 578 325 617 354C682 402 605 509 527 441C612 477 641 401 609 362Q568 324 524 372Q510 389 518 411Z" fill="url(#gold)" stroke="none"/>
     <path d="M522 443Q578 488 618 420Q584 477 522 443M448 294Q476 249 551 256Q491 260 448 294" fill="#fffefa" stroke="none"/>
+  </g>
+  <g id="snowcap" opacity="0" fill="#fbfeff" stroke="#8ab7d9" stroke-width="6">
+    <path d="M419 307Q408 277 450 269Q462 233 503 239Q528 198 574 226Q614 218 625 260Q641 274 615 285Q597 267 570 275Q539 247 498 278Q473 266 454 305Q437 325 419 307Z"/>
+    <path d="M645 329Q664 293 701 303Q720 283 752 315Q772 335 741 337Q705 317 645 329Z"/>
   </g>
   <g id="muzzle" transform="translate(0 9)">
     <path d="M545 581Q560 571 575 581Q571 594 560 595Q549 594 545 581" stroke="none" fill="#241b22"/>

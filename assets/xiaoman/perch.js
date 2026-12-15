@@ -4,37 +4,57 @@ const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
 function corner(bounds, size) {
   const { right, bottom } = bounds;
-  const gutter = (document.documentElement.clientWidth - 870) / 2;
+  const main = document.querySelector('main');
+  const gutter = bounds.width - main.getBoundingClientRect().right + parseFloat(getComputedStyle(main).paddingRight);
   if (gutter >= size * 1.5 + 12) return { x: right - 12, y: bottom - 12 };
+  if (gutter >= size * 1.16 + 9) return { x: right, y: bottom };
 
-  // Narrow screens have no continuous gutter. Prefer the lowest gap between
-  // actual lines, rather than treating every full-width block as solid text.
-  const x = right, left = x - size * .55;
-  const top = Math.max(bounds.top, bottom - innerHeight * .28);
+  // Measure visible lines once, after scrolling settles. Treat a whole paper
+  // as occupied, but prefer its padding over an actual link if space runs out.
   const obstacles = [];
-  function add(rect) {
-    if (rect.right > left && rect.bottom > top - size && rect.top < bottom) obstacles.push(rect);
+  function add(rect, weight) {
+    if (rect.bottom > bounds.top - size - 28 && rect.top < bottom + 5 && rect.width) {
+      obstacles.push({ rect, weight });
+    }
   }
-  for (const item of document.querySelectorAll('main img, main a, footer a')) add(item.getBoundingClientRect());
+  for (const el of document.querySelectorAll('main a, main img, main button, footer a, .pub-item')) {
+    for (const r of el.getClientRects()) add(r, el.matches('.pub-item') ? 1 : 100);
+  }
   const walker = document.createTreeWalker(document.querySelector('.wrapper'), NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   while (walker.nextNode()) {
     const node = walker.currentNode;
     if (!node.data.trim()) continue;
     range.selectNodeContents(node);
-    for (const rect of range.getClientRects()) add(rect);
+    for (const r of range.getClientRects()) add(r, 10);
   }
-  let best = bottom, score = Infinity;
-  for (let y = bottom; y >= top; y -= 6) {
-    let overlap = 0;
-    for (const r of obstacles) {
-      overlap += Math.max(0, Math.min(r.bottom, y + 3) - Math.max(r.top, y - size - 4))
-        * (Math.min(r.right, x + size * .62) - left);
+
+  let best, score = Infinity;
+  // The close target sits above the outside ear, not across the full width.
+  // Score its actual footprint separately so small gaps remain usable.
+  for (const x of [right, bounds.left]) {
+    const outer = x === right ? x + size * .76 : x - size * .72;
+    const closeX = outer + (x === right ? -16 : 16);
+    const lane = [];
+    for (const { rect: r, weight } of obstacles) {
+      if (r.right > x - size * .58 && r.left < x + size * .58) {
+        lane.push([r.top - 4, r.bottom + size, weight]);
+      }
+      if (r.right > closeX - 16 && r.left < closeX + 16) {
+        lane.push([r.top + size - 5, r.bottom + size + 27, weight]);
+      }
     }
-    if (overlap < score) { best = y; score = overlap; }
-    if (!overlap) break;
+    for (let y = bottom; y >= bounds.top; y -= 4) {
+      const distance = (bottom - y) / size + (x === right ? 0 : 3);
+      if (score <= distance) break;
+      let cost = distance;
+      for (const [start, end, weight] of lane) {
+        if (y > start && y < end) cost += (Math.min(y - start, end - y) + 8) * weight;
+      }
+      if (cost < score) { best = { x, y }; score = cost; }
+    }
   }
-  return { x, y: best };
+  return best || { x: right, y: bottom };
 }
 
 export function perch(dialog, button, listen, interact, signal) {
@@ -60,7 +80,7 @@ export function perch(dialog, button, listen, interact, signal) {
     const inset = parseFloat(getComputedStyle(dialog).getPropertyValue('--bottom')) || 0;
     bounds = { width, left: size * .6 + 9, right: width - size * .67 - 9,
       top: header + size + 10, bottom: height - inset - 18 };
-    place(manual ? point : corner(bounds, size));
+    place(manual || press ? point : corner(bounds, size));
   }
 
   function moveTo(x, y) {
@@ -70,7 +90,10 @@ export function perch(dialog, button, listen, interact, signal) {
   listen(button, 'pointerdown', e => {
     if (!e.isPrimary || e.button !== 0 || press) return;
     moved = false;
-    press = { lastX: e.clientX, time: e.timeStamp, id: e.pointerId, x: e.clientX, y: e.clientY, origin: point, manual };
+    press = {
+      lastX: e.clientX, lastY: e.clientY, time: e.timeStamp, id: e.pointerId,
+      x: e.clientX, y: e.clientY, origin: point, manual
+    };
     button.setPointerCapture(e.pointerId);
   });
   listen(button, 'pointermove', e => {
@@ -82,7 +105,8 @@ export function perch(dialog, button, listen, interact, signal) {
       dialog.classList.add('dragging');
     }
     const seconds = Math.max(.008, (e.timeStamp - press.time) / 1000);
-    interact('drag', (e.clientX - press.lastX) / seconds);
+    interact('drag', (e.clientX - press.lastX) / seconds, (e.clientY - press.lastY) / seconds);
+    press.lastY = e.clientY;
     press.lastX = e.clientX;
     press.time = e.timeStamp;
     moveTo(press.origin.x + dx, press.origin.y + dy);
@@ -112,13 +136,17 @@ export function perch(dialog, button, listen, interact, signal) {
     else { manual = false; resize(); }
   });
   listen(window, 'resize', resize);
-  listen(window, 'scroll', () => {
+  function recheck() {
     if (manual || bounds.width >= 1160) return;
     clearTimeout(timer);
     timer = setTimeout(() => {
       if (!manual && !press) resize();
     }, 180);
-  });
+  }
+  listen(window, 'scroll', recheck);
+  const layout = new ResizeObserver(recheck);
+  layout.observe(document.querySelector('main'));
+  signal.addEventListener('abort', () => layout.disconnect());
   signal.addEventListener('abort', () => clearTimeout(timer));
   resize();
   return { get point() { return point; }, get size() { return size; } };
