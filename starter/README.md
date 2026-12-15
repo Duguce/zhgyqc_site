@@ -53,7 +53,20 @@ The photo wall uses each Moment’s cover by default. Set `wall_photos` to choos
 
 </details>
 
-## Publish
+<details>
+<summary><strong>Menu and homepage order</strong></summary>
+
+In `config.toml`, change each `[[menu.main]]` item's `name` and `weight`. Lower weights come first. Keep its `identifier` and local URL aligned with the section.
+
+Under `[params.home]`, set `order = ["publications", "education"]` to put papers first. Remaining sections follow in their default order. Use `[params.features]` to hide them.
+
+In `data/publications.yaml`, mark the site owner with `self: true`. Use `equal: true` or `corresponding: true` on individual authors and enable `params.showAuthorNote` for the legend.
+
+</details>
+
+## Verify and publish
+
+Run `make doctor` with Make and Python 3.9+, or `python3 scripts/doctor.py` without Make. It checks the pinned Hugo release, configuration, theme files, local links and images in a temporary build. It leaves `public/` intact and does not test live services.
 
 Run `hugo --minify` to build `public/` locally.
 
@@ -72,6 +85,22 @@ Weather, analytics, and comments are off by default. To enable weather, set `ena
 Weather data comes from [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 </details>
+
+<details>
+<summary><strong>Optional comments and analytics</strong></summary>
+
+For Giscus, set `repo`, `repoId`, `category` and `categoryId` under `[params.giscus]` before enabling it. For GoatCounter, set `site` to the HTTPS account URL and `hostname` to your production hostname under `[params.analytics]`. Keep private tokens out of site configuration.
+
+</details>
+
+## Upgrade
+
+1. Check `themes/qinglan/VERSION` and read the target release notes. Back up the project or commit your work, including any local overrides.
+2. Extract the new ZIP **outside your project**. Compare `.hugo-version` and move custom theme edits into matching project paths such as `layouts/` or `assets/`.
+3. Move your old `themes/qinglan/` to the backup and copy in the new theme folder. Keep your own `config.toml`, `content/`, `data/`, `assets/` and `layouts/`.
+4. Review changes to `api/weather.py`, `scripts/`, `Makefile` and deployment settings separately. Run `make doctor` and preview with `hugo server` before publishing.
+
+To roll back, restore the previous theme and any other files changed during the upgrade, then run the checks again.
 
 ---
 

@@ -22,6 +22,9 @@
 :root:not([data-accent])[data-theme="light"] :is(.hero, .section-title, .timeline) { --site-accent: #245d7b; }
 :root:not([data-accent])[data-theme="dark"] :is(.hero, .section-title, .timeline) { --site-accent: #a2d5eb; }
 
+/* Keep long names, addresses and identifiers within their columns. */
+.home-list-page { overflow-wrap: anywhere; }
+
 .hero {
   display: grid;
   grid-template-columns: 132px 1fr;
@@ -403,7 +406,9 @@
   box-shadow: none;
   text-shadow: none;
   letter-spacing: 0;
-  white-space: nowrap;
+  flex: 0 0 auto;
+  max-width: 100%;
+  white-space: normal;
   transition: color var(--site-duration-color), text-decoration-color var(--site-duration-link);
 }
 

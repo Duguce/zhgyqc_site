@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 THEME = Path("themes/qinglan")
 OUTPUT = ROOT / "dist/qinglan.zip"
 STARTER_FILES = (
-    ".github/workflows/pages.yml", ".gitignore", "README.md", "config.toml", "vercel.json",
+    ".github/workflows/pages.yml", ".gitignore", "Makefile", "README.md", "config.toml", "vercel.json",
     "assets/images/alex.png", "assets/images/route.png", "content/blogs/landmarks.md",
     "content/photos/dusk/index.md", "content/photos/dusk/dusk.png",
     "content/_index.md", "content/blogs/_index.md", "content/blogs/sketches.md",
@@ -32,11 +32,12 @@ THEME_TYPES = {
 def sources():
     files = {Path(name): ROOT / "starter" / name for name in STARTER_FILES}
     files[Path("LICENSE")] = ROOT / THEME / "LICENSE"
-    for name in (".hugo-version", "api/weather.py", "archetypes/default.md",
+    for name in (".hugo-version", "scripts/doctor.py", "scripts/site_checks.py",
+                 "api/weather.py", "archetypes/default.md",
                  "archetypes/moments/index.md", "archetypes/moments/images/.gitkeep",
                  "archetypes/photo/index.md"):
         files[Path(name)] = ROOT / name
-    for name in ("theme.toml", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md",
+    for name in ("theme.toml", "VERSION", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md",
                  "images/seasons.svg", "images/desktop.png", "images/mobile.png"):
         files[THEME / name] = ROOT / THEME / name
     for directory, suffixes in THEME_TYPES.items():
@@ -57,6 +58,8 @@ def package(archive):
             data = source.read_bytes()
             if any(marker in data.lower() for marker in (b"zhgyqc", b"duguce", b"yqc_cv")):
                 raise ValueError(f"Personal site reference in {name}")
+            if name not in (Path("LICENSE"), THEME / "LICENSE", THEME / "theme.toml") and b"qingchen yu" in data.lower():
+                raise ValueError(f"Personal name outside the theme credits in {name}")
             # Stable timestamps and permissions across workstations and CI.
             entry = ZipInfo(name.as_posix())
             entry.create_system = 3

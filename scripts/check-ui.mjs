@@ -66,7 +66,7 @@ async function checkStarter(directory) {
     const path = new URL(url).pathname.slice('/project/'.length);
     return route.fulfill({ path: join(directory, (path || './').replace(/\/$/, '/index.html')) });
   });
-  for (const width of [1280, 768, 320]) {
+  for (const width of [2560, 1280, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 850 });
     await page.goto(base);
     await page.evaluate(() => document.fonts.ready);
@@ -80,6 +80,7 @@ async function checkStarter(directory) {
       await checkAccessibility(page);
       await checkSkipLink(page);
     }
+    await checkLongLabels(page);
     const paperLink = page.locator('.pub-links a').first();
     assert.equal(await paperLink.evaluate(el => getComputedStyle(el).color), palette.dark[4]);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -93,6 +94,26 @@ async function checkStarter(directory) {
     await page.evaluate(() => localStorage.clear());
   }
   await page.close();
+}
+
+// Stress actual containers, including the clipped page wrapper where a
+// document-level scrollWidth check alone would miss overflowing text.
+async function checkLongLabels(page) {
+  const clipped = await page.evaluate(async () => {
+    const changed = new Map();
+    for (const selector of ['.hero-name', '.hero-contact', '.pub-title', '.pub-authors',
+      '.pub-links a', '.timeline-title', '.nav-links a']) {
+      const element = document.querySelector(selector);
+      changed.set(element, [...element.childNodes]);
+      element.textContent = '跨语言 · ' + 'ResearchGroup'.repeat(6);
+    }
+    await document.fonts.ready;
+    const result = [...document.querySelectorAll('.wrapper, .hero, .pub-item, .nav, .nav-actions, .pub-body, .timeline-item')]
+      .filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className);
+    for (const [element, children] of changed) element.replaceChildren(...children);
+    return result;
+  });
+  assert.deepEqual(clipped, [], 'Overflow at ' + page.viewportSize().width + ': ' + clipped);
 }
 
 // Measure only the local fixture. No telemetry or test hooks ship to readers.
@@ -245,8 +266,40 @@ async function checkPublications(page, mode) {
   return cards.map(card => card.layout);
 }
 
+// Keep the page usable during an outage, reject malformed data, then recover.
+async function checkWeatherRecovery() {
+  const page = await browser.newPage({ reducedMotion: 'reduce' });
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/*', localResponse);
+  await page.clock.install();
+  let stalled;
+  await page.route('**/api/weather*', route => { stalled = route; }, { times: 1 });
+  const request = page.waitForRequest('**/api/weather*');
+  await page.goto(site);
+  await request;
+  const failed = page.waitForEvent('requestfailed', req => req.url().includes('/api/weather'));
+  await page.clock.fastForward(8500);
+  await failed;
+  await stalled.abort().catch(() => {}); // The browser may have already closed the route.
+  await page.locator('.hero-name').waitFor();
+  const retry = async data => {
+    forecast = data;
+    const response = page.waitForResponse('**/api/weather*');
+    await page.evaluate(() => dispatchEvent(new Event('online')));
+    await (await response).finished();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+  };
+  await retry({ sky: 'snow', day: false, clouds: 5, wind: 0, intensity: 1 });
+  assert.ok(await page.locator('.weather-credit').isHidden());
+  assert.equal(await page.locator('.weather-layer[data-sky], .weather-layer canvas').count(), 0);
+  await retry({ sky: 'clear', day: true, clouds: .1, wind: 0, intensity: 0 });
+  await page.locator('.weather-layer[data-sky="clear"]').waitFor({ state: 'attached' });
+  await page.close();
+}
+
 async function checkPhone() {
-  const page = await browser.newPage({ ...playwright.devices['iPhone 13'], colorScheme: 'light' });
+  const device = engine === 'webkit' ? 'iPhone 13' : 'Pixel 7';
+  const page = await browser.newPage({ ...playwright.devices[device], colorScheme: 'light' });
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', localResponse);
   forecast = { sky: 'snow', temperature: -5, wind: -.4, clouds: 1, intensity: .8, day: false };
@@ -323,7 +376,14 @@ async function checkInteractions(page) {
   assert.equal(await page.locator('.landscape, .weather-layer canvas').count(), 0);
 }
 
-try {
+async function run() {
+  if (process.argv.includes('--starter-only')) {
+    assert.ok(process.env.UI_STARTER, 'Set UI_STARTER to a built starter directory');
+    await checkStarter(process.env.UI_STARTER);
+    assert.deepEqual(errors, []);
+    console.log(engine, 'Passed standalone starter checks');
+    return;
+  }
   if (process.env.UI_STARTER) await checkStarter(process.env.UI_STARTER);
   // A fixed high-DPI viewport keeps thumbnail sampling consistent across runs.
   const page = await browser.newPage({ reducedMotion: 'reduce', deviceScaleFactor: 2 });
@@ -421,11 +481,16 @@ try {
   await page.locator('.weather-layer canvas').waitFor();
   await checkInteractions(page);
   await page.close();
-  if (engine === 'webkit') await checkPhone();
+  if (engine === 'chromium') await checkWeatherRecovery();
+  if (engine === 'webkit' || engine === 'chromium') await checkPhone();
   forecast = rain;
   await profile();
   assert.deepEqual(errors, []);
   console.log(engine, update ? 'Saved references in' : 'Passed visual checks against', baseline);
+}
+
+try {
+  await run();
 } finally {
   await browser.close();
 }

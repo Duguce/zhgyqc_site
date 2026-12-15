@@ -44,6 +44,8 @@ UI_BROWSER=webkit node scripts/check-ui.mjs public --ci
 
 To include the starter, follow the workflow’s build step and set `UI_STARTER`
 to the resulting `public/` directory. CI uses a dark default and jade accent.
+Run `UI_BROWSER=firefox node scripts/check-ui.mjs public --starter-only` to check the
+standalone site at five viewport widths without comparing rasterized artwork.
 
 The offline rain fixture measures a cold Chromium homepage at 1280 × 720 and
 1× pixel density. It counts unique local resources. Time and frame-rate
@@ -59,6 +61,12 @@ Review a size increase before changing a limit. Inspect visual differences
 before refreshing any screenshot references.
 
 </details>
+
+## Release rehearsal
+
+Keep `themes/qinglan/VERSION` and the matching `## X.Y.Z` heading in `CHANGELOG.md` in sync.
+Run `make release-check` before tagging. It rebuilds the site and starter, verifies the ZIP checksum and prints the release notes without pushing or creating tags.
+For a local tag check, run `python3 scripts/release_notes.py --tag v1.0.0` with the intended version.
 
 ## Pull requests
 

@@ -19,8 +19,18 @@
 {{- end -}}
 {{- with $params.weather -}}
   {{- if and (eq (printf "%T" .enabled) "bool") .enabled -}}
-    {{- if not (trim (.city | default "") " ") }}{{ errorf "Qinglan: set params.weather.city before enabling weather" }}{{ end -}}
-    {{- if not (and (isset . "country") (findRE "^([a-zA-Z]{2})?$" .country)) }}{{ errorf "Qinglan: set params.weather.country to a two-letter code or an empty string" }}{{ end -}}
+    {{- if not (and (eq (printf "%T" .city) "string") (trim .city " ")) }}{{ errorf "Qinglan: set params.weather.city before enabling weather" }}{{ end -}}
+    {{- if not (and (eq (printf "%T" .country) "string") (findRE "^([a-zA-Z]{2})?$" .country)) }}{{ errorf "Qinglan: set params.weather.country to a two-letter code or an empty string" }}{{ end -}}
     {{- if not (findRE "^([1-9]|[1-5][0-9]|60)$" (printf "%v" .refreshMinutes)) }}{{ errorf "Qinglan: params.weather.refreshMinutes must be 1–60" }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- with $params.analytics -}}
+  {{- if and .enabled (not (and .hostname (findRE "^https://[a-z0-9-]+[.]goatcounter[.]com/?$" (.site | default "")))) -}}
+    {{- errorf "Qinglan: set params.analytics.hostname and the HTTPS GoatCounter site before enabling analytics" -}}
+  {{- end -}}
+{{- end -}}
+{{- with $params.giscus -}}
+  {{- if and .enabled (not (and .repo .repoId .category .categoryId)) -}}
+    {{- errorf "Qinglan: set params.giscus.repo, repoId, category and categoryId before enabling comments" -}}
   {{- end -}}
 {{- end -}}

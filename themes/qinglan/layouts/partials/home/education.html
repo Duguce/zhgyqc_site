@@ -1,0 +1,17 @@
+{{ with and (ne site.Params.features.education false) .Site.Data.home.education }}
+<h2 class="section-title">Education</h2>
+<div class="timeline">
+  {{ range . }}
+  <div class="timeline-item">
+    <div class="timeline-main">
+      <span class="timeline-title">{{ if .url }}<a href="{{ strings.TrimPrefix "/" .url | relURL }}">{{ .institution }}</a>{{ else }}{{ .institution }}{{ end }}</span>
+      <span class="timeline-sub">{{ .degree }}</span>
+    </div>
+    <div class="timeline-meta">
+      {{ with .location }}<span class="timeline-place">{{ . }}</span>{{ end }}
+      {{ with .dates }}<span class="timeline-date">{{ . }}</span>{{ end }}
+    </div>
+  </div>
+  {{ end }}
+</div>
+{{ end }}

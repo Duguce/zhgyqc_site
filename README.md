@@ -39,18 +39,29 @@ Open [localhost:1313](http://localhost:1313/). On the personal site, try [rain](
 </p>
 
 <p align="center">
+  <a href="https://github.com/Duguce/zhgyqc_site/releases/latest"><img src="https://img.shields.io/github/v/release/Duguce/zhgyqc_site?label=Qinglan&amp;labelColor=364b60&amp;color=377bad" alt="Latest Qinglan release"></a>
+  <a href="https://github.com/Duguce/zhgyqc_site/actions/workflows/visual.yml"><img src="https://github.com/Duguce/zhgyqc_site/actions/workflows/visual.yml/badge.svg?branch=master" alt="Build and visual checks"></a>
+  <a href=".hugo-version"><img src="https://img.shields.io/badge/Hugo_Extended-0.128.0-c34877?style=flat&amp;labelColor=364b60" alt="Hugo Extended 0.128.0"></a>
+  <a href="themes/qinglan/LICENSE"><img src="https://img.shields.io/badge/Theme-MIT-287f74?style=flat&amp;labelColor=364b60" alt="Theme license · MIT"></a>
+</p>
+
+<p align="center">
+  <strong><a href="https://github.com/Duguce/zhgyqc_site/releases/latest/download/qinglan.zip">Download ZIP</a></strong> &nbsp;·&nbsp;
   <a href="themes/qinglan/README.md">Theme settings</a> &nbsp;·&nbsp;
   <a href="starter/README.md">Starter guide</a>
 </p>
 
 ### Create your own site
 
-Use Python 3.9+ to start with sample content in a new or empty directory.
+Use **`qinglan.zip`** with its [SHA-256 checksum](https://github.com/Duguce/zhgyqc_site/releases/latest/download/qinglan.zip.sha256). The source archives also contain the personal site.
+
+From a local clone, use Python 3.9+ and Make to create a site in a new or empty directory.
 
 ```sh
 make init SITE=../my-site NAME="Alex Chen" \
   BASE_URL=https://example.org/ CITY=London COUNTRY=GB
 cd ../my-site
+make doctor
 hugo server
 ```
 
@@ -85,6 +96,7 @@ make verify           # Check pages, links, and assets
 make test             # Run unit tests
 make template         # Export dist/qinglan.zip and its SHA-256 checksum
 make verify-template  # Build and check the exported starter
+make release-check    # Rehearse verification and release notes locally
 ```
 
 Run these commands from the repository root with Python 3.9+. Tests also use Node.js 18+.

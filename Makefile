@@ -17,9 +17,10 @@ ifeq ($(DRAFTS),true)
 DRAFT_FLAGS = --buildDrafts --buildFuture --buildExpired
 endif
 
-.PHONY: help check demo init template verify-template build verify test ui ui-update serve preview clean publish deploy
+.PHONY: help check doctor demo init template verify-template release-check build verify test ui ui-update serve preview clean publish deploy
 
 help:
+	@echo "  make doctor   Diagnose this site in a temporary build."
 	@echo "Available targets:"
 	@echo "  make check    Check the Hugo Extended version against .hugo-version."
 	@echo "  make build    Render the production site into $(BUILD_DIR)."
@@ -30,6 +31,7 @@ help:
 	@echo "  make init SITE=../my-site  Create a starter (optional NAME, BASE_URL, CITY, COUNTRY)."
 	@echo "  make template Export dist/qinglan.zip and its SHA-256 checksum."
 	@echo "  make verify-template  Build and test the exported starter."
+	@echo "  make release-check    Rehearse a release locally without publishing."
 	@echo "  make serve    Run the Hugo live-reload server."
 	@echo "  make preview  Build drafts and future-dated posts for review."
 	@echo "  make clean    Remove generated output and the build lock."
@@ -38,6 +40,9 @@ help:
 
 check:
 	@sh scripts/check-hugo.sh "$(HUGO)"
+
+doctor:
+	"$(PYTHON)" scripts/doctor.py --hugo "$(HUGO)" --frameless features/city-spots/index.html
 
 build: check
 	"$(HUGO)" --gc --minify --cleanDestinationDir --printPathWarnings --panicOnWarning \
@@ -69,6 +74,9 @@ template:
 
 verify-template: check
 	"$(PYTHON)" scripts/export_template.py --verify --hugo "$(HUGO)"
+
+release-check: test verify verify-template
+	"$(PYTHON)" scripts/release_notes.py
 
 serve: check
 	"$(HUGO)" server $(DRAFT_FLAGS) --bind 0.0.0.0 --port "$(PORT)"

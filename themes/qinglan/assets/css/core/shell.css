@@ -95,6 +95,7 @@ body.home-page .content {
 }
 
 .nav-actions {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: clamp(0.75rem, 2vw, 1.5rem);
@@ -119,6 +120,10 @@ body.home-page .content {
 }
 
 .nav-links {
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  overflow-wrap: anywhere;
   margin: 0;
   padding: 0;
   font-size: clamp(.9rem, 1.45vw, 1.125rem);
@@ -129,6 +134,7 @@ body.home-page .content {
 }
 
 .nav-links li {
+  max-width: 100%;
   display: block;
   margin: 0;
 }

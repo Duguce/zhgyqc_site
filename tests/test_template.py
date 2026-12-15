@@ -78,6 +78,10 @@ class StarterTests(unittest.TestCase):
             self.assertEqual(bundle.read("LICENSE"), bundle.read("themes/qinglan/LICENSE"))
             self.assertIn("themes/qinglan/THIRD_PARTY_NOTICES.md", names)
             self.assertIn("themes/qinglan/static/fonts/README.txt", names)
+            for font in ("fontawesome", "sourceserif4", "jetbrainsmono", "notosanssc", "notoserifsc"):
+                self.assertIn(f"themes/qinglan/static/fonts/{font}-OFL.txt", names)
+            self.assertTrue({"Makefile", "themes/qinglan/VERSION", "scripts/doctor.py",
+                             "scripts/site_checks.py"}.issubset(names))
             for asset in ("seasons.svg", "desktop.png", "mobile.png"):
                 self.assertIn("themes/qinglan/images/" + asset, names)
             for path in names:

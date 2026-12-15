@@ -1,22 +1,22 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
 
-### Added
+**Start with `qinglan.zip`** from the release assets. The automatic source archives include the maintainer’s personal site. Verify the ZIP against `qinglan.zip.sha256` before extracting it into a new folder.
 
-- Qinglan, a standalone Hugo theme with an academic profile, bilingual writing, a photo wall, and optional weather.
-- A sample site with original illustrations, a paper thumbnail, and independent photo bundles.
-- A portable starter ZIP with a SHA-256 checksum and a configurable `make init` command.
-- Desktop and mobile previews, a seasonal cover, and a theme icon.
-- Browser checks for accessibility, keyboard navigation, and homepage asset sizes.
+### First site
 
-### Changed
+1. Install Hugo Extended 0.128.0 and open the extracted folder.
+2. Replace the example profile, papers, photos and `baseURL`. Run `make doctor` with Python 3.9+ and Make for a local check.
+3. Run `hugo server` to preview or `hugo --minify` to build. The starter includes GitHub Pages and Vercel configuration.
 
-- The personal site and starter share the same theme. Content, analytics, and deployment settings stay separate.
-- Appearance, homepage sections, and navigation links can be configured independently.
-- City-only initialization clears the demo country filter. An explicit country narrows the search.
+### Highlights
 
-### Fixed
+- Arrange education, publications, awards and services independently of navigation. Missing records disappear automatically.
+- Publish English or Chinese writing and combine journal covers with standalone photos.
+- Choose light or dark mode, three accents, and optional seasonal artwork with city weather. Weather, comments and analytics start disabled.
+- Use keyboard navigation, reduced motion and responsive images on desktop and mobile.
 
-- Linked figures have accessible names even when older posts omit captions.
-- Photo bundles in the starter no longer generate empty standalone pages.
+### Upgrading from an earlier checkout
+
+Back up your project and move any theme edits to project overrides. Replace only `themes/qinglan/`. Compare the starter’s configuration, optional weather API and diagnostic tools separately. See the starter README for rollback instructions.

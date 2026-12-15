@@ -40,10 +40,14 @@ jobs:
             tar -xz -C "$RUNNER_TEMP" hugo
           make verify HUGO="$RUNNER_TEMP/hugo"
       - name: Verify the exported Qinglan site
+        env:
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: |
           make verify-template HUGO="$RUNNER_TEMP/hugo"
+          python3 scripts/release_notes.py --tag "$RELEASE_TAG" > dist/notes.md
           make init SITE="$RUNNER_TEMP/starter" NAME="Morgan Lee" \
             BASE_URL=https://example.org/project/ CITY=London COUNTRY=GB
+          make -C "$RUNNER_TEMP/starter" doctor HUGO="$RUNNER_TEMP/hugo"
           HUGO_PARAMS_APPEARANCE_THEME=dark HUGO_PARAMS_APPEARANCE_ACCENT=jade \
             "$RUNNER_TEMP/hugo" --source "$RUNNER_TEMP/starter" --minify
           grep -Fq "Morgan Lee" "$RUNNER_TEMP/starter/public/index.html"
@@ -53,12 +57,13 @@ jobs:
           path: |
             dist/qinglan.zip
             dist/qinglan.zip.sha256
+            dist/notes.md
           if-no-files-found: error
           compression-level: 0
       - name: Install browser test tools
         run: |
           npm install --prefix "$RUNNER_TEMP/ui" --no-save playwright@1.62.1 axe-core@4.10.3
-          "$RUNNER_TEMP/ui/node_modules/.bin/playwright" install --with-deps chromium webkit
+          "$RUNNER_TEMP/ui/node_modules/.bin/playwright" install --with-deps chromium webkit firefox
       - name: Check visuals, keyboard access, contrast and asset budgets
         run: |
           export UI_STARTER="$RUNNER_TEMP/starter/public"
@@ -66,6 +71,7 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/ui/node_modules"
           UI_A11Y=1 UI_BROWSER=chromium node scripts/check-ui.mjs public --ci
           UI_BROWSER=webkit node scripts/check-ui.mjs public --ci
+          UI_BROWSER=firefox node scripts/check-ui.mjs public --starter-only
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -93,6 +99,5 @@ jobs:
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
           sha256sum --check qinglan.zip.sha256
           gh release create "$GITHUB_REF_NAME" qinglan.zip qinglan.zip.sha256 \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
-            --title "Qinglan $GITHUB_REF_NAME" \
-            --notes 'For a new site, download **qinglan.zip**. The automatic source archives include the personal site.'
+            --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file notes.md \
+            --title "Qinglan $GITHUB_REF_NAME"

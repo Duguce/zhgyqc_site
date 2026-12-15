@@ -1,0 +1,26 @@
+{{ with and (ne site.Params.features.publications false) .Site.Data.publications }}
+<h2 class="section-title">Selected Publications</h2>
+{{ if $.Site.Params.showAuthorNote }}
+<p class="pub-note"><sup>*</sup> Contributed Equally; <sup>&dagger;</sup> Corresponding Author</p>
+{{ end }}
+<div class="pub-list">
+  {{ range . }}
+  <div class="pub-item{{ if not .image }} pub-item--text{{ end }}">
+    {{ if .image }}
+    <div class="pub-thumb">
+      {{ $image := partial "media/image.html" (dict "page" $ "src" .image) }}
+      {{ partial "responsive-image.html" (dict "resource" $image "alt" .image_alt "widths" (slice 352 704) "defaultWidth" 352 "sizes" "(max-width: 720px) calc(100vw - 4.25rem), 176px") }}
+    </div>
+    {{ end }}
+    <div class="pub-body">
+      <span class="pub-title">{{ .title }}</span>
+      <span class="pub-authors">{{ range $index, $author := .authors }}{{ if $index }}, {{ end }}{{ if .self }}<strong><u>{{ .name }}</u></strong>{{ else }}{{ .name }}{{ end }}{{ if .equal }}<sup>*</sup>{{ end }}{{ if .corresponding }}<sup>&dagger;</sup>{{ end }}{{ end }}</span>
+      <span class="pub-venue">{{ .venue }} {{ with .venue_short }}<span class="pub-venue-short">({{ . }})</span>{{ end }}</span>
+      {{ with partial "site/visible-links.html" .links }}
+      <span class="pub-links">{{ range . }}<a href="{{ strings.TrimPrefix "/" .url | relURL }}">{{ .label }}</a>{{ end }}</span>
+      {{ end }}
+    </div>
+  </div>
+  {{ end }}
+</div>
+{{ end }}

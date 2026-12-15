@@ -1,62 +1,17 @@
-{{ with and (ne site.Params.features.education false) .Site.Data.home.education }}
-<h2 class="section-title">Education</h2>
-<div class="timeline">
-  {{ range . }}
-  <div class="timeline-item">
-    <div class="timeline-main">
-      <span class="timeline-title">{{ if .url }}<a href="{{ .url }}">{{ .institution }}</a>{{ else }}{{ .institution }}{{ end }}</span>
-      <span class="timeline-sub">{{ .degree }}</span>
-    </div>
-    <div class="timeline-meta">
-      {{ with .location }}<span class="timeline-place">{{ . }}</span>{{ end }}
-      {{ with .dates }}<span class="timeline-date">{{ . }}</span>{{ end }}
-    </div>
-  </div>
-  {{ end }}
-</div>
-{{ end }}
-
-{{ with and (ne site.Params.features.publications false) .Site.Data.publications }}
-<h2 class="section-title">Selected Publications</h2>
-{{ if $.Site.Params.showAuthorNote }}
-<p class="pub-note"><sup>*</sup> Contributed Equally; <sup>&dagger;</sup> Corresponding Author</p>
-{{ end }}
-<div class="pub-list">
-  {{ range . }}
-  <div class="pub-item{{ if not .image }} pub-item--text{{ end }}">
-    {{ if .image }}
-    <div class="pub-thumb">
-      {{ $image := partial "media/image.html" (dict "page" $ "src" .image) }}
-      {{ partial "responsive-image.html" (dict "resource" $image "alt" .image_alt "widths" (slice 352 704) "defaultWidth" 352 "sizes" "(max-width: 720px) calc(100vw - 4.25rem), 176px") }}
-    </div>
-    {{ end }}
-    <div class="pub-body">
-      <span class="pub-title">{{ .title }}</span>
-      <span class="pub-authors">{{ range $index, $author := .authors }}{{ if $index }}, {{ end }}{{ if .self }}<strong><u>{{ .name }}</u></strong>{{ else }}{{ .name }}{{ end }}{{ if .equal }}<sup>*</sup>{{ end }}{{ if .corresponding }}<sup>&dagger;</sup>{{ end }}{{ end }}</span>
-      <span class="pub-venue">{{ .venue }} {{ with .venue_short }}<span class="pub-venue-short">({{ . }})</span>{{ end }}</span>
-      {{ with partial "site/visible-links.html" .links }}
-      <span class="pub-links">{{ range . }}<a href="{{ strings.TrimPrefix "/" .url | relURL }}">{{ .label }}</a>{{ end }}</span>
-      {{ end }}
-    </div>
-  </div>
-  {{ end }}
-</div>
-{{ end }}
-
-{{ with and (ne site.Params.features.awards false) .Site.Data.home.awards }}
-<h2 class="section-title">Honors and Awards</h2>
-<ul class="fact-list">
-  {{ range . }}
-  <li><span>{{ .text }}</span><span class="fact-year">{{ .year }}</span></li>
-  {{ end }}
-</ul>
-{{ end }}
-
-{{ with and (ne site.Params.features.services false) .Site.Data.home.services }}
-<h2 class="section-title">Academic Services</h2>
-<ul class="fact-list">
-  {{ range . }}
-  <li><span>{{ .text }}{{ if .link_url }}<a href="{{ .link_url }}">{{ .link_label }}</a>{{ end }}</span></li>
-  {{ end }}
-</ul>
-{{ end }}
+{{- /* An explicit prefix moves sections up without hiding new or omitted records. */ -}}
+{{- $standard := slice "education" "publications" "awards" "services" -}}
+{{- $order := .Site.Params.home.order | default slice -}}
+{{- if not (reflect.IsSlice $order) -}}
+  {{- errorf "Qinglan: params.home.order must be an array of section names" -}}
+{{- else -}}
+  {{- if ne (len $order) (len (uniq $order)) -}}
+    {{- errorf "Qinglan: params.home.order contains duplicate sections" -}}
+  {{- end -}}
+  {{- range union $order $standard -}}
+    {{- if in $standard . -}}
+      {{ partial (printf "home/%s.html" .) $ }}
+    {{- else -}}
+      {{- errorf "Qinglan: unknown section %q in params.home.order" . -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}

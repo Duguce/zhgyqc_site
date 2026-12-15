@@ -37,6 +37,8 @@ Set `theme = "qinglan"` at the top of `config.toml`, then customize `[params.app
 
 ## Sections
 
+Set `order` under `[params.home]` to move selected sections to the top. For example, `order = ["publications"]` puts papers first and keeps the other sections in their existing order.
+
 Set individual switches to `false` under `[params.features]`. All are on by default.
 
 <div align="center">
@@ -82,6 +84,8 @@ The homepage, journal indexes, and 404 page support landscapes. The photo wall u
 | [data/qinglan](data/qinglan/) | Labels and landmarks |
 
 </div>
+
+Check [VERSION](VERSION) before upgrading. Back up the project and replace the theme directory as a unit. Keep content, configuration, and overrides at the project root.
 
 To override a theme file, copy it to the same path under your project root. Add metadata in `layouts/partials/site/extra-head.html` or homepage resources in `layouts/partials/site/home-extra.html`.
 

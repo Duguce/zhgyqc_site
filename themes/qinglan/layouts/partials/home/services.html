@@ -1,0 +1,8 @@
+{{ with and (ne site.Params.features.services false) .Site.Data.home.services }}
+<h2 class="section-title">Academic Services</h2>
+<ul class="fact-list">
+  {{ range . }}
+  <li><span>{{ .text }}{{ if .link_url }}<a href="{{ strings.TrimPrefix "/" .link_url | relURL }}">{{ .link_label }}</a>{{ end }}</span></li>
+  {{ end }}
+</ul>
+{{ end }}

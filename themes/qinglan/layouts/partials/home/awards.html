@@ -1,0 +1,8 @@
+{{ with and (ne site.Params.features.awards false) .Site.Data.home.awards }}
+<h2 class="section-title">Honors and Awards</h2>
+<ul class="fact-list">
+  {{ range . }}
+  <li><span>{{ .text }}</span><span class="fact-year">{{ .year }}</span></li>
+  {{ end }}
+</ul>
+{{ end }}
