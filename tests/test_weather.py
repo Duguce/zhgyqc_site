@@ -40,6 +40,20 @@ class WeatherTests(unittest.TestCase):
                 self.assertEqual(result["sky"], "rain")
                 self.assertEqual(result["temperature"], expected)
 
+    def test_daylight_tracks_local_solar_times(self):
+        daily = {"sunrise": [10000], "sunset": [50000]}
+        for now, sun, tint in [(1000, 0, 0), (8200, 0, -.5), (10000, 0, -1),
+                               (30000, .5, 0), (50000, 1, 1), (51800, 1, .5),
+                               (60000, 1, 0)]:
+            with self.subTest(now=now):
+                self.assertEqual(weather.daylight(now, daily), {"sun": sun, "twilight": tint})
+
+    def test_missing_solar_times_leave_day_flag_in_charge(self):
+        for value in (None, {}, {"sunrise": [], "sunset": []},
+                      {"sunrise": [None], "sunset": [None]},
+                      {"sunrise": [0], "sunset": [0]}):
+            self.assertEqual(weather.daylight(10000, value), {})
+
     @patch.object(weather, "time", return_value=10200)
     @patch.object(weather, "request_json")
     def test_city_change_uses_new_coordinates(self, fetch, clock):
@@ -57,6 +71,8 @@ class WeatherTests(unittest.TestCase):
         self.assertEqual(fetch.call_args.kwargs["latitude"], 31.2)
         self.assertEqual(fetch.call_args.kwargs["longitude"], 121.5)
         self.assertEqual(fetch.call_args.kwargs["temperature_unit"], "celsius")
+        self.assertEqual(fetch.call_args.kwargs["timezone"], "auto")
+        self.assertEqual(fetch.call_args.kwargs["daily"], "sunrise,sunset")
         self.assertIn("temperature_2m", fetch.call_args.kwargs["current"].split(","))
 
     @patch.object(weather, "coordinates", return_value=(39.9, 116.4))

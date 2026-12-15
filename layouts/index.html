@@ -1,8 +1,5 @@
 {{ define "main" }}
 {{ partial "media/legacy-aliases.html" . }}
-{{ if partial "site/weather-scope.html" . }}
-  <template id="home-landscape">{{ partial "home-landscape.html" . }}</template>
-{{ end }}
 <main class="content">
   <div class="list-page home-list-page">
     {{ partial "home-profile.html" . }}

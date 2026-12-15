@@ -4,6 +4,9 @@
     {{ partial "site/head.html" . }}
   </head>
   <body{{ if .IsHome }} class="home-page"{{ end }}>
+    {{ if in (slice "home" "list" "error") (partial "site/weather-scope.html" .) }}
+      <template id="weather-landscape">{{ partial "site/landscape.html" . }}</template>
+    {{ end }}
     <div class="wrapper">
       {{ if ne .Type "photos" }}{{ partial "site/header.html" . }}{{ end }}
       {{ block "main" . }}{{ end }}

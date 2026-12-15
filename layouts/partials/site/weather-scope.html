@@ -3,6 +3,8 @@
 {{- if .Site.Params.weather.enabled -}}
   {{- if .IsHome -}}
     {{- $scope = "home" -}}
+  {{- else if eq .Kind "404" -}}
+    {{- $scope = "error" -}}
   {{- else if in (slice "blogs" "moments") .Type -}}
     {{- $scope = cond .IsPage "article" "list" -}}
   {{- else if in (slice "stats" "photos") .Type -}}

@@ -56,6 +56,19 @@ def check_structure(doc, relative, errors):
         href = link.get("href") or ""
         if href.startswith("#") and len(href) > 1 and unquote(href[1:]) not in ids:
             errors.add(f"{relative}: missing anchor {href}")
+    for use in doc.attrs("use"):
+        href = use.get("href") or ""
+        if href.startswith("#ridge-") and href[1:] not in ids:
+            errors.add(f"{relative}: missing landscape shape {href}")
+
+    weather = next((m for m in doc.attrs("meta") if m.get("name") == "site-weather"), {})
+    scope = weather.get("data-scope")
+    if (scope in ("home", "list", "error")) != ("weather-landscape" in ids):
+        errors.add(f"{relative}: landscape does not match weather scope")
+    if scope in ("article", "ambient") and "ridge-bank" in ids:
+        errors.add(f"{relative}: unexpected decorative clouds")
+    if scope == "ambient" and "data-motion" in weather:
+        errors.add(f"{relative}: ambient page loads precipitation code")
 
 
 def main():

@@ -69,17 +69,33 @@ def describe(current):
     }
 
 
+def daylight(now, daily):
+    """Use the configured city's day, independent of the reader's timezone."""
+    try:
+        rise, setting = daily["sunrise"][0], daily["sunset"][0]
+        if not (math.isfinite(rise) and math.isfinite(setting) and rise < setting):
+            return {}
+    except (KeyError, IndexError, TypeError):
+        return {}
+    # Signed twilight fades over the hour on either side of sunrise or sunset.
+    dawn = max(0, 1 - abs(now - rise) / 3600)
+    dusk = max(0, 1 - abs(now - setting) / 3600)
+    progress = max(0, min(1, (now - rise) / (setting - rise)))
+    return {"sun": round(progress, 3), "twilight": round(dusk - dawn, 3)}
+
+
 def conditions(config):
     lat, lon = coordinates(config["city"].strip(), config["country"].upper())
     data = request_json("https://api.open-meteo.com/v1/forecast",
                         latitude=lat, longitude=lon, timeformat="unixtime",
-                        temperature_unit="celsius",
+                        temperature_unit="celsius", timezone="auto",
+                        daily="sunrise,sunset", forecast_days=1,
                         current="weather_code,temperature_2m,rain,showers,snowfall,wind_speed_10m,"
                                 "wind_direction_10m,cloud_cover,is_day")
     current = data["current"]
     if not -900 <= time() - current["time"] < 3600:
         raise ValueError("Stale observation")
-    return describe(current)
+    return {**describe(current), **daylight(current["time"], data.get("daily"))}
 
 
 class handler(BaseHTTPRequestHandler):

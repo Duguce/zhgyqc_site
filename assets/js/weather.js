@@ -1,5 +1,6 @@
+import { colorLandscape, observeLandscape } from './landscape.js';
+
 (() => {
-  'use strict';
   const config = document.querySelector('meta[name="site-weather"]');
   const { scope, motion, refresh } = config.dataset;
   const interval = Math.max(1, Math.min(60, Number(refresh) || 15)) * 60000;
@@ -10,16 +11,36 @@
   layer.className = 'weather-layer';
   layer.dataset.scope = scope;
   layer.setAttribute('aria-hidden', 'true');
-  const landscape = document.getElementById('home-landscape');
-  if (landscape) layer.append(landscape.content);
-  let current, animation, timer, pending, nextCheck = 0;
+  const template = document.querySelector('template#weather-landscape');
+  if (template) layer.append(template.content);
+  const landscape = layer.querySelector('.landscape');
+  const pause = document.querySelector('.weather-pause');
+  let current, animation, stopLandscape, timer, pending, nextCheck = 0;
+  let paused = false;
+  try { paused = localStorage.getItem('weather-paused') === '1'; } catch (_) {}
+  const canMove = () => current && motion && !paused && !document.hidden && !reduced.matches;
+  const wet = () => ['rain', 'snow'].includes(current?.sky);
 
   async function animate() {
-    if (!current || !motion || document.hidden || reduced.matches) return;
-    if (!animation && ['rain', 'snow'].includes(current.sky)) {
+    layer.classList.toggle('paused', paused);
+    if (pause) {
+      pause.hidden = reduced.matches || !(landscape || wet() || animation);
+      pause.setAttribute('aria-pressed', String(paused));
+      pause.title = paused ? 'Resume weather animation' : 'Pause weather animation';
+    }
+    if (!canMove()) {
+      stopLandscape?.();
+      stopLandscape = null;
+      if (!current || paused || reduced.matches) stopAnimation();
+      return;
+    }
+    if (landscape && !stopLandscape && window.IntersectionObserver) {
+      stopLandscape = observeLandscape(landscape);
+    }
+    if (!animation && wet()) {
       try {
         const { createWeather } = await import(motion);
-        if (!current || reduced.matches || document.hidden || animation) return;
+        if (!canMove() || !wet() || animation) return;
         animation = createWeather(layer, scope, stopAnimation);
       } catch (_) { return; } // Keep the ambient tint if canvas is unavailable.
     }
@@ -29,6 +50,7 @@
   function stopAnimation() {
     animation?.destroy();
     animation = null;
+    if (pause && !landscape && !wet()) pause.hidden = true;
   }
 
   function show(data) {
@@ -36,7 +58,7 @@
     if (credit) credit.hidden = !data;
     if (!data) {
       current = null;
-      stopAnimation();
+      animate();
       layer.remove();
       return;
     }
@@ -58,6 +80,7 @@
     layer.style.setProperty('--thaw', (thaw * 100) + '%');
     const coverage = Math.max(0, Math.min(1, data.clouds));
     layer.style.setProperty('--coverage', data.sky === 'clear' ? 1 : .9 + .1 * coverage);
+    if (landscape) colorLandscape(layer, landscape, data, coverage);
     animate();
   }
   // A manual light/dark switch should never wait for the weather transition,
@@ -95,10 +118,12 @@
     if (!document.hidden) timer = setTimeout(refreshWeather, nextCheck - Date.now());
   }
 
-  reduced.addEventListener('change', () => {
-    if (reduced.matches) stopAnimation();
-    else animate();
+  pause?.addEventListener('click', () => {
+    paused = !paused;
+    try { localStorage.setItem('weather-paused', paused ? '1' : '0'); } catch (_) {}
+    animate();
   });
+  reduced.addEventListener('change', animate);
   // Only Hugo's development server emits data-preview.
   const params = config.hasAttribute('data-preview') ? new URLSearchParams(location.search) : null;
   const sample = params?.get('weather');
@@ -106,6 +131,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       clearTimeout(timer);
+      animate();
     } else {
       if (!preview) refreshWeather();
       animate();
@@ -114,8 +140,12 @@
   if (preview) {
     const value = Number(params.get('temp')?.trim() || NaN);
     const temperature = Number.isFinite(value) ? value : ({ snow: -6, rain: 6 }[sample] ?? 21);
-    show({ sky: sample, temperature, intensity: .72, wind: .32, clouds: .8,
-           day: params.get('period') !== 'night' });
+    const period = params.get('period');
+    const twilight = period === 'dawn' ? -1 : period === 'dusk' ? 1 : 0;
+    const wind = Math.max(-1, Math.min(1, Number(params.get('wind') ?? .32) || 0));
+    show({ sky: sample, temperature, intensity: .72, wind,
+           clouds: sample === 'clear' ? .1 : .8, day: period !== 'night',
+           twilight, sun: (1 + twilight) / 2 });
   } else {
     refreshWeather();
   }

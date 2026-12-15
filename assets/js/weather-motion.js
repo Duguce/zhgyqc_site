@@ -8,6 +8,7 @@ export function createWeather(layer, scope, onIdle) {
   const main = document.querySelector('main');
   const footer = document.querySelector('.footer');
   const article = scope === 'article';
+  const viewer = document.querySelector('.scholar-lightbox');
   const particles = [];
   const edges = [];
   const masks = [];
@@ -50,7 +51,7 @@ export function createWeather(layer, scope, onIdle) {
     }
     // Exclude individual text lines, leaving the empty area beside the bio open.
     const range = document.createRange();
-    for (const el of main.querySelectorAll('.hero-body > *, .section-title, .pub-note')) {
+    for (const el of main.querySelectorAll('.hero-body > *, .section-title, .pub-note, .not-found > *')) {
       range.selectNodeContents(el);
       for (const line of range.getClientRects()) mask(line);
       if (el.classList.contains('section-title')) {
@@ -203,12 +204,14 @@ export function createWeather(layer, scope, onIdle) {
 
   function resume() {
     cancelAnimationFrame(frame);
-    if (!target || document.hidden || (article && gutter < 16)) return;
+    if (!target || document.hidden || viewer?.open || (article && gutter < 16)) return;
     lastTime = performance.now() - 33;
     frame = requestAnimationFrame(paint);
   }
 
   const sizeObserver = new ResizeObserver(measure);
+  const viewerObserver = viewer && new MutationObserver(resume);
+  if (viewer) viewerObserver.observe(viewer, { attributes: true, attributeFilter: ['open'] });
   sizeObserver.observe(canvas);
   sizeObserver.observe(main);
   sizeObserver.observe(header);
@@ -235,6 +238,7 @@ export function createWeather(layer, scope, onIdle) {
     destroy() {
       cancelAnimationFrame(frame);
       sizeObserver.disconnect();
+      viewerObserver?.disconnect();
       document.removeEventListener('visibilitychange', resume);
       canvas.remove();
     }

@@ -6,9 +6,34 @@
 
   const grid = wall.querySelector('.photo-wall__grid');
   const exhibit = JSON.parse(grid.dataset.exhibit);
+  const motion = matchMedia('(prefers-reduced-motion: no-preference) and (forced-colors: none)');
+  const zoom = 1.015;
+  grid.style.setProperty('--photo-zoom', zoom);
+
+  // naturalWidth is density-corrected for srcset. Check the selected file's
+  // pixel width against the entire cover crop, including high-DPI screens.
+  function allowZoom(image) {
+    const source = image.srcset.split(',').find(candidate =>
+      new URL(candidate.trim().split(/\s+/)[0], document.baseURI).href === image.currentSrc);
+    const pixels = parseInt(source?.trim().split(/\s+/)[1], 10);
+    const width = Math.max(image.clientWidth, image.clientHeight * image.naturalWidth / image.naturalHeight);
+    image.classList.toggle('can-zoom', pixels >= Math.ceil(width * devicePixelRatio * zoom));
+  }
+
   const thumbnails = tiles.map(tile => {
     const image = tile.querySelector('img');
     const ratio = Number(image.getAttribute('width')) / Number(image.getAttribute('height'));
+    tile.addEventListener('pointerenter', event => {
+      if (event.pointerType === 'mouse' && motion.matches && image.naturalWidth) allowZoom(image);
+    });
+    function reveal() {
+      if (!image.animate || !motion.matches || dialog.open || location.hash || document.hidden) return;
+      image.animate([{ opacity: .72, transform: 'translateY(2px)' }, { opacity: 1, transform: 'none' }],
+                    { duration: 290, easing: 'ease-out' });
+    }
+    // The entire mosaic is one viewport. Each thumbnail enters once on load.
+    if (image.complete) reveal();
+    else image.addEventListener('load', reveal, { once: true });
     return { image, ratio, sizes: image.sizes };
   });
   const ratios = tiles.map((tile, i) => exhibit.ratios[tile.dataset.print] || thumbnails[i].ratio);
@@ -111,6 +136,7 @@
       // Use the entire image width before object-fit crops it. Never cancel
       // an in-flight thumbnail to fetch a smaller one after layout.
       const { image, ratio, sizes } = thumbnails[box.index];
+      image.classList.remove('can-zoom');
       const width = Math.ceil(Math.max(box.w, box.h * ratio));
       image.sizes = sizes.replace(/\d+vw/g, hint => `max(${hint}, ${width}px)`);
     }
@@ -236,6 +262,7 @@
     }
 
     if (!dialog.open) {
+      grid.getAnimations?.({ subtree: true }).forEach(animation => animation.cancel());
       opener = tilesById.get(history.state?.photoWallOpener);
       previousOverflow = document.documentElement.style.overflow;
       document.documentElement.style.overflow = 'hidden';
