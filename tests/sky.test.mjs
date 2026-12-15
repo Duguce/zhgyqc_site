@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { localSky, moonPath, moonPhase } from '../assets/js/sky.mjs';
+import { localSky, moonPath, moonPhase, seasonBlend } from '../assets/js/sky.mjs';
 
 test('daylight and twilight follow absolute city times across a cached sunrise', () => {
   const forecast = { sunrise: 10000, sunset: 50000, day: false };
@@ -24,6 +24,33 @@ test('season rolls over at midnight in the configured city', () => {
     assert.equal(localSky({utcOffset: 28800}, midnight).season, season);
     assert.notEqual(localSky({utcOffset: 28800}, midnight - 1).season, season);
     assert.notEqual(localSky({utcOffset: 0}, midnight).season, season);
+  }
+});
+
+test('seasonal pigment blends continuously across local dates and leap years', () => {
+  for (const year of [2026, 2028]) {
+    for (let month = 0; month < 12; month++) {
+      const midnight = Date.UTC(year, month, 1);
+      const weights = seasonBlend({ utcOffset: 28800 }, midnight - 8 * 3600000);
+      assert.deepEqual(weights, seasonBlend({ utcOffset: 0 }, midnight));
+      assert.equal(weights.reduce((a, b) => a + b), 1);
+      const earlier = seasonBlend({ utcOffset: 0 }, midnight - 1);
+      assert.ok(weights.every((weight, i) => Math.abs(weight - earlier[i]) < 1e-8));
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    assert.ok(seasonBlend({}, Date.UTC(2026, 3 * i, 15))[i] > .99);
+  }
+});
+
+test('recent warmth brings spring forward and holds back winter, with a bounded shift', () => {
+  const winter = (month, recentTemperature) =>
+    seasonBlend({ recentTemperature }, Date.UTC(2026, month, 15))[0];
+  for (const month of [2, 10]) {
+    assert.ok(winter(month, 18) < winter(month));
+    assert.ok(winter(month, -8) > winter(month));
+    assert.equal(winter(month, 30), winter(month, 60));
+    assert.equal(winter(month, null), winter(month));
   }
 });
 

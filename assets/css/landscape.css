@@ -38,13 +38,14 @@
 }
 
 /* Seasonal pigment stays in the ridges and leaves the reading palette alone. */
-[data-season="spring"] .landscape { --leaf: #679c79; --peak: #9db9ad; }
-[data-season="summer"] .landscape { --leaf: #145b53; --peak: #6c9b9e; }
-[data-season="autumn"] .landscape { --leaf: #ae652b; --peak: #cfab80; }
-[data-season="winter"] .landscape { --leaf: #365979; --peak: #8ea8c1; }
+.ridge-groves { opacity: calc(.62 - var(--winter) * .54); }
+.grove-bloom { opacity: var(--bloom); stroke: #ffd5d1; stroke-width: 3; stroke-linecap: round; }
+.grove-autumn { opacity: var(--ochre); }
+[data-period="night"] .ridge-groves, :root[data-theme="dark"] .ridge-groves { opacity: calc(.28 - var(--winter) * .23); }
+:is([data-sky="snow"], [data-sky="fog"]) .ridge-groves { opacity: .08; }
 [data-sky="snow"] .landscape { --foliage: 16%; }
 .weather-layer:not([data-sky]) .landscape { --leaf: var(--foothills); --peak: var(--distant); --tint: 0%; --wash: var(--distant); }
-.weather-layer:not([data-sky]) :is(.ridge-disc, .ridge-cloud, .ridge-lights),
+.weather-layer:not([data-sky]) :is(.ridge-disc, .ridge-cloud, .ridge-lights, .ridge-groves),
 .weather-layer:not([data-sky])::before,
 .weather-layer:not([data-sky])::after { display: none; }
 
@@ -66,6 +67,19 @@
 [data-sky="clear"]::before, [data-sky="clouds"]::before {
   background-color: color-mix(in srgb, var(--wash), var(--horizon) calc(var(--afterglow) * .64));
 }
+/* Keep the change in sunlight local to the sky above the ridgeline. */
+#ridge-sky { color: color-mix(in srgb, #78c7f7, var(--horizon) var(--afterglow)); }
+.ridge-sky { opacity: calc(.96 * var(--noon) + var(--dawn) + var(--dusk)); }
+:root[data-theme="dark"] .ridge-sky { fill-opacity: .4; }
+.ridge-rim, .wall-glint { fill: none; stroke: #e1f4ff; opacity: 0; stroke-linejoin: round; }
+:is([data-sky="clear"], [data-sky="clouds"]) .ridge-rim {
+  opacity: calc(.08 * var(--noon) + .19 * var(--moonlight) + .12 * var(--winter) + .2 * var(--dawn));
+}
+:is([data-sky="clear"], [data-sky="clouds"]) .wall-glint {
+  stroke: #ffda8d;
+  stroke-width: 1.5;
+  opacity: calc(.88 * var(--dusk) + .24 * var(--dawn));
+}
 .ridge-orb { transform: translate(var(--sun-x), var(--sun-y)); }
 [data-period="night"] #ridge-halo { color: #ffedae; }
 [data-period="night"] .ridge-orb > circle:first-child { opacity: var(--moon-glow); }
@@ -81,17 +95,26 @@
 [data-sky="clouds"] .ridge-stars { opacity: 0; visibility: hidden; }
 .ridge-landmark { opacity: .84; }
 
-[data-sky="snow"] .ridge-snow {
-  visibility: visible;
-  opacity: var(--cap, .6);
-  fill-opacity: calc(100% - var(--thaw) * .72);
+.wall-snow {
+  opacity: 0;
+  visibility: hidden;
+  fill: none;
+  stroke: var(--snow-top);
+  stroke-width: var(--snow-width);
+  stroke-linecap: round;
 }
-[data-sky="snow"] .landscape {
-  --snow-cap: color-mix(in srgb, var(--snow-top), var(--wall-edge) var(--thaw));
+[data-sky="snow"] :is(.ridge-snow, .wall-snow) {
+  visibility: visible;
+  opacity: var(--cap, .94);
+  fill-opacity: calc(100% - var(--thaw) * .72);
+  stroke-opacity: calc(100% - var(--thaw) * .56);
 }
 [data-sky="fog"] .ridge-distance { opacity: .18; }
 [data-sky="fog"] .landscape { opacity: .42; }
 [data-sky="rain"] .landscape { opacity: .78; }
+[data-sky="rain"] .ridge-distance { filter: blur(.8px); }
+[data-sky="rain"] .ridge-cloud { opacity: .64; }
+[data-sky="rain"] #ridge-vapor { color: color-mix(in srgb, var(--distant), var(--vapor) 42%); }
 [data-sky="rain"] #ridge-mist { color: color-mix(in srgb, var(--sky-rain), var(--warm-rain) var(--warmth)); }
 
 /* A bank of cloud in the sky, with two separate veils between the ridges. */
@@ -101,7 +124,11 @@
 .ridge-birds { display: none; }
 [data-sky="clouds"] .ridge-cloud { opacity: .68; }
 [data-sky="overcast"] .ridge-cloud { opacity: .52; }
-:is([data-sky="rain"], [data-sky="snow"], [data-sky="fog"]) .ridge-cloud { visibility: hidden; opacity: 0; }
+:is([data-sky="snow"], [data-sky="fog"]) .ridge-cloud { visibility: hidden; opacity: 0; }
+:is([data-sky="clear"], [data-sky="clouds"]) [data-scene="panorama"] .ridge-haze {
+  visibility: visible;
+  opacity: calc(.68 * var(--dawn));
+}
 [data-sky="fog"] .ridge-haze { visibility: visible; opacity: 1; }
 [data-sky="rain"] .ridge-haze:not(.low) { visibility: visible; opacity: .35; }
 [data-wind="west"] { --direction: reverse; }
@@ -116,7 +143,7 @@
   .in-view.tracking .plane {
     transition: transform .28s cubic-bezier(.2,.62,.35,1);
   }
-  :is([data-sky="clear"], [data-sky="clouds"], [data-sky="overcast"]) .ridge-cloud,
+  :is([data-sky="clear"], [data-sky="clouds"], [data-sky="overcast"], [data-sky="rain"]) .ridge-cloud,
   [data-sky="fog"] .ridge-haze,
   [data-sky="rain"] .ridge-haze:not(.low) {
     animation: drift var(--drift) linear infinite var(--direction, normal) var(--running, paused);
@@ -130,14 +157,24 @@
   [data-period="night"] .ridge-lights {
     animation: gleam 6s ease-in-out infinite alternate var(--running, paused);
   }
+  [data-period="night"] .tower-window {
+    animation: lantern 5.8s ease-in-out infinite alternate var(--running, paused);
+  }
+  [data-sky="snow"] :is(.ridge-snow, .wall-snow) {
+    animation: settle var(--settle-time) ease-out var(--running, paused);
+  }
+  .changing:not([data-sky="snow"]) .in-view :is(.wall-snow, .ridge-snow) {
+    transition: opacity var(--melt-time), visibility var(--melt-time), fill-opacity 3s, stroke-width 3s, stroke-opacity 3s;
+  }
   [data-period="night"][data-sky="clear"] .ridge-stars path + path {
     animation-duration: 4s;
     animation-delay: -3s;
   }
-  .changing .in-view, .changing .in-view :is(.ridge-disc, .ridge-distance, .ridge-cloud,
-      .ridge-haze, .ridge-snow, .ridge-stars, .ridge-day, .ridge-night, .ridge-lights,
+  .changing .in-view, .changing .in-view :is(.ridge-snow, .wall-snow, .ridge-disc, .ridge-distance, .ridge-cloud,
+      .ridge-haze, .ridge-stars, .ridge-rim, .wall-glint, .ridge-sky, .ridge-groves,
+      .grove-bloom, .grove-autumn, .ridge-day, .ridge-night, .ridge-lights,
       #ridge-ink, #ridge-mist, #ridge-sun, #ridge-halo, .tower-light) {
-    transition: opacity 3s ease, visibility 3s, fill-opacity 3s, color 3s;
+    transition: opacity 3s ease, visibility 3s, fill-opacity 3s, stroke-width 3s, stroke-opacity 3s, color 3s;
   }
   .in-view .ridge-orb { transition: transform 5s ease; }
   :root.switching-theme .in-view * { transition-duration: 0s; }
@@ -148,6 +185,8 @@
   20%, 80% { fill-opacity: 1; }
   100% { transform: translateX(92px); fill-opacity: 0; }
 }
+@keyframes lantern { from { opacity: .68; } to { opacity: 1; } }
+@keyframes settle { from { opacity: .06; } }
 @keyframes gleam { from { opacity: .53; } to { opacity: .96; } }
 
 /* A short flight, then a long rest. Both wing and flight tracks share a clock. */

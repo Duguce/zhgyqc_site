@@ -1,5 +1,7 @@
 // Optional offline browser checks. Run "make ui-update" once for reference
 // images, then "make ui" on the same machine. Set UI_BROWSER=webkit for WebKit.
+// --ci uses the committed, text-free landscape crops. Refresh only after review
+// with: node scripts/check-ui.mjs public --ci --update (Chromium).
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -9,9 +11,11 @@ import { gzipSync } from 'node:zlib';
 const playwright = createRequire(import.meta.url)('playwright');
 const engine = process.env.UI_BROWSER || 'chromium';
 const update = process.argv.includes('--update');
+const ci = process.argv.includes('--ci');
 const root = resolve(process.argv[2] || 'public');
-const output = resolve('.audit/ui', engine);
-const baseline = join(output, 'baseline');
+const output = resolve(process.env.UI_OUTPUT || '.audit/ui', engine);
+const baseline = ci ? resolve('tests/landscape') : join(output, 'baseline');
+await mkdir(output, { recursive: true });
 await mkdir(baseline, { recursive: true });
 const browser = await playwright[engine].launch({ channel: process.env.UI_CHANNEL });
 const errors = [];
@@ -66,7 +70,7 @@ async function profile() {
 }
 
 // Compare decoded pixels, ignoring small differences in text antialiasing.
-async function snapshot(page, name, png = null) {
+async function snapshot(page, name, png = null, tolerance = .001) {
   png ??= await page.screenshot({ animations: 'disabled' });
   const reference = join(baseline, name + '.png');
   if (update) return writeFile(reference, png);
@@ -92,10 +96,96 @@ async function snapshot(page, name, png = null) {
     }
     return changed * 4 / a.length;
   }, [expected.toString('base64'), png.toString('base64')]);
-  if (difference > .001) {
+  if (difference > tolerance) {
     await writeFile(join(output, name + '.actual.png'), png);
     errors.push(name + ' changed by ' + (difference * 100).toFixed(2) + '%');
   }
+}
+
+// A static crop clear of fonts and user content keeps the checked-in images
+// portable. Allow for small differences in SVG rasterization between engines.
+async function landscapes(page) {
+  await page.setViewportSize({ width: 1660, height: 900 });
+  for (const [name, month, hour, temperature] of [
+    ['spring-dawn', 3, 6, 13], ['summer-noon', 6, 12, 30],
+    ['autumn-dusk', 9, 17.8, 16], ['winter-night', 11, 21, -6]
+  ]) {
+    const midnight = Date.UTC(2026, month, 24, -8);
+    await page.clock.setFixedTime(new Date(midnight + hour * 3600000));
+    await page.emulateMedia({ colorScheme: hour < 18 ? 'light' : 'dark' });
+    forecast = {
+      sky: 'clear', temperature, recentTemperature: temperature, wind: .3, clouds: .1,
+      intensity: 0, day: hour < 18, sunrise: midnight / 1000 + 21600, sunset: midnight / 1000 + 64800
+    };
+    await page.goto(site);
+    await page.locator('[data-sky="clear"] .ridge-disc').waitFor();
+    const png = await page.screenshot({
+      clip: { x: 1280, y: 84, width: 380, height: 312 }, scale: 'css', animations: 'disabled'
+    });
+    await snapshot(page, name, png, .01);
+  }
+}
+
+const palette = {
+  light: ['rgb(255, 255, 255)', 'rgb(36, 51, 67)', 'rgb(65, 78, 88)', 'rgb(128, 99, 37)', 'rgb(68, 95, 119)'],
+  dark: ['rgb(32, 40, 48)', 'rgb(232, 233, 229)', 'rgb(197, 203, 208)', 'rgb(208, 183, 130)', 'rgb(167, 193, 210)']
+};
+
+async function checkPublications(page, mode) {
+  const cards = await page.locator('.pub-item').evaluateAll(items => Promise.all(items.map(async card => {
+    const image = card.querySelector('.pub-thumb img');
+    image.loading = 'eager';
+    await image.decode();
+    // currentSrc decoded without srcset gives true resource pixels, whereas
+    // image.naturalWidth may be density-corrected by the browser.
+    const source = new Image();
+    source.src = image.currentSrc;
+    await source.decode();
+    const { width, height } = image.getBoundingClientRect();
+    const selectors = ['.pub-title', '.pub-authors', '.pub-venue-short', '.pub-links a'];
+    const range = document.createRange();
+    const box = card.getBoundingClientRect();
+    const lines = [...card.querySelectorAll('.pub-body > span')].map(el => {
+      range.selectNodeContents(el);
+      return [...range.getClientRects()].map(rect => [
+        rect.x - box.x, rect.y - box.y, rect.width, rect.height
+      ].map(Math.round));
+    });
+    const colors = selectors.map(s => getComputedStyle(card.querySelector(s)).color);
+    return {
+      layout: [box.width, box.height, width, height, ...lines],
+      palette: [getComputedStyle(card).backgroundColor, ...colors],
+      fit: getComputedStyle(image).objectFit,
+      density: width && height && Math.max(source.naturalWidth / width, source.naturalHeight / height),
+      title: card.querySelector('.pub-title').textContent.trim()
+    };
+  })));
+  assert.ok(cards.length);
+  for (const card of cards) {
+    assert.deepEqual(card.palette, palette[mode], card.title);
+    assert.equal(card.fit, 'contain', card.title);
+    assert.ok(card.density >= 2, card.title + ' has an undersized thumbnail');
+  }
+  return cards.map(card => card.layout);
+}
+
+async function checkPhone() {
+  const page = await browser.newPage({ ...playwright.devices['iPhone 13'], colorScheme: 'light' });
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/*', localResponse);
+  forecast = { sky: 'snow', temperature: -5, wind: -.4, clouds: 1, intensity: .8, day: false };
+  await page.goto(site);
+  await page.locator('.weather-layer canvas').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const layout = await checkPublications(page, 'light');
+  await page.locator('[data-theme-toggle]').tap();
+  await page.locator('html[data-theme="dark"]').waitFor();
+  assert.deepEqual(await checkPublications(page, 'dark'), layout);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.equal(await page.locator('.landscape.tracking').count(), 0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.locator('.weather-layer canvas').waitFor({ state: 'detached' });
+  await page.close();
 }
 
 try {
@@ -104,6 +194,8 @@ try {
   page.setDefaultTimeout(8000);
   await page.route('**/*', localResponse);
   page.on('pageerror', error => errors.push(error.message));
+  if (ci) await landscapes(page);
+  const layouts = new Map();
   for (const [index, sky] of ['clear', 'clouds', 'overcast', 'fog', 'rain', 'snow'].entries()) {
     for (const day of [true, false]) {
       const month = [3, 6, 9, 11, 6, 11][index];
@@ -116,17 +208,16 @@ try {
       await page.locator('.weather-layer[data-sky="' + sky + '"]').waitFor({ state: 'attached' });
       await page.evaluate(async () => {
         await document.fonts.ready;
-        const images = document.querySelectorAll('.hero-photo img, .pub-thumb img');
-        await Promise.all([...images].map(img => {
-          img.loading = 'eager';
-          return img.decode();
-        }));
+        await document.querySelector('img.hero-photo').decode();
         // Give both engines time to paint the selected responsive sources.
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       });
       assert.equal(await page.locator('.weather-layer canvas, .weather-pause').count(), 0);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      await snapshot(page, sky + '-' + (day ? 'day' : 'night') + '-' + width);
+      const layout = await checkPublications(page, day ? 'light' : 'dark');
+      if (!layouts.has(width)) layouts.set(width, layout);
+      else assert.deepEqual(layout, layouts.get(width), 'Publication layout changed at ' + width);
+      if (!ci) await snapshot(page, sky + '-' + (day ? 'day' : 'night') + '-' + width);
     }
   }
 
@@ -149,10 +240,10 @@ try {
       }
       return frames;
     });
-    for (const sample of samples) assert.deepEqual(sample, samples.at(-1));
+    for (const sample of samples) assert.deepEqual(sample, palette[mode]);
     assert.equal(await page.locator('html').getAttribute('data-theme'), mode);
     const card = page.locator('.pub-item').first();
-    await snapshot(page, 'publications-' + mode, await card.screenshot());
+    if (!ci) await snapshot(page, 'publications-' + mode, await card.screenshot());
   }
 
   forecast = null;
@@ -160,9 +251,13 @@ try {
   await page.locator('.weather-layer:not([data-sky]) .landscape').waitFor();
   assert.equal(await page.locator('.landscape.in-view, .weather-layer canvas').count(), 0);
   assert.ok(await page.locator('.weather-credit').isHidden());
-  forecast = { sky: 'rain', day: true, temperature: 8, wind: .2, clouds: 1, intensity: .7 };
+  const rain = { sky: 'rain', day: true, temperature: 8, wind: .2, clouds: 1, intensity: .7 };
+  forecast = rain;
   await page.evaluate(() => dispatchEvent(new Event('online')));
   await page.locator('.weather-layer canvas').waitFor();
+  await page.close();
+  if (engine === 'webkit') await checkPhone();
+  forecast = rain;
   await profile();
   assert.deepEqual(errors, []);
   console.log(engine, update ? 'Saved references in' : 'Passed visual checks against', baseline);

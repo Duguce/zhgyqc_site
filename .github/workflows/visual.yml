@@ -1,0 +1,49 @@
+name: Visual regression
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the Beijing weather fixture
+        env:
+          HUGO_PARAMS_WEATHER_ENABLED: "true"
+          HUGO_PARAMS_WEATHER_CITY: Beijing
+          HUGO_PARAMS_WEATHER_COUNTRY: CN
+        run: |
+          version="$(cat .hugo-version)"
+          curl -fsSL "https://github.com/gohugoio/hugo/releases/download/v${version}/hugo_extended_${version}_linux-amd64.tar.gz" |
+            tar -xz -C "$RUNNER_TEMP" hugo
+          make build HUGO="$RUNNER_TEMP/hugo"
+      - name: Install browser test tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ui" --no-save playwright@1.62.1
+          "$RUNNER_TEMP/ui/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - name: Compare landscapes and check high-DPI publications
+        run: |
+          export UI_OUTPUT="$RUNNER_TEMP/ui-results"
+          export NODE_PATH="$RUNNER_TEMP/ui/node_modules"
+          UI_BROWSER=chromium node scripts/check-ui.mjs public --ci
+          UI_BROWSER=webkit node scripts/check-ui.mjs public --ci
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: visual-differences
+          path: ${{ runner.temp }}/ui-results/*/*.actual.png
+          if-no-files-found: ignore
+          retention-days: 7

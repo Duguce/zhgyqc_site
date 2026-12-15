@@ -1,3 +1,4 @@
+import { localSky } from './sky.mjs';
 import { colorLandscape, lightLandscape, observeLandscape } from './landscape.js';
 
 (() => {
@@ -11,9 +12,9 @@ import { colorLandscape, lightLandscape, observeLandscape } from './landscape.js
   layer.className = 'weather-layer';
   layer.dataset.scope = scope;
   layer.setAttribute('aria-hidden', 'true');
-  const template = document.querySelector('template#weather-landscape');
+  const template = HAS_LANDSCAPE && document.querySelector('template#weather-landscape');
   if (template) layer.append(template.content);
-  const landscape = layer.querySelector('.landscape');
+  const landscape = HAS_LANDSCAPE && layer.querySelector('.landscape');
   let current, animation, stopLandscape, timer, pending, nextCheck = 0;
   let retry = 30000;
   const cacheKey = 'site-weather';
@@ -27,7 +28,7 @@ import { colorLandscape, lightLandscape, observeLandscape } from './landscape.js
       if (!current || reduced.matches) stopAnimation();
       return;
     }
-    if (landscape && !stopLandscape && window.IntersectionObserver) {
+    if (HAS_LANDSCAPE && landscape && !stopLandscape && window.IntersectionObserver) {
       stopLandscape = observeLandscape(landscape);
     }
     if (!animation && wet()) {
@@ -43,6 +44,13 @@ import { colorLandscape, lightLandscape, observeLandscape } from './landscape.js
   function stopAnimation() {
     animation?.destroy();
     animation = null;
+  }
+
+  function updateLight() {
+    const now = Date.now();
+    const sky = localSky(current, now);
+    layer.dataset.period = sky.day ? 'day' : 'night';
+    if (HAS_LANDSCAPE && landscape) lightLandscape(layer, landscape, current, sky, now);
   }
 
   function show(data) {
@@ -80,8 +88,8 @@ import { colorLandscape, lightLandscape, observeLandscape } from './landscape.js
     layer.style.setProperty('--thaw', (thaw * 100) + '%');
     const coverage = Math.max(0, Math.min(1, data.clouds));
     layer.style.setProperty('--coverage', data.sky === 'clear' ? 1 : .9 + .1 * coverage);
-    if (landscape) colorLandscape(layer, data, coverage);
-    lightLandscape(layer, landscape, data);
+    if (HAS_LANDSCAPE && landscape) colorLandscape(layer, current, coverage);
+    updateLight();
     animate();
   }
   // Only ease in the atmosphere. The page and publication cards switch their
@@ -147,10 +155,17 @@ import { colorLandscape, lightLandscape, observeLandscape } from './landscape.js
       }
     } else if (current) {
       layer.classList.add('changing');
-      lightLandscape(layer, landscape, current);
+      updateLight();
     }
     const delay = nextCheck - Date.now();
-    const tick = current?.sunrise ? 60000 - Date.now() % 60000 : Infinity;
+    // Plain pages only need to wake at the next day/night boundary.
+    let tick = Infinity;
+    if (current?.sunrise) {
+      const now = Date.now();
+      const boundary = (now < current.sunrise * 1000 ? current.sunrise : current.sunset) * 1000;
+      if (boundary > now) tick = boundary - now;
+      if (landscape) tick = Math.min(tick, 60000 - now % 60000);
+    }
     if (!document.hidden) timer = setTimeout(refreshWeather, Math.min(tick, delay));
   }
 

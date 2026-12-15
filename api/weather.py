@@ -72,7 +72,8 @@ def describe(current):
 def solar_times(daily):
     """Absolute times let cached responses follow sunrise and sunset on the client."""
     try:
-        rise, setting = daily["sunrise"][0], daily["sunset"][0]
+        # With forecast_days=1 the last entry is today in the city's timezone.
+        rise, setting = daily["sunrise"][-1], daily["sunset"][-1]
         if math.isfinite(rise) and math.isfinite(setting) and 0 < setting - rise < 86400:
             return {"sunrise": rise, "sunset": setting}
     except (KeyError, IndexError, TypeError):
@@ -80,19 +81,29 @@ def solar_times(daily):
     return {}
 
 
+def recent_temperature(daily):
+    """Use completed days only. Missing history must not break current weather."""
+    means = daily.get("temperature_2m_mean") if isinstance(daily, dict) else None
+    if not isinstance(means, list):
+        return {}
+    values = [t for t in means[-4:-1] if type(t) in (int, float) and math.isfinite(t)]
+    return {"recentTemperature": round(sum(values) / len(values), 1)} if values else {}
+
+
 def conditions(config):
     lat, lon = coordinates(config["city"].strip(), config["country"].upper())
     data = request_json("https://api.open-meteo.com/v1/forecast",
                         latitude=lat, longitude=lon, timeformat="unixtime",
                         temperature_unit="celsius", timezone="auto",
-                        daily="sunrise,sunset", forecast_days=1,
+                        daily="sunrise,sunset,temperature_2m_mean", past_days=3, forecast_days=1,
                         current="weather_code,temperature_2m,rain,showers,snowfall,wind_speed_10m,"
                                 "wind_direction_10m,cloud_cover,is_day")
     current = data["current"]
     now = int(time())
     if not -900 <= now - current["time"] < 3600:
         raise ValueError("Stale observation")
-    return {**describe(current), **solar_times(data.get("daily")),
+    daily = data.get("daily")
+    return {**describe(current), **solar_times(daily), **recent_temperature(daily),
             "issued": now, "utcOffset": data.get("utc_offset_seconds")}
 
 

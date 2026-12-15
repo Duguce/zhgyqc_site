@@ -1,34 +1,54 @@
-import { localSky, moonPath, moonPhase } from './sky.mjs';
+import { moonPath, moonPhase, seasonBlend } from './sky.mjs';
 
 export function colorLandscape(layer, data, coverage) {
   const wind = Math.max(-1, Math.min(1, data.wind));
   layer.dataset.wind = wind < 0 ? 'west' : 'east';
   layer.style.setProperty('--drift', 65 - 36 * Math.abs(wind) + 's');
   layer.style.setProperty('--stars', 1 - coverage * .85);
+  layer.style.setProperty('--snow-width', 2.2 - 1.35 * data.thaw);
+  layer.style.setProperty('--settle-time', 12 - data.intensity * 6 + 's');
+  layer.style.setProperty('--melt-time', 16 - data.thaw * 12 + 's');
 }
 
-// Only the sky clock needs a minute tick. The forecast keeps its own cache interval.
-export function lightLandscape(layer, landscape, data) {
-  const now = Date.now();
-  const { day, season, progress, twilight } = localSky(data, now);
-  layer.dataset.period = day ? 'day' : 'night';
-  if (!landscape) return;
-  layer.dataset.season = season;
-  layer.style.setProperty('--horizon', twilight < 0 ? '#f7b8a3' : '#ed906a');
-  layer.style.setProperty('--afterglow', Math.abs(twilight) * 60 + '%');
+// Winter, spring, summer, autumn. Mix only local SVG paint, never page tokens.
+function pigment(weights, palette) {
+  const rgb = [0, 1, 2].map(channel => Math.round(
+    weights.reduce((sum, weight, i) => sum + weight * palette[i][channel], 0)));
+  return 'rgb(' + rgb.join(',') + ')';
+}
+
+export function lightLandscape(layer, landscape, data, sky, now) {
+  const { day, progress, twilight } = sky;
+  layer.dataset.season = sky.season;
+  const weights = seasonBlend(data, now);
+  const [winter, spring, , autumn] = weights;
+  const paint = landscape.style;
+  paint.setProperty('--leaf', pigment(weights, [[51, 87, 124], [98, 156, 109], [10, 91, 77], [181, 90, 35]]));
+  paint.setProperty('--peak', pigment(weights, [[145, 173, 203], [152, 188, 175], [86, 154, 166], [210, 164, 112]]));
+  paint.setProperty('--bloom', spring * .86);
+  paint.setProperty('--ochre', autumn * .86);
+  paint.setProperty('--winter', winter);
+  layer.style.setProperty('--horizon', twilight < 0 ? '#fab6bc' : '#f29b59');
+  layer.style.setProperty('--afterglow', Math.abs(twilight) * 66 + '%');
   const moon = landscape.querySelector('.ridge-night path');
   if (!moon) return;
   const altitude = Math.sin(progress * Math.PI);
-  const height = day && season === 'winter' ? 23 : 32;
-  landscape.style.setProperty('--sun-x', (progress - .5) * 94 + 'px');
-  landscape.style.setProperty('--sun-y', (13 - height * altitude) + 'px');
-  landscape.style.setProperty('--light-side', progress < .5 ? 1 : -1);
-  landscape.style.setProperty('--side-light', day ? .36 - altitude * .22 : .05);
+  const height = day ? 32 - 9 * winter : 32;
+  paint.setProperty('--sun-x', (progress - .5) * 94 + 'px');
+  paint.setProperty('--sun-y', (13 - height * altitude) + 'px');
+  paint.setProperty('--light-side', progress < .5 ? 1 : -1);
+  paint.setProperty('--side-light', (day ? .42 : .08) * (1 - altitude));
+  paint.setProperty('--dawn', Math.max(0, -twilight));
+  paint.setProperty('--dusk', Math.max(0, twilight));
+  paint.setProperty('--noon', day ? altitude : 0);
+  let moonlight = 0;
   if (!day) {
     const phase = moonPhase(now);
     moon.setAttribute('d', moonPath(phase));
-    landscape.style.setProperty('--moon-glow', .18 + .48 * Math.sin(phase * Math.PI));
+    moonlight = Math.sin(phase * Math.PI) ** 2;
+    paint.setProperty('--moon-glow', .18 + .48 * moonlight);
   }
+  paint.setProperty('--moonlight', moonlight);
 }
 
 // The illustration lives in document space. Never transform the fixed rain canvas.
@@ -62,6 +82,14 @@ export function observeLandscape(svg) {
     schedule();
   }
 
+  function trackMouse() {
+    const listen = active && mouse.matches ? 'addEventListener' : 'removeEventListener';
+    window[listen]('pointermove', move, { passive: true });
+    document.documentElement[listen]('pointerleave', center);
+    window[listen]('blur', center);
+    if (active) center();
+  }
+
   function setActive(visible) {
     if (active === visible) return;
     active = visible;
@@ -69,12 +97,9 @@ export function observeLandscape(svg) {
     if (!hasDepth) return;
     const listen = active ? 'addEventListener' : 'removeEventListener';
     window[listen]('scroll', schedule, { passive: true });
-    window[listen]('pointermove', move, { passive: true });
-    document.documentElement[listen]('pointerleave', center);
-    window[listen]('blur', center);
-    mouse[listen]('change', center);
-    if (active) center();
-    else {
+    mouse[listen]('change', trackMouse);
+    trackMouse();
+    if (!active) {
       pointer = null;
       svg.classList.remove('tracking');
       cancelAnimationFrame(frame);

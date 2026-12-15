@@ -41,8 +41,15 @@ class WeatherTests(unittest.TestCase):
                 self.assertEqual(result["temperature"], expected)
 
     def test_absolute_solar_times_survive_caching(self):
-        daily = {"sunrise": [10000], "sunset": [50000]}
+        daily = {"sunrise": [100, 10000], "sunset": [500, 50000]}
         self.assertEqual(weather.solar_times(daily), {"sunrise": 10000, "sunset": 50000})
+
+    def test_recent_temperature_skips_today_and_invalid_history(self):
+        for means, expected in [([9, 6, 4, 30], 6.3), ([None, -5, 1, 30], -2)]:
+            self.assertEqual(weather.recent_temperature({"temperature_2m_mean": means}),
+                             {"recentTemperature": expected})
+        for means in (None, [], [22], ["x", float("nan"), False, 22]):
+            self.assertEqual(weather.recent_temperature({"temperature_2m_mean": means}), {})
 
     def test_missing_solar_times_leave_day_flag_in_charge(self):
         for value in (None, {}, {"sunrise": [], "sunset": []},
@@ -70,7 +77,9 @@ class WeatherTests(unittest.TestCase):
         self.assertEqual(fetch.call_args.kwargs["longitude"], 121.5)
         self.assertEqual(fetch.call_args.kwargs["temperature_unit"], "celsius")
         self.assertEqual(fetch.call_args.kwargs["timezone"], "auto")
-        self.assertEqual(fetch.call_args.kwargs["daily"], "sunrise,sunset")
+        self.assertEqual(fetch.call_args.kwargs["daily"], "sunrise,sunset,temperature_2m_mean")
+        self.assertEqual(fetch.call_args.kwargs["past_days"], 3)
+        self.assertEqual(fetch.call_args.kwargs["forecast_days"], 1)
         self.assertIn("temperature_2m", fetch.call_args.kwargs["current"].split(","))
 
     @patch.object(weather, "coordinates", return_value=(39.9, 116.4))

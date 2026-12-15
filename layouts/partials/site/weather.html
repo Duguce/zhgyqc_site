@@ -5,16 +5,20 @@
 {{- else if eq (urls.Parse .Site.BaseURL).Hostname "duguce.github.io" -}}
   {{- $source = "https://zhgyqc.site/api/weather" -}}
 {{- end -}}
-{{- $version := substr (sha256 (printf "v4:%s" (jsonify $config))) 0 12 -}}
+{{- $version := substr (sha256 (printf "v5:%s" (jsonify $config))) 0 12 -}}
 {{- $scope := partial "site/weather-scope.html" . -}}
 <meta name="site-weather" content="{{ $source }}?v={{ $version }}" data-scope="{{ $scope }}"
       data-refresh="{{ $config.refreshMinutes }}"{{ if hugo.IsServer }} data-preview{{ end }}
-      {{ if ne $scope "ambient" }}data-motion="{{ (resources.Get "js/weather-motion.js" | minify | fingerprint).RelPermalink }}"{{ end }}>
+      {{ if ne $scope "ambient" }}data-motion="{{ (resources.Get "js/weather-motion.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020") | fingerprint).RelPermalink }}"{{ end }}>
 {{ $css := resources.Get "css/weather.css" }}
-{{ if in (slice "home" "list" "error") $scope }}
+{{ $scene := in (slice "home" "list" "error") $scope }}
+{{ if $scene }}
   {{ $css = slice $css (resources.Get "css/landscape.css") | resources.Concat "css/weather-scenes.css" }}
 {{ end }}
 {{ $css = $css | minify | fingerprint }}
 <link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}" crossorigin="anonymous">
-{{ $js := resources.Get "js/weather.js" | js.Build (dict "minify" true "target" "es2020") | fingerprint }}
+{{ $options := dict "minify" true "target" "es2020"
+    "targetPath" (cond $scene "js/weather-scenes.js" "js/weather.js")
+    "defines" (dict "HAS_LANDSCAPE" (cond $scene "true" "false")) }}
+{{ $js := resources.Get "js/weather.js" | js.Build $options | fingerprint }}
 <script defer src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" crossorigin="anonymous"></script>
