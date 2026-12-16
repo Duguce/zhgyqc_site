@@ -2,6 +2,7 @@
 const duration = {
   fly: 1.5, wag: 2.6, spread: 2.65, tilt: 2.3, blink: 1.35, breath: 3.6,
   curious: 1.8, happy: 1.15, land: .6, yawn: 4, wake: 1.5, pet: 2.35, feed: 2.6,
+  tumble: 2.7, play: 1.9, shy: 2.6, catch: 2.7, shelter: 3, stretch: 2.8, moon: 3.4,
   petal: 3.8, leaf: 3.6, fan: 3.2, hug: 3.5, wipe: 2.3, shake: 1.4, flake: 3.5
 };
 
@@ -13,6 +14,7 @@ export function conditions({ sky, period, season, temperature, tone, flow, inten
     wind: limit(+flow || 0), wet: Math.max(0, limit(+intensity || 0)),
     light: limit((Number(sun ?? .5) - .5) * 2 || 0),
     thaw: Number.isFinite(c) ? Math.max(0, limit((c + 6) / 10)) : .5,
+    dawn: period === 'day' && +sun < .1, freezing: c <= -5,
     night: period === 'night', rain: sky === 'rain', snow: sky === 'snow',
     fog: sky === 'fog', cloudy: sky === 'clouds' || sky === 'overcast',
     cold: Number.isFinite(c) ? c <= 6 : tone === 'cool', hot: c >= 30, season
@@ -20,11 +22,16 @@ export function conditions({ sky, period, season, temperature, tone, flow, inten
 }
 
 function accents(w) {
-  if (w.snow) return ['flake', 'hug'];
-  if (w.rain) return ['shake', 'blink'];
+  if (w.snow) return w.wet > 0 && w.wet < .5 ? ['catch', 'flake'] : ['flake', 'hug'];
+  if (w.rain) {
+    if (w.wet >= .65) return ['shelter', 'shake'];
+    return w.wet ? ['catch', 'blink'] : ['shake', 'blink'];
+  }
   if (w.fog) return ['tilt', 'blink'];
   if (w.hot) return ['fan', 'wipe'];
   if (w.cold) return ['hug'];
+  if (!w.cloudy && w.night) return ['moon'];
+  if (w.dawn) return ['stretch'];
   return { spring: ['petal'], summer: ['fan'], autumn: ['leaf'], winter: ['hug'] }[w.season] || [];
 }
 
@@ -48,7 +55,7 @@ export function createBehavior(random = Math.random) {
       if (action !== 'sleep' && action !== 'yawn') act('menu');
     } else if (event === 'close') {
       if (action === 'menu') act('');
-    } else if (['pet', 'feed', 'yawn', 'wake'].includes(event)) {
+    } else if (['pet', 'feed', 'yawn', 'wake', 'play', 'shy'].includes(event)) {
       act(event);
     } else if (event === 'near') {
       if (action || time < (cooldown.get('curious') || 0)) return;
@@ -63,9 +70,9 @@ export function createBehavior(random = Math.random) {
       vertical = limit(vy / 1100);
       lastDrag = time;
       if (action === 'drag') return;
-    } else if (event === 'drop') {
+    } else if (event === 'drop' || event === 'tumble') {
       state.impact = time - lastDrag < .1 ? Math.max(0, vertical) + .25 * Math.abs(speed) : 0;
-      act('land');
+      act(event === 'drop' ? 'land' : 'tumble');
     } else if (event === 'move') {
       act('');
     }
@@ -113,7 +120,7 @@ export function createBehavior(random = Math.random) {
     state.wind = ease(state.wind, weather.wind, 2.5);
     state.rain = ease(state.rain, weather.rain ? .45 + .55 * weather.wet : 0, 3);
     // A jump or a shake sheds the snow. Wet snow builds up less and melts faster.
-    const shedding = state.action === 'happy' || held ||
+    const shedding = state.action === 'happy' || state.action === 'play' || held ||
       (state.action === 'flake' && time - state.start > 2.18);
     const depth = weather.snow ? (.55 + .45 * weather.wet) * (1 - .65 * weather.thaw) : 0;
     state.snow = ease(state.snow, shedding ? 0 : depth,

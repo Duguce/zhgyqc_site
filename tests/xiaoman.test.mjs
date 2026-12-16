@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { conditions, createBehavior } from '../assets/xiaoman/behavior.mjs';
+import { chooseSnack, createTraits } from '../assets/xiaoman/traits.mjs';
 
 function companion(data, random = () => 0) {
   const pet = createBehavior(random);
@@ -172,4 +173,96 @@ test('Vertical drag distinguishes lifting, fast drops and a stationary release',
   pet.tick(.4);
   pet.interact('drop');
   assert.equal(pet.state.impact, 0);
+});
+
+test('Rapid taps, repeated pets and affection use only visible time', () => {
+  const pet = companion({ temperature: -8 });
+  const { input, mood } = createTraits();
+  const s = pet.state;
+  assert.equal(mood(s), 'cozy');
+  assert.equal(input(s, 'tap'), 'tap');
+  pet.tick(.25);
+  assert.equal(input(s, 'tap'), 'tap');
+  pet.tick(.25);
+  assert.equal(input(s, 'tap'), 'play');
+  pet.interact('play');
+  assert.equal(mood(s), 'playful');
+  pet.tick(2);
+  for (const expected of ['pet', 'pet', 'shy']) {
+    input(s, 'tap');
+    pet.interact('menu');
+    assert.equal(input(s, 'pet'), expected);
+    pet.interact(expected);
+    pet.tick(1);
+  }
+  assert.equal(mood(s), 'shy');
+  pet.tick(2);
+  assert.equal(mood(s), 'happy');
+  pet.tick(6);
+  assert.equal(mood(s), 'cozy');
+  pet.act('sleep');
+  for (let i = 0; i < 3; i++) assert.equal(input(s, 'tap'), 'tap');
+  assert.equal(mood(s), 'sleepy');
+});
+
+test('A dizzy landing needs three fast, substantial reversals in one drag and has a cooldown', () => {
+  const pet = companion();
+  const { input } = createTraits();
+  function drag(distance, speed, pause = 0) {
+    for (const sign of [1, -1, 1, -1]) {
+      const vx = speed * sign;
+      input(pet.state, 'drag', vx, 0, [distance * sign, 0]);
+      pet.interact('drag', vx, 0);
+      pet.tick(.08);
+    }
+    pet.tick(pause);
+    const event = input(pet.state, 'drop');
+    pet.interact(event);
+    return pet.state.action;
+  }
+  assert.equal(drag(7, 900), 'land');
+  assert.equal(drag(50, 120), 'land');
+  assert.equal(drag(50, 900, .7), 'land');
+  assert.equal(drag(50, 900), 'tumble');
+  pet.tick(2.8);
+  assert.equal(pet.state.action, '');
+  assert.equal(drag(50, 900), 'land');
+  pet.tick(6);
+  assert.equal(drag(50, 900), 'tumble');
+});
+
+test('Snack choices follow local seasons, temperature and the previous serving', () => {
+  const menus = {
+    spring: ['strawberry', 'cherries', 'sakura'],
+    summer: ['watermelon', 'iceCream', 'lemonade'],
+    autumn: ['chestnut', 'apple', 'mooncake'],
+    winter: ['sweetPotato', 'cookie', 'tanghulu']
+  };
+  for (const [season, expected] of Object.entries(menus)) {
+    for (const [i, roll] of [.33, .89, .04].entries()) {
+      assert.equal(chooseSnack({ season }, null, () => roll), expected[i]);
+      assert.notEqual(chooseSnack({ season }, expected[i], () => roll), expected[i]);
+    }
+  }
+  assert.equal(chooseSnack({ season: 'summer', hot: true }, null, () => .45), 'iceCream');
+  assert.equal(chooseSnack({ season: 'winter', cold: true }, null, () => .69), 'sweetPotato');
+  assert.equal(chooseSnack({}, null, () => 0), 'cookie');
+});
+
+test('Light precipitation, downpours, dawn and clear nights have distinct gestures', () => {
+  for (const [data, expected] of [
+    [{ sky: 'rain', intensity: .27 }, 'catch'],
+    [{ sky: 'rain', intensity: .84 }, 'shelter'],
+    [{ sky: 'snow', intensity: .24 }, 'catch'],
+    [{ sky: 'snow', intensity: .8 }, 'flake'],
+    [{ sky: 'clear', period: 'day', sun: 0 }, 'stretch'],
+    [{ sky: 'clear', period: 'night' }, 'moon']
+  ]) {
+    const pet = companion(data);
+    pet.tick(4);
+    assert.equal(pet.state.action, expected);
+    pet.interact('menu');
+    pet.tick(5);
+    assert.equal(pet.state.action, 'menu');
+  }
 });

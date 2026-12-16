@@ -22,11 +22,22 @@ export function summon(feather) {
   const dialog = get('dialog'), button = get('#messenger');
   const pose = createPose(root);
   const lifetime = new AbortController();
-  const listen = (target, type, fn) => target.addEventListener(type, fn, { signal: lifetime.signal });
+  const listen = (target, type, fn, capture = false) =>
+    target.addEventListener(type, fn, { signal: lifetime.signal, capture });
   let behavior = createBehavior();
   let state = behavior.state;
   let frame, timer, last, visible = true, target = [0, 0], nearby = false;
   let wheel, pending, retry = 0;
+  let life, loading, attempts = 0;
+  function enhance() {
+    if (loading) return;
+    const url = LIFE + (attempts ? '?retry=' + attempts : '');
+    loading = import(url).then(module => {
+      if (lifetime.signal.aborted) return;
+      life = module.createLife(root);
+      if (reduced.matches) paint();
+    }).catch(() => { attempts++; loading = null; });
+  }
 
   // Subscribe to the same conditions as the landscape, including offline fallback.
   function weather() {
@@ -83,11 +94,13 @@ export function summon(feather) {
     if (!visible || document.hidden || lifetime.signal.aborted) return;
     if (reduced.matches) {
       if (!wheel?.open && state.action !== 'sleep') {
+        life?.reset();
         behavior = createBehavior();
         state = behavior.state;
       }
       weather();
     } else {
+      enhance();
       last = performance.now();
       frame = requestAnimationFrame(animate);
     }
@@ -116,9 +129,11 @@ export function summon(feather) {
     paint();
   }
 
-  function interact(event, vx, vy) {
+  function interact(event, vx, vy, displacement) {
     if (event === 'near' && (wheel?.open || reduced.matches)) return;
     const asleep = state.action === 'sleep' || state.action === 'yawn';
+    if (event === 'feed') enhance();
+    if (!reduced.matches && life) event = life.input(state, event, vx, vy, displacement);
     if (event === 'menu') return open();
     if (event === 'tap') {
       if (!wheel?.open && !pending && !asleep) return open();
@@ -176,6 +191,20 @@ export function summon(feather) {
     if (restore) feather.focus({ preventScroll: true });
   }
 
+  // The ring slides inward at a corner. A second tap on the original spot
+  // should still hit Xiaoman, even when a sector has moved under the pointer.
+  let tap;
+  listen(dialog, 'click', e => {
+    if (!e.detail || reduced.matches) return;
+    if (button.contains(e.target)) tap = e;
+    else if (wheel?.open && tap && e.timeStamp - tap.timeStamp < 490 &&
+        Math.hypot(e.clientX - tap.clientX, e.clientY - tap.clientY) < 16) {
+      tap = null;
+      e.stopPropagation();
+      interact('tap');
+      button.focus({ preventScroll: true });
+    }
+  }, true);
   listen(get('#dismiss'), 'click', () => dismiss());
   listen(document, 'keydown', e => {
     if (e.key !== 'Escape' || e.defaultPrevented || e.repeat) return;
@@ -226,8 +255,9 @@ export function summon(feather) {
       frameState.dx = origin.x - dock.point.x;
       frameState.dy = origin.y - dock.point.y;
     }
-    pose(frameState);
+    pose(frameState, reduced.matches ? null : life);
     wheel?.render(frameState, reduced.matches);
+    life?.render(frameState, reduced.matches);
   }
   watchWeather();
   if (!reduced.matches) {

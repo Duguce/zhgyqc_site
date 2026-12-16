@@ -148,7 +148,7 @@ export function perch(dialog, button, listen, interact, signal) {
       dialog.classList.add('dragging');
     }
     const seconds = Math.max(.008, (e.timeStamp - press.time) / 1000);
-    interact('drag', (e.clientX - press.lastX) / seconds, (e.clientY - press.lastY) / seconds);
+    interact('drag', (e.clientX - press.lastX) / seconds, (e.clientY - press.lastY) / seconds, [dx, dy]);
     press.lastY = e.clientY;
     press.lastX = e.clientX;
     press.time = e.timeStamp;

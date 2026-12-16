@@ -1,0 +1,83 @@
+// Count deliberate changes of direction, not pointer events. Tiny jitters and
+// motion on separate drags must never add up to a dizzy spell.
+export function createTraits() {
+  let lastTap = -Infinity, lastPat = -Infinity, taps = 0, pats = 0;
+  let lastTurn = -Infinity, turns = 0, direction = 0, dizzyAfter = 0;
+  let origin = [0, 0];
+  let affection = -Infinity;
+
+  function input(s, event, vx, vy, position) {
+    const { time, action } = s;
+    if (event === 'near') return event;
+    if (event === 'tap' && !['sleep', 'yawn', 'wake'].includes(action)) {
+      taps = time - lastTap < .64 ? taps + 1 : 1;
+      lastTap = time;
+      if (taps === 3) {
+        taps = 0;
+        return 'play';
+      }
+    } else taps = 0;
+    if (event === 'pet') {
+      affection = time;
+      pats = time - lastPat < 5 ? pats + 1 : 1;
+      lastPat = time;
+      if (pats === 3) {
+        pats = 0;
+        return 'shy';
+      }
+    } else if (event !== 'tap' && event !== 'menu') pats = 0;
+    if (event === 'feed') affection = time;
+    if (event === 'drag') {
+      if (action !== 'drag' || time - lastTurn > .6) {
+        direction = turns = 0;
+        origin = action === 'drag' ? position : [0, 0];
+        lastTurn = time;
+      }
+      const axis = Math.abs(vx) > Math.abs(vy) ? 0 : 1;
+      const speed = axis ? vy : vx;
+      const sign = Math.sign(speed);
+      const next = sign * (axis + 1);
+      if (Math.abs(speed) >= 550 && (direction === next || sign * (position[axis] - origin[axis]) >= 28)) {
+        if (next === -direction) turns++;
+        else if (next !== direction) turns = 0;
+        origin = position;
+        direction = next;
+        lastTurn = time;
+      }
+    }
+    if (event === 'drop' && turns >= 3 && time - lastTurn < .4 && time >= dizzyAfter) {
+      dizzyAfter = time + 8;
+      return 'tumble';
+    }
+    return event;
+  }
+
+  function mood({ action, time, weather, rest }) {
+    if (['yawn', 'sleep'].includes(action)) return 'sleepy';
+    if (action === 'shy') return 'shy';
+    if (action === 'tumble') return 'dizzy';
+    if (action === 'play') return 'playful';
+    if (action === 'curious' || action === 'catch') return 'curious';
+    if (action === 'happy' || time - affection < 8) return 'happy';
+    if (weather.night && rest > .4) return 'sleepy';
+    return weather.cold ? 'cozy' : 'calm';
+  }
+  return { input, mood };
+}
+
+const snacks = {
+  spring: ['strawberry', 'cherries', 'sakura'],
+  summer: ['watermelon', 'iceCream', 'lemonade'],
+  autumn: ['chestnut', 'apple', 'mooncake'],
+  winter: ['sweetPotato', 'cookie', 'tanghulu']
+};
+
+export function chooseSnack({ season, hot, cold }, previous, random = Math.random) {
+  const items = Object.hasOwn(snacks, season) ? snacks[season] : null;
+  if (!items) return 'cookie';
+  const roll = random();
+  if (roll < .1 && previous !== items[2]) return items[2];
+  const preferFirst = cold ? .73 : hot ? .37 : .55;
+  const index = roll < preferFirst ? 0 : 1;
+  return items[index] === previous ? items[1 - index] : items[index];
+}

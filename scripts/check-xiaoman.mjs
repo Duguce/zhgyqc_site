@@ -236,6 +236,66 @@ async function actions() {
   console.log('Wheel gestures, petting, feeding, sleep, wake and click away OK');
 }
 
+async function personality() {
+  const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true });
+  page.setDefaultTimeout(4500);
+  page.on('pageerror', err => errors.push(err.message));
+  const details = page.waitForResponse(r => new URL(r.url()).pathname.startsWith('/xiaoman/life.'));
+  await page.goto('/?xiaoman=auto&weather=clear&season=summer&temp=33');
+  assert.ok(gzipSync(await (await details).body()).length < 6 * 1024);
+  const pet = page.locator('#messenger');
+  const dialog = page.locator('#xm dialog');
+  const action = name => page.locator('dialog[data-action="' + name + '"] #messenger').waitFor();
+  const pick = async name => {
+    await pet.press('Shift+F10');
+    await page.locator('#wheel:not([inert]) [data-pick=' + name + ']').tap();
+  };
+  await action('idle');
+  // Tap the original point. The second tap can land over a moving sector.
+  const r = await pet.boundingBox();
+  for (let i = 0; i < 3; i++) {
+    await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
+    await page.waitForTimeout(180);
+  }
+  await action('play');
+  assert.equal(await dialog.getAttribute('data-mood'), 'playful');
+  for (let i = 0; i < 3; i++) await pick('Pet');
+  await action('shy');
+  await page.locator('#flushed[opacity="0.84"]').waitFor({ state: 'attached' });
+  await pick('Feed');
+  await action('feed');
+  assert.equal(await page.locator('#bendR').getAttribute('visibility'), 'hidden');
+  const food = () => dialog.getAttribute('data-snack');
+  const first = await food();
+  assert.ok(['watermelon', 'iceCream', 'lemonade'].includes(first));
+  await pick('Feed');
+  await action('feed');
+  assert.notEqual(await food(), first);
+  await page.waitForTimeout(420);
+  const start = await pet.boundingBox();
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  for (const x of [110, 265, 110, 265, 110]) {
+    await page.mouse.move(x, 410);
+    await page.waitForTimeout(58);
+  }
+  await page.mouse.up();
+  await action('tumble');
+  assert.equal(await food(), null);
+  assert.equal(await dialog.getAttribute('data-mood'), 'dizzy');
+  const landing = await pet.boundingBox();
+  await page.locator('#sparkles[opacity="1"]').waitFor({ state: 'attached' });
+  assert.deepEqual(await pet.boundingBox(), landing);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await action('idle');
+  assert.equal(await page.locator('#sparkles').getAttribute('opacity'), '0');
+  await pick('Feed');
+  await action('feed');
+  assert.ok(await food());
+  await page.close();
+  console.log('Corner taps, shy pose, seasonal food, dizzy landing and motion preferences OK');
+}
+
 async function sleepCycle() {
   const page = await browser.newPage({ baseURL, viewport: { width: 1360, height: 768 } });
   page.on('pageerror', err => errors.push(err.message));
@@ -378,6 +438,7 @@ try {
   ]) await journey(width, sky, period);
   await motion();
   await actions();
+  await personality();
   await environment();
   await avoidance();
   await sleepCycle();

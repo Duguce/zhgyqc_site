@@ -1,6 +1,6 @@
 <g id="cookie" opacity="0">
   <defs><mask id="nibbles"><circle r="155" fill="white"/><circle id="bite1" cx="41" cy="-110" r="0"/><circle id="bite2" cx="-78" cy="-57" r="0"/></mask></defs>
-  <g mask="url(#nibbles)">
+  <g id="serving" mask="url(#nibbles)">
     <circle r="112" fill="#c67830" stroke="#823f28" stroke-width="8"/>
     <circle cy="-6" r="106" fill="#ffc86d" stroke="#ffe6a2" stroke-width="6"/>
     <path d="M-39-62h7M28-23h6M-70 9h3M-5 52h8M62 28h5" stroke="#894225" stroke-width="26" stroke-linecap="round"/>

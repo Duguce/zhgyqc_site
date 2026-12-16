@@ -3,7 +3,8 @@
       "GLASS" (jsonify (resources.Get "xiaoman/wheel.css" | minify).Content) -}}
 {{- $wheel := resources.Get "xiaoman/wheel.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true "defines" $wheelDefines) | fingerprint -}}
 {{- $art := (resources.Get "xiaoman/xiaoman.svg").Content | replaceRE "<!--[^>]*-->" "" | replaceRE ">[[:space:]]+<" "><" -}}
-{{- $defines := dict "ART" (jsonify $art) "WHEEL" (jsonify $wheel.RelPermalink)
+{{- $life := resources.Get "xiaoman/life.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true) | fingerprint -}}
+{{- $defines := dict "LIFE" (jsonify $life.RelPermalink) "ART" (jsonify $art) "WHEEL" (jsonify $wheel.RelPermalink)
       "STYLES" (jsonify (resources.Get "xiaoman/pet.css" | minify).Content) -}}
 {{- $module := resources.Get "xiaoman/pet.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true "defines" $defines) | fingerprint -}}
 <style>{{ (resources.Get "xiaoman/entry.css" | minify).Content | safeCSS }}</style>
@@ -21,14 +22,23 @@
 <script>{{ (resources.Get "xiaoman/entry.js" | js.Build (dict "minify" true "target" "es2020")).Content | safeJS }}</script>
 {{- if hugo.IsServer -}}
 <script>
-  if (new URLSearchParams(location.search).get('xiaoman') === 'menu') {
+  const preview = new URLSearchParams(location.search);
+  if (['auto', 'menu'].includes(preview.get('xiaoman'))) {
     window.addEventListener('load', async () => {
       const trigger = document.querySelector('#xm > button');
+      const layer = document.querySelector('.weather-layer');
+      if (layer && preview.has('weather')) {
+        const season = preview.get('season');
+        if (['spring', 'summer', 'autumn', 'winter'].includes(season)) layer.dataset.season = season;
+        const wet = Number(preview.get('intensity'));
+        if (preview.has('intensity') && wet >= 0 && wet <= 1) layer.dataset.intensity = wet;
+      }
       await trigger.onclick();
       const pet = trigger.nextElementSibling?.shadowRoot?.querySelector('#messenger');
+      pet?.blur();
+      if (preview.get('xiaoman') !== 'menu') return;
       if (pet) setTimeout(() => {
         if (pet.isConnected && !pet.matches('[aria-expanded=true]')) {
-          pet.blur();
           pet.click();
         }
       }, 1650);
