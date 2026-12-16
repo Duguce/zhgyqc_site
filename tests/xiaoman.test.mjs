@@ -8,6 +8,37 @@ function companion(data, random = () => 0) {
   return pet;
 }
 
+test('The wheel pauses idle actions while the weather continues, then yields to a gesture', () => {
+  const pet = companion({ sky: 'snow', temperature: '-6' });
+  pet.interact('menu');
+  pet.tick(120);
+  assert.equal(pet.state.action, 'menu');
+  assert.ok(pet.state.snow > .5);
+  pet.interact('feed');
+  pet.tick(.4);
+  pet.interact('near');
+  assert.equal(pet.state.action, 'feed');
+  pet.tick(2.3);
+  assert.equal(pet.state.action, '');
+  pet.interact('pet');
+  pet.tick(.5);
+  assert.equal(pet.state.action, 'pet');
+  pet.interact('drag');
+  assert.equal(pet.state.action, 'drag');
+});
+
+test('The wheel can be dismissed without waking Xiaoman', () => {
+  const pet = companion();
+  pet.interact('yawn');
+  pet.tick(4);
+  pet.interact('menu');
+  pet.interact('close');
+  assert.equal(pet.state.action, 'sleep');
+  pet.interact('wake');
+  pet.tick(1.6);
+  assert.equal(pet.state.action, '');
+});
+
 test('Xiaoman uses the landscape season unless temperature or precipitation takes priority', () => {
   for (const [season, expected] of Object.entries({ spring: 'petal', summer: 'fan', autumn: 'leaf', winter: 'hug' })) {
     const pet = companion({ season, sky: 'clear', temperature: '18' });

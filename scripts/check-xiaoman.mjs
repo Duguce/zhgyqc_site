@@ -43,8 +43,23 @@ async function journey(width, sky, period) {
   assert.equal(assets().length, 1);
   assert.equal(requests.includes('/api/weather'), false);
   const url = page.url();
+  const wheelModule = page.waitForResponse(r => new URL(r.url()).pathname.startsWith('/xiaoman/wheel.'));
   await press(pet);
+  const wheel = page.locator('#wheel:not([inert])');
+  await wheel.waitFor();
+  assert.ok(gzipSync(await (await wheelModule).body()).length < 6 * 1024);
+  assert.equal(assets().length, 2);
+  const circle = await wheel.boundingBox(), center = await pet.boundingBox();
+  assert.equal(circle.width, 224);
+  assert.equal(circle.height, circle.width);
+  assert.ok(circle.x >= 0 && circle.x + circle.width <= width && circle.y + circle.height <= 844);
+  assert.ok(Math.abs(circle.x + 112 - center.x - center.width / 2) < 1);
+  assert.ok(Math.abs(circle.y + 112 - center.y - center.height / 2) < 1);
+  assert.deepEqual(await wheel.locator('button').allTextContents().then(list => list.map(t => t.trim())),
+    ['Pet', 'Feed', 'Sleep', 'Reset']);
   await press(pet);
+  assert.equal(await pet.getAttribute('aria-expanded'), 'false');
+  assert.deepEqual(await pet.boundingBox(), corner);
   assert.equal(page.url(), url);
   assert.equal(await dialog.locator('article, a, img, #prompt').count(), 0);
   assert.equal(requests.some(path => path.startsWith('/moments/')), false);
@@ -80,6 +95,12 @@ async function drag(touch) {
     await send('touchMove', [{ x: 244, y: 515 }]);
     await send('touchMove', [{ x: 96, y: 213 }]);
     await send('touchEnd', []);
+    assert.equal(await pet.getAttribute('aria-expanded'), 'false');
+    await send('touchStart', [{ x: 96, y: 213 }]);
+    await page.locator('#wheel:not([inert])').waitFor();
+    await send('touchEnd', []);
+    assert.equal(await pet.getAttribute('aria-expanded'), 'true');
+    await page.keyboard.press('Escape');
   } else {
     await page.mouse.move(x, y);
     await page.mouse.down();
@@ -94,9 +115,28 @@ async function drag(touch) {
   assert.deepEqual(await pet.boundingBox(), end);
   if (touch) await pet.tap();
   else await pet.click();
+  await page.locator('#wheel:not([inert])').waitFor();
+  await page.keyboard.press('Escape');
   assert.deepEqual(await pet.boundingBox(), end);
   await pet.press('ArrowRight');
   assert.equal((await pet.boundingBox()).x, end.x + 12);
+  const saved = await pet.boundingBox();
+  await page.setViewportSize({ width: touch ? 1360 : 390, height: 844 });
+  await page.waitForTimeout(100);
+  assert.ok((await pet.boundingBox()).x > (touch ? 1195 : 225));
+  await page.setViewportSize({ width, height: 844 });
+  await page.waitForTimeout(100);
+  assert.deepEqual(await pet.boundingBox(), saved);
+  await page.keyboard.press('Escape');
+  await page.locator('#xm > button').evaluate(el => el.click());
+  assert.equal((await pet.boundingBox()).x, end.x + 12);
+  await pet.press('Shift+F10');
+  await page.locator('#wheel:not([inert])').waitFor();
+  await pet.press('ArrowLeft');
+  await page.locator('[data-pick=Reset]:focus').waitFor();
+  await page.keyboard.press('Enter');
+  assert.ok((await pet.boundingBox()).x > width - 165);
+  await pet.press('ArrowLeft');
   await pet.press('Home');
   assert.ok((await pet.boundingBox()).x > width - 165);
   await page.setViewportSize({ width: 320, height: 480 });
@@ -125,7 +165,10 @@ async function motion() {
   await pet.hover();
   await action('curious');
   await pet.click();
+  await action('menu');
+  await pet.click();
   await action('happy');
+  await pet.hover();
   await page.mouse.down();
   await page.mouse.move(240, 430, { steps: 6 });
   await action('drag');
@@ -145,12 +188,52 @@ async function motion() {
   const still = await pose();
   await page.waitForTimeout(250);
   assert.equal(still, await pose());
-  await page.locator('#messenger').dblclick();
+  await pet.click();
+  await page.locator('#wheel:not([inert])').waitFor();
+  await pet.click();
   assert.equal(await pose(), still);
   await page.keyboard.press('Escape');
   await feather.waitFor();
   await page.close();
   console.log('Motion, reduced motion, scroll and dismissal OK');
+}
+
+async function actions() {
+  const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'dark' });
+  page.setDefaultTimeout(4500);
+  page.on('pageerror', err => errors.push(err.message));
+  await page.goto('/?weather=snow&period=night&temp=-8');
+  await page.locator('#xm > button').tap();
+  const pet = page.locator('#messenger');
+  const ring = page.locator('#wheel:not([inert])');
+  const choice = label => ring.getByRole('button', { name: label, exact: true });
+  const action = name => page.locator('dialog[data-action="' + name + '"] #messenger').waitFor();
+  await page.locator('dialog:not(.flying) #messenger').waitFor();
+  await pet.click({ delay: 550 });
+  await choice('Pet').tap();
+  await action('pet');
+  await page.locator('#open_L[opacity="0"]').waitFor({ state: 'attached' });
+  await pet.tap();
+  await choice('Feed').tap();
+  await action('feed');
+  await page.locator('#bite1[r="85"]').waitFor({ state: 'attached' });
+  await pet.tap();
+  await choice('Sleep').tap();
+  await action('yawn');
+  assert.equal(await page.locator('#cookie').getAttribute('opacity'), '0');
+  assert.equal(await page.locator('#letter').getAttribute('opacity'), '1');
+  await action('sleep');
+  await pet.click({ button: 'right' });
+  await choice('Wake up').tap();
+  await action('wake');
+  await pet.press('Shift+F10');
+  await ring.waitFor();
+  await page.mouse.click(10, 300);
+  await ring.waitFor({ state: 'hidden' });
+  await page.keyboard.press('Escape');
+  await page.locator('#xm > button').waitFor();
+  await page.close();
+  console.log('Wheel gestures, petting, feeding, sleep, wake and click away OK');
 }
 
 async function sleepCycle() {
@@ -273,6 +356,15 @@ async function recovery() {
   });
   await page.locator('#xm dialog[data-sky=rain][data-period=night] #messenger').waitFor();
   await page.waitForTimeout(1750);
+  const pet = page.locator('#messenger');
+  await page.route('**/xiaoman/wheel.*.js', route => route.abort(), { times: 1 });
+  await pet.click();
+  await page.locator('#messenger[title*="Try again"]').waitFor();
+  assert.equal(await pet.getAttribute('aria-expanded'), 'false');
+  await pet.click();
+  await page.locator('#wheel:not([inert])').waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await pet.getAttribute('aria-expanded'), 'false');
   await page.keyboard.press('Escape');
   await feather.waitFor();
   await page.close();
@@ -285,6 +377,7 @@ try {
     [1160, 'clouds', 'day'], [1280, 'overcast', 'night'], [1360, 'clear', 'day'], [1920, 'snow', 'night']
   ]) await journey(width, sky, period);
   await motion();
+  await actions();
   await environment();
   await avoidance();
   await sleepCycle();

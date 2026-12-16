@@ -1,4 +1,9 @@
-{{- $defines := dict "ART" (jsonify (resources.Get "xiaoman/xiaoman.svg").Content)
+{{- $wheelDefines := dict "ACTIONS" (jsonify (resources.Get "xiaoman/actions.html").Content)
+      "COOKIE" (jsonify (resources.Get "xiaoman/cookie.svg").Content)
+      "GLASS" (jsonify (resources.Get "xiaoman/wheel.css" | minify).Content) -}}
+{{- $wheel := resources.Get "xiaoman/wheel.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true "defines" $wheelDefines) | fingerprint -}}
+{{- $art := (resources.Get "xiaoman/xiaoman.svg").Content | replaceRE "<!--[^>]*-->" "" | replaceRE ">[[:space:]]+<" "><" -}}
+{{- $defines := dict "ART" (jsonify $art) "WHEEL" (jsonify $wheel.RelPermalink)
       "STYLES" (jsonify (resources.Get "xiaoman/pet.css" | minify).Content) -}}
 {{- $module := resources.Get "xiaoman/pet.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true "defines" $defines) | fingerprint -}}
 <style>{{ (resources.Get "xiaoman/entry.css" | minify).Content | safeCSS }}</style>
@@ -14,3 +19,20 @@
   </button>
 </div>
 <script>{{ (resources.Get "xiaoman/entry.js" | js.Build (dict "minify" true "target" "es2020")).Content | safeJS }}</script>
+{{- if hugo.IsServer -}}
+<script>
+  if (new URLSearchParams(location.search).get('xiaoman') === 'menu') {
+    window.addEventListener('load', async () => {
+      const trigger = document.querySelector('#xm > button');
+      await trigger.onclick();
+      const pet = trigger.nextElementSibling?.shadowRoot?.querySelector('#messenger');
+      if (pet) setTimeout(() => {
+        if (pet.isConnected && !pet.matches('[aria-expanded=true]')) {
+          pet.blur();
+          pet.click();
+        }
+      }, 1650);
+    }, { once: true });
+  }
+</script>
+{{- end -}}

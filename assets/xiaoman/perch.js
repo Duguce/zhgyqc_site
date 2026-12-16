@@ -58,7 +58,24 @@ function corner(bounds, size) {
 }
 
 export function perch(dialog, button, listen, interact, signal) {
-  let bounds, size, point, press, moved = false, manual = false, timer;
+  let bounds, size, point, press, moved = false, manual = false, timer, hold;
+
+  // A manual perch is relative to the usable area, independent of the temporary
+  // inward offset of the wheel. Keep narrow and wide layouts independent.
+  function key() {
+    return 'xiaoman.position.' + (bounds.width <= 620 ? 'small' : 'large');
+  }
+  function save() {
+    try {
+      const { left, right, top, bottom } = bounds;
+      localStorage.setItem(key(), JSON.stringify([(point.x - left) / (right - left), (point.y - top) / (bottom - top)]));
+    } catch { /* Storage may be unavailable. */ }
+  }
+  function reset() {
+    try { localStorage.removeItem(key()); } catch {}
+    manual = false;
+    resize();
+  }
 
   function place({ x, y }) {
     x = clamp(x, bounds.left, bounds.right);
@@ -74,12 +91,24 @@ export function perch(dialog, button, listen, interact, signal) {
   }
 
   function resize() {
+    const previous = bounds && key();
     size = button.offsetWidth;
     const width = document.documentElement.clientWidth, height = window.innerHeight;
     const header = document.querySelector('.header').offsetHeight + 8;
     const inset = parseFloat(getComputedStyle(dialog).getPropertyValue('--bottom')) || 0;
     bounds = { width, left: size * .6 + 9, right: width - size * .67 - 9,
       top: header + size + 10, bottom: height - inset - 18 };
+    if (!press && (previous !== key() || manual)) {
+      if (previous !== key()) manual = false;
+      try {
+        const coords = JSON.parse(localStorage.getItem(key()));
+        if (Array.isArray(coords) && coords.length === 2 && coords.every(n => Number.isFinite(n) && n >= 0 && n <= 1)) {
+          const { left, right, top, bottom } = bounds;
+          moveTo(left + coords[0] * (right - left), top + coords[1] * (bottom - top));
+          return;
+        }
+      } catch {}
+    }
     place(manual || press ? point : corner(bounds, size));
   }
 
@@ -90,18 +119,32 @@ export function perch(dialog, button, listen, interact, signal) {
   listen(button, 'pointerdown', e => {
     if (!e.isPrimary || e.button !== 0 || press) return;
     moved = false;
+    const rect = button.getBoundingClientRect();
     press = {
       lastX: e.clientX, lastY: e.clientY, time: e.timeStamp, id: e.pointerId,
-      x: e.clientX, y: e.clientY, origin: point, manual
+      x: e.clientX, y: e.clientY, origin: point, manual,
+      cx: rect.left + size / 2, feet: rect.bottom
     };
     button.setPointerCapture(e.pointerId);
+    hold = setTimeout(() => {
+      press.held = true;
+      interact('menu');
+    }, 450);
+  });
+  listen(button, 'contextmenu', e => {
+    e.preventDefault();
+    if (press && moved) return;
+    clearTimeout(hold);
+    if (press) press.held = true;
+    interact('menu');
   });
   listen(button, 'pointermove', e => {
-    if (press?.id !== e.pointerId) return;
+    if (press?.id !== e.pointerId || press.held) return;
     const dx = e.clientX - press.x, dy = e.clientY - press.y;
     if (!moved) {
       if (Math.hypot(dx, dy) < (e.pointerType === 'touch' ? 9 : 5)) return;
       moved = true;
+      clearTimeout(hold);
       dialog.classList.add('dragging');
     }
     const seconds = Math.max(.008, (e.timeStamp - press.time) / 1000);
@@ -109,15 +152,18 @@ export function perch(dialog, button, listen, interact, signal) {
     press.lastY = e.clientY;
     press.lastX = e.clientX;
     press.time = e.timeStamp;
-    moveTo(press.origin.x + dx, press.origin.y + dy);
+    moveTo(press.cx + dx, press.feet + dy);
   });
   function release(e) {
     if (press?.id !== e.pointerId) return;
+    clearTimeout(hold);
     if (moved && e.type !== 'pointerup') {
       manual = press.manual;
       place(press.origin);
     }
     if (moved) interact(e.type === 'pointerup' ? 'drop' : 'move');
+    if (moved && e.type === 'pointerup') save();
+    moved ||= press.held;
     press = null;
     dialog.classList.remove('dragging');
   }
@@ -127,27 +173,35 @@ export function perch(dialog, button, listen, interact, signal) {
     if (!moved || e.detail === 0) interact('tap');
   });
   listen(button, 'keydown', e => {
+    if ((e.shiftKey && e.key === 'F10') || e.key === 'ContextMenu') {
+      e.preventDefault();
+      interact('menu');
+      return;
+    }
+    if (e.defaultPrevented || (dialog.classList.contains('choosing') && e.key.startsWith('Arrow'))) return;
     const step = e.shiftKey ? 40 : 12;
     const delta = { ArrowLeft: [-step,0], ArrowRight: [step,0], ArrowUp: [0,-step], ArrowDown: [0,step] }[e.key];
     if (!delta && e.key !== 'Home') return;
     e.preventDefault();
     interact('move');
-    if (delta) moveTo(point.x + delta[0], point.y + delta[1]);
-    else { manual = false; resize(); }
+    if (delta) {
+      moveTo(point.x + delta[0], point.y + delta[1]);
+      save();
+    } else reset();
   });
   listen(window, 'resize', resize);
   function recheck() {
     if (manual || bounds.width >= 1160) return;
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (!manual && !press) resize();
+      if (!manual && !press && !dialog.classList.contains('choosing')) resize();
     }, 180);
   }
   listen(window, 'scroll', recheck);
   const layout = new ResizeObserver(recheck);
   layout.observe(document.querySelector('main'));
   signal.addEventListener('abort', () => layout.disconnect());
-  signal.addEventListener('abort', () => clearTimeout(timer));
+  signal.addEventListener('abort', () => { clearTimeout(timer); clearTimeout(hold); });
   resize();
-  return { get point() { return point; }, get size() { return size; } };
+  return { reset, get point() { return point; }, get size() { return size; } };
 }

@@ -166,7 +166,7 @@ export function createPose(root) {
     const arc = rise(u, .24, .9);
     const crouch = flight ? pulse(u, 0, .14, .02, .15) + .84 * pulse(u, 1.02, .15, .02, .28) : 0;
     const lift = flight ? pulse(u, .2, .39, .18, .36) : 0;
-    const open = flight ? pulse(u, .14, .3, .62, .38) : smooth('open',
+    const open = flight ? pulse(u, .14, .3, .62, .38) : smooth('open', .28 * wake +
       fan * (.41 + .2 * sin(10 * u)) + (on('spread') ? pulse(u, .05, .66, 1.09, .83) : 0));
     const bank = flight ? -sin(arc * PI) * lift * Math.sign(s.dx) : 0;
     const beat = flight ? pulse(u, .2, .19, .57, .28) : 0;
@@ -174,7 +174,8 @@ export function createPose(root) {
     const flap = beat * (sin(phase) + .14 * sin(phase * 2 - .4));
     const lag = beat * sin(phase - .96) + fan * .5 * sin(10 * u - .84);
     const nod = smooth('nod', on('tilt') ? pulse(u, .1, .46, .47, .61) - .56 * pulse(u, 1.18, .4, .13, .54) : 0);
-    const wag = smooth('wag', on('wag') ? pulse(u, 0, .43, 1.57, .6) : happy * 1.38);
+    const pat = on('pet') ? pulse(u, 0, .32, 1.29, .63) : 0;
+    const wag = smooth('wag', on('wag') ? pulse(u, 0, .43, 1.57, .6) : happy * 1.38 + pat);
     const inhale = smooth('inhale', on('breath') ? pulse(u, 0, 1.18, .27, 2.13) : 0);
     const { night, rain, snow, cold, fog, cloudy } = s.weather;
     const tuck = (.45 * rain + .72 * snow + .15 * cloudy + .35 * cold + .23 * night + .95 * hug) * (1 - lift);
@@ -194,7 +195,7 @@ export function createPose(root) {
     const blink = smooth('blink', on('blink') ? pulse(u, .06, .099, .065, .166) + pulse(u, .55, .076, .046, .18) : 0);
     const natural = pulse(cycle, 2.61, .079, .04, .144) + pulse(cycle, 6.8, .086, .06, .158) + pulse(cycle, 7.23, .08, .019, .117) + pulse(cycle, 12.42, .075, .06, .182);
     const drowsy = smooth('drowsy', on('yawn') ? rise(u, .16, .6) : 0);
-    const close = max(drowsy, on('sleep') ? 1 : curl, happy, .7 * wipe, .36 * hug, .22 * fog,
+    const close = max(drowsy, on('sleep') ? 1 : curl, happy, pat, .7 * wipe, .36 * hug, .22 * fog,
       night * pulse(cycle, 9.1, .32, .72, .4), natural, blink, flight ? .95 * pulse(u, .032, .09, .048, .159) : 0);
     const head = move(12 + x * 10 + bank * 10, bob + close * 4 - 6) + rotate(tilt, 560, 620);
     precipitation(s.action, u, head);

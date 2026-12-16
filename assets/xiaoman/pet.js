@@ -12,7 +12,7 @@ export function summon(feather) {
     <dialog aria-label="Xiaoman, the mountain messenger">
       <div class="perch">
         <span id="shade"></span>
-        <button id="messenger" aria-description="Tap to play or wake. Drag or use the arrow keys to move. Home returns Xiaoman to the corner." aria-label="Play with Xiaoman">
+        <button id="messenger" aria-expanded="false" aria-description="Tap for actions or to wake. Hold or press Shift+F10 for actions. Drag or use arrow keys to move. Home resets position." aria-label="Play with Xiaoman">
           <span id="pet">${ART}</span>
         </button>
       </div>
@@ -26,6 +26,7 @@ export function summon(feather) {
   let behavior = createBehavior();
   let state = behavior.state;
   let frame, timer, last, visible = true, target = [0, 0], nearby = false;
+  let wheel, pending, retry = 0;
 
   // Subscribe to the same conditions as the landscape, including offline fallback.
   function weather() {
@@ -60,7 +61,7 @@ export function summon(feather) {
       const tracking = !['fly', 'sleep', 'drag', 'yawn'].includes(state.action);
       const direction = dialog.classList.contains('left') ? -1 : 1;
       for (let i = 0; i < 2; i++) {
-        const aim = tracking ? target[i] * (i === 0 ? direction : 1) : 0;
+        const aim = tracking ? (wheel?.aim || target)[i] * (i === 0 ? direction : 1) : 0;
         state.gaze[i] += (aim - state.gaze[i]) * (1 - Math.exp(-17 * dt));
         state.look[i] += (state.gaze[i] - state.look[i]) * (1 - Math.exp(-6.8 * dt));
       }
@@ -81,8 +82,10 @@ export function summon(feather) {
     stop();
     if (!visible || document.hidden || lifetime.signal.aborted) return;
     if (reduced.matches) {
-      behavior = createBehavior();
-      state = behavior.state;
+      if (!wheel?.open && state.action !== 'sleep') {
+        behavior = createBehavior();
+        state = behavior.state;
+      }
       weather();
     } else {
       last = performance.now();
@@ -90,11 +93,56 @@ export function summon(feather) {
     }
   }
 
+  async function open() {
+    if (wheel?.open || pending) return;
+    if (!wheel) {
+      const token = pending = {};
+      try {
+        const url = WHEEL + (retry ? '?retry=' + retry : '');
+        const module = await import(url);
+        if (pending !== token || lifetime.signal.aborted) return;
+        wheel = module.mount(root, dock, interact, listen);
+        button.removeAttribute('title');
+      } catch {
+        retry++;
+        button.title = 'Could not open actions. Try again';
+        return;
+      } finally {
+        if (pending === token) pending = null;
+      }
+    }
+    behavior.interact('menu');
+    wheel.show(state);
+    paint();
+  }
+
   function interact(event, vx, vy) {
-    if (reduced.matches || !visible) return;
+    if (event === 'near' && (wheel?.open || reduced.matches)) return;
+    const asleep = state.action === 'sleep' || state.action === 'yawn';
+    if (event === 'menu') return open();
+    if (event === 'tap') {
+      if (!wheel?.open && !pending && !asleep) return open();
+      if ((wheel?.open || pending) && (asleep || reduced.matches)) event = 'close';
+    }
+    if (event !== 'near') {
+      pending = null;
+      wheel?.hide();
+    }
     const sleeping = state.action === 'sleep';
     behavior.interact(event, vx, vy);
-    if (sleeping && state.action !== 'sleep') sync();
+    if (reduced.matches) {
+      if (state.action === 'yawn') behavior.act('sleep');
+      state.curl = +(state.action === 'sleep');
+      if (['wake', 'land', 'drag'].includes(state.action)) behavior.act('');
+      if (['pet', 'feed'].includes(state.action)) {
+        clearTimeout(timer);
+        state.start = state.time - .48;
+        timer = setTimeout(() => {
+          if (state.action === event) interact('move');
+        }, 1600);
+      }
+      paint();
+    } else if (sleeping && state.action !== 'sleep') sync();
   }
 
   const view = new IntersectionObserver(([entry]) => {
@@ -131,7 +179,15 @@ export function summon(feather) {
   listen(get('#dismiss'), 'click', () => dismiss());
   listen(document, 'keydown', e => {
     if (e.key !== 'Escape' || e.defaultPrevented || e.repeat) return;
+    if (wheel?.open || pending) {
+      interact('close');
+      button.focus({ preventScroll: true });
+      return;
+    }
     if (visible) dismiss(document.activeElement === host);
+  });
+  listen(document, 'pointerdown', e => {
+    if ((wheel?.open || pending) && !e.composedPath().includes(host)) interact('close');
   });
 
   listen(window, 'pointermove', e => {
@@ -171,6 +227,7 @@ export function summon(feather) {
       frameState.dy = origin.y - dock.point.y;
     }
     pose(frameState);
+    wheel?.render(frameState, reduced.matches);
   }
   watchWeather();
   if (!reduced.matches) {

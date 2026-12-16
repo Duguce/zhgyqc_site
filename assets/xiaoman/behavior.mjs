@@ -1,7 +1,7 @@
 // Time is measured in visible seconds. A hidden tab never ages the companion.
 const duration = {
   fly: 1.5, wag: 2.6, spread: 2.65, tilt: 2.3, blink: 1.35, breath: 3.6,
-  curious: 1.8, happy: 1.15, land: .6, yawn: 4, wake: 1.5,
+  curious: 1.8, happy: 1.15, land: .6, yawn: 4, wake: 1.5, pet: 2.35, feed: 2.6,
   petal: 3.8, leaf: 3.6, fan: 3.2, hug: 3.5, wipe: 2.3, shake: 1.4, flake: 3.5
 };
 
@@ -44,7 +44,13 @@ export function createBehavior(random = Math.random) {
 
   function interact(event, vx = 0, vy = 0) {
     const { time, action } = state;
-    if (event === 'near') {
+    if (event === 'menu') {
+      if (action !== 'sleep' && action !== 'yawn') act('menu');
+    } else if (event === 'close') {
+      if (action === 'menu') act('');
+    } else if (['pet', 'feed', 'yawn', 'wake'].includes(event)) {
+      act(event);
+    } else if (event === 'near') {
       if (action || time < (cooldown.get('curious') || 0)) return;
       cooldown.set('curious', time + 5);
       act('curious');

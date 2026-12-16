@@ -1,0 +1,122 @@
+/* The wheel and the messenger share a center. Only their parent moves in
+   from the edge, leaving the saved position at the character's feet intact. */
+.choosing .perch { transform: translate(var(--in-x), var(--in-y)); }
+.choosing #dismiss { visibility: hidden; }
+#messenger { z-index: 2; }
+.choosing #messenger::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--diameter) * .53);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  translate: -50% -50%;
+}
+.choosing #messenger:focus-visible { outline: none; }
+.choosing #messenger:focus-visible::before { outline: 2px solid var(--site-accent); }
+.choosing #xiaoman {
+  scale: var(--zoom);
+  translate: var(--art-x) var(--art-y);
+}
+.choosing #shade { opacity: 0 !important; }
+#wheel {
+  --rim: light-dark(#ffffffed, #e3f6ff80);
+  --edge: light-dark(#4c709332, #05152461);
+  position: absolute;
+  width: var(--diameter, 224px);
+  aspect-ratio: 1;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  border-radius: 50%;
+  color: var(--site-ink);
+  font: 500 12px/1.1 system-ui, sans-serif;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(13px) saturate(1.16);
+  backdrop-filter: blur(13px) saturate(1.16);
+  box-shadow: 0 12px 26px -7px #142c4430, 0 2px 5px #192c4012, 0 0 0 .6px var(--edge);
+}
+#wheel[inert] { visibility: hidden; opacity: 0; scale: .89; }
+.glass, .slice, #wheel::before, #wheel::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+.glass {
+  background: var(--site-surface);
+  background: linear-gradient(150deg, #ffffff29, transparent 44%, light-dark(#fffaea33, #739de422)),
+    light-dark(rgb(247 251 255 / 60%), rgb(18 38 65 / 60%));
+  -webkit-mask: radial-gradient(circle closest-side, #0006 52.5%, black 53.3%);
+  mask: radial-gradient(circle closest-side, #0006 52.5%, black 53.3%);
+}
+#wheel::before, #wheel::after {
+  content: "";
+  box-shadow: inset 0 1.3px 1px var(--rim), inset 0 -1px 1px #ffffff50, inset 0 -3px 6px #45627e12;
+  z-index: 1;
+}
+#wheel::after {
+  inset: 23.5%;
+  box-shadow: 0 0 0 1px var(--rim), inset 0 1px 4px var(--edge), 0 -1px 3px #20325212;
+}
+#wheel:not([inert]) .slice { pointer-events: auto; }
+.slice button {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  translate: -50% -50%;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+}
+/* Extend the native target all the way to the clipped sector edges. */
+.slice button::before { content: ""; position: absolute; inset: -224px; }
+.slice span { display: grid; justify-items: center; gap: 3px; white-space: nowrap; }
+.slice svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.slice b { font: inherit; }
+.asleep .luna, #wheel:not(.asleep) .sol { display: none; }
+.slice.active {
+  background: color-mix(in srgb, var(--site-accent) 12%, transparent);
+  box-shadow: inset 0 0 0 2px var(--rim);
+}
+.slice.active svg { transform: translateY(-1px) scale(1.065); }
+.slice:active svg { transform: scale(.93); }
+#wheel i {
+  position: absolute;
+  top: calc(50% - .5px);
+  left: 50%;
+  width: 23.5%;
+  height: 1px;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, transparent, var(--rim) 16% 84%, transparent);
+  filter: drop-shadow(0 1px .4px var(--edge));
+}
+.love { position: absolute; opacity: 0; pointer-events: none; width: 23%; left: 72%; top: 6%; }
+[data-action=pet] .love { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  dialog:not(.dragging) .perch { transition: transform .32s cubic-bezier(.23,.76,.25,1); }
+  #xiaoman { transition: scale .24s, translate .2s; }
+  #wheel { transition: opacity .2s, scale .32s cubic-bezier(.16,.84,.25,1.045); }
+  #wheel[inert] { transition: opacity .14s, scale .19s, visibility 0s .19s; }
+  .slice { transition: background-color .16s, box-shadow .16s; }
+  .slice svg { transition: transform .21s; }
+  [data-action=pet] .love { opacity: 0; animation: heart 1.6s .23s ease-out; }
+}
+@keyframes heart {
+  0% { transform: translate(-3px,4px) scale(.36); }
+  20% { transform: translate(1px,-2px) scale(1.04); }
+  28%, 54% { opacity: 1; }
+  100% { opacity: 0; transform: translate(6px,-20px) scale(.85) rotate(12deg); }
+}
+@media (forced-colors: active) {
+  .slice { background: Canvas; }
+  .slice button:focus-visible { outline: 2px solid Highlight; }
+}
