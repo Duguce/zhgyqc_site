@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { mkdir, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { nest } from '../tests/xiaoman/browser/nest.mjs';
 import { frames, interrupt, soak, workbench, layouts, homepage } from '../tests/xiaoman/browser/studio.mjs';
 
 const build = process.argv[2] || 'public';
@@ -15,6 +16,7 @@ const update = process.argv.includes('--update');
 await mkdir(output, {recursive:true});
 if (update) await mkdir(refs, {recursive:true});
 assert.ok(!(await readdir(build)).includes('xiaoman-studio'));
+assert.ok(!(await readdir(build)).includes('nest'));
 const files = await readdir(join(build,'xiaoman'));
 assert.ok(!files.some(name => name.includes('studio')));
 const sizes = {};
@@ -45,6 +47,7 @@ try {
   await workbench(page);
   await layouts(page);
   await homepage(page);
+  await nest(page);
   assert.deepEqual(errors,[]);
   console.log('Studio keyframes, controls, device/sky matrix and homepage OK');
 } finally {

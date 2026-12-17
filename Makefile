@@ -63,6 +63,7 @@ test-xiaoman:
 	"$(NODE)" --test tests/xiaoman/unit/*.test.mjs
 
 studio: check
+	@echo "Xiaoman’s Nest: http://127.0.0.1:$(PORT)/nest/"
 	@echo "Xiaoman Studio: http://127.0.0.1:$(PORT)/xiaoman-studio/"
 	HUGO_PARAMS_COMPANION_ENABLED=true "$(HUGO)" server --bind 127.0.0.1 --port "$(PORT)" \
 		--disableFastRender --noHTTPCache --renderToMemory

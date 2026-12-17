@@ -1,0 +1,14 @@
+{{/* Personal preview only. Resolve URLs here, never preload room assets on the site. */}}
+{{- $options := dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/room.js"
+    "defines" (dict "ART" .defines.ART "WEATHER_PROPS" .weather "STYLES" .defines.STYLES) -}}
+{{- $js := resources.Get "xiaoman/nest/room.js" | js.Build $options | fingerprint -}}
+{{- $style := resources.Get "xiaoman/nest/room.css" | resources.Copy "nest/room.css" | minify | fingerprint -}}
+{{- $art := dict -}}
+{{- range slice "study" "loft" "square" "blossoms" -}}
+  {{- $source := resources.Get (printf "xiaoman/nest/art/%s.png" .) -}}
+  {{- $image := $source.Process "webp q97" | resources.Copy (printf "nest/%s.webp" .) | fingerprint -}}
+  {{- $art = merge $art (dict . $image.RelPermalink) -}}
+{{- end -}}
+{{- $view := dict "js" $js.RelPermalink "css" $style.RelPermalink "home" site.Home.RelPermalink "art" $art -}}
+{{- $page := resources.Get "xiaoman/nest/room.html" | resources.ExecuteAsTemplate "nest/index.html" $view -}}
+{{- $page.Publish -}}

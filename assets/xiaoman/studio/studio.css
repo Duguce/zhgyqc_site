@@ -120,3 +120,5 @@ button:disabled {opacity:.42;cursor:default;box-shadow:none}
   .transport {padding-top:19px}
   .zoom {top:auto;bottom:12px}
 }
+.nest-link {color:inherit;font-weight:600;text-underline-offset:.25em}
+@media (max-width:560px) {header small {display:none}.nest-link {margin-left:auto}}

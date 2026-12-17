@@ -1,0 +1,4 @@
+{{- if and hugo.IsServer .Site.Params.companion.enabled -}}
+  {{- $door := resources.Get "xiaoman/site/nest.js" | js.Build (dict "target" "es2020" "minify" true) -}}
+  <script type="module" data-nest="{{ "nest/" | relURL }}" data-section="{{ if .IsHome }}home{{ else }}{{ .Type }}{{ end }}">{{ $door.Content | safeJS }}</script>
+{{- end -}}

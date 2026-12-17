@@ -62,6 +62,13 @@ function normalize(m) {
   return m;
 }
 
+// Read-only views such as the local Nest never advance the city calendar.
+export function rememberedTraits() {
+  let record;
+  try { record = read(localStorage); } catch { /* Storage may be blocked. */ }
+  return normalize(record || {}).scores;
+}
+
 export function meet(storage, today) {
   let record = read(storage);
   const gap = record ? today - record.last : -1;

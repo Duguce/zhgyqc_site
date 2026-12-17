@@ -1,7 +1,8 @@
+{{- partial "xiaoman/nest.html" . -}}
 {{- $studioDefines := merge .defines .wheelDefines (dict "WEATHER_PROPS" .weather) -}}
 {{- $studio := resources.Get "xiaoman/studio/studio.js" | js.Build (dict "targetPath" "xiaoman/studio.js" "format" "esm" "target" "es2020" "minify" true "defines" $studioDefines) -}}
 {{- $style := resources.Get "xiaoman/studio/studio.css" | resources.Copy "xiaoman/studio.css" | minify -}}
-{{- $page := resources.Get "xiaoman/studio/studio.html" | resources.ExecuteAsTemplate "xiaoman-studio/index.html" (dict "js" $studio.RelPermalink "css" $style.RelPermalink) -}}
+{{- $page := resources.Get "xiaoman/studio/studio.html" | resources.ExecuteAsTemplate "xiaoman-studio/index.html" (dict "js" $studio.RelPermalink "css" $style.RelPermalink "nest" ("nest/" | relURL)) -}}
 {{- $publish := $page.RelPermalink -}}
 <script>
   const preview = new URLSearchParams(location.search);

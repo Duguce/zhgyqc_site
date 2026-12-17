@@ -1,0 +1,100 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #38201c; }
+main {
+  position: fixed; inset: 0; isolation: isolate; overflow: hidden;
+  user-select: none; -webkit-user-select: none; touch-action: pinch-zoom;
+}
+.room {
+  position: absolute; left: 50%; top: 65%;
+  width: max(103vw, 183.02dvh); aspect-ratio: 1672/941;
+  translate: -50% -65%; container-type: inline-size;
+  --sun-x: 57%; --sun-y: 22%; --lamp-x: 19%; --lamp-y: 36%;
+  --feet: 82%; --size: min(18.7cqw, 38dvh);
+}
+.study, .dust, .sunlight, .lamplight {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+}
+/* The distant plane shares the decoded room image. Keep its soft edge
+   inside the round opening, clear of the chime, flowers and woodwork. */
+.view {
+  position: absolute; inset: 0; pointer-events: none;
+  mask-image: radial-gradient(ellipse 12% 20% at 54% 22%, #000 73%, transparent);
+}
+@media (max-aspect-ratio: 4/3) {
+  .view { mask-image: radial-gradient(ellipse 12% 14% at 52% 35%, #000 70%, transparent); }
+}
+@media (max-aspect-ratio: 39/50) {
+  .view { mask-image: radial-gradient(ellipse 16% 10% at 52% 33%, #000 70%, transparent); }
+}
+.sunlight {
+  background: radial-gradient(ellipse 30% 52% at var(--sun-x) var(--sun-y), #ffdc8c38, transparent),
+    linear-gradient(116deg, transparent 38%, #ffe8a318 47%, transparent 53%);
+  mix-blend-mode: screen;
+}
+.lamplight {
+  background: radial-gradient(circle 9cqw at var(--lamp-x) var(--lamp-y), #ffe89561, transparent);
+  mix-blend-mode: screen;
+}
+.dust i {
+  position: absolute; border-radius: 50%; background: #fff6bc; box-shadow: 0 0 5px #ffecac;
+  animation: drift 12s infinite ease-in-out alternate;
+}
+@keyframes drift {
+  0% { opacity: 0; transform: translate(0,2vh); }
+  38% { opacity: .8; }
+  70% { opacity: .32; transform: translate(-1vw,-4vh); }
+  100% { opacity: 0; transform: translate(.4vw,-7vh); }
+}
+.bough {
+  position: absolute; pointer-events: none; width: min(39vw, 62vh);
+  top: -2.8vh; left: -2.6vw; filter: blur(1px) brightness(.85);
+}
+#resident {
+  position: absolute; left: 50%; top: var(--feet);
+  --site-accent: #fff0bf;
+}
+button {
+  position: absolute; border: none; background: transparent;
+  cursor: pointer; border-radius: 40%; min-width: 44px; min-height: 44px;
+  transform: translate(-50%,-50%); touch-action: manipulation;
+}
+.book { left: 15.5%; top: 51%; width: 17%; height: 9%; }
+.bell { left: 69.6%; top: 18%; width: 5%; height: 21%; }
+button:is(:hover,:focus-visible) {
+  background: radial-gradient(ellipse closest-side,#ffe3a54d,transparent);
+  mix-blend-mode: screen;
+}
+#exit {
+  position: fixed; display: grid; place-items: center; width: 44px; height: 44px;
+  top: max(14px,env(safe-area-inset-top)); right: max(16px,env(safe-area-inset-right));
+  border: 1px solid #fff1cd4f; border-radius: 50%; background: #301a1070;
+  color: #fff1d9; backdrop-filter: blur(9px);
+}
+#exit:hover { background: #35190dba; }
+:focus-visible { outline: 3px solid ivory; outline-offset: 3px; }
+@media (min-aspect-ratio: 11/5) {
+  .room { top: 53%; translate: -50% -53%; }
+}
+/* The artwork, feet and interaction targets share one perspective per crop. */
+@media (max-aspect-ratio: 4/3) {
+  .room {
+    width: max(103vw,103dvh); aspect-ratio: 1; --feet: 82%;
+    --size: 26cqw; --lamp-x: 17%; --lamp-y: 44%; --sun-y: 34%;
+  }
+  .book { left: 14%; top: 54%; width: 18%; height: 7%; }
+  .bell { left: 68.3%; top: 32%; width: 6%; height: 16%; }
+  .bough { width: 50vw; }
+}
+@media (max-aspect-ratio: 39/50) {
+  .room {
+    width: max(104vw,48dvh); aspect-ratio: 852/1846; --feet: 73%;
+    top: 57%; translate: -50% -57%;
+    --size: 41cqw; --lamp-x: 15%; --lamp-y: 45%; --sun-y: 33%;
+  }
+  .book { left: 18%; top: 52%; width: 21%; height: 5%; }
+  .bell { left: 72%; top: 31%; width: 9%; height: 10%; }
+  .bough { display: none; }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .dust { display:none; }
+}

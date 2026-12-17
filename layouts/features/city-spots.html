@@ -17,6 +17,7 @@
     {{ partial "stylesheet.html" "css/core/theme.css" }}
     {{ partial "script.html" "js/core/theme.js" }}
     <link rel="icon" type="image/png" href="{{ "media/city-spots-icon.png" | relURL }}">
+    {{- partial "xiaoman/door.html" . -}}
   </head>
   <body>
     <main class="city-spots-page" aria-label="City Spots">

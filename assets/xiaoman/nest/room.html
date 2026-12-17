@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#38201c">
+  <title>Xiaoman’s Nest</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ .css }}">
+</head>
+<body>
+  <main aria-label="Xiaoman’s Nest">
+    <div class="room">
+      <picture>
+        <source media="(max-aspect-ratio: 39/50)" srcset="{{ .art.loft }}">
+        <source media="(max-aspect-ratio: 4/3)" srcset="{{ .art.square }}">
+        <img class="study" src="{{ .art.study }}" alt="A warm study overlooking the Great Wall at sunset." fetchpriority="high">
+      </picture>
+      <div class="sunlight"></div>
+      <div class="lamplight"></div>
+      <div class="dust" aria-hidden="true"></div>
+      <button class="book" aria-label="Read with Xiaoman"></button>
+      <button class="bell" aria-label="Call Xiaoman"></button>
+      <div id="resident"></div>
+    </div>
+    <picture>
+      <source media="(max-aspect-ratio: 39/50)" srcset="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
+      <img class="bough" src="{{ .art.blossoms }}" alt="" draggable="false">
+    </picture>
+  </main>
+  <a id="exit" href="{{ .home }}" aria-label="Back to site" title="Back to site (Esc)">
+    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+      <path d="M10 4h9a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-9M14 12H3m5-5-5 5 5 5"/>
+    </svg>
+  </a>
+  <script type="module" src="{{ .js }}"></script>
+</body>
+</html>
