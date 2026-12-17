@@ -15,10 +15,12 @@ export function resident(host, visit) {
   const basket = document.querySelector('.basket');
   const root = host.attachShadow({mode:'open'});
   root.innerHTML = `<style>${STYLES}
-    dialog {position:absolute;--size:inherit}
+    dialog {position:absolute;--size:calc(var(--depth,1) * var(--body-size))}
+    :host {--body-size:var(--size)}
     #messenger {cursor:pointer;touch-action:manipulation}
     #shade {background:radial-gradient(ellipse closest-side,#3d170c 40%,transparent)}
-    #pet {filter:drop-shadow(0 3px 2px #5222084a) sepia(var(--warmth)) brightness(var(--pet-light))}
+    #pet {filter:drop-shadow(0 3px 2px #5222084a) sepia(calc(var(--warmth) + .17 * var(--glow,0))) brightness(calc(var(--pet-light) + .13 * var(--glow,0)))}
+    #shade {translate:calc(23% * var(--glow,0)) 0}
     .perch::before {content:'';position:absolute;inset:88% 2% -5%;background:radial-gradient(ellipse closest-side,#4820128a,transparent)}
   </style><dialog open aria-label="Xiaoman"><div class="perch">
     <span id="shade"></span>
@@ -30,6 +32,25 @@ export function resident(host, visit) {
   const continuity = tabState();
   const behavior = createBehavior();
   const state = behavior.state;
+  let walks, reduced, sky, sun;
+  function explore(media) {
+    reduced = media;
+    let loading;
+    function sync() {
+      if (walks) {
+        walks.reset(media.matches);
+        draw(0);
+      } else if (!media.matches && !loading) {
+        // The room is fully interactive even if the optional gait fails.
+        loading = import(host.dataset.roam).then(module => {
+          walks = module.roam(host,behavior,visit,continuity);
+          walks.climate(sky,sun);
+        }).catch(() => { loading = null; });
+      }
+    }
+    media.addEventListener('change',sync);
+    sync();
+  }
   let scores = rememberedTraits();
   window.addEventListener('storage', event => {
     if (!event.key || event.key === 'xiaoman.memory.v1') scores = rememberedTraits();
@@ -42,6 +63,9 @@ export function resident(host, visit) {
   // The window is closed. Soften outside temperatures and keep precipitation
   // and outdoor-only stories away from the carpet.
   function climate(data, solar) {
+    sky = data.sky;
+    sun = solar.progress;
+    walks?.climate(sky,sun);
     if (Number.isFinite(data.utcOffset)) visit.offset = data.utcOffset;
     state.weather = conditions({
       period: solar.day ? 'day' : 'night', sun: solar.progress, season: solar.season,
@@ -50,19 +74,22 @@ export function resident(host, visit) {
     });
   }
   state.days = {
-    pose(s,p,rig) { companion.pose(s,p,rig,'',0); },
+    pose(s,p,rig) { companion.pose(s,p,rig,'',0); walks?.pose(p); },
     draw: companion.draw, note() {},
     pick: (pool,random,feeling,w) => choose(pool,random,scores,feeling,w)
   };
   const welcome = new Map([['blogs','study'],['moments','inspect'],['photos','scan']]);
   function draw(dt) {
+    if (!reduced?.matches) walks?.tick(dt);
     behavior.tick(dt);
     for (let i=0; i<2; i++) state.look[i] += (state.gaze[i]-state.look[i]) * (1-Math.exp(-10*dt));
     renderFrame(state,pose,null,life);
+    walks?.draw();
     const action = state.action || 'idle';
     if (dialog.dataset.action !== action) {
       dialog.dataset.action = action;
       const resting = action === 'sleep';
+      if (walks && (reduced.matches || (resting && host.dataset.spot!=='bed'))) walks.reset();
       if (resting && state.source !== 'idle') continuity.note('sleep');
       host.classList.toggle('resting',resting);
       basket.setAttribute('aria-pressed',String(resting));
@@ -71,8 +98,8 @@ export function resident(host, visit) {
     }
   }
   function respond(name, still, passive = false) {
-    const asleep = state.action === 'sleep';
-    if (passive && (asleep || state.action === 'yawn')) return;
+    const asleep = state.action === 'sleep' || state.action === 'yawn';
+    if (passive && asleep) return;
     if (asleep) continuity.note('wake');
     if (name === 'pet' && !asleep) {
       continuity.note('pet');
@@ -83,6 +110,7 @@ export function resident(host, visit) {
       memory.note('pet', day);
       scores = memory.scores;
     }
+    if (!still && walks?.input(name,passive)) return;
     behavior.interact('move');
     behavior.act(asleep ? 'wake' : name);
     if (still) {
@@ -92,6 +120,7 @@ export function resident(host, visit) {
   }
   function resume(still) {
     if (!continuity.resume(behavior, true)) return false;
+    walks?.reset();
     draw(0);
     if (still) draw(.9);
     return true;
@@ -107,5 +136,5 @@ export function resident(host, visit) {
     draw(0);
     respond(welcome.get(visit.from) || 'wag',still);
   }
-  return {button,climate,draw,respond,greet,gaze:state.gaze};
+  return {button,climate,draw,respond,greet,explore,gaze:state.gaze};
 }

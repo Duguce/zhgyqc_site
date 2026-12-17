@@ -8,6 +8,7 @@ import { gzipSync } from 'node:zlib';
 import { continuity } from '../tests/xiaoman/browser/continuity.mjs';
 import { arrival } from '../tests/xiaoman/browser/arrival.mjs';
 import { nest } from '../tests/xiaoman/browser/nest.mjs';
+import { roaming } from '../tests/xiaoman/browser/roam.mjs';
 import { frames, interrupt, soak, workbench, layouts, homepage } from '../tests/xiaoman/browser/studio.mjs';
 
 const build = process.argv[2] || 'public';
@@ -41,6 +42,7 @@ const winter = background + (bytes.snow ?? 0) + bytes.branch;
 assert.ok(winter <= 2600*1024, 'Winter plate budget '+winter);
 assert.ok(background + bytes.blossoms <= 2060*1024, 'Bloom plate budget');
 assert.ok(bytes.index < 20*1024 && bytes.room + bytes.roomCSS < 50*1024, 'Room markup and code budgets');
+assert.ok(bytes.roam <= 5*1024, 'Post-arrival movement budget');
 const files = await readdir(join(build,'xiaoman'));
 assert.ok(!files.some(name => name.includes('studio')));
 const sizes = {};
@@ -73,6 +75,7 @@ try {
   await homepage(page);
   await arrival(browser,baseURL);
   await continuity(browser,baseURL);
+  await roaming(browser,baseURL);
   await nest(page);
   assert.deepEqual(errors,[]);
   console.log('Studio keyframes, controls, device/sky matrix and homepage OK');

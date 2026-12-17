@@ -81,6 +81,7 @@ export function environment(room, hints, reduced, pet, connect) {
     room.style.setProperty('--snow', value.toFixed(4));
   }
 
+  let period = preview('period');
   function paint(observation) {
     data = observation;
     const dark = root.dataset.theme === 'dark';
@@ -88,7 +89,6 @@ export function environment(room, hints, reduced, pet, connect) {
     const current = observation || fallback(hints,dark);
     const weather = {...current, temperature:Number.isFinite(current.temperature) ? current.temperature : 18};
     const solar = localSky(weather,now);
-    const period = preview('period');
     if (Object.hasOwn(times,period)) solar.progress = times[period];
     const season = preview('season') || (!observation && hints.season);
     if (seasons.includes(season)) solar.season = season;
@@ -101,7 +101,7 @@ export function environment(room, hints, reduced, pet, connect) {
     root.toggleAttribute('data-twilight', Math.abs(solar.twilight) > .45);
     root.classList.toggle('bare',weights[0] > .64);
     branches();
-    const scene = lighting(weather,solar,weights,dark);
+    const scene = lighting(weather,solar,weights,dark,lunar);
     for (const [name,v] of Object.entries(scene.vars)) root.style.setProperty('--'+name,v);
     root.toggleAttribute('data-hot',scene.vars.heat > .1);
     auto = scene.lamp;
@@ -110,16 +110,28 @@ export function environment(room, hints, reduced, pet, connect) {
     // Show established snow immediately on entry. Later changes settle over time.
     if (!target || reduced.matches || !observation) cover(scene.snow);
     target = observation && {snow:scene.snow, temperature:weather.temperature, rain:weather.sky === 'rain'};
-    glass.update(weather,scene.afterDark);
+    glass.update(weather,scene.afterDark,reduced.matches);
     pet.climate(weather,solar);
   }
   followTheme(preview('theme'),() => paint(data));
   reduced.addEventListener('change', () => paint(data));
   connect(paint);
+  // Local time-lapse for weather and light changes without a second timer.
+  const to = preview('to');
+  let change = skies.includes(to) || Object.hasOwn(times,to) ? 9 : 0;
   window.addEventListener('pageshow', e => {
     if (e.persisted) paint(data);
   });
   function draw(dt) {
+    if (change > 0 && (change -= dt) <= 0) {
+      if (skies.includes(to)) {
+        const temperature = Number(preview('endTemp') ?? data.temperature);
+        paint({...data,sky:to,temperature,clouds:to==='clear' ? .1 : .84});
+      } else {
+        period = to;
+        paint({...data,day:to!=='night',twilight:to==='dawn' ? -1 : to==='dusk' ? 1 : 0});
+      }
+    }
     glass.draw(dt);
     if (target && depth !== target.snow) {
       const next = settle(depth,target.snow,target.temperature,target.rain,dt);

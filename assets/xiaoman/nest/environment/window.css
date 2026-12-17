@@ -4,7 +4,12 @@
 .vista {
   position:absolute; left:25%; width:56%; top:-7%; height:54%;
   overflow:hidden; pointer-events:none;
-  background: linear-gradient(var(--zenith,#83b5dd), var(--horizon,#fff4d9) 68%);
+  background-color:var(--zenith,#83b5dd);
+}
+.vista::before {
+  content:''; position:absolute; inset:0;
+  background-color:var(--horizon,#fff4d9);
+  mask-image:linear-gradient(transparent,black 68%);
 }
 .vista > *, .ridge img, .stars i { position:absolute; }
 .stars, .mist, .glass, .vista canvas, .pool { inset:0; width:100%; height:100%; }
@@ -40,7 +45,8 @@
 .hills { filter:hue-rotate(var(--leaf-hue)) saturate(var(--leaf-chroma)); }
 .snowcap { opacity:var(--snow); }
 .mist {
-  background:linear-gradient(transparent 6%, var(--haze) 55%, transparent 147%);
+  background-color:var(--haze);
+  mask-image:linear-gradient(transparent 6%,black 55%,transparent 147%);
   opacity:var(--fog);
 }
 .glass {
@@ -138,11 +144,14 @@
   .ready .pool { transition:opacity .74s ease; }
   .ready .lamplight { transition:opacity .34s ease; }
   .ready .projection { transition:opacity 1.2s, left 3s, transform 3s; }
-  .ready .glass { transition:opacity 2.5s; }
+  .ready .glass { transition:opacity 5s; }
+  .ready .vista, .ready .vista::before { transition:background-color 4s; }
+  .ready .clouds, .ready::before { transition:opacity 3s; }
   .ready :is(.study,.hills,.ridge,.sun,.moon,.mist,.sunlight,.dust,.stars) {
     transition:opacity 1.2s, filter 1.2s;
   }
-  .ready :is(.sun,.moon) { transition:opacity 1s,left 2s,top 2s; }
+  .ready .mist { transition:opacity 3s,background-color 4s; }
+  .ready :is(.sun,.moon) { transition:opacity 2.5s,left 3s,top 3s,box-shadow 3s; }
 }
 @keyframes shimmer { to { translate:0 calc(var(--heat) * .16cqw); } }
 @keyframes sail { from { transform:translateX(-12%); } to { transform:translateX(12%); } }

@@ -31,6 +31,7 @@ export async function prepare({hints, reduced, connect, progress, styled}) {
   await firstFrame(room, progress, styled);
   return () => {
     room.classList.add('ready');
+    pet.explore(reduced);
     animateRoom(room, bough, dust, scene, pet, reduced);
   };
 }

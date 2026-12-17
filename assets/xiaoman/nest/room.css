@@ -11,7 +11,7 @@ main {
   translate: -50% -65%; container-type: inline-size;
   --lamp-x: 17.5%; --lamp-y: 31.8%;
   --bed-x: min(86%, 50% + 39vw); --bed-y: 65%; --rest-size: .66;
-  --feet: 82%; --size: min(18.7cqw, 38dvh);
+  --crop: wide; --feet: 82%; --size: min(18.7cqw, 38dvh);
 }
 .study, .dust, .sunlight, .lamplight {
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
@@ -30,10 +30,14 @@ main {
   position: absolute; pointer-events: none; width: min(39vw, 62vh);
   top: -2.8vh; left: -2.6vw; aspect-ratio: 3/2;
 }
+.floor { position:absolute; inset:0; pointer-events:none; }
 #resident {
   position: absolute; left: 50%; top: var(--feet);
+  width: var(--size);
+  pointer-events:auto;
   --site-accent: #fff0bf;
 }
+.lit #resident { --glow: var(--near-lamp,0); }
 .room button, .book {
   position: absolute; border: none; background: transparent;
   cursor: pointer; border-radius: 40%; min-width: 44px; min-height: 44px;
@@ -42,11 +46,7 @@ main {
 .basket {
   left: var(--bed-x); top: calc(var(--bed-y) - 3%); width: 16%; height: 13%;
 }
-#resident.resting { left: var(--bed-x); top: var(--bed-y); scale: var(--rest-size); }
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .ready #resident { transition: left .69s ease-in-out, top .69s cubic-bezier(.5,-.5,.75,.36), scale .69s ease-in-out; }
-  .ready #resident.resting { transition-timing-function: ease-in-out, cubic-bezier(.25,.64,.5,1.5), ease-in-out; }
-}
+#resident.resting { left: var(--bed-x); top: var(--bed-y); --depth: var(--rest-size); }
 .caption:not(:empty) {
   position: absolute; left: 50%; translate: -50% 0; bottom: max(12px,env(safe-area-inset-bottom));
   max-width: min(88vw, 35rem); width: max-content; border-radius: 1rem; pointer-events: none;
@@ -71,7 +71,7 @@ main {
 /* The artwork, feet and interaction targets share one perspective per crop. */
 @media (max-aspect-ratio: 4/3) {
   .room {
-    width: max(103vw,103dvh); aspect-ratio: 1; --feet: 82%;
+    --crop: square; width: max(103vw,103dvh); aspect-ratio: 1; --feet: 82%;
     --bed-x: min(84%, 50% + 38vw); --bed-y: 65%; --rest-size: .58;
     --size: 26cqw; --lamp-x: 17%; --lamp-y: 41.5%;
   }
@@ -80,7 +80,7 @@ main {
 }
 @media (max-aspect-ratio: 39/50) {
   .room {
-    width: max(104vw,57dvh); aspect-ratio: 934/1684; --feet: 81%;
+    --crop: tall; width: max(104vw,57dvh); aspect-ratio: 934/1684; --feet: 81%;
     top: 57%; translate: -50% -57%;
     --bed-x: min(82%, 50% + 35vw); --bed-y: 64%; --rest-size: .46;
     --size: 41cqw; --lamp-x: 16%; --lamp-y: 46.8%;

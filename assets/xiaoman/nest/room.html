@@ -67,7 +67,7 @@
       {{ end }}
       <button class="basket" aria-label="Put Xiaoman to bed" aria-pressed="false"></button>
       <button class="bell" aria-label="Call Xiaoman"></button>
-      <div id="resident"></div>
+      <div class="floor"><div id="resident" data-roam="{{ .roam }}"></div></div>
     </div>
     <img class="bough" data-winter="{{ .art.branch }}" data-bloom="{{ .art.blossoms }}" alt="">
     <div class="caption" aria-hidden="true"></div>
