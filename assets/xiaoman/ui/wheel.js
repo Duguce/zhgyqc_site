@@ -1,4 +1,4 @@
-import { reactions } from './reactions.js';
+import { reactions } from '../animation/reactions.js';
 import { outlineCenter } from './outline.js';
 
 // A clipped sector owns the whole hit area. Its native button stays centered

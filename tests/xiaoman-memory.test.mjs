@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cityDay, festival, meet, bond } from '../assets/xiaoman/memory.mjs';
-import { createBehavior } from '../assets/xiaoman/behavior.mjs';
+import { cityDay, festival, meet, bond } from '../assets/xiaoman/core/memory.mjs';
+import { createBehavior } from '../assets/xiaoman/core/behavior.mjs';
 
 function store(value = null) {
   return {

@@ -1,5 +1,5 @@
-import { chooseSnack, createTraits } from './traits.mjs';
-import { food } from './food.js';
+import { chooseSnack, createTraits } from '../core/traits.mjs';
+import { food } from '../animation/food.js';
 
 const { sin, cos, PI } = Math, tau = 2 * PI;
 const fix = n => Math.round(n * 1000) / 1000;

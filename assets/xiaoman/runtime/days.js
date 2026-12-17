@@ -1,6 +1,6 @@
-import { createSecrets } from './secrets.mjs';
-import { secrets } from './actions.mjs';
-import { cityDay, festival, meet, traits } from './memory.mjs';
+import { createSecrets } from '../core/secrets.mjs';
+import { secrets } from '../core/actions.mjs';
+import { cityDay, festival, meet, traits } from '../core/memory.mjs';
 
 // The clock follows the same city as the scene. Beijing is the offline default.
 export function arrive(root, signal) {

@@ -1,15 +1,15 @@
 // Hugo server only. Reuse the production rig and a fixed clock, with no
 // page observers, visitor history, storage or requests for live weather.
-import { duration, episodes, scenes, secrets } from './actions.mjs';
-import { createBehavior, conditions } from './behavior.mjs';
-import { traits } from './memory.mjs';
-import { createPose } from './motion.js';
-import { createLife } from './life.js';
-import { createStage } from './stage.js';
-import { createScenes } from './scenes.js';
-import { character } from './character.js';
-import { createExtras } from './extras.js';
-import { mount } from './wheel.js';
+import { duration, episodes, scenes, secrets } from '../core/actions.mjs';
+import { createBehavior, conditions } from '../core/behavior.mjs';
+import { traits } from '../core/memory.mjs';
+import { createPose } from '../animation/motion.js';
+import { createLife } from '../runtime/life.js';
+import { createStage } from '../runtime/stage.js';
+import { createScenes } from '../animation/scenes.js';
+import { character } from '../animation/character.js';
+import { createExtras } from '../animation/extras.js';
+import { mount } from '../ui/wheel.js';
 
 const $ = id => document.getElementById(id);
 const root = $('actor').attachShadow({ mode:'open' });

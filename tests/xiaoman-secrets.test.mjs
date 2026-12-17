@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { duration, episodes, priority, scenes, secrets, transition } from '../assets/xiaoman/actions.mjs';
-import { conditions, createBehavior } from '../assets/xiaoman/behavior.mjs';
-import { pointerGestures } from '../assets/xiaoman/pointer.mjs';
-import { createSecrets } from '../assets/xiaoman/secrets.mjs';
-import { springs } from '../assets/xiaoman/springs.mjs';
+import { duration, episodes, priority, scenes, secrets, transition } from '../assets/xiaoman/core/actions.mjs';
+import { conditions, createBehavior } from '../assets/xiaoman/core/behavior.mjs';
+import { pointerGestures } from '../assets/xiaoman/input/pointer.mjs';
+import { createSecrets } from '../assets/xiaoman/core/secrets.mjs';
+import { springs } from '../assets/xiaoman/animation/springs.mjs';
 
 test('Clip registry, finite durations and every pair of competing sources', () => {
   const ids = [episodes,scenes,secrets].flatMap(Object.keys);

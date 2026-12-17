@@ -1,7 +1,7 @@
 import { springs } from './springs.mjs';
-import { choose } from './traits.mjs';
+import { choose } from '../core/traits.mjs';
 import { gestures } from './gestures.js';
-import { touchGestures } from './touch.mjs';
+import { touchGestures } from '../input/touch.mjs';
 
 export function character(root, scores, signal) {
   const motion = gestures();

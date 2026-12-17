@@ -1,5 +1,5 @@
-import { createBehavior, conditions } from './behavior.mjs';
-import { perch } from './perch.js';
+import { createBehavior, conditions } from '../core/behavior.mjs';
+import { perch } from '../site/perch.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
 

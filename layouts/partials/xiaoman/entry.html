@@ -1,24 +1,24 @@
-{{- $wheelDefines := dict "ACTIONS" (jsonify (resources.Get "xiaoman/actions.html").Content)
-      "COOKIE" (jsonify (resources.Get "xiaoman/cookie.svg").Content)
-      "GLASS" (jsonify (resources.Get "xiaoman/wheel.css" | minify).Content) -}}
-{{- $wheel := resources.Get "xiaoman/wheel.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true "defines" $wheelDefines) | fingerprint -}}
-{{- $art := (resources.Get "xiaoman/xiaoman.svg").Content | replaceRE "<!--[^>]*-->" "" | replaceRE ">[[:space:]]+<" "><" -}}
+{{- $wheelDefines := dict "ACTIONS" (jsonify (resources.Get "xiaoman/ui/actions.html").Content)
+      "COOKIE" (jsonify (resources.Get "xiaoman/art/cookie.svg").Content)
+      "GLASS" (jsonify (resources.Get "xiaoman/ui/wheel.css" | minify).Content) -}}
+{{- $wheel := resources.Get "xiaoman/ui/wheel.js" | js.Build (dict "targetPath" "xiaoman/wheel.js" "format" "esm" "target" "es2020" "minify" true "defines" $wheelDefines) | fingerprint -}}
+{{- $art := (resources.Get "xiaoman/art/xiaoman.svg").Content | replaceRE "<!--[^>]*-->" "" | replaceRE ">[[:space:]]+<" "><" -}}
 {{- $options := dict "format" "esm" "target" "es2020" "minify" true -}}
-{{- $rig := resources.Get "xiaoman/motion.js" | js.Build $options | fingerprint -}}
-{{- $scenes := resources.Get "xiaoman/scenes.js" | js.Build $options | fingerprint -}}
-{{- $stage := resources.Get "xiaoman/stage.js" | js.Build (merge $options (dict
+{{- $rig := resources.Get "xiaoman/animation/motion.js" | js.Build (merge $options (dict "targetPath" "xiaoman/motion.js")) | fingerprint -}}
+{{- $scenes := resources.Get "xiaoman/animation/scenes.js" | js.Build (merge $options (dict "targetPath" "xiaoman/scenes.js")) | fingerprint -}}
+{{- $stage := resources.Get "xiaoman/runtime/stage.js" | js.Build (merge $options (dict "targetPath" "xiaoman/stage.js"
       "defines" (dict "SCENES" (jsonify $scenes.RelPermalink)))) | fingerprint -}}
-{{- $life := resources.Get "xiaoman/life.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true
-      "defines" (dict "STAGE" (jsonify $stage.RelPermalink) "WEATHER_PROPS" (jsonify (resources.Get "xiaoman/weather.svg").Content))) | fingerprint -}}
-{{- $holiday := resources.Get "xiaoman/holiday.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true) | fingerprint -}}
-{{- $character := resources.Get "xiaoman/character.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true) | fingerprint -}}
-{{- $extras := resources.Get "xiaoman/extras.js" | js.Build $options | fingerprint -}}
-{{- $days := resources.Get "xiaoman/days.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true
+{{- $life := resources.Get "xiaoman/runtime/life.js" | js.Build (dict "targetPath" "xiaoman/life.js" "format" "esm" "target" "es2020" "minify" true
+      "defines" (dict "STAGE" (jsonify $stage.RelPermalink) "WEATHER_PROPS" (jsonify (resources.Get "xiaoman/art/weather.svg").Content))) | fingerprint -}}
+{{- $holiday := resources.Get "xiaoman/animation/holiday.js" | js.Build (dict "targetPath" "xiaoman/holiday.js" "format" "esm" "target" "es2020" "minify" true) | fingerprint -}}
+{{- $character := resources.Get "xiaoman/animation/character.js" | js.Build (dict "targetPath" "xiaoman/character.js" "format" "esm" "target" "es2020" "minify" true) | fingerprint -}}
+{{- $extras := resources.Get "xiaoman/animation/extras.js" | js.Build (merge $options (dict "targetPath" "xiaoman/extras.js")) | fingerprint -}}
+{{- $days := resources.Get "xiaoman/runtime/days.js" | js.Build (dict "targetPath" "xiaoman/days.js" "format" "esm" "target" "es2020" "minify" true
       "defines" (dict "EXTRAS" (jsonify $extras.RelPermalink) "CHARACTER" (jsonify $character.RelPermalink) "HOLIDAY" (jsonify $holiday.RelPermalink) "PREVIEW" (cond hugo.IsServer "true" "false"))) | fingerprint -}}
 {{- $defines := dict "DAYS" (jsonify $days.RelPermalink) "LIFE" (jsonify $life.RelPermalink) "ART" (jsonify $art) "WHEEL" (jsonify $wheel.RelPermalink)
-      "STYLES" (jsonify (resources.Get "xiaoman/pet.css" | minify).Content) -}}
-{{- $module := resources.Get "xiaoman/pet.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true "defines" $defines) | fingerprint -}}
-<style>{{ (resources.Get "xiaoman/entry.css" | minify).Content | safeCSS }}</style>
+      "STYLES" (jsonify (resources.Get "xiaoman/ui/pet.css" | minify).Content) -}}
+{{- $module := resources.Get "xiaoman/runtime/pet.js" | js.Build (dict "targetPath" "xiaoman/pet.js" "format" "esm" "target" "es2020" "minify" true "defines" $defines) | fingerprint -}}
+<style>{{ (resources.Get "xiaoman/ui/entry.css" | minify).Content | safeCSS }}</style>
 <div id="xm">
   <button type="button" hidden aria-label="Summon Xiaoman" data-module="{{ $module.RelPermalink }}" data-rig="{{ $rig.RelPermalink }}">
     <svg aria-hidden="true" width="17" height="19" viewBox="0 0 24 26">
@@ -30,12 +30,12 @@
     </svg>
   </button>
 </div>
-<script>{{ (resources.Get "xiaoman/entry.js" | js.Build (dict "minify" true "target" "es2020")).Content | safeJS }}</script>
+<script>{{ (resources.Get "xiaoman/runtime/entry.js" | js.Build (dict "minify" true "target" "es2020")).Content | safeJS }}</script>
 {{- if hugo.IsServer -}}
-{{- $studioDefines := merge $defines $wheelDefines (dict "WEATHER_PROPS" (jsonify (resources.Get "xiaoman/weather.svg").Content)) -}}
-{{- $studio := resources.Get "xiaoman/studio.js" | js.Build (merge $options (dict "defines" $studioDefines)) -}}
-{{- $style := resources.Get "xiaoman/studio.css" | minify -}}
-{{- $page := resources.Get "xiaoman/studio.html" | resources.ExecuteAsTemplate "xiaoman-studio/index.html" (dict "js" $studio.RelPermalink "css" $style.RelPermalink) -}}
+{{- $studioDefines := merge $defines $wheelDefines (dict "WEATHER_PROPS" (jsonify (resources.Get "xiaoman/art/weather.svg").Content)) -}}
+{{- $studio := resources.Get "xiaoman/studio/studio.js" | js.Build (merge $options (dict "targetPath" "xiaoman/studio.js" "defines" $studioDefines)) -}}
+{{- $style := resources.Get "xiaoman/studio/studio.css" | resources.Copy "xiaoman/studio.css" | minify -}}
+{{- $page := resources.Get "xiaoman/studio/studio.html" | resources.ExecuteAsTemplate "xiaoman-studio/index.html" (dict "js" $studio.RelPermalink "css" $style.RelPermalink) -}}
 {{- $publish := $page.RelPermalink -}}
 <script>
   const preview = new URLSearchParams(location.search);

@@ -1,7 +1,7 @@
-import { pointerGestures } from './pointer.mjs';
-import { episodes } from './episodes.mjs';
-import { createFeeling } from './feeling.mjs';
-import { observePage } from './awareness.js';
+import { pointerGestures } from '../input/pointer.mjs';
+import { episodes } from '../core/episodes.mjs';
+import { createFeeling } from '../core/feeling.mjs';
+import { observePage } from '../site/awareness.js';
 
 const { sin, cos, min, max, abs, exp } = Math;
 

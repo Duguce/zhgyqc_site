@@ -1,4 +1,4 @@
-import { secrets } from './actions.mjs';
+import { secrets } from '../core/actions.mjs';
 
 const { sin, cos, PI, max, min } = Math;
 const spark = '<path fill="#ffe888" stroke="#ce8937" d="M0-88Q12-8 70 0Q11 9 0 88Q-12 9-70 0Q-11-8 0-88Z"/>';
