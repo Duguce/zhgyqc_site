@@ -27,6 +27,7 @@ export async function nest(page) {
     await page.waitForURL(before);
   }
   page.off('request',watch);
+  await page.evaluate(() => localStorage.removeItem('xiaoman.nest.v1.blogs'));
   await page.goto('/xiaoman-studio/');
   await page.getByRole('link', {name:'Visit Nest'}).click();
   await page.waitForURL('**/nest/');
@@ -37,6 +38,7 @@ export async function nest(page) {
   assert.equal(await actor.getAttribute('data-action'),'spread');
   await page.locator('#messenger').click();
   assert.equal(await actor.getAttribute('data-action'),'pet');
+  assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('xiaoman.memory.v1')).pats > 0));
   const still = await page.locator('.room').getAttribute('style');
   await page.mouse.move(75,200);
   await page.waitForTimeout(100);
@@ -44,17 +46,78 @@ export async function nest(page) {
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.mouse.move(1100,100);
   await page.waitForFunction(()=>document.querySelector('.room').style.transform !== '');
-  for (const [width,height,art] of [[1440,900,'study'],[2560,1080,'study'],[820,1024,'square'],[768,1024,'loft'],[390,844,'loft'],[320,568,'loft']]) {
+  for (const [width,height,art] of [[1440,900,'study'],[2560,1080,'study'],[820,1024,'square'],[768,1024,'loft'],[844,390,'study'],[390,844,'loft'],[320,568,'loft']]) {
     await page.setViewportSize({width,height});
     await page.waitForFunction(art=>{
       const image = document.querySelector('.study');
       return image.complete && image.naturalWidth && image.currentSrc.includes('/'+art+'.');
     },art);
-    for (const selector of ['#messenger','.book','.bell','#exit']) {
+    for (const selector of ['#messenger','.book','.letter','.print.first','.print.second','.bell','#exit']) {
       const box = await page.locator(selector).boundingBox();
       assert.ok(box.x+box.width/2 > 0 && box.x+box.width/2 < width &&
         box.y+box.height/2 > 0 && box.y+box.height/2 < height, selector+' cropped at '+width);
     }
   }
+  // Deep links from the room have no Hugo preview weather query.
+  const weather = route => route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},
+    json:{sky:'clear',day:true,wind:0,clouds:0,intensity:0,temperature:19}});
+  await page.route('**/api/weather*', weather);
+  try { await checkKeepsakes(page); }
+  finally { await page.unroute('**/api/weather*', weather); }
   console.log('Nest entry, return, gestures, motion preferences and responsive artwork OK');
+}
+
+async function checkKeepsakes(page) {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.setViewportSize({width:1280,height:800});
+  const visit = async () => {
+    await page.keyboard.press('Alt+Shift+n');
+    await page.waitForURL('**/nest/');
+    await page.locator('#messenger').waitFor();
+  };
+  const blog = '/blogs/2024-10-22-modify-git-commit-messages/';
+  await page.goto(blog,{waitUntil:'domcontentloaded'});
+  const y = await page.evaluate(async () => {
+    await document.fonts.ready;
+    window.scrollTo({top:560,behavior:'instant'});
+    return scrollY;
+  });
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('xiaoman.nest.v1.blogs'))?.progress > 0);
+  await visit();
+  await page.locator('.bookmark').waitFor();
+  await page.locator('.book').click();
+  await page.waitForURL('**'+blog,{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(y => Math.abs(scrollY-y) < 4, y);
+  await page.mouse.wheel(0,12000);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('xiaoman.nest.v1.blogs')).progress === 1);
+  await visit();
+  await page.locator('.cover').waitFor();
+  await page.locator('.book').click();
+  await page.waitForURL('**'+blog,{waitUntil:'domcontentloaded'});
+  assert.equal(await page.evaluate(()=>scrollY),0);
+
+  await page.goto('/moments/');
+  const note = await page.locator('.entry-card h2 a').first().getAttribute('href');
+  await page.goto(note);
+  await visit();
+  assert.match(await page.locator('.letter time').textContent(), /^\d{4}\.\d{2}\.\d{2}$/);
+  await page.locator('.letter').click();
+  await page.waitForURL(note);
+
+  await page.goto('/photos/');
+  await page.locator('.photo-wall__tile').nth(3).click();
+  const first = new URL(page.url()).hash;
+  await page.keyboard.press('ArrowRight');
+  const second = new URL(page.url()).hash;
+  assert.ok(first && second && first !== second);
+  await visit();
+  await page.locator('.print.second.mounted').waitFor();
+  assert.deepEqual(await page.locator('.print').evaluateAll(frames=>frames.map(f=>f.hash)), [second, first]);
+  await page.locator('.print.second').click();
+  await page.locator('.photo-wall__viewer[open]').waitFor();
+  assert.equal(new URL(page.url()).hash,first);
+  await page.goBack();
+  await page.locator('.print.first.mounted').waitFor();
+  assert.equal(await page.locator('.print.first').evaluate(el=>el.hash),first);
+  console.log('Nest bookmarks, completion, dated letters and gallery deep links OK');
 }

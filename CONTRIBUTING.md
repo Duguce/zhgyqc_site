@@ -32,14 +32,19 @@ builds the site and runs the browser checks on a temporary server.
 Use `PORT=1413` if another preview is already running.
 
 Open [Xiaoman’s Nest](http://127.0.0.1:1313/nest/) directly or select
-**Visit Nest** in Studio. The book, wind chime and Xiaoman respond to clicks.
-The door or Escape returns to the previous site page or home on direct visits.
+**Visit Nest** in Studio. On the personal Hugo server, press **Alt + Shift + N**
+on a site page to enter with that page’s context. The door or Escape returns
+to the previous site page or home on direct visits.
 
-On the personal Hugo server, test a visit from any site page with
-`window.dispatchEvent(new Event('xiaoman:visit-nest'))`. The [site script](assets/xiaoman/site/nest.js)
-passes the section and weather hints without adding controls to the page.
-[The room](assets/xiaoman/nest/) loads only on navigation and reads the
-companion’s traits without recording discoveries.
+The [site script](assets/xiaoman/site/nest.js) saves the last blog bookmark,
+one Moment and two photo IDs locally. Open the book to resume reading, the
+letter to revisit a Moment or a print to view its photo. The room uses the
+first two gallery photos until you open others. Petting Xiaoman contributes
+to the same affection score as on the homepage.
+
+[Room art](assets/xiaoman/nest/art/) loads only inside the Nest. Each window
+mask shares its viewBox with the source illustration. Check the masks and
+object positions in all three compositions when changing the artwork.
 
 In Studio, filter clips by group or name and use **Add clip** to build a
 loop. Pause to mark a pose, then select its diamond to return to that frame.

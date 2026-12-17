@@ -1,16 +1,12 @@
 import { conditions } from '../core/weather.mjs';
 import { resident } from './resident.js';
+import { furnish } from './objects.js';
+import { windowLayer } from './environment.js';
 
 const room = document.querySelector('.room');
 const exit = document.getElementById('exit');
 const bough = document.querySelector('.bough');
 const dust = document.querySelector('.dust');
-const backdrop = room.querySelector('picture');
-const view = backdrop.cloneNode(true);
-view.className = 'view';
-view.setAttribute('aria-hidden','true');
-backdrop.after(view);
-const mountains = view.querySelector('img');
 const reduced = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
 
 // Keep the backlink in this history entry only. A direct visit always has
@@ -27,11 +23,13 @@ if (origin?.origin === location.origin && origin.pathname !== location.pathname)
 }
 const input = history.state?.visit || hints;
 if (location.hash) history.replaceState({visit:hints},'',location.pathname + location.search);
-const visit = {...conditions(input), from:input.from};
+const visit = {...conditions(input), from:input.from,
+  offset: Math.abs(Number(input.utcOffset)) <= 50400 ? Number(input.utcOffset) : 28800};
 const pet = resident(document.getElementById('resident'),visit);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') exit.click(); });
 pet.button.addEventListener('click', () => pet.respond('pet', reduced.matches));
-document.querySelector('.book').onclick = () => pet.respond('study', reduced.matches);
+const mountains = windowLayer(room, visit);
+furnish(action => pet.respond(action, reduced.matches));
 document.querySelector('.bell').onclick = () => pet.respond('spread', reduced.matches);
 
 for (let i=0;i<26;i++) {

@@ -1,0 +1,44 @@
+{{ $moments := (partialCached "site/sections.html" site).moments }}
+{{ $entries := .RegularPages }}
+{{ with $moments }}{{ $entries = union $entries .RegularPages }}{{ end }}
+{{ $featured := slice }}
+{{ $recent := slice }}
+{{ range $entry := sort $entries "Date" "desc" }}
+  {{ $photos := slice }}
+  {{ if eq .Section "photos" }}
+    {{ $photos = slice (dict "src" .Params.image "alt" .Params.alt "focus" .Params.focus "rank" .Params.rank) }}
+  {{ else if isset .Params "wall_photos" }}
+    {{ $photos = .Params.wall_photos }}
+  {{ else if .Params.cover }}
+    {{ $photos = slice (dict "src" .Params.cover "alt" .Params.cover_alt) }}
+  {{ end }}
+  {{ if and $photos (eq .Type "moments") }}
+    {{ with index ($.Params.additional_photos | default dict) .File.ContentBaseName }}
+      {{ $photos = $photos | append . }}
+    {{ end }}
+  {{ end }}
+  {{ $seen := slice }}
+  {{ range $photo := $photos }}
+    {{ if not $photo.src }}
+      {{ errorf "Photos: missing image filename in %s" $entry.File.Path }}
+    {{ else }}
+      {{ $image := partial "media/image.html" (dict "page" $entry "src" $photo.src) }}
+      {{ if not (in $seen $image.Name) }}
+        {{ $seen = $seen | append $image.Name }}
+        {{ $id := $entry.File.ContentBaseName }}
+        {{ if eq $entry.Section "moments" }}
+          {{ $photoPath := strings.TrimSuffix (path.Ext $image.Name) $image.Name }}
+          {{ $id = anchorize (printf "moment-%s-%s" $id (replace $photoPath "/" "-")) }}
+        {{ end }}
+        {{ $item := dict "id" $id "resource" $image "alt" (default $entry.Title $photo.alt) "focus" $photo.focus "rank" (int ($photo.rank | default 0)) }}
+        {{ if gt $item.rank 0 }}
+          {{ $featured = $featured | append $item }}
+        {{ else }}
+          {{ $recent = $recent | append $item }}
+        {{ end }}
+      {{ end }}
+    {{ end }}
+  {{ end }}
+{{ end }}
+{{ $photos := (sort $featured "rank") | append $recent }}
+{{ return $photos }}

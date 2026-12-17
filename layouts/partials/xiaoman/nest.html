@@ -9,6 +9,10 @@
   {{- $image := $source.Process "webp q97" | resources.Copy (printf "nest/%s.webp" .) | fingerprint -}}
   {{- $art = merge $art (dict . $image.RelPermalink) -}}
 {{- end -}}
-{{- $view := dict "js" $js.RelPermalink "css" $style.RelPermalink "home" site.Home.RelPermalink "art" $art -}}
+{{- range $id, $file := dict "studyPane" "study-pane" "loftPane" "loft-pane" "squarePane" "square-pane" "feather" "feather" "letter" "letter" "cover" "cover" -}}
+  {{- $vector := resources.Get (printf "xiaoman/nest/art/%s.svg" $file) | resources.Copy (printf "nest/%s.svg" $file) | fingerprint -}}
+  {{- $art = merge $art (dict $id $vector.RelPermalink) -}}
+{{- end -}}
+{{- $view := dict "js" $js.RelPermalink "css" $style.RelPermalink "home" site.Home.RelPermalink "art" $art "catalog" (partial "xiaoman/catalog.html" .) -}}
 {{- $page := resources.Get "xiaoman/nest/room.html" | resources.ExecuteAsTemplate "nest/index.html" $view -}}
 {{- $page.Publish -}}

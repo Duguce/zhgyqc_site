@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 118">
+ <defs>
+  <linearGradient id="paper" x2="0.3" y2="1">
+   <stop stop-color="#ffe7ab"/><stop offset=".5" stop-color="#ffdb94"/><stop offset="1" stop-color="#dc9251"/>
+  </linearGradient>
+  <linearGradient id="fold" x1=".6" x2=".4" y2="1">
+   <stop stop-color="#fff3cb"/><stop offset="1" stop-color="#f2ba69"/>
+  </linearGradient>
+  <radialGradient id="wax" cx=".32" cy=".25" r=".7">
+   <stop stop-color="#ff9350"/><stop offset=".55" stop-color="#bd3926"/><stop offset="1" stop-color="#781f1a"/>
+  </radialGradient>
+ </defs>
+ <rect x="3" y="5" width="184" height="109" rx="4" stroke="#7a371a" stroke-width="3" fill="url(#paper)"/>
+ <path fill="#be652a" d="M5 111L96 42L186 112Z"/>
+ <path fill="url(#fold)" d="M6 111L96 45L185 111Z"/>
+ <path fill="#a54c24" opacity=".6" d="M4 9L96 83L187 10Z"/>
+ <path fill="url(#fold)" stroke="#d38642" d="M4 6L87 70Q96 77 105 70L186 6Z"/>
+ <path fill="none" stroke="#c4743d" stroke-width="1.5" d="M13 8L96 67L177 8"/>
+ <path fill="#8c291d" d="M86 62L66 89L76 85L79 93L97 68L109 90L112 82L122 86L105 61"/>
+ <circle cx="96" cy="63" r="19" fill="url(#wax)" stroke="#7b3219" stroke-width="2"/>
+ <circle cx="96" cy="62" r="14" fill="none" stroke="#f18b44" stroke-width="2"/>
+ <path fill="#ffd580" d="M88 67Q84 54 106 52L101 60L96 61L99 63L92 66L87 72L101 55Z"/>
+</svg>

@@ -18,13 +18,20 @@ main {
    inside the round opening, clear of the chime, flowers and woodwork. */
 .view {
   position: absolute; inset: 0; pointer-events: none;
+  mask: var(--study-pane) center / 100% 100% no-repeat;
+}
+.haze :is(.view, .ridge) { filter: saturate(.68) brightness(.97); }
+.ridge {
+  position: absolute; inset: 0; pointer-events: none;
   mask-image: radial-gradient(ellipse 12% 20% at 54% 22%, #000 73%, transparent);
 }
 @media (max-aspect-ratio: 4/3) {
-  .view { mask-image: radial-gradient(ellipse 12% 14% at 52% 35%, #000 70%, transparent); }
+  .view { mask-image: var(--square-pane); }
+  .ridge { mask-image: radial-gradient(ellipse 12% 14% at 52% 35%, #000 70%, transparent); }
 }
 @media (max-aspect-ratio: 39/50) {
-  .view { mask-image: radial-gradient(ellipse 16% 10% at 52% 33%, #000 70%, transparent); }
+  .view { mask-image: var(--loft-pane); }
+  .ridge { mask-image: radial-gradient(ellipse 16% 10% at 52% 33%, #000 70%, transparent); }
 }
 .sunlight {
   background: radial-gradient(ellipse 30% 52% at var(--sun-x) var(--sun-y), #ffdc8c38, transparent),
@@ -53,16 +60,14 @@ main {
   position: absolute; left: 50%; top: var(--feet);
   --site-accent: #fff0bf;
 }
-button {
+button, .book {
   position: absolute; border: none; background: transparent;
   cursor: pointer; border-radius: 40%; min-width: 44px; min-height: 44px;
   transform: translate(-50%,-50%); touch-action: manipulation;
 }
-.book { left: 15.5%; top: 51%; width: 17%; height: 9%; }
 .bell { left: 69.6%; top: 18%; width: 5%; height: 21%; }
-button:is(:hover,:focus-visible) {
+:is(button, .book):is(:hover,:focus-visible) {
   background: radial-gradient(ellipse closest-side,#ffe3a54d,transparent);
-  mix-blend-mode: screen;
 }
 #exit {
   position: fixed; display: grid; place-items: center; width: 44px; height: 44px;
@@ -81,7 +86,6 @@ button:is(:hover,:focus-visible) {
     width: max(103vw,103dvh); aspect-ratio: 1; --feet: 82%;
     --size: 26cqw; --lamp-x: 17%; --lamp-y: 44%; --sun-y: 34%;
   }
-  .book { left: 14%; top: 54%; width: 18%; height: 7%; }
   .bell { left: 68.3%; top: 32%; width: 6%; height: 16%; }
   .bough { width: 50vw; }
 }
@@ -91,10 +95,110 @@ button:is(:hover,:focus-visible) {
     top: 57%; translate: -50% -57%;
     --size: 41cqw; --lamp-x: 15%; --lamp-y: 45%; --sun-y: 33%;
   }
-  .book { left: 18%; top: 52%; width: 21%; height: 5%; }
   .bell { left: 72%; top: 31%; width: 9%; height: 10%; }
   .bough { display: none; }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .dust { display:none; }
+}
+
+/* The book is painted in perspective. Its inserts use the same local
+   coordinates even when the minimum touch target extends beyond the page. */
+.book {
+  left: 17%; top: 50.8%; width: 17.6%; height: 11%;
+  min-width: 0; min-height: 0; border-radius: 12%;
+}
+.book::before, .letter::before, .print::after {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: max(100%,44px); height: max(100%,44px); transform: translate(-50%,-50%);
+}
+.book img, .letter img, .print img { pointer-events: none; }
+.bookmark {
+  position: absolute; left: 14%; top: 29%; width: 42%; height: 78%;
+  filter: drop-shadow(0 1px 1px #6f3219a8);
+}
+.cover { position: absolute; inset: -2% -1%; width: 102%; height: 104%; filter: drop-shadow(0 3px 1px #46220bb0); }
+.letter, .print {
+  position: absolute; touch-action: manipulation;
+  filter: drop-shadow(.17cqw .25cqw .13cqw #57240c77);
+}
+.letter {
+  left: 37.3%; bottom: 51.25%; width: 8.25%; transform-origin: 50% 100%;
+  transform: skewX(-7deg) rotate(-3deg);
+}
+.letter img { width: 100%; display: block; }
+.letter time {
+  position: absolute; bottom: 9%; left: 10%; color: #743619;
+  font: italic bold .77cqw Georgia, serif;
+}
+.letter.sealed::after {
+  content: ''; position: absolute; right: -4%; bottom: 0; width: 32%; height: 44%;
+  background: linear-gradient(145deg,#ffcb58,#cd3a0d 57%,#7e250f);
+  clip-path: polygon(0 99%,35% 62%,0 43%,16% 35%,11% 12%,39% 31%,51% 1%,62% 32%,92% 16%,79% 44%,100% 58%,64% 68%,68% 89%,39% 68%,5% 100%);
+  transform: rotate(18deg);
+}
+/* Extend the bare plaster just above the painted postcards into their
+   original footprint. The two movable prints can now follow narrow crops. */
+.plaster {
+  position: absolute; inset: 0; pointer-events: none;
+  --x: 87%; --y: 12%; --end: 37%;
+  mask-image: linear-gradient(to right, transparent calc(var(--x) - 1%), black var(--x)),
+    linear-gradient(transparent calc(var(--y) - 1%), black var(--y), black var(--end), transparent calc(var(--end) + 2%));
+  mask-composite: intersect;
+}
+.plaster img { transform-origin: top right; transform: translateY(-8%) scale(2,4.6); }
+@media (max-aspect-ratio: 4/3) {
+  .plaster { --x: 86.5%; --y: 27%; --end: 45%; }
+  .plaster img { transform: translateY(-88%) scale(1.7,5.2); }
+}
+@media (max-aspect-ratio: 39/50) {
+  .plaster { --x: 88.7%; --y: 36.6%; --end: 46%; }
+  .plaster img { transform: translateY(-7%) scale(1.1,1.55); }
+}
+.print {
+  width: max(8.75%,48px); aspect-ratio: 1.33;
+  translate: 0 -50%; rotate: -7deg; border-radius: 2%;
+}
+.print.first { right: max(3.7%, 50% - 46vw); top: 18.4%; }
+.print.second { right: max(1%, 50% - 47vw); top: 30.5%; rotate: 8deg; }
+.print.mounted {
+  background: linear-gradient(138deg,#fff4d6,#e4bc8f);
+  box-shadow: inset 0 0 0 1px #99592999, inset 0 1px 2px #fff6cc;
+}
+.print.mounted::before {
+  content: ''; position: absolute; z-index: 1; width: 12%; aspect-ratio: 1; left: 44%; top: -5%; border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%,#fffcda 5%,#eb9832 22%,#9b490f 48%,#542409 65%,#e29d41);
+  box-shadow: .1cqw .2cqw .16cqw #59260980;
+}
+.print img { position: absolute; inset: 9% 7%; width: 86%; height: 80%; object-fit: cover; }
+.print:is(:hover,:focus-visible), .letter:is(:hover,:focus-visible), .book:is(:hover,:focus-visible) {
+  filter: drop-shadow(0 0 6px #ffdd8ec9) brightness(1.05);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .print, .letter, .book { transition: filter .24s ease; }
+}
+@media (min-aspect-ratio: 19/10) {
+  #exit { right: auto; left: max(16px,env(safe-area-inset-left)); }
+  .print.first { top: 21%; right: 6%; }
+  .print.second { top: 33%; }
+}
+@media (min-aspect-ratio: 11/5) {
+  .print.first { top: 24%; right: 6%; }
+  .print.second { top: 37%; }
+}
+@media (max-aspect-ratio: 4/3) {
+  .book { left: 16.7%; top: 53.8%; width: 16.8%; height: 6.7%; }
+  .letter { left: 36.8%; bottom: 47.2%; width: 10.2%; }
+  .letter time { font-size: 1cqw; }
+  .print { width: max(9.6%,48px); }
+  .print.first { right: max(3.1%, 50% - 46vw); top: 31.8%; }
+  .print.second { right: max(1.2%, 50% - 47vw); top: 40.3%; }
+}
+@media (max-aspect-ratio: 39/50) {
+  .book { left: 17%; top: 51.9%; width: 22.5%; height: 4.3%; }
+  .letter { left: 34%; bottom: 51.1%; width: 16.7%; }
+  .letter time { font-size: 1.6cqw; }
+  .print { width: max(13%,53px); }
+  .print.first { right: max(1.7%, 50% - 47vw); top: 39%; }
+  .print.second { right: max(1%, 50% - 47.5vw); top: max(44.4%, 39% + 46px); }
 }

@@ -1,0 +1,22 @@
+{{/* Only the room gets this index. Resolve stored IDs against the current build. */}}
+{{- $sections := partialCached "site/sections.html" site -}}
+{{- $catalog := dict -}}
+{{- range $name, $section := $sections -}}
+  {{- with $section -}}
+    {{- $items := dict -}}
+    {{- $featured := slice -}}
+    {{- if eq $name "photos" -}}
+      {{- range partial "media/wall-photos.html" . -}}
+        {{- if lt (len $featured) 2 }}{{ $featured = $featured | append .id }}{{ end -}}
+        {{- $preview := .resource.Resize (printf "%dx webp q82" (int (math.Min 480 .resource.Width))) -}}
+        {{- $items = merge $items (dict .id (dict "alt" .alt "src" $preview.RelPermalink "focus" .focus)) -}}
+      {{- end -}}
+    {{- else -}}
+      {{- range .RegularPages -}}
+        {{- $items = merge $items (dict .File.UniqueID (dict "title" .Title "path" .RelPermalink "date" (.Date.Format "2006.01.02"))) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $catalog = merge $catalog (dict $name (dict "path" .RelPermalink "items" $items "featured" $featured)) -}}
+  {{- end -}}
+{{- end -}}
+{{- return $catalog -}}

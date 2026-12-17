@@ -11,7 +11,7 @@
 </head>
 <body>
   <main aria-label="Xiaoman’s Nest">
-    <div class="room">
+    <div class="room" style="--study-pane:url('{{ .art.studyPane }}'); --loft-pane:url('{{ .art.loftPane }}'); --square-pane:url('{{ .art.squarePane }}')">
       <picture>
         <source media="(max-aspect-ratio: 39/50)" srcset="{{ .art.loft }}">
         <source media="(max-aspect-ratio: 4/3)" srcset="{{ .art.square }}">
@@ -20,7 +20,17 @@
       <div class="sunlight"></div>
       <div class="lamplight"></div>
       <div class="dust" aria-hidden="true"></div>
-      <button class="book" aria-label="Read with Xiaoman"></button>
+      <a class="book" role="button" tabindex="0" aria-label="Read with Xiaoman">
+        <img class="bookmark" hidden src="{{ .art.feather }}" alt="">
+        <img class="cover" hidden src="{{ .art.cover }}" alt="">
+      </a>
+      <a class="letter" hidden>
+        <img src="{{ .art.letter }}" alt="">
+        <time></time>
+      </a>
+      <div class="plaster" hidden aria-hidden="true"></div>
+      <a class="print first" hidden><img alt="" hidden></a>
+      <a class="print second" hidden><img alt="" hidden></a>
       <button class="bell" aria-label="Call Xiaoman"></button>
       <div id="resident"></div>
     </div>
@@ -34,6 +44,7 @@
       <path d="M10 4h9a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-9M14 12H3m5-5-5 5 5 5"/>
     </svg>
   </a>
+  <script type="application/json" id="catalog">{{ .catalog | jsonify | safeJS }}</script>
   <script type="module" src="{{ .js }}"></script>
 </body>
 </html>

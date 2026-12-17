@@ -6,10 +6,10 @@ import { createLife } from '../runtime/life.js';
 import { createStage } from '../runtime/stage.js';
 import { renderFrame } from '../runtime/frame.mjs';
 import { choose } from '../core/traits.mjs';
-import { rememberedTraits } from '../core/memory.mjs';
+import { cityDay, meet, rememberedTraits } from '../core/memory.mjs';
 
 // This room has its own visible-time clock and no page observers, wheel or
-// discovery tracking. Read the existing personality without recording visits.
+// discovery tracking. Only a deliberate pat contributes to affinity.
 export function resident(host, visit) {
   const root = host.attachShadow({mode:'open'});
   root.innerHTML = `<style>${STYLES}
@@ -27,7 +27,10 @@ export function resident(host, visit) {
   const signal = new AbortController().signal;
   const behavior = createBehavior();
   const state = behavior.state;
-  const scores = rememberedTraits();
+  let scores = rememberedTraits();
+  window.addEventListener('storage', event => {
+    if (!event.key || event.key === 'xiaoman.memory.v1') scores = rememberedTraits();
+  });
   const pose = createPose(root);
   const companion = character(root, () => scores, signal);
   const life = createLife(root, signal, {
@@ -54,6 +57,14 @@ export function resident(host, visit) {
   }
   function respond(name, still) {
     const asleep = state.action === 'sleep';
+    if (name === 'pet' && !asleep) {
+      const day = cityDay(Date.now(), visit.offset);
+      let storage;
+      try { storage = localStorage; } catch { /* Storage disabled. */ }
+      const memory = meet(storage, day);
+      memory.note('pet', day);
+      scores = memory.scores;
+    }
     behavior.interact('move');
     behavior.act(asleep ? 'wake' : name);
     if (still) {
