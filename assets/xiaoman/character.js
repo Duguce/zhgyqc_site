@@ -74,5 +74,5 @@ export function character(root, scores, signal) {
         + rig.rotate((i - 1) * 14, 0, 0) + 'scale(' + (.48 + a * .72) + ')');
     }
   }
-  return { input: motion.input, pose, draw, hide, touch, pick: (pool, random) => choose(pool, random, scores()) };
+  return { input: motion.input, pose, draw, hide, touch, pick: (pool, random, feeling) => choose(pool, random, scores(), feeling) };
 }

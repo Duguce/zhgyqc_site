@@ -1,6 +1,12 @@
 // Keep the current weather options and their cooldowns. Personality only
 // changes the relative odds of actions which are already available.
-export function choose(pool, random, [affection, food, play, sleep, curiosity]) {
+export function choose(pool, random, [affection, food, play, sleep, curiosity], feeling) {
+  if (feeling) {
+    play += feeling.excitement * .6;
+    affection += feeling.trust * .5;
+    sleep += feeling.tired * .65;
+    curiosity += feeling.wary * .5;
+  }
   const preferences = {
     wag: affection, tilt: curiosity, breath: sleep, dream: sleep,
     scan: curiosity, inspect: curiosity, spread: play, stretch: play,
@@ -69,7 +75,10 @@ export function createTraits() {
     return event;
   }
 
-  function mood({ action, time, weather, rest }) {
+  function mood({ action, time, weather, rest, feeling }) {
+    if (['windDown','moonlit','return'].includes(action)) return 'sleepy';
+    if (['notice','glance','study','melt'].includes(action)) return 'curious';
+    if (action === 'sated' || action === 'cuddle') return 'content';
     if (['yawn', 'sleep'].includes(action)) return 'sleepy';
     if (action === 'shy') return 'shy';
     if (action === 'tumble') return 'dizzy';
@@ -77,6 +86,8 @@ export function createTraits() {
     if (action === 'curious' || action === 'catch') return 'curious';
     if (action === 'happy' || time - affection < 8) return 'happy';
     if (time - shaken < 14) return 'wary';
+    if (feeling?.wary > .22) return 'wary';
+    if (feeling?.excitement > .49) return 'playful';
     if (time - affection < 28) return 'content';
     if (weather.night && rest > .4) return 'sleepy';
     return weather.cold ? 'cozy' : 'calm';

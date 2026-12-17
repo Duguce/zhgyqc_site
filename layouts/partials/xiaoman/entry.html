@@ -3,7 +3,11 @@
       "GLASS" (jsonify (resources.Get "xiaoman/wheel.css" | minify).Content) -}}
 {{- $wheel := resources.Get "xiaoman/wheel.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true "defines" $wheelDefines) | fingerprint -}}
 {{- $art := (resources.Get "xiaoman/xiaoman.svg").Content | replaceRE "<!--[^>]*-->" "" | replaceRE ">[[:space:]]+<" "><" -}}
-{{- $stage := resources.Get "xiaoman/stage.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true) | fingerprint -}}
+{{- $options := dict "format" "esm" "target" "es2020" "minify" true -}}
+{{- $rig := resources.Get "xiaoman/motion.js" | js.Build $options | fingerprint -}}
+{{- $scenes := resources.Get "xiaoman/scenes.js" | js.Build $options | fingerprint -}}
+{{- $stage := resources.Get "xiaoman/stage.js" | js.Build (merge $options (dict
+      "defines" (dict "SCENES" (jsonify $scenes.RelPermalink)))) | fingerprint -}}
 {{- $life := resources.Get "xiaoman/life.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true
       "defines" (dict "STAGE" (jsonify $stage.RelPermalink) "WEATHER_PROPS" (jsonify (resources.Get "xiaoman/weather.svg").Content))) | fingerprint -}}
 {{- $holiday := resources.Get "xiaoman/holiday.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true) | fingerprint -}}
@@ -15,7 +19,7 @@
 {{- $module := resources.Get "xiaoman/pet.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true "defines" $defines) | fingerprint -}}
 <style>{{ (resources.Get "xiaoman/entry.css" | minify).Content | safeCSS }}</style>
 <div id="xm">
-  <button type="button" hidden aria-label="Summon Xiaoman" data-module="{{ $module.RelPermalink }}">
+  <button type="button" hidden aria-label="Summon Xiaoman" data-module="{{ $module.RelPermalink }}" data-rig="{{ $rig.RelPermalink }}">
     <svg aria-hidden="true" width="17" height="19" viewBox="0 0 24 26">
       <g id="xm-plume" fill="currentColor">
         <path d="M4 21Q3 8 21 2L19 10L14 13L18 12Q14 20 4 21Z" opacity=".55"/>

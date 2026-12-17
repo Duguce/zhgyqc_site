@@ -99,6 +99,13 @@ export function gestures() {
     flap = (s.trail - .28 * s.sway) * (s.mirror ? -1 : 1);
     if (action === 'land') flap += push * sin(t * 15) * (1 - rise(t, .03, .52)) * .5 * (s.mirror ? -1 : 1);
 
+    // Gather the envelope in the crook of the left arm before falling asleep.
+    const cradle = action === 'sleep' ? 1 : arc('yawn', 1.05, .8, 3, .4) || s.curl;
+    if (cradle && (action === 'yawn' || action === 'sleep' || action === 'wake')) {
+      paw('L', cradle, 634, 925);
+      if (action === 'sleep') paw('R', s.curl, 632, 925);
+      hug = cradle * .57;
+    }
     if (!hello) return;
     const u = time - 1.5;
     const wave = pulse(u, .08, .44, .85, .56);

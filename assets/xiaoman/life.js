@@ -14,7 +14,7 @@ const size = (a, b, x, y) => move(x, y) + `scale(${a} ${b}) ` + move(-x, -y);
 
 // Optional details share the base pose's clock. The wheel, drag and basic
 // poses still work if this chunk is unavailable on a slow connection.
-export function createLife(root) {
+export function createLife(root, signal) {
   let traits = createTraits();
   const dialog = root.querySelector('dialog');
   const get = id => root.getElementById(id);
@@ -142,7 +142,7 @@ export function createLife(root) {
     if (!still && !loading) {
       const url = STAGE;
       loading = import(url).then(module => {
-        if (dialog.isConnected) stage = module.createStage(rig);
+        if (dialog.isConnected) stage = module.createStage(rig, dialog, signal);
       }).catch(() => {});
     }
     s.stage = still ? null : stage;
@@ -161,6 +161,7 @@ export function createLife(root) {
     if (dialog.dataset.mood !== mood) dialog.dataset.mood = mood;
     if (action === 'feed' && !eating) {
       snack = chooseSnack(w, snack || s.days?.snack);
+      s.favorite = ['sakura','lemonade','mooncake','tanghulu'].includes(snack);
       food(get('serving'), snack);
       dialog.dataset.snack = snack;
     }

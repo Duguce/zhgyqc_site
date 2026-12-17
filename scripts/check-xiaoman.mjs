@@ -41,9 +41,11 @@ async function journey(width, sky, period) {
   assert.equal(await dialog.evaluate(el => el.matches(':modal')), false);
   const corner = await pet.boundingBox();
   assert.ok(corner.x > width - 165 && corner.y > 500);
-  // Reduced motion still remembers visits. The animation and holiday
-  // bundles stay unloaded on a regular day.
-  assert.deepEqual(assets().map(url => url.split('.')[0]), ['/xiaoman/pet', '/xiaoman/days']);
+  // The base renderer and controller load in parallel. Reduced motion
+  // still remembers visits, but never loads the optional scene modules.
+  const parts = () => assets().map(url => url.split('.')[0]).sort();
+  const core = ['/xiaoman/days', '/xiaoman/motion', '/xiaoman/pet'];
+  assert.deepEqual(parts(), core);
   assert.equal(requests.includes('/api/weather'), false);
   const url = page.url();
   const wheelModule = page.waitForResponse(r => new URL(r.url()).pathname.startsWith('/xiaoman/wheel.'));
@@ -51,7 +53,7 @@ async function journey(width, sky, period) {
   const wheel = page.locator('#wheel:not([inert])');
   await wheel.waitFor();
   assert.ok(gzipSync(await (await wheelModule).body()).length < 6 * 1024);
-  assert.deepEqual(assets().map(url => url.split('.')[0]), ['/xiaoman/pet', '/xiaoman/days', '/xiaoman/wheel']);
+  assert.deepEqual(parts(), [...core, '/xiaoman/wheel']);
   const circle = await wheel.boundingBox(), center = await pet.boundingBox();
   assert.equal(circle.width, 224);
   assert.equal(circle.height, circle.width);
@@ -481,9 +483,12 @@ async function sleepCycle() {
   await page.goto('/?weather=clear&period=night&temp=33');
   // Pin the first idle action so we can inspect the wings mid-stroke.
   await page.evaluate(() => { Math.random = () => 0; });
-  const module = page.waitForResponse(r => new URL(r.url()).pathname.startsWith('/xiaoman/'));
+  const part = name => page.waitForResponse(r => new URL(r.url()).pathname.startsWith('/xiaoman/' + name + '.'));
+  const module = part('pet'), rig = part('motion');
   await page.locator('#xm > button').evaluate(el => el.click());
-  assert.ok(gzipSync(await (await module).body()).length < 20 * 1024);
+  const baseBytes = gzipSync(await (await module).body()).length;
+  assert.ok(baseBytes < 18 * 1024);
+  assert.ok(baseBytes + gzipSync(await (await rig).body()).length < 21 * 1024);
   const pet = page.locator('#messenger');
   await pet.waitFor();
   assert.equal(await page.locator('.weather-layer').getAttribute('data-temperature'), '33');
@@ -504,6 +509,8 @@ async function sleepCycle() {
   await page.clock.runFor(300);
   assert.equal(await action(), 'wake');
   await page.clock.runFor(1500);
+  assert.equal(await action(), 'tidy');
+  await page.clock.runFor(3800);
   assert.equal(await action(), 'idle');
   assert.equal(await page.locator('#blanket').getAttribute('visibility'), 'hidden');
   assert.equal(await page.locator('#xm dialog article, #xm dialog a').count(), 0);
@@ -575,6 +582,112 @@ async function avoidance() {
   console.log('Automatic docking around publications OK');
 }
 
+async function pageReactions() {
+  const page = await browser.newPage({ baseURL, viewport: { width: 1360, height: 768 }, colorScheme: 'light' });
+  page.setDefaultTimeout(4500);
+  page.on('pageerror', err => errors.push(err.message));
+  await page.clock.install({ time: new Date('2026-07-05T14:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-07-05T14:00:01Z'));
+  const requests = [];
+  page.on('request', req => requests.push(new URL(req.url()).pathname));
+  await page.addInitScript(() => { Math.random = () => 0; });
+  await page.goto('/?xiaoman=auto&weather=clear&period=day');
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator('#sparkles').waitFor({ state: 'attached' });
+  const dialog = page.locator('#xm dialog'), pet = page.locator('#messenger');
+  const tick = n => page.clock.runFor(n);
+  const expect = async action => assert.equal(await dialog.getAttribute('data-action'), action);
+  const anchor = await pet.boundingBox();
+  const card = page.locator('.pub-item').first();
+  const snapshot = () => card.evaluate(el => [el.innerHTML, el.offsetTop, el.offsetWidth, el.offsetHeight]);
+  const before = await snapshot();
+  await tick(2100);
+  assert.ok(!requests.some(path => path.startsWith('/xiaoman/scenes.')));
+  const scenes = page.waitForResponse(r => new URL(r.url()).pathname.startsWith('/xiaoman/scenes.'));
+  const toggle = () => page.locator('[data-theme-toggle]').evaluate(el => el.click());
+  await toggle();
+  assert.ok(gzipSync(await (await scenes).body()).length < 6 * 1024);
+  await page.locator('#snowball').waitFor({ state: 'attached' });
+  await tick(280);
+  await expect('dim');
+  await toggle();
+  await tick(640);
+  await expect('shield');
+  assert.equal(await page.locator('#bendL').getAttribute('visibility'), 'visible');
+  await tick(1920);
+  const center = selector => page.locator(selector).first().evaluate(el => {
+    el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    window.dispatchEvent(new Event('scroll'));
+  });
+  await center('.timeline');
+  await tick(550);
+  await expect('notice');
+  await tick(2100);
+  await center('.pub-item');
+  await tick(1560);
+  await expect('study');
+  assert.equal(await page.locator('#spectacles').getAttribute('opacity'), '1');
+  assert.deepEqual(await snapshot(), before);
+  assert.deepEqual(await pet.boundingBox(), anchor);
+  const ring = page.locator('#wheel:not([inert])');
+  const menu = async () => {
+    await pet.press('Shift+F10');
+    await ring.waitFor();
+  };
+  const pick = async label => {
+    await menu();
+    await ring.locator('[data-pick="' + label + '"]').evaluate(el => el.click());
+    await tick(80);
+  };
+  await pick('Pet');
+  await expect('pet');
+  assert.equal(await page.locator('#spectacles').getAttribute('opacity'), '0');
+  await tick(2700);
+  await expect('cuddle');
+  await pick('Feed');
+  await tick(3100);
+  await expect('sated');
+  await tick(4600);
+  await card.evaluate(el => el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })));
+  await tick(870);
+  await expect('glance');
+  await tick(1800);
+  await page.evaluate(() => {
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+    window.dispatchEvent(new Event('scroll'));
+  });
+  await tick(145);
+  await expect('breeze');
+  await tick(850);
+  await expect('farewell');
+  await tick(2600);
+  const visibility = hidden => page.evaluate(value => {
+    Object.defineProperty(document, 'hidden', { value, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  await visibility(true);
+  const frozen = await page.locator('#faceBase').getAttribute('transform');
+  await tick(14000);
+  assert.equal(await page.locator('#faceBase').getAttribute('transform'), frozen);
+  await visibility(false);
+  await tick(510);
+  await expect('return');
+  await menu();
+  await toggle();
+  await tick(1600);
+  await expect('menu');
+  await page.keyboard.press('Escape');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await toggle();
+  await center('.timeline');
+  await tick(1000);
+  await expect('idle');
+  assert.equal(await page.locator('#spectacles').getAttribute('opacity'), '0');
+  assert.ok(!await page.locator('#rig').evaluate(el => /NaN|undefined/.test(el.innerHTML)));
+  await page.close();
+  console.log('Page reactions, scene budget, chained gestures, tab pause and publication stability OK');
+}
+
 async function recovery() {
   const page = await browser.newPage({ baseURL, viewport: { width: 1360, height: 768 } });
   page.setDefaultTimeout(4000);
@@ -625,6 +738,7 @@ try {
     await drag(true);
     await touchCompanion();
   }
+  await pageReactions();
   await recovery();
   assert.deepEqual(errors, []);
 } finally {

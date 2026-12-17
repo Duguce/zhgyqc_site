@@ -102,7 +102,8 @@ export function arrive(root, signal) {
     attire?.draw(s, greeting, rig);
   }
   return { refresh, note, interact, pose, draw, snack: memory.snack, sample: sample('idle'),
-    pick: (pool, random) => motion?.pick(pool, random),
+    pick: (pool, random, feeling) => motion?.pick(pool, random, feeling),
+    get reunion() { return ['bound', 'reunion', 'anniversary'].includes(welcome); },
     get drowsy() { return 12 * scores()[3]; },
     get touch() { return motion?.touch; }
   };

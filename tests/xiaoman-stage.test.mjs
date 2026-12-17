@@ -12,7 +12,7 @@ test('Weather stories fit actual conditions and leave room for existing actions'
   assert.deepEqual(scenes({ sky: 'clear', season: 'autumn', temperature: 3 }), ['maple']);
   assert.deepEqual(scenes({ sky: 'clear', period: 'night', season: 'spring' }), ['stargaze']);
   assert.deepEqual(scenes({ sky: 'rain', flow: -.95, season: 'spring' }), ['probe', 'gust']);
-  assert.deepEqual(scenes({ sky: 'snow', temperature: -10, season: 'autumn' }), ['snowball', 'bundle']);
+  assert.deepEqual(scenes({ sky: 'snow', temperature: -10, season: 'autumn' }), ['snowball', 'melt', 'bundle']);
   const pet = createBehavior(() => .999);
   pet.state.stage = { ...pointerGestures(), episodes, durations };
   pet.state.weather = conditions({ sky: 'snow', temperature: -12 });

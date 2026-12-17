@@ -94,11 +94,11 @@ export function createPose(root) {
   return function pose(s, life) {
     const t = s.time, u = t - s.start;
     const on = k => s.action === k;
-    if (previous !== s.action) {
+    if (previous !== s.turn) {
       from = controls;
       controls = {};
       changed = t;
-      previous = s.action;
+      previous = s.turn;
     }
     const weight = t ? rise(t, changed, .21) : 1;
     const smooth = (name, value) => {
@@ -135,12 +135,16 @@ export function createPose(root) {
       gx = mix(gx, aimX, follow);
       gy = mix(gy, aimY, follow);
     }
+    x = smooth('lookX', x);
+    y = smooth('lookY', y);
+    gx = smooth('gazeX', gx);
+    gy = smooth('gazeY', gy);
     // Glide from the feather to the current perch, then settle before folding the wings.
     const flight = on('fly');
     const arc = rise(u, .24, .9);
     const crouch = flight ? pulse(u, 0, .14, .02, .15) + .84 * pulse(u, 1.02, .15, .02, .28) : d.squash || 0;
     const lift = flight ? pulse(u, .2, .39, .18, .36) : 0;
-    const open = flight ? pulse(u, .14, .3, .62, .38) : smooth('open', flutter + .28 * wake +
+    const open = flight ? pulse(u, .14, .3, .62, .38) : smooth('open', flutter - (d.fold || 0) + .28 * wake +
       fan * (.41 + .2 * sin(10 * u)) + (on('spread') ? pulse(u, .05, .66, 1.09, .83) : 0));
     const bank = flight ? -sin(arc * PI) * lift * Math.sign(s.dx) : 0;
     const beat = flight ? pulse(u, .2, .19, .57, .28) : 0;
@@ -148,7 +152,7 @@ export function createPose(root) {
     const flap = beat * (sin(phase) + .14 * sin(phase * 2 - .4));
     const lag = beat * sin(phase - .96) + fan * .5 * sin(10 * u - .84);
     const nod = smooth('nod', on('tilt') ? pulse(u, .1, .46, .47, .61) - .56 * pulse(u, 1.18, .4, .13, .54) : 0);
-    const pat = on('pet') ? pulse(u, 0, .32, 1.29, .63) : 0;
+    const pat = smooth('pat', on('pet') ? pulse(u, 0, .32, 1.29, .63) : 0);
     const wag = smooth('wag', on('wag') ? pulse(u, 0, .43, 1.57, .6) : happy * 1.38 + pat + joy);
     const inhale = smooth('inhale', on('breath') ? pulse(u, 0, 1.18, .27, 2.13) : 0);
     const { night, rain, snow, cold, fog, cloudy } = s.weather;
@@ -171,6 +175,8 @@ export function createPose(root) {
       d.blink || 0, blink, flight ? .95 * pulse(u, .032, .09, .048, .159) : 0);
     const head = move(12 + x * 10 + bank * 10, bob + close * 4 - 6) + rotate(tilt, 560, 620);
     life?.precipitation(s.action, u, head);
+    const focus = smooth('focus', d.focus || 0);
+    tf('pupilCore', size(1 + .24 * focus, 1 + .12 * focus, 667, 546) + rotate(-9, 667, 546));
     for (const name of ['faceBase', 'eyes', 'ears']) tf(name, head);
     tf('muzzle', move(7 * x + nod * 4, 9 + y * 4) + size(1, 1 + .18 * lift - .13 * nod, 560, 592));
     attr('smile', 'opacity', fix((1 - yawn) * (1 - curl)));

@@ -1,6 +1,6 @@
 // A single clock owns the active clip. A gesture like a sneeze can be
 // spontaneous or requested, so priority belongs to its source, not its name.
-export const priority = { idle: 1, near: 2, pointer: 3, direct: 4, drag: 5 };
+export const priority = { idle: 1, page: 1.5, near: 2, pointer: 3, direct: 4, drag: 5 };
 
 export const episodes = {
   sunbathe: 4.2, probe: 3.6, snowball: 4.6, blossoms: 3.9, maple: 4.8,
@@ -8,7 +8,15 @@ export const episodes = {
   circle: 2.1, swat: 1.4, nuzzle: 2.2, startle: 1.25
 };
 
+// Infrequent poses are drawn by the optional scenes module.
+export const scenes = {
+  tidy: 3.8, sated: 4.5, cuddle: 3.45, windDown: 4, moonlit: 4, melt: 4.65,
+  study: 4.6, notice: 1.95, glance: 1.65, breeze: 1.45, farewell: 2.55,
+  dim: 1.65, shield: 2.3, return: 2.85
+};
+
 export const duration = {
+  ...scenes,
   menu: Infinity, drag: Infinity, sleep: Infinity,
   fly: 1.5, wag: 2.6, spread: 2.65, tilt: 2.3, blink: 1.35, breath: 3.6,
   curious: 1.8, happy: 1.15, land: .6, yawn: 4, wake: 1.5, pet: 2.35, feed: 2.6,
@@ -22,7 +30,8 @@ export function transition(state, name, source = 'direct') {
   if (name && !Object.hasOwn(duration, name)) return false;
   if (state.action === 'drag') {
     if (name && name !== 'land' && name !== 'tumble') return false;
-  } else if (name && priority[source] < priority[state.source]) return false;
+  } else if (name && priority[source] < priority[state.source] &&
+      state.time - state.start < duration[state.action]) return false;
   state.action = name;
   state.source = name ? source : '';
   state.start = state.time;

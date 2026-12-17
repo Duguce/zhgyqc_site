@@ -1,14 +1,26 @@
 import { pointerGestures } from './pointer.mjs';
 import { episodes } from './episodes.mjs';
-import { createStories } from './stories.js';
+import { createFeeling } from './feeling.mjs';
+import { observePage } from './awareness.js';
 
 const { sin, cos, min, max, abs, exp } = Math;
 
 // Short irregular beats are scheduled against the same visible-time clock as
 // the large gestures. Integrating phase avoids jumps when the mood changes.
-export function createStage(rig) {
+export function createStage(rig, dialog, signal) {
   const { pulse, rise, attr, move, shift, rotate, reach } = rig;
-  const stories = createStories(rig);
+  const feeling = createFeeling();
+  let scenes, loading, retryAt = 0, retries = 0;
+  function prepare() {
+    if (!loading && !signal.aborted && performance.now() >= retryAt) {
+      const url = SCENES + (retries ? '?retry=' + retries : '');
+      loading = import(url).then(module => {
+        if (!signal.aborted) scenes = module.createScenes(rig);
+      }).catch(() => { retries++; loading = null; retryAt = performance.now() + 15000; });
+    }
+    return !!scenes;
+  }
+  const page = observePage(dialog, signal, prepare);
   const pointer = pointerGestures();
   let last = 0, breathing = 0, tail = 0, ease = 0, wind = 0;
   let blinkAt, twice, twitchAt, side, glanceAt, glanceX, glanceY, gesture;
@@ -25,6 +37,8 @@ export function createStage(rig) {
       side = 1;
     }
     const dt = min(.25, time - last);
+    const f = s.feeling = feeling(s);
+    if (!scenes && (s.days?.sample || ['pet','feed','wake'].includes(action) || s.rest > .9)) prepare();
     last = time;
     const beat = (start, ...shape) => pulse(t, start, ...shape);
     const arc = (name, ...shape) => action === name ? beat(...shape) : 0;
@@ -33,8 +47,8 @@ export function createStage(rig) {
     const wary = mood === 'wary';
     const target = excited ? 1 : mood === 'content' ? .54 : wary ? -.85 : -.32 * s.rest;
     ease += (target - ease) * (1 - exp(-dt * 2.7));
-    breathing += dt * (1 + .22 * ease + .19 * s.held);
-    tail += dt * (1 + .39 * ease - .3 * s.curl);
+    breathing += dt * (1 + .18 * ease + .19 * s.held + .21 * f.wary + .12 * f.excitement - .16 * f.tired);
+    tail += dt * (1 + .29 * ease + .27 * f.excitement - .21 * f.wary - .36 * f.tired);
     wind += (s.wind - wind) * (1 - exp(-dt * 3.8));
     d = p.detail = { breath: breathing, tail, squash: 0 };
 
@@ -63,7 +77,19 @@ export function createStage(rig) {
     if (!action && !p.aim && Math.hypot(...s.gaze) < .16 && glanceX != null) {
       p.aim = [glanceX, glanceY, pulse(time, glanceAt, .16, .8, .48)];
     }
+    d.focus = f.focus;
     if (free) {
+      const nudge = f.trust * min(1, Math.hypot(...s.gaze)) * (1 - s.rest);
+      p.brace += (nudge * 5 - f.wary * 4) * s.gaze[0] * (s.mirror ? -1 : 1);
+      p.roll += 9 * nudge + 4 * f.fed * sin(2.1 * time);
+      p.nodY += 19 * f.tired - 18 * nudge + 12 * f.wary;
+      p.lids = max(p.lids, .49 * f.tired, .48 * nudge);
+      p.joy += .42 * f.excitement + .2 * f.fed;
+      d.fold = .19 * f.wary;
+      const ear = s.gaze[0] < 0 ? 'L' : 'R';
+      d[ear] -= min(1, abs(s.gaze[0])) * (.71 + .64 * f.wary);
+      d.wink = f.trust * pulse(time % 13, 6.3, .13, .16, .28);
+
       p.lids = max(p.lids, .31 * s.rest, .24 * max(0, -ease));
       p.flick -= ease * 6;
       p.nodY -= ease * 13;
@@ -74,11 +100,11 @@ export function createStage(rig) {
     d.squash = arc('happy', 0, .12, .02, .12) * .64 + arc('happy', .62, .12, 0, .24) * .54
       + arc('play', 0, .1, .02, .17) * .7 + arc('play', .56, .12, .02, .17) * .73
       + arc('play', 1.2, .11, 0, .26) * .56;
-    d.wink = arc('wake', 0, .05, .33, .26);
-    const stretch = arc('wake', .45, .33, .15, .48);
-    p.flutter += .58 * stretch;
-    p.nodY -= 31 * stretch;
-    p.roll += 12 * d.wink - 5 * stretch;
+    d.wink = d.wink || arc('wake', 0, .05, .33, .26);
+    d.rub = arc('wake', .29, .45, .32, .39);
+    p.lids = max(p.lids, .64 * d.rub);
+    p.nodY += 28 * d.rub;
+    p.roll += 12 * d.wink + 5 * d.rub;
     p.flick += 12 * s.held - 14 * arc('land', 0, .12, .03, .25);
     d.shock = arc('land', 0, .075, .09, .19) * min(1, .3 + s.impact + abs(s.vertical))
       + arc('startle', 0, .09, .24, .38);
@@ -111,13 +137,14 @@ export function createStage(rig) {
     d.swat = arc('swat', .08, .28, .09, .38);
     p.roll += 13 * d.swat * (pawSide === 'L' ? -1 : 1);
     p.flutter += .16 * d.swat;
-    stories.pose(s, p, t);
+    scenes?.pose(s, p, t);
   }
 
   function draw(s, still) {
-    stories.draw(s, still);
+    scenes?.draw(s, still);
     if (still || !d) return;
     const t = s.time - s.start;
+    if (d.rub) reach('R', d.rub, 715 + 23 * sin(t * 16), 572 + 14 * sin(t * 16));
     if (d.shock) {
       attr('smile', 'opacity', 1 - d.shock);
       attr('yawning', 'opacity', d.shock);
@@ -138,5 +165,5 @@ export function createStage(rig) {
       reach('R', d.preen, 889 + 55 * sin(t * 8), 807 + 43 * sin(t * 8));
     }
   }
-  return { episodes, point: pointer.point, clear: pointer.clear, react: pointer.react, pose, draw };
+  return { ...page, prepare, episodes, point: pointer.point, clear: pointer.clear, react: pointer.react, pose, draw };
 }

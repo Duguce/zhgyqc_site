@@ -64,7 +64,7 @@
     <ellipse cx="672" cy="553" rx="55" ry="69" fill="url(#iris)" stroke="#1a1d2a" stroke-width="6"/>
     <path d="M624 566Q639 550 664 563Q688 543 720 568Q712 615 673 618Q634 614 624 566" fill="#32a3a0" opacity=".52"/>
     <ellipse cx="672" cy="593" rx="35" ry="27" fill="#dee690" opacity=".42"/>
-    <ellipse cx="667" cy="546" rx="18" ry="31" fill="url(#pupil)" transform="rotate(-9 667 546)"/>
+    <ellipse id="pupilCore" cx="667" cy="546" rx="18" ry="31" fill="url(#pupil)" transform="rotate(-9 667 546)"/>
     <circle cx="656" cy="529" r="18" fill="#8e5d23"/><circle cx="656" cy="527" r="15" fill="#ffc343"/><circle cx="656" cy="526" r="11.8" fill="#fffdf3"/>
     <circle cx="704" cy="575" r="4.6" fill="#fffde6"/><circle cx="699" cy="584" r="2.2" fill="#fffde6"/>
   </g>

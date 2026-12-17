@@ -8,11 +8,11 @@ feather.onclick = async () => {
   if (feather.hasAttribute('aria-busy')) return;
   feather.setAttribute('aria-busy', 'true');
   try {
-    const url = feather.dataset.module + (retry ? '?retry=' + retry : '');
-    const pet = await import(url);
+    const fetchPart = url => import(url + (retry ? '?retry=' + retry : ''));
+    const [pet, rig] = await Promise.all([fetchPart(feather.dataset.module), fetchPart(feather.dataset.rig)]);
     feather.removeAttribute('title');
     feather.setAttribute('aria-label', 'Summon Xiaoman');
-    pet.summon(feather);
+    pet.summon(feather, rig.createPose);
   } catch {
     retry++;
     feather.title = 'Could not load Xiaoman. Try again';

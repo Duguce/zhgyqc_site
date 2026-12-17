@@ -2,7 +2,7 @@ export { episodes as durations } from './actions.mjs';
 
 export function episodes(w) {
   const list = [];
-  if (w.snow) list.push('snowball');
+  if (w.snow) list.push('snowball', 'melt');
   if (w.rain) list.push('probe');
   if (Math.abs(w.wind) >= .62) list.push('gust');
   if (w.freezing) list.push('bundle');

@@ -1,10 +1,9 @@
 import { createBehavior, conditions } from './behavior.mjs';
 import { perch } from './perch.js';
-import { createPose } from './motion.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
 
-export function summon(feather) {
+export function summon(feather, createPose) {
   const host = document.createElement('div');
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `
@@ -38,7 +37,7 @@ export function summon(feather) {
     const url = LIFE + (attempts ? '?retry=' + attempts : '');
     loading = import(url).then(module => {
       if (lifetime.signal.aborted) return;
-      life = module.createLife(root);
+      life = module.createLife(root, lifetime.signal);
       if (reduced.matches) paint();
     }).catch(() => { attempts++; loading = null; });
   }
@@ -84,20 +83,23 @@ export function summon(feather) {
       }
       paint();
     }
-    // Once curled up, only the slow breathing cycle needs a frame.
-    if (state.action === 'sleep' && state.curl > .98) {
-      timer = setTimeout(() => { frame = requestAnimationFrame(animate); }, 135);
-    } else frame = requestAnimationFrame(animate);
+    // Keep the full rate through transitions, brief blinks and direct input.
+    const delay = state.action === 'sleep' && state.curl > .98 ? 176 :
+      !state.action && state.rest > .98 && !nearby && !state.rain && !state.snow ? 48 : 0;
+    if (delay) timer = setTimeout(() => { timer = null; frame = requestAnimationFrame(animate); }, delay);
+    else frame = requestAnimationFrame(animate);
   }
 
   function stop() {
     cancelAnimationFrame(frame);
     clearTimeout(timer);
+    timer = null;
   }
 
   function sync() {
     stop();
     days?.touch?.cancel();
+    state.stage?.pause?.();
     state.stage?.clear();
     if (!visible || document.hidden || lifetime.signal.aborted) return;
     dialog.toggleAttribute('data-still', reduced.matches);
@@ -143,6 +145,7 @@ export function summon(feather) {
     if (event === 'near' && (wheel?.open || reduced.matches)) return;
     const asleep = state.action === 'sleep' || state.action === 'yawn';
     if (event === 'feed' || event === 'pet') enhance();
+    if (event !== 'near' && state.action !== 'drag') state.stage?.pause?.();
     days?.interact(event, state, dock.point.y);
     if (!reduced.matches && life) event = life.input(state, event, vx, vy, displacement);
     if (event === 'menu') return open();
@@ -169,6 +172,10 @@ export function summon(feather) {
       }
       paint();
     } else if (sleeping && state.action !== 'sleep') sync();
+    else if (timer && visible && !document.hidden) {
+      stop();
+      frame = requestAnimationFrame(animate);
+    }
   }
 
   const view = new IntersectionObserver(([entry]) => {
