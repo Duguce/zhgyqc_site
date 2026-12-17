@@ -18,6 +18,22 @@ Keep site-specific overrides under the root `layouts/` and `assets/`.
 When adding example files, update the explicit export list in
 [scripts/export_template.py](scripts/export_template.py).
 
+## Xiaoman
+
+The homepage companion lives in [assets/xiaoman](assets/xiaoman/). It stays
+outside the Qinglan starter. Run `make studio` and open
+[the local studio](http://127.0.0.1:1313/xiaoman-studio/). Use `make test-xiaoman`
+for unit tests. With Playwright set up as described below, `make verify-xiaoman`
+builds the site and runs the browser checks on a temporary server.
+Use `PORT=1413` if another preview is already running.
+
+Register clip durations in `core/actions.mjs` and keep selection rules in
+`core/`. Input recognition lives in `input/`, homepage integration in `site/`
+and poses and props in `animation/`. Keep lazy loading in `runtime/` and
+[the Hugo partials](layouts/partials/xiaoman/). The studio shares the
+production renderer. Review changes to [reference frames](tests/xiaoman/frames/)
+separately from code moves.
+
 ## Before submitting
 
 ```sh

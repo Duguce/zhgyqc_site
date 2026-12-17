@@ -17,6 +17,7 @@ ifeq ($(DRAFTS),true)
 DRAFT_FLAGS = --buildDrafts --buildFuture --buildExpired
 endif
 
+.PHONY: studio test-xiaoman verify-xiaoman browser-xiaoman
 .PHONY: help check doctor demo init template verify-template release-check build verify test ui ui-update serve preview clean publish deploy
 
 help:
@@ -25,7 +26,10 @@ help:
 	@echo "  make check    Check the Hugo Extended version against .hugo-version."
 	@echo "  make build    Render the production site into $(BUILD_DIR)."
 	@echo "  make verify   Build and check local links, resources, and critical pages."
-	@echo "  make test     Test weather, statistics, routes, and template export."
+	@echo "  make test     Run all Python and JavaScript unit tests."
+	@echo "  make studio   Preview Xiaoman at http://127.0.0.1:$(PORT)/xiaoman-studio/"
+	@echo "  make test-xiaoman    Run the companion unit tests."
+	@echo "  make verify-xiaoman  Build and check the companion with Playwright."
 	@echo "  make ui       Compare browser screenshots (make ui-update sets references)."
 	@echo "  make demo     Preview the standalone Qinglan starter."
 	@echo "  make init SITE=../my-site  Create a starter (optional NAME, BASE_URL, CITY, COUNTRY)."
@@ -53,7 +57,32 @@ verify: build
 
 test:
 	"$(PYTHON)" -m unittest discover -s tests -p 'test_*.py'
-	"$(NODE)" --test tests/*.test.mjs
+	"$(NODE)" --test tests/*.test.mjs tests/xiaoman/unit/*.test.mjs
+
+test-xiaoman:
+	"$(NODE)" --test tests/xiaoman/unit/*.test.mjs
+
+studio: check
+	@echo "Xiaoman Studio: http://127.0.0.1:$(PORT)/xiaoman-studio/"
+	HUGO_PARAMS_COMPANION_ENABLED=true "$(HUGO)" server --bind 127.0.0.1 --port "$(PORT)" \
+		--disableFastRender --noHTTPCache --renderToMemory
+
+verify-xiaoman: export HUGO_PARAMS_COMPANION_ENABLED := true
+verify-xiaoman: test-xiaoman build
+	@$(MAKE) browser-xiaoman
+
+# CI already has a verified build. Use the same temporary server locally.
+browser-xiaoman: check
+	@set -eu; \
+	export XIAOMAN_PORT="$(PORT)" HUGO_PARAMS_COMPANION_ENABLED=true; \
+	"$(HUGO)" server --bind 127.0.0.1 --port "$(PORT)" --renderToMemory --disableLiveReload --watch=false & \
+	server=$$!; \
+	trap 'kill "$$server" 2>/dev/null || true; wait "$$server" 2>/dev/null || true' EXIT; \
+	trap 'exit 1' HUP INT TERM; \
+	curl -fsS --retry 10 --retry-delay 1 --retry-connrefused "http://127.0.0.1:$(PORT)/xiaoman-studio/" -o /dev/null; \
+	kill -0 "$$server"; \
+	"$(NODE)" scripts/check-xiaoman-studio.mjs "$(BUILD_DIR)"; \
+	"$(NODE)" scripts/check-xiaoman.mjs
 
 # Optional, requires Playwright and the selected browser.
 ui ui-update: build

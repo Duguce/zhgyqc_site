@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pointerGestures } from '../assets/xiaoman/input/pointer.mjs';
-import { durations, episodes } from '../assets/xiaoman/core/episodes.mjs';
-import { conditions, createBehavior } from '../assets/xiaoman/core/behavior.mjs';
-import { createTraits } from '../assets/xiaoman/core/traits.mjs';
+import { pointerGestures } from '../../../assets/xiaoman/input/pointer.mjs';
+import { durations, episodes } from '../../../assets/xiaoman/core/episodes.mjs';
+import { conditions, createBehavior } from '../../../assets/xiaoman/core/behavior.mjs';
+import { createTraits } from '../../../assets/xiaoman/core/traits.mjs';
 
 test('Weather stories fit actual conditions and leave room for existing actions', () => {
   const scenes = options => episodes(conditions(options));

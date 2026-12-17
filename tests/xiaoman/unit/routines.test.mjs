@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBehavior, conditions } from '../assets/xiaoman/core/behavior.mjs';
-import { duration } from '../assets/xiaoman/core/actions.mjs';
-import { createFeeling } from '../assets/xiaoman/core/feeling.mjs';
-import { episodes } from '../assets/xiaoman/core/episodes.mjs';
+import { createBehavior, conditions } from '../../../assets/xiaoman/core/behavior.mjs';
+import { duration } from '../../../assets/xiaoman/core/actions.mjs';
+import { createFeeling } from '../../../assets/xiaoman/core/feeling.mjs';
+import { episodes } from '../../../assets/xiaoman/core/episodes.mjs';
 
 function instance(random = () => 0) {
   const pet = createBehavior(random);

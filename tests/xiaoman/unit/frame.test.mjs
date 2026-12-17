@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderFrame } from '../assets/xiaoman/runtime/frame.mjs';
+import { renderFrame } from '../../../assets/xiaoman/runtime/frame.mjs';
 
 test('Homepage and Studio render the same frame in rig, wheel, prop order', () => {
   const calls = [];

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { conditions, createBehavior } from '../assets/xiaoman/core/behavior.mjs';
-import { chooseSnack, createTraits } from '../assets/xiaoman/core/traits.mjs';
+import { conditions, createBehavior } from '../../../assets/xiaoman/core/behavior.mjs';
+import { chooseSnack, createTraits } from '../../../assets/xiaoman/core/traits.mjs';
 
 function companion(data, random = () => 0) {
   const pet = createBehavior(random);

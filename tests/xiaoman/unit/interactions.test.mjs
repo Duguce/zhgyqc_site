@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { transition } from '../assets/xiaoman/core/actions.mjs';
-import { createBehavior } from '../assets/xiaoman/core/behavior.mjs';
-import { touchGestures } from '../assets/xiaoman/input/touch.mjs';
-import { choose } from '../assets/xiaoman/core/traits.mjs';
+import { transition } from '../../../assets/xiaoman/core/actions.mjs';
+import { createBehavior } from '../../../assets/xiaoman/core/behavior.mjs';
+import { touchGestures } from '../../../assets/xiaoman/input/touch.mjs';
+import { choose } from '../../../assets/xiaoman/core/traits.mjs';
 
 test('Priorities follow intent even for the same action, with a fresh turn for every accepted clip', () => {
   const { state } = createBehavior();
