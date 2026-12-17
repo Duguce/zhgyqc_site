@@ -22,7 +22,7 @@ export function createStories({ get, attr, tf, shift, reach, pulse, rise, rotate
       <path fill="#f59437" d="M-100 28Q-103-113 114-91Q90 87-100 28Z"/>
       <path d="M-131 53L81-70M-64 14L-58-46M-22-10L37 1M24-36L37-65" fill="none"/>
     </g>`);
-  let current, f, prop, start;
+  let current, f, prop, start, warmth;
   function clear() {
     if (prop) attr(prop, 'opacity', 0);
     prop = null;
@@ -33,6 +33,7 @@ export function createStories({ get, attr, tf, shift, reach, pulse, rise, rotate
       clear();
       current = action;
       start = s.start;
+      warmth = weather.warmth;
     }
     f = {};
     const arc = (...args) => pulse(t, ...args);
@@ -50,15 +51,31 @@ export function createStories({ get, attr, tf, shift, reach, pulse, rise, rotate
         p.joy += .32 * bask;
         break;
       }
+      case 'evening': {
+        const rest = arc(.08, 1.15, 2.18, 1.14);
+        const wind = s.wind * (s.mirror ? -1 : 1);
+        look(-wind, -1.1, rest);
+        p.roll += rest * (13 - 12 * wind);
+        p.nodY -= rest * (37 + 9 * sin(2.4 * t));
+        p.flick += rest * (14 * wind + 4 * sin(5 * t));
+        p.flutter += rest * (.14 + .21 * Math.abs(wind));
+        squint(arc(.64, .62, 1.79, .8));
+        break;
+      }
       case 'probe': {
-        const probe = f.probe = arc(.22, .71, 1, .56);
+        const probe = f.probe = arc(.22, .71 - .17 * warmth, 1 + .17 * warmth, .56);
+        const cold = f.cold = max(0, -warmth) * probe;
+        p.detail.fold = .24 * cold;
+        p.flutter += .23 * max(0, warmth) * probe;
+        p.joy += .52 * max(0, warmth) * probe;
         const fall = rise(t, .65, .91);
         look(1.39, -1.2 + fall * 2.22, probe);
         p.roll += 15 * probe;
-        p.nodY += 28 * fall * probe;
+        p.nodY += 28 * fall * probe + 42 * cold;
         const shake = arc(2.12, .18, .4, .56);
-        p.roll += 9 * shake * sin(23 * t);
-        p.flick += 18 * shake * cos(23 * t);
+        const beat = (23 + 4 * warmth) * (t - 2.12);
+        p.roll += (9 + 3 * warmth) * shake * sin(beat);
+        p.flick += 18 * shake * cos(beat);
         squint(shake);
         break;
       }
@@ -79,7 +96,7 @@ export function createStories({ get, attr, tf, shift, reach, pulse, rise, rotate
         look(1.57 * x, -1.6 + 2.65 * rise(t, .25, 2.5), chase);
         p.roll += chase * 13 * x;
         p.nodY += chase * (-29 + 42 * rise(t, .36, 2.13));
-        p.hop += .84 * arc(1.7, .3, .08, .45);
+        p.hop += (.84 - .51 * max(0, warmth)) * arc(1.7, .3, .08, .45);
         p.detail.squash += .7 * arc(1.52, .15, 0, .17) + .48 * arc(2.41, .13, 0, .23);
         p.flutter += .38 * arc(1.59, .42, .32, .55);
         f.pick = arc(2.03, .59, .54, .57);
@@ -117,7 +134,13 @@ export function createStories({ get, attr, tf, shift, reach, pulse, rise, rotate
       case 'bundle': {
         f.hide = arc(.22, .84, 2.02, 1.06);
         p.roll += 12 * f.hide;
-        p.nodY += 66 * f.hide;
+        const cold = max(0, -warmth);
+        f.grip = cold * arc(.74, .38, 1.55, .64);
+        f.rub = f.grip * sin(t * (13 + 6 * cold));
+        f.stamp = max(0, 2 * cold - 1) * arc(.6, .35, 1.6, .6) * sin(11 * t);
+        p.detail.fold = .23 * f.hide;
+        p.brace += 3 * f.stamp;
+        p.nodY += (51 + 23 * cold) * f.hide + 8 * Math.abs(f.stamp);
         p.flick += 17 * f.hide;
         look(.91 * sin(t * 4), -.53, f.hide);
         squint(.32 * arc(1.05, .32, .38, .48));
@@ -142,6 +165,7 @@ export function createStories({ get, attr, tf, shift, reach, pulse, rise, rotate
         reach(sign > 0 ? 'R' : 'L', f.roll, 606 + radius * 70 + sign * 24 * rock, 1005 - 211 * lift + sign * 32 * rock);
       }
     } else if (current === 'probe') {
+      if (f.cold) reach('L', f.cold, 677, 758);
       reach('R', f.probe, 940, 729);
       attr('beans_R', 'opacity', f.probe);
       const fall = rise(t, .65, .91);
@@ -177,7 +201,12 @@ export function createStories({ get, attr, tf, shift, reach, pulse, rise, rotate
       tf('yawning', move(560, 625) + 'scale(1 ' + (.21 + .79 * f.yawn) + ')' + move(-560, -625));
     } else if (current === 'bundle') {
       show('muffler', rise(f.hide, .02, .26), move(0, -144 * f.hide));
-      for (const side of ['L', 'R']) reach(side, f.hide, 715, 714);
+      for (const side of ['L', 'R']) {
+        const sign = side === 'R' ? 1 : -1;
+        const lift = max(0, sign * f.stamp);
+        shift('leg_' + side, move(0, -63 * lift) + rotate(-11 * lift, 664, 1140));
+        reach(side, f.hide, 715 - 108 * f.grip, 714 + sign * f.rub * 36);
+      }
     }
   }
   function rigRain(t) {

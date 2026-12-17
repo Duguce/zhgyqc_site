@@ -41,7 +41,7 @@ export function createLife(root, signal, studio, load) {
       // Keep the original conditions if the weather changes during a catch.
       scene = w;
     }
-    rig.reset(changed);
+    rig.reset(changed, s.time, still || action === 'feed');
     const mood = still ? 'calm' : (studio?.mood || traits.mood(s));
     if (dialog.dataset.mood !== mood) dialog.dataset.mood = mood;
     if (action === 'feed' && !eating) {

@@ -26,6 +26,8 @@ section {display:flex;flex-direction:column}
 [data-season=summer] {--hills:#316e62}
 [data-season=autumn] {--hills:#996552;--haze:#ffe0ba}
 [data-season=winter] {--hills:#5c7999;--sky:#c5ddf5}
+[data-period=dusk] {--sky:#b3bed6;--haze:#ffd8af;--hills:#826572}
+[data-period=dusk] .sun {top:52%;background:#ffefc2}
 [data-period=night] {--sky:#172941;--haze:#516477;--hills:#101e32;color:#eef9ff}
 .sun,.mountains,.mist,#actor,#peer,.caption,.zoom {position:absolute}
 .sun {right:14%;top:19%;width:14%;aspect-ratio:1;border-radius:50%;background:#fff8d7;box-shadow:0 0 80px 23px #ffe7ae72}

@@ -7,7 +7,7 @@ export function conditions({ sky, period, season, temperature, tone, flow, inten
     wind: limit(+flow || 0), wet: Math.max(0, limit(+intensity || 0)),
     light: limit((Number(sun ?? .5) - .5) * 2 || 0),
     thaw: Number.isFinite(c) ? Math.max(0, limit((c + 6) / 10)) : .5,
-    dawn: period === 'day' && +sun < .1, freezing: c <= -5,
+    dawn: period === 'day' && +sun < .1, dusk: period === 'day' && +sun > .88, freezing: c <= -5,
     night: period === 'night', clear: sky === 'clear', rain: sky === 'rain', snow: sky === 'snow',
     fog: sky === 'fog', cloudy: sky === 'clouds' || sky === 'overcast',
     cold: Number.isFinite(c) ? c <= 6 : tone === 'cool', hot: c >= 30, season

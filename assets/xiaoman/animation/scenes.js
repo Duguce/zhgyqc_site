@@ -42,6 +42,48 @@ export function createScenes(rig) {
     const [x, y] = s.source === 'page' ? s.pageAim : [-1.25, -.55];
     f = {};
     switch (s.action) {
+      case 'groom': {
+        const lick = f.lick = a(.1, .55, .46, .53);
+        const comb = f.comb = a(1.13, .61, 1.02, .86);
+        look(.48, 1.16, lick);
+        p.roll += 13 * comb + 7 * lick;
+        close(max(comb, lick));
+        p.flick += comb * (17 + 6 * sin(9 * (t - 1.67)));
+        p.nodY += 24 * lick + 33 * comb;
+        break;
+      }
+      case 'scarf': {
+        const scarf = f.scarf = a(.16, .55, 1.36, .81);
+        f.pull = scarf * (.5 - .5 * cos((t - .74) * 6));
+        look(0, 1.56, scarf);
+        p.nodY += 22 * scarf;
+        p.roll += 6 * f.pull;
+        break;
+      }
+      case 'inspect': {
+        const read = a(.12, .56, 1.72, .75);
+        f.hug = a(.75, .56, 1.02, .75);
+        look(0, 1.56, read);
+        p.nodY += 36 * read;
+        p.roll += 10 * read;
+        close(a(1.58, .24, .52, .43));
+        break;
+      }
+      case 'scan': {
+        const scan = a(.12, .47, 2.25, .64);
+        look(-1.2 + 2.4 * rise(t, 1.32, .57), -.45, scan);
+        p.roll += 7 * scan * sin(t * 2.35);
+        close(a(1.42, .09, .04, .17));
+        p.flick -= 9 * scan;
+        break;
+      }
+      case 'dream': {
+        const dream = a(.15, .82, 1.83, .9);
+        look(-.56, -.88, dream);
+        p.roll -= 6 * dream;
+        close(.24 * dream);
+        break;
+      }
       case 'tidy': {
         const stretch = f.stretch = a(.03, .56, .41, .67);
         const tug = f.tug = a(1.47, .55, .94, .73);
@@ -172,6 +214,19 @@ export function createScenes(rig) {
     stories.draw(s, still);
     if (still || !f) return clear();
     const t = s.time - s.start;
+    if (last === 'groom') {
+      const brush = sin(9 * (t - 1.67));
+      reach('R', pulse(t, .1, .55, 2.12, .88), 632 + f.comb * (180 + 14 * brush),
+        646 - f.comb * (133 + 31 * brush) + 16 * f.lick * sin(16 * t));
+    }
+    if (f.scarf) {
+      for (const side of ['R','L']) reach(side, f.scarf, 672 + 18 * f.pull, 787 + 35 * f.pull);
+      shift('collar', move(0, 31 * f.pull) + rotate(-5 * f.pull, 560, 782));
+    }
+    if (f.hug) {
+      for (const side of ['R','L']) reach(side, f.hug, 663, 871);
+      shift('letter', move(0, -63 * f.hug));
+    }
     if (f.stretch) for (const side of ['R', 'L']) reach(side, f.stretch, 1004, 606);
     if (f.tug || f.tuck) {
       const grip = f.tug || f.tuck;

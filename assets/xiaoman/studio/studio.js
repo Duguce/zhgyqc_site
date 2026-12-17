@@ -22,7 +22,7 @@ for (const [label, items] of [
 for (const [id, opts] of Object.entries({
   trait: traits, mood: ['calm','happy','curious','wary','sleepy'],
   sky: ['clear','clouds','overcast','rain','snow','fog'], season: ['spring','summer','autumn','winter'],
-  theme: ['light','dark'], period: ['day','night'], rate: [1,.5,.25,.1], zoom: [1,2,4,8]
+  theme: ['light','dark'], period: ['day','dusk','night'], rate: [1,.5,.25,.1], zoom: [1,2,4,8]
 })) {
   for (const v of opts) $(id).add(new Option(typeof v === 'number' ? v + '×' : title(v), v));
 }
@@ -30,14 +30,24 @@ $('zoom').value = innerWidth < 600 ? 2 : 4;
 
 // A bookmarked clip starts in its natural setting. Subsequent changes to
 // the action selector preserve the environment for side-by-side comparisons.
+const defaults = {sky:'clear',season:'spring',period:'day',temp:18,flow:20};
 const presets = {
+  probe:{sky:'rain',temp:7,season:'spring'}, bundle:{sky:'snow',temp:-10,season:'winter'},
+  melt:{sky:'snow',temp:2,season:'winter'}, evening:{period:'dusk',flow:32,temp:19},
+  fan:{season:'summer',temp:35}, wipe:{season:'summer',temp:35},
   wish: {period:'night'}, reading:{period:'night'}, fireflies:{period:'night',season:'summer'},
   snowPal:{sky:'snow',season:'winter',temp:-8}, leafCrown:{season:'autumn'}, windCatch:{flow:90}
 };
 function bookmark() {
   const name = location.hash.slice(1);
   $('action').value = actions.includes(name) ? name : 'butterfly';
-  for (const [key,v] of Object.entries(presets[name] || {})) $(key).value = v;
+  for (const [key,v] of Object.entries({...defaults,...presets[name]})) $(key).value = v;
+  const compare = new URLSearchParams(location.search).get('compare');
+  if (compare && Number.isFinite(+compare) && +compare >= -20 && +compare <= 40) {
+    for (const id of ['sky','season','trait','mood','period']) $('b-'+id).value = value(id);
+    $('b-temp').value = compare;
+    comparison(true);
+  }
   update(true);
 }
 const peer = $('peer').attachShadow({mode:'open'});
@@ -47,11 +57,11 @@ const comparing = () => $('compare').getAttribute('aria-pressed') === 'true';
 let left, right, elapsed, last, playing, frame, remainder;
 const tools = inspector($,root,peer);
 const clips = library($,title,actor,change);
-const track = timeline($,title,change,jump);
+const track = timeline($,title,name => change(name,true),jump);
 
-function change(name) {
+function change(name, carry = false) {
   $('action').value = name;
-  update(true);
+  update(true,carry);
 }
 function jump(t) { play(false); seek(t,true); }
 function build() {
@@ -115,9 +125,10 @@ function play(on) {
   tools.reset(on);
   if (on && !document.hidden) frame = requestAnimationFrame(animate);
 }
-function update(reset = false) {
+function update(reset = false, carry = false) {
   const name = value('action');
-  $('group').textContent = $('action').selectedOptions[0].parentNode.label;
+  $('group').textContent = comparing() ? title(value('sky')) + ' · ' + value('temp') + ' °C' :
+    $('action').selectedOptions[0].parentNode.label;
   $('label').textContent = title(name);
   $('degrees').textContent = value('temp') + ' °C';
   $('breeze').textContent = value('flow') + '%';
@@ -126,7 +137,14 @@ function update(reset = false) {
     history.replaceState(null,'','#'+name);
     clips.active(name);
   }
-  seek(reset ? 0 : elapsed,true);
+  // Queue playback keeps both rigs alive. Seeking still reconstructs a
+  // deterministic standalone frame, independent of playback history.
+  if (carry) {
+    select(name);
+    elapsed = 0;
+    paint();
+    display();
+  } else seek(reset ? 0 : elapsed,true);
   track.render(name,left.length);
 }
 $('play').onclick = () => play(!playing);
@@ -156,11 +174,13 @@ for (const id of ['trait','mood','sky','period','season']) {
 for (const [id,setting] of Object.entries({sky:'snow',period:'night',season:'winter',trait:traits[2]})) {
   $('b-'+id).value = setting;
 }
-$('compare').onclick = () => {
-  const enabled = !comparing();
+function comparison(enabled) {
   $('compare').setAttribute('aria-pressed',enabled);
   $('panels').classList.toggle('split',enabled);
   $('other').hidden = $('alternative').hidden = !enabled;
+}
+$('compare').onclick = () => {
+  comparison(!comparing());
   update();
 };
 $('bones').onclick = () => {

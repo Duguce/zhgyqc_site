@@ -17,6 +17,8 @@
       (dict "HOLIDAY" (jsonify $holiday) "PREVIEW" (cond hugo.IsServer "true" "false"))) -}}
 
 {{- $art := (resources.Get "xiaoman/art/xiaoman.svg").Content | replaceRE "<!--[^>]*-->" "" | replaceRE ">[[:space:]]+<" "><" -}}
+{{/* The rig writes each feather transform before the first paint. Keep the standalone artwork intact. */}}
+{{- $art = replaceRE `(id="tip[0-4]_[RL]") transform="[^"]+"` "$1" $art -}}
 {{- $defines := dict "DAYS" (jsonify $days) "LIFE" (jsonify $life) "ART" (jsonify $art)
       "WHEEL" (jsonify $wheel) "STYLES" (jsonify (resources.Get "xiaoman/ui/pet.css" | minify).Content) -}}
 {{- $pet := partial "xiaoman/module.html" (dict "src" "runtime/pet.js" "defines" $defines) -}}

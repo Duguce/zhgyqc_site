@@ -70,25 +70,37 @@ export function createRig(root) {
   const effects = ['flushed', 'sparkles', 'drizzle', 'steam'];
   const props = ['petal', 'leaf', 'flake', 'drops'];
   // Bend from each shoulder to the paw, in its own mirrored coordinate space.
-  const raised = new Set();
+  const raised = new Map();
   function reach(side, progress, x, y) {
-    raised.add(side);
+    raised.set(side, { progress, x, y });
+    bend(side, progress, x, y);
+  }
+  function bend(side, progress, x, y, returning = false) {
     const arm = get('bend' + side);
     arm.setAttribute('visibility', 'visible');
     const dx = (x - 670) * progress, dy = (y - 937) * progress;
     const curve = `M696 839Q${795 + 66 * progress} ${920 + dy * .43} ${670 + dx} ${937 + dy}`;
     for (const path of arm.children) path.setAttribute('d', curve);
     attr('sleeve_' + side, 'opacity', 1 - rise(progress, 0, .38));
-    tf('hand_' + side, move(dx, dy) + rotate(-38 * progress, 670, 937));
+    (returning ? shift : tf)('hand_' + side, move(dx, dy) + rotate(-38 * progress, 670, 937));
   }
 
   function clearProps() {
     for (const id of props) attr(id, 'opacity', 0);
   }
-  function reset(changed) {
+  function reset(changed, time, still) {
     if (changed) for (const id of effects) attr(id, 'opacity', 0);
-    for (const side of raised) attr('bend' + side, 'visibility', 'hidden');
-    raised.clear();
+    // Remove props immediately. Ease each interrupted paw back onto its
+    // moving sleeve. A fresh reach takes ownership in the same frame.
+    for (const [side, paw] of raised) {
+      if (changed) paw.release ??= time;
+      const amount = paw.release == null ? 0 : paw.progress * (1 - rise(time, paw.release, .18));
+      if (!still && amount > .01) bend(side, amount, paw.x, paw.y, true);
+      else {
+        attr('bend' + side, 'visibility', 'hidden');
+        raised.delete(side);
+      }
+    }
   }
   return { get, attr, shift, tf, move, rotate, reach, pulse, rise, falling, precipitation, clearProps, reset };
 }

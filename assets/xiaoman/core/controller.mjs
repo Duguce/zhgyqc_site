@@ -5,7 +5,7 @@ const limit = n => Math.max(-1, Math.min(1, n));
 export function createController() {
   const state = {
     time: 0, start: 0, turn: 0, source: '', action: '', weather: {
-      wind: 0, light: 0, wet: 0, thaw: .5, night: false, rain: false,
+      wind: 0, light: 0, warmth: 0, wet: 0, thaw: .5, night: false, rain: false,
       snow: false, cold: false, fog: false, cloudy: false
     }, gaze: [0, 0], look: [0, 0],
     rest: 0, curl: 0, held: 0, sway: 0, trail: 0,

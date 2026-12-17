@@ -1,5 +1,4 @@
 import { springs } from './springs.mjs';
-import { choose } from '../core/traits.mjs';
 import { gestures } from './gestures.js';
 import { touchGestures } from '../input/touch.mjs';
 
@@ -8,9 +7,9 @@ export function character(root, scores, signal) {
   const joints = springs();
   const touch = touchGestures(signal);
   function pose(s, p, rig, hello, level) {
-    motion.pose(s, p, rig, hello, level);
     joints.begin(s.time);
     p.detail = { follow: joints.follow };
+    motion.pose(s, p, rig, hello, level);
     const { pulse } = rig;
     const t = s.time - s.start, u = s.time - 1.5;
     const [affection, food, play, sleep, curiosity] = scores();
@@ -50,5 +49,5 @@ export function character(root, scores, signal) {
       p.roll += 13 * greeting;
     }
   }
-  return { input: motion.input, pose, draw: motion.draw, touch, pick: (pool, random, feeling) => choose(pool, random, scores(), feeling) };
+  return { input: motion.input, pose, draw: motion.draw, touch };
 }

@@ -89,20 +89,31 @@ export function createPose(root) {
 
   // Blend the last displayed controls, even when a second gesture interrupts
   // the first transition. Keep the pointer anchor outside this interpolation.
-  let previous, from = {}, controls = {}, changed = 0;
+  let previous, from, controls = {}, changed, last, speeds = {}, release;
   return function pose(s, life) {
     const t = s.time, u = t - s.start;
     const on = k => s.action === k;
+    const dt = t - last;
+    last = t;
     if (previous !== s.turn) {
       from = controls;
+      release = dt < .15 ? speeds : {};
       controls = {};
+      speeds = {};
       changed = t;
       previous = s.turn;
     }
-    const weight = t ? rise(t, changed, .21) : 1;
+    // Carry the outgoing tangent through a short Hermite crossfade. Bound
+    // extrapolation on fast reversals and discard stale velocity after a pause.
+    const blend = t ? clamp((t - changed) / .21) : 1;
+    const weight = curve(blend);
     const smooth = (name, value) => {
-      controls[name] = mix(from[name] ?? value, value, weight);
-      return controls[name];
+      const start = from[name] ?? value;
+      const old = controls[name] ?? start;
+      const v = release[name] || 0;
+      const next = mix(start, value, weight) + .21 * blend * (1 - blend) ** 2 * v;
+      if (dt > 0) speeds[name] = dt < .15 ? (next - old) / dt : 0;
+      return controls[name] = next;
     };
     const { rest, held, vertical } = s;
     const { roll = 0, nodY = 0, lids = 0, flutter = 0, flick = 0, joy = 0, hop = 0,
@@ -119,8 +130,8 @@ export function createPose(root) {
     const curl = on('fly') ? 0 : s.curl;
     const curious = smooth('curious', on('curious') ? pulse(u, 0, .35, .64, .8) : 0);
     const happy = smooth('happy', on('happy') ? pulse(u, .04, .16, .37, .49) : 0);
-    const jump = smooth('jump', on('happy') ? pulse(u, .15, .24, .04, .29) : 0);
-    const settle = (on('land') || on('tumble')) ? (.6 + .72 * s.impact) *
+    const jump = smooth('jump', on('happy') ? pulse(u, .15, .24, .04, .29) * (1 - .45 * max(0, s.weather.warmth)) : 0);
+    const settle = (on('land') || on('tumble')) ? (.24 + .98 * s.impact) *
       (pulse(u, 0, .12, 0, .2) - .32 * pulse(u, .21, .15, 0, .23)) : 0;
     const wake = smooth('wake', on('wake') ? pulse(u, 0, .24, .13, .87) : 0);
     const yawn = smooth('yawn', on('yawn') ? pulse(u, .2, .75, .78, .72) : 0);
@@ -171,8 +182,8 @@ export function createPose(root) {
     const body = bob * .46;
     const blink = smooth('blink', on('blink') ? pulse(u, .06, .099, .065, .166) + pulse(u, .55, .076, .046, .18) : 0);
     const drowsy = smooth('drowsy', on('yawn') ? rise(u, .16, .6) : 0);
-    const close = max(smooth('lids', lids), drowsy, on('sleep') ? 1 : curl, happy, pat, .27 * hug, .22 * fog,
-      d.blink || 0, blink, flight ? .95 * pulse(u, .032, .09, .048, .159) : 0);
+    const close = clamp(max(smooth('lids', lids), drowsy, on('sleep') ? 1 : curl, happy, pat, .27 * hug, .22 * fog,
+      d.blink || 0, blink, flight ? .95 * pulse(u, .032, .09, .048, .159) : 0));
     const head = move(12 + x * 10 + bank * 10, bob + close * 4 - 6) + rotate(tilt, 560, 620);
     life?.precipitation(s.action, u, head);
     const focus = smooth('focus', d.focus || 0);

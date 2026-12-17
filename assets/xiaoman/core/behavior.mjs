@@ -46,14 +46,15 @@ export function schedule(state, drag, cooldown, random = Math.random) {
     const stories = state.stage?.episodes(w) || [];
     const seasonal = accents(w).concat(stories).filter(ready);
     const preview = !lastIdle && state.days?.sample;
-    const sample = preview && (common.includes(preview) ||
+    const sample = preview && (common.includes(preview) || seasonal.includes(preview) ||
       (state.stage && (Object.hasOwn(episodes, preview) || Object.hasOwn(scenes, preview) || Object.hasOwn(secrets, preview))));
     const pool = seasonal.length && (!lastIdle || random() < .65) ? seasonal : common.filter(ready);
     // Re-evaluate conditions before starting a scene that just finished loading.
-    const pending = sample ? preview : (seasonal.includes(waiting) && waiting) ||
+    const queued = seasonal.includes(waiting) || (common.includes(waiting) && ready(waiting));
+    const pending = sample ? preview : (queued && waiting) ||
       (state.stage && state.days?.events?.idle(state));
     if (pending || pool.length) {
-      const choice = pending || state.days?.pick?.(pool, random, state.feeling) ||
+      const choice = pending || state.days?.pick?.(pool, random, state.feeling, w) ||
         pool[Math.floor(random() * pool.length)];
       const needsProps = stories.includes(choice) || Object.hasOwn(scenes, choice);
       if (needsProps && state.stage?.prepare?.() === false) {
@@ -70,7 +71,7 @@ export function schedule(state, drag, cooldown, random = Math.random) {
       act(lastIdle, 'idle');
       cooldown.set(lastIdle, time + (lastIdle === 'sneeze' ? 55 : common.includes(lastIdle) ? 24 : 22));
     }
-    next = time + (8 + random() * 6) * (w.night || w.hot ? 1.45 : 1);
+    next = time + (8 + random() * 6) * (w.night ? 1.45 : 1 + .55 * Math.max(0, w.warmth - .3));
   }
 
   function tick(dt, edge) {

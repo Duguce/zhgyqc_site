@@ -43,8 +43,9 @@ export async function drag(openPage, touch) {
   await page.keyboard.press('Escape');
   assert.deepEqual(await pet.boundingBox(), end);
   await pet.press('ArrowRight');
-  assert.equal((await pet.boundingBox()).x, end.x + 12);
   const saved = await pet.boundingBox();
+  // Firefox can round each fractional CSS coordinate independently.
+  assert.ok(Math.abs(saved.x - end.x - 12) < .001, 'Expected a 12px keyboard step');
   await page.setViewportSize({ width: touch ? 1360 : 390, height: 844 });
   await page.waitForTimeout(100);
   assert.ok((await pet.boundingBox()).x > (touch ? 1195 : 225));
@@ -53,7 +54,7 @@ export async function drag(openPage, touch) {
   assert.deepEqual(await pet.boundingBox(), saved);
   await page.keyboard.press('Escape');
   await page.locator('#xm > button').evaluate(el => el.click());
-  assert.equal((await pet.boundingBox()).x, end.x + 12);
+  assert.deepEqual(await pet.boundingBox(), saved);
   await pet.press('Shift+F10');
   await page.locator('#wheel:not([inert])').waitFor();
   await pet.press('ArrowLeft');

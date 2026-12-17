@@ -65,6 +65,8 @@ export function createDetails(rig, random) {
       // The wing tips trail the feet through the first rebound.
       const brake = arc('land', 0, .1, .04, .4) * min(1, s.impact);
       p.flutter += .33 * brake;
+      p.detail.squash += .31 * brake;
+      p.nodY += 17 * brake;
       p.flick -= 7 * brake;
     }
     d.focus = (d.focus ?? f.focus) + (w.night ? .23 : -.13 * abs(w.light));
@@ -84,6 +86,8 @@ export function createDetails(rig, random) {
       p.joy += .21 * f.trust;
       p.lids = max(p.lids, f.trust * (.19 + .08 * inhale));
       const nudge = f.trust * min(1, Math.hypot(...s.gaze)) * (1 - s.rest);
+      // Eyes follow the aim, the skull follows the eyes, then the torso settles.
+      p.brace += (d.follow?.('lean', s.look[0], 7) || 0) * 3 * (s.mirror ? -1 : 1);
       p.brace += (nudge * 5 - f.wary * 4) * s.gaze[0] * (s.mirror ? -1 : 1);
       p.roll += 9 * nudge + 4 * f.fed * sin(2.1 * time);
       p.nodY += 19 * f.tired - 18 * nudge + 12 * f.wary;

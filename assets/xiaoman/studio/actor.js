@@ -49,7 +49,9 @@ export function actor(root, value, panel) {
   Object.assign(dialog.dataset,{sky,period,season});
   if (panel) Object.assign(panel.dataset,{sky,period,season});
 
-  s.weather = conditions({ sky,period,season,temperature:value('temp'),flow:+value('flow')/100,intensity:.75,sun:.81 });
+  const dusk = period === 'dusk';
+  s.weather = conditions({sky,period:dusk?'day':period,season,temperature:value('temp'),
+    flow:+value('flow')/100,intensity:.75,sun:dusk?1:.81});
   s.wind = s.weather.wind;
   s.rain = +s.weather.rain;
   s.snow = s.weather.snow ? .8 * (1-.65*s.weather.thaw) : 0;
@@ -66,7 +68,7 @@ export function actor(root, value, panel) {
     if (name === 'menu') wheel.show(s);
     if (name === 'sleep' || name === 'snackDream') s.curl = s.rest = 1;
     if (name === 'wake') s.curl = 1;
-    if (name === 'curious' || value('mood') === 'curious') s.gaze = [1,-.65];
+    s.gaze = name === 'curious' || value('mood') === 'curious' ? [1,-.65] : [0,0];
     length = Number.isFinite(duration[name]) ? duration[name] : 5;
   }
   function paint() {

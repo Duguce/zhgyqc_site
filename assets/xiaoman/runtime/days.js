@@ -1,3 +1,4 @@
+import { choose } from '../core/traits.mjs';
 import { traits } from '../core/memory.mjs';
 import { createCalendar } from './calendar.js';
 export { watchWeather } from '../site/weather.js';
@@ -62,7 +63,7 @@ export function arrive(root, signal, offset, load) {
     discoveries.draw();
   }
   return { connect, refresh, note, interact, pose, draw, get events() { return discoveries?.events; }, snack: memory.snack, sample: sample('idle'),
-    pick: (pool, random, feeling) => motion?.pick(pool, random, feeling),
+    pick: (pool, random, feeling, weather) => choose(pool, random, scores(), feeling, weather),
     get reunion() { return ['bound', 'reunion', 'anniversary'].includes(welcome); },
     get drowsy() { return 12 * scores()[3]; },
     get touch() { return motion?.touch; }

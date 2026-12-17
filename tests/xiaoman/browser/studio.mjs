@@ -41,10 +41,12 @@ export async function interrupt(page) {
         const el = root.getElementById(id);
         if (el && +el.getAttribute('opacity') !== 0) throw Error(name+' left '+id);
       }
+      if (root.getElementById('surprise')) throw Error(name+' left a discovery');
+      // The paws can follow through briefly, without retaining a prop.
+      studio.advance(.2);
       for (const id of ['bendL','bendR']) {
         if (root.getElementById(id).getAttribute('visibility') !== 'hidden') throw Error(name+' left bent arm');
       }
-      if (root.getElementById('surprise')) throw Error(name+' left a discovery');
     }
     studio.select('melt');
     studio.paint();
@@ -55,9 +57,16 @@ export async function interrupt(page) {
     if (+bead.getAttribute('opacity') <= 0 || held === bead.getAttribute('transform')) {
       throw Error('Melt should release the water bead');
     }
+    const paw = () => root.getElementById('hand_R').transform.baseVal.getItem(0).matrix.e;
+    const start = paw();
     studio.select('drag');
     studio.paint();
     if (+bead.getAttribute('opacity')) throw Error('Drag left a water bead');
+    if (start <= 0 || Math.abs(paw()-start) > .01) throw Error('Interrupted paw snapped');
+    studio.advance(.09);
+    if (!(paw() > 0 && paw() < start)) throw Error('Paw did not retract gradually');
+    studio.advance(.11);
+    if (root.getElementById('bendR').getAttribute('visibility') !== 'hidden') throw Error('Raised paw remained');
     return studio.actions.length;
   });
 }
@@ -92,6 +101,14 @@ export async function soak(page) {
 
 export async function workbench(page) {
   await page.goto('/xiaoman-studio/?tools#land');
+  const [soft, fast] = await page.evaluate(()=>[0,1].map(impact=>{
+    studio.seek(0);
+    studio.state().impact = impact;
+    studio.advance(.12);
+    const pet = document.getElementById('actor').shadowRoot.getElementById('pet');
+    return new DOMMatrix(pet.style.transform).d;
+  }));
+  assert.ok(fast < soft && soft < 1, 'A faster landing should compress the body more');
   await page.evaluate(()=>studio.seek(.3));
   await page.click('#mark');
   await page.fill('#seek','0.1');
@@ -108,8 +125,11 @@ export async function workbench(page) {
   assert.equal(await page.inputValue('#action'),'melt');
   await page.click('#add');
   await page.click('#sequence');
+  const actor = await page.evaluateHandle(()=>studio.state());
   await page.waitForFunction(()=>document.querySelector('#queue [aria-current]')?.textContent.includes('Melt'));
   await page.click('#play');
+  assert.ok(await page.evaluate(original=>studio.state()===original,actor), 'Queue replaced the live rig');
+  await actor.dispose();
   await page.click('#compare');
   await page.selectOption('#b-sky','rain');
   assert.equal(await page.getAttribute('#other','data-sky'),'rain');
@@ -126,6 +146,22 @@ export async function workbench(page) {
   assert.equal(await page.locator('#joints').count(),0);
   await page.click('#clear');
   assert.ok(await page.isDisabled('#sequence'));
+
+  await page.goto('/xiaoman-studio/?compare=28#probe');
+  assert.equal(await page.inputValue('#temp'),'7');
+  assert.equal(await page.inputValue('#b-temp'),'28');
+  const scarf = await page.evaluate(()=>{
+    studio.seek(1.48);
+    return ['actor','peer'].map(id=>document.getElementById(id).shadowRoot
+      .getElementById('bendL').getAttribute('visibility'));
+  });
+  assert.deepEqual(scarf,['visible','hidden']);
+  for (const [name,sky,period] of [['evening','clear','dusk'],['bundle','snow','day'],['fan','clear','day']]) {
+    await page.evaluate(name=>{location.hash=name},name);
+    await page.waitForFunction(name=>studio.state().action===name,name);
+    assert.equal(await page.inputValue('#sky'),sky);
+    assert.equal(await page.inputValue('#period'),period);
+  }
 }
 
 export async function layouts(page) {

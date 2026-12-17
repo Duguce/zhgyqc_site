@@ -13,7 +13,8 @@ export function baseExpression(s, mood, scene, { pulse, rise, falling }) {
   const stretch = arc('stretch', .08, .81, .75, 1.09);
   const cover = arc('shelter', .05, .46, 1.11, .58);
   const shiver = scene.freezing ? arc('hug', .54, .36, 1.21, .64) : 0;
-  const heat = w.hot ? arc('fan', .2, .58, 1.53, .81) : 0;
+  const heat = Math.max(0, scene.warmth);
+  const fan = heat * arc('fan', .2, .58, 1.53, .81);
   const gust = rise(Math.abs(s.wind), .66, .34) * s.wind;
   const free = !action || ['wag', 'tilt', 'breath', 'curious', 'fan', 'hug', 'shelter', 'flake', 'catch'].includes(action);
   const affection = free && mood === 'happy' ? .36 : 0;
@@ -26,7 +27,7 @@ export function baseExpression(s, mood, scene, { pulse, rise, falling }) {
   if (dizzy) aim = [1.35 * sin(9 * u), 1.25 * cos(9 * u), dizzy];
   if (action === 'catch') aim = [1.1, -1.6 + 2 * rise(u, .23, 1.17), pulse(u, 0, .35, 1.65, .59)];
   return {
-    aim, hop, hood: cover,
+    aim, hop: hop * (1 - .35 * heat), hood: cover,
     brace: free ? -gust * (5.5 + 1.8 * sin(t * 4)) : 0,
     roll: 9 * shy + 13 * dizzy * sin(u * 7) + 8 * play * sin(u * 10) - 7 * lookUp
       + 2.6 * shiver * sin(26 * u) + 4 * (s.trail - s.sway) * (s.mirror ? -1 : 1),
@@ -34,7 +35,7 @@ export function baseExpression(s, mood, scene, { pulse, rise, falling }) {
     lids: Math.max(shy, stretch, cover, shiver, sleepy * pulse(t % 9, 2, .28, .56, .43),
       arc('play', .1, .12, .23, .14), arc('play', .77, .09, .16, .16), arc('tumble', .05, .1, .15, .16)),
     flutter: dangling + .58 * hop + .73 * stretch + .91 * cover + .1 * affection
-      + heat * (.13 + .08 * sin(u * 10 - .3)),
+      + fan * (.18 + .13 * sin(u * (10 + 3 * heat) - .3)),
     joy: play + affection + .26 * dizzy,
     flick: 7 * cozy + 9 * sleepy + 19 * shy - 12 * hop + 9 * dizzy * cos(7 * u - .7) + 7 * cover
       - 11 * arc('curious', .02, .16, .04, .31) + 6 * s.held * sin(13 * t - .8)
