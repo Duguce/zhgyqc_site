@@ -13,7 +13,7 @@
     <script src="{{ "config/config.js" | relURL }}"></script>
     {{ end }}
     {{ partial "stylesheet.html" "css/core/tokens.css" }}
-    {{ partial "stylesheet.html" "css/city-spots.css" }}
+    {{ partial "site/feature-asset.html" "city-spots/city-spots.css" }}
     {{ partial "stylesheet.html" "css/core/theme.css" }}
     {{ partial "script.html" "js/core/theme.js" }}
     <link rel="icon" type="image/png" href="{{ "media/city-spots-icon.png" | relURL }}">
@@ -110,7 +110,7 @@
       </section>
     </main>
 
-    {{ $map := resources.Get "js/city-spots.js" | js.Build (dict "minify" true "target" "es2020") | fingerprint }}
+    {{ $map := resources.Get "city-spots/city-spots.js" | js.Build (dict "targetPath" "js/city-spots.js" "minify" true "target" "es2020") | fingerprint }}
     <script defer src="{{ $map.RelPermalink }}" integrity="{{ $map.Data.Integrity }}" crossorigin="anonymous"></script>
 
   </body>

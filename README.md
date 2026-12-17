@@ -32,10 +32,10 @@ Open [localhost:1313](http://localhost:1313/). On the personal site, try [rain](
 </p>
 
 <p align="center">
-  <img src="tests/landscape/spring-dawn.png" width="23%" alt="Spring dawn over the Great Wall">
-  <img src="tests/landscape/summer-noon.png" width="23%" alt="Summer noon">
-  <img src="tests/landscape/autumn-dusk.png" width="23%" alt="Autumn dusk">
-  <img src="tests/landscape/winter-night.png" width="23%" alt="Winter night">
+  <img src="tests/weather/landscape/spring-dawn.png" width="23%" alt="Spring dawn over the Great Wall">
+  <img src="tests/weather/landscape/summer-noon.png" width="23%" alt="Summer noon">
+  <img src="tests/weather/landscape/autumn-dusk.png" width="23%" alt="Autumn dusk">
+  <img src="tests/weather/landscape/winter-night.png" width="23%" alt="Winter night">
 </p>
 
 <p align="center">

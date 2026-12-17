@@ -57,7 +57,7 @@ verify: build
 
 test:
 	"$(PYTHON)" -m unittest discover -s tests -p 'test_*.py'
-	"$(NODE)" --test tests/*.test.mjs tests/xiaoman/unit/*.test.mjs
+	"$(NODE)" --test tests/*/*.test.mjs tests/xiaoman/unit/*.test.mjs
 
 test-xiaoman:
 	"$(NODE)" --test tests/xiaoman/unit/*.test.mjs

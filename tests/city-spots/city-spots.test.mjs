@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDuration, routePoints, routeSummary } from '../assets/js/city-spots/route.mjs';
+import { formatDuration, routePoints, routeSummary } from '../../assets/city-spots/route.mjs';
 
 test('sum raw values before formatting hours and distances', () => {
   const summary = routeSummary([

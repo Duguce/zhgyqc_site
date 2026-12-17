@@ -15,6 +15,10 @@ make serve            # Personal site on the same port, run separately
 
 Edit shared layouts and assets in [themes/qinglan](themes/qinglan/).
 Keep site-specific overrides under the root `layouts/` and `assets/`.
+Keep city map and analytics assets in [city-spots](assets/city-spots/) and
+[stats](assets/stats/). The shared feature styles stay in [assets/css](assets/css/).
+Group tests by feature under [tests](tests/). Add an `__init__.py` to each
+new Python test directory so that `make test` discovers it.
 When adding example files, update the explicit export list in
 [scripts/export_template.py](scripts/export_template.py).
 
@@ -26,6 +30,13 @@ outside the Qinglan starter. Run `make studio` and open
 for unit tests. With Playwright set up as described below, `make verify-xiaoman`
 builds the site and runs the browser checks on a temporary server.
 Use `PORT=1413` if another preview is already running.
+
+In Studio, filter clips by group or name and use **Add clip** to build a
+loop. Pause to mark a pose, then select its diamond to return to that frame.
+**Compare** synchronizes the two clocks while keeping separate environments.
+**Joints** shows the rig in both views. Marks and queues last until reload.
+The live panel measures Studio playback and resources. Use the production
+build for visitor download sizes.
 
 Register clip durations in `core/actions.mjs` and keep selection rules in
 `core/`. Input recognition lives in `input/`, homepage integration in `site/`

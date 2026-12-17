@@ -16,7 +16,7 @@ const update = process.argv.includes('--update');
 const ci = process.argv.includes('--ci');
 const root = resolve(process.argv[2] || 'public');
 const output = resolve(process.env.UI_OUTPUT || '.audit/ui', engine);
-const baseline = ci ? resolve('tests/landscape') : join(output, 'baseline');
+const baseline = ci ? resolve('tests/weather/landscape') : join(output, 'baseline');
 await mkdir(output, { recursive: true });
 await mkdir(baseline, { recursive: true });
 const browser = await playwright[engine].launch({ channel: process.env.UI_CHANNEL });

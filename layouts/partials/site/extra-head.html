@@ -1,5 +1,5 @@
 {{ if eq .Type "stats" }}
-  {{ partial "stylesheet.html" "css/stats.css" }}
+  {{ partial "site/feature-asset.html" "stats/stats.css" }}
 {{ else if eq .Type "features" }}
   {{ if .IsPage }}{{ partial "stylesheet.html" "css/feature.css" }}{{ else }}{{ partial "stylesheet.html" "css/features-index.css" }}{{ end }}
 {{ end }}

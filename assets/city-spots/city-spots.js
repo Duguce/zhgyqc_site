@@ -1,5 +1,5 @@
-import { formatDuration, routePoints, routeSummary } from "./city-spots/route.mjs";
-import { loadMap, loadHtml2Canvas } from "./city-spots/services.js";
+import { formatDuration, routePoints, routeSummary } from "./route.mjs";
+import { loadMap, loadHtml2Canvas } from "./services.js";
 
 (function () {
   var cityCatalog = {

@@ -1,0 +1,9 @@
+{{- /* Keep public CSS and JS URLs stable when grouping source files by feature. */ -}}
+{{- $css := eq (path.Ext .) ".css" -}}
+{{- $target := path.Join (cond $css "css" "js") (path.Base .) -}}
+{{- $asset := resources.Get . | resources.Copy $target | minify | fingerprint -}}
+{{- if $css -}}
+<link rel="stylesheet" href="{{ $asset.RelPermalink }}" integrity="{{ $asset.Data.Integrity }}" crossorigin="anonymous">
+{{- else -}}
+<script defer src="{{ $asset.RelPermalink }}" integrity="{{ $asset.Data.Integrity }}" crossorigin="anonymous"></script>
+{{- end -}}
