@@ -301,6 +301,7 @@
   margin: 0 0 34px;
 }
 
+.pub-item[id] { scroll-margin-top: 7rem; }
 .pub-item {
   display: grid;
   grid-template-columns: 176px 1fr;

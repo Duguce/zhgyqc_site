@@ -31,16 +31,22 @@ for unit tests. With Playwright set up as described below, `make verify-xiaoman`
 builds the site and runs the browser checks on a temporary server.
 Use `PORT=1413` if another preview is already running.
 
-Open [Xiaoman’s Nest](http://127.0.0.1:1313/nest/) directly or select
-**Visit Nest** in Studio. On the personal Hugo server, press **Alt + Shift + N**
-on a site page to enter with that page’s context. The door or Escape returns
-to the previous site page or home on direct visits.
+The personal site includes [Xiaoman’s Nest](http://127.0.0.1:1313/nest/) when
+the companion is enabled. Choose **Nest** on Xiaoman’s wheel or press
+**Alt + Shift + N** on any site page. The door or Escape returns to the previous
+page and scroll position. Direct visits return home. Only the local Hugo
+server includes Studio and accepts weather previews.
 
 The [site script](assets/xiaoman/site/nest.js) saves the last blog bookmark,
 one Moment and two photo IDs locally. Open the book to resume reading, the
 letter to revisit a Moment or a print to view its photo. The room uses the
-first two gallery photos until you open others. Petting Xiaoman contributes
-to the same affection score as on the homepage.
+first two gallery photos until you open others. The basket puts Xiaoman to
+sleep. Tap Xiaoman to wake up or pet them to build affection.
+
+Give each paper a unique, stable `id` in [publications.yaml](data/publications.yaml)
+to include it in the folder. Select a title to jump to the homepage card,
+or a bookmark to save it on this device. The folder remembers the last
+paper opened from either page. Escape closes the folder first.
 
 **Visit Nest** uses the configured city's weather and the site's saved theme.
 Run `python3.11 api/weather.py` alongside Hugo for live local observations.

@@ -1,4 +1,3 @@
-{{- partial "xiaoman/nest.html" . -}}
 {{- $studioDefines := merge .defines .wheelDefines (dict "WEATHER_PROPS" .weather) -}}
 {{- $studio := resources.Get "xiaoman/studio/studio.js" | js.Build (dict "targetPath" "xiaoman/studio.js" "format" "esm" "target" "es2020" "minify" true "defines" $studioDefines) -}}
 {{- $style := resources.Get "xiaoman/studio/studio.css" | resources.Copy "xiaoman/studio.css" | minify -}}

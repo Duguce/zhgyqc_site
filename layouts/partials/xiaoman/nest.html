@@ -1,8 +1,8 @@
-{{/* Personal preview only. Resolve URLs here, never preload room assets on the site. */}}
+{{/* Personal site only. Resolve URLs here, never preload room assets on the site. */}}
 {{- $options := dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/room.js"
     "defines" (dict "ART" .defines.ART "WEATHER_PROPS" .weather "STYLES" .defines.STYLES) -}}
 {{- $js := resources.Get "xiaoman/nest/room.js" | js.Build $options | fingerprint -}}
-{{- $style := slice (resources.Get "xiaoman/nest/room.css") (resources.Get "xiaoman/nest/environment/window.css") | resources.Concat "nest/room.css" | minify | fingerprint -}}
+{{- $style := slice (resources.Get "xiaoman/nest/room.css") (resources.Get "xiaoman/nest/papers.css") (resources.Get "xiaoman/nest/environment/window.css") | resources.Concat "nest/room.css" | minify | fingerprint -}}
 {{- $weather := site.Params.weather -}}
 {{- $location := printf "%s/%s" (upper (trim ($weather.country | default "") " ")) (lower (trim ($weather.city | default "") " ")) -}}
 {{- $wall := eq (index site.Data.qinglan.landmarks $location) "great-wall" -}}
@@ -19,7 +19,7 @@
   {{- $art = merge $art (dict $id $vector.RelPermalink) -}}
 {{- end -}}
 {{- $view := dict "js" $js.RelPermalink "css" $style.RelPermalink "home" site.Home.RelPermalink "art" $art "wall" $wall
-    "weather" $weather "source" (partial "site/weather-url.html" site.Home)
+    "papers" (partial "xiaoman/papers.html" site.Home) "preview" hugo.IsServer "weather" $weather "source" (partial "site/weather-url.html" site.Home)
     "defaultTheme" (site.Params.appearance.theme | default "auto") "theme" (partial "site/theme-bootstrap.html" site.Home) "catalog" (partial "xiaoman/catalog.html" .) -}}
 {{- $page := resources.Get "xiaoman/nest/room.html" | resources.ExecuteAsTemplate "nest/index.html" $view -}}
 {{- $page.Publish -}}

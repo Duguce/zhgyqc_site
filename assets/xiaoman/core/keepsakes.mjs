@@ -9,7 +9,8 @@ export function keepsakes(storage) {
     try { return JSON.parse(storage.getItem(prefix + name)); } catch { return null; }
   }
   function save(name, value) {
-    try { storage.setItem(prefix + name, JSON.stringify(value)); } catch { /* Storage disabled or full. */ }
+    try { storage.setItem(prefix + name, JSON.stringify(value)); return true; }
+    catch { return false; }
   }
   function photos() {
     const items = read('photos');
@@ -26,6 +27,20 @@ export function keepsakes(storage) {
   }
   return {
     book, photos,
+    papers() {
+      const items = read('papers');
+      return Array.isArray(items) ? [...new Set(items.filter(id))] : [];
+    },
+    savePapers(items) {
+      return save('papers', [...new Set(items.filter(id))]);
+    },
+    lastPaper() {
+      const last = read('lastPaper');
+      return id(last) ? last : null;
+    },
+    openPaper(entry) {
+      if (id(entry)) save('lastPaper', entry);
+    },
     moment() {
       const last = read('moments');
       return id(last) ? last : null;

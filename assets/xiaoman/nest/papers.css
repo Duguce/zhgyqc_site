@@ -1,0 +1,89 @@
+/* A cloth folio lying on the boards beside the rug. */
+.folder {
+  left: 26%; top: min(85%, 53% + 35dvh); width: 10.5%; aspect-ratio: 1.72; padding: 0;
+}
+.folio {
+  position: absolute; inset: 3% 5%; transform: perspective(18cqw) rotateX(14deg) skewX(-18deg) rotate(9deg); border-radius: 5%;
+  background: linear-gradient(#ad753b,#6e391c);
+  box-shadow: 0 .27cqw .09cqw #482413, 0 .47cqw .45cqw #301207ab;
+  filter: brightness(var(--pet-light)) sepia(var(--warmth));
+}
+.folio::before, .folio::after, .folio i { content: ''; position: absolute; }
+.folio::before {
+  inset: -10% 3% 7%; transform: rotate(-5deg);
+  background: linear-gradient(140deg,#ffecc1,#ba8e56); box-shadow: 0 2px #926134,0 4px #dfb679;
+}
+.folio::after {
+  inset: -4% 0 5%; border-radius: 5%;
+  background: linear-gradient(90deg,#35291785,transparent 8%,#cfa154 9%,#523315 10%,transparent 11%),
+    repeating-linear-gradient(40deg,#cbb17e17 0 1px,transparent 1px 3px),
+    linear-gradient(148deg,#82988b,#445950 55%,#273430);
+  box-shadow: inset 0 1px 1px #e1dfae78, inset 0 -2px 1px #17241d, 0 2px 3px #371f12;
+}
+.folio i {
+  z-index: 1; inset: 21% 22% 47% 30%; border: 1px solid #8f6836;
+  background: linear-gradient(150deg,#f4d7a3,#c19a63);
+  box-shadow: inset 0 0 0 .25cqw #cfab76, 0 1px 1px #372314;
+}
+.folio i::before {
+  content: ''; position: absolute; inset: 28% 15% 20%;
+  background: linear-gradient(#82572a 0 13%,transparent 13% 60%,#82572a 60% 72%,transparent 72%);
+  clip-path: polygon(0 0,100% 0,100% 50%,70% 50%,70% 100%,0 100%);
+}
+.filled .folio i::after {
+  content: ''; position: absolute; left: 74%; top: 240%; width: 19%; height: 104%;
+  background: linear-gradient(#72291c,#d5572c); clip-path: polygon(0 0,100% 0,100% 100%,50% 68%,0 100%);
+}
+.folder:is(:hover,:focus-visible) .folio { filter: brightness(1.1); }
+@media (max-aspect-ratio: 4/3) {
+  .folder { left: 24%; top: 84%; width: 14%; }
+}
+@media (max-aspect-ratio: 39/50) {
+  .folder { left: max(22%, 50% - 33vw); top: 83%; width: 19%; }
+}
+
+#papers {
+  --page: #fcf7ea; --ink: #38271e; --muted: #77593d; --accent: #2f605b;
+  --line: #ad8b5b57; --highlight: #e9e8d6;
+  background: var(--page); color: var(--ink); font: 14px/1.5 system-ui, sans-serif;
+  width: min(35rem, 94vw); max-width: none; max-height: 84dvh;
+  padding: 0; border: 1px solid var(--line); border-radius: 1rem;
+  box-shadow: 0 20px 85px #13080370; --pad: clamp(1rem,4vw,1.75rem);
+}
+#papers[open] { display: flex; flex-direction: column; }
+[data-theme=dark] #papers {
+  --page: #232732; --ink: #f5e9cd; --muted: #c9b590; --accent: #add6ce;
+  --line: #c1bda03d; --highlight: #354148;
+}
+#papers::backdrop { background: #180f115c; backdrop-filter: blur(5px); }
+#papers :focus-visible { outline-color: var(--accent); outline-offset: 1px; }
+#papers :is(header,.filters) {
+  display: flex; align-items: center; justify-content: space-between;
+  padding-inline: var(--pad); gap: .5rem;
+}
+#papers header { padding-top: 1rem; }
+#papers h2 { font: 600 1.6rem/1.2 Georgia,serif; margin: 0; }
+#papers button {
+  color: var(--accent); border: 0; border-radius: 50%; background: transparent;
+  display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; font: inherit;
+}
+#papers button:hover { background: var(--highlight); }
+#papers header button { font-size: 1.6rem; margin-right: -.65rem; }
+#papers .filters { border-bottom: 1px solid var(--line); padding-block: .35rem .9rem; }
+#papers .filters button {
+  display: flex; gap: .45rem; width: auto; height: 36px; padding: 0 .9rem;
+  border-radius: 2rem; border: 1px solid var(--line); font-weight: 550;
+}
+#papers .filters button[aria-pressed=true] { background: var(--accent); color: var(--page); }
+#papers small, #papers em { color: var(--muted); font-size: .76rem; }
+#papers em { color: var(--accent); margin-left: .5em; }
+.papers-list { padding: 0 var(--pad); overflow-y: auto; overscroll-behavior: contain; }
+#papers article { position: relative; padding: 1rem 2.2rem 1rem 0; }
+#papers article:not([hidden]) ~ article { border-top: 1px solid var(--line); }
+#papers article button { position: absolute; right: -.7rem; top: .55rem; }
+#papers button[aria-pressed=true] svg { fill: currentColor; }
+#papers h3 { margin: .3rem 0; font: 600 1.07rem/1.35 Georgia,serif; }
+#papers a { color: inherit; text-decoration: none; }
+#papers a:hover { text-decoration: underline; text-underline-offset: .21em; }
+#papers .resources { display: flex; flex-wrap: wrap; column-gap: .9rem; color: var(--accent); font-size: .83rem; }
+#papers .resources a { padding-block: .25rem; }

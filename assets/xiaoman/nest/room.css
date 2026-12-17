@@ -1,5 +1,6 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: #38201c; }
+#nest-title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 main {
   position: fixed; inset: 0; isolation: isolate; overflow: hidden;
   user-select: none; -webkit-user-select: none; touch-action: pinch-zoom;
@@ -9,6 +10,7 @@ main {
   width: max(103vw, 183.02dvh); aspect-ratio: 1672/941;
   translate: -50% -65%; container-type: inline-size;
   --lamp-x: 17.5%; --lamp-y: 31.8%;
+  --bed-x: min(86%, 50% + 39vw); --bed-y: 65%; --rest-size: .66;
   --feet: 82%; --size: min(18.7cqw, 38dvh);
 }
 .study, .dust, .sunlight, .lamplight {
@@ -32,13 +34,27 @@ main {
   position: absolute; left: 50%; top: var(--feet);
   --site-accent: #fff0bf;
 }
-button, .book {
+.room button, .book {
   position: absolute; border: none; background: transparent;
   cursor: pointer; border-radius: 40%; min-width: 44px; min-height: 44px;
   transform: translate(-50%,-50%); touch-action: manipulation;
 }
+.basket {
+  left: var(--bed-x); top: calc(var(--bed-y) - 3%); width: 16%; height: 13%;
+}
+#resident.resting { left: var(--bed-x); top: var(--bed-y); scale: var(--rest-size); }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  #resident { transition: left .69s ease-in-out, top .69s cubic-bezier(.5,-.5,.75,.36), scale .69s ease-in-out; }
+  #resident.resting { transition-timing-function: ease-in-out, cubic-bezier(.25,.64,.5,1.5), ease-in-out; }
+}
+.caption:not(:empty) {
+  position: absolute; left: 50%; translate: -50% 0; bottom: max(12px,env(safe-area-inset-bottom));
+  max-width: min(88vw, 35rem); width: max-content; border-radius: 1rem; pointer-events: none;
+  font: 500 .85rem/1.45 system-ui,sans-serif; text-align: center; text-wrap: balance;
+  color: #fff4d9; background: #2b1b13d9; padding: .45rem .9rem; box-shadow: 0 3px 10px #1f0d0926;
+}
 .bell { left: 69.6%; top: 18%; width: 5%; height: 21%; }
-:is(button, .book):is(:hover,:focus-visible) {
+.room :is(button, .book):is(:hover,:focus-visible) {
   background: radial-gradient(ellipse closest-side,#ffe3a54d,transparent);
 }
 #exit {
@@ -56,6 +72,7 @@ button, .book {
 @media (max-aspect-ratio: 4/3) {
   .room {
     width: max(103vw,103dvh); aspect-ratio: 1; --feet: 82%;
+    --bed-x: min(84%, 50% + 38vw); --bed-y: 65%; --rest-size: .58;
     --size: 26cqw; --lamp-x: 17%; --lamp-y: 41.5%;
   }
   .bell { left: 68.3%; top: 32%; width: 6%; height: 16%; }
@@ -65,6 +82,7 @@ button, .book {
   .room {
     width: max(104vw,57dvh); aspect-ratio: 934/1684; --feet: 81%;
     top: 57%; translate: -50% -57%;
+    --bed-x: min(82%, 50% + 35vw); --bed-y: 64%; --rest-size: .46;
     --size: 41cqw; --lamp-x: 16%; --lamp-y: 46.8%;
   }
   .bell { left: 72%; top: 32%; width: 9%; height: 10%; }

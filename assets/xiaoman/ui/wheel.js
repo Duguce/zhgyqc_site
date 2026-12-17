@@ -4,11 +4,11 @@ import { outlineCenter } from './outline.js';
 
 // A clipped sector owns the whole hit area. Its native button stays centered
 // on the icon so keyboard focus and assistive clicks land on the right action.
-function sector(slice, angle) {
+function sector(slice, angle, span) {
   const points = [];
   for (const r of [50, 26.5]) {
     for (let i = 0; i <= 48; i++) {
-      const a = angle + (i / 48 - .5) * Math.PI / 2 * (r === 50 ? 1 : -1);
+      const a = angle + (i / 48 - .5) * span * (r === 50 ? 1 : -1);
       points.push(`${50 + r * Math.cos(a)}% ${50 + r * Math.sin(a)}%`);
     }
   }
@@ -16,7 +16,7 @@ function sector(slice, angle) {
   slice.style.setProperty('--x', 50 + 38.1 * Math.cos(angle) + '%');
   slice.style.setProperty('--y', 50 + 38.1 * Math.sin(angle) + '%');
   const line = document.createElement('i');
-  line.style.transform = `rotate(${angle + Math.PI / 4}rad) translateX(112.766%)`;
+  line.style.transform = `rotate(${angle + span / 2}rad) translateX(112.766%)`;
   slice.parentNode.append(line);
 }
 
@@ -92,8 +92,9 @@ export function mount(root, dock, interact, listen, tap) {
   }
   listen(button, 'pointerdown', () => returning?.cancel());
   buttons.forEach((item, i) => {
-    const angle = (i - 1) * Math.PI / 2;
-    sector(item.parentNode, angle);
+    const span = 2 * Math.PI / buttons.length;
+    const angle = i * span - Math.PI / 2;
+    sector(item.parentNode, angle, span);
     const track = () => {
       if (ring.inert || item.parentNode.classList.contains('active')) return;
       for (const other of buttons) other.parentNode.classList.toggle('active', item === other);
@@ -110,6 +111,12 @@ export function mount(root, dock, interact, listen, tap) {
     listen(item, 'blur', clear);
     listen(item, 'click', () => {
       let action = item.dataset.pick.toLowerCase();
+      if (action === 'nest') {
+        interact('close');
+        button.focus({ preventScroll:true });
+        window.dispatchEvent(new Event('xiaoman:visit-nest'));
+        return;
+      }
       if (action === 'reset') {
         reset();
         action = 'close';
@@ -121,14 +128,19 @@ export function mount(root, dock, interact, listen, tap) {
   listen(window, 'resize', place);
   listen(window, 'scroll', () => { if (!ring.inert) interact('close'); });
   listen(root, 'focusout', e => {
-    if (!ring.inert && e.relatedTarget && !ring.contains(e.relatedTarget) && e.relatedTarget !== button) interact('close');
+    // WebKit may focus the dialog itself between pointerdown and click.
+    const next = e.relatedTarget;
+    if (!ring.inert && next && next !== dialog && next !== button && !ring.contains(next)) interact('close');
   });
   listen(dialog, 'keydown', e => {
     if (ring.inert) return;
     const i = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].indexOf(e.key);
     if (i >= 0) {
       e.preventDefault();
-      buttons[i].focus({ preventScroll: true });
+      const current = buttons.indexOf(root.activeElement);
+      const next = current < 0 ? [0,1,2,buttons.length-1][i]
+        : (current + (i === 0 || i === 3 ? -1 : 1) + buttons.length) % buttons.length;
+      buttons[next].focus({ preventScroll: true });
     }
   });
   function render(s, still) {

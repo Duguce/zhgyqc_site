@@ -54,7 +54,7 @@ export async function journey(openPage, width, sky, period) {
   assert.ok(Math.abs(circle.x + 112 - center.x - center.width / 2) < 1);
   assert.ok(Math.abs(circle.y + 112 - center.y - center.height / 2) < 1);
   assert.deepEqual(await wheel.locator('button').allTextContents().then(list => list.map(t => t.trim())),
-    ['Pet', 'Feed', 'Sleep', 'Reset']);
+    ['Pet', 'Feed', 'Sleep', 'Nest', 'Reset']);
   await press(pet);
   assert.equal(await pet.getAttribute('aria-expanded'), 'false');
   assert.deepEqual(await pet.boundingBox(), corner);
@@ -70,6 +70,17 @@ export async function journey(openPage, width, sky, period) {
   await page.locator('#dismiss').click();
   await feather.waitFor();
   assert.equal(await dialog.count(), 0);
+  if (width === 390 || width === 1280) {
+    await press(feather);
+    await press(pet);
+    const select = el => mobile ? el.tap() : el.click();
+    await select(wheel.locator('[data-pick=Nest]'));
+    await select(page.locator('.room.ready .folder'));
+    await page.locator('#papers[open]').waitFor();
+    await select(page.locator('#papers form button'));
+    await select(page.locator('#exit'));
+    await page.waitForURL(url);
+  }
   await page.close();
   console.log(width, sky, period, 'OK');
 }

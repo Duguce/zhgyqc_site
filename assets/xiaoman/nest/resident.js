@@ -11,6 +11,7 @@ import { cityDay, meet, rememberedTraits } from '../core/memory.mjs';
 // This room has its own visible-time clock and no page observers, wheel or
 // discovery tracking. Only a deliberate pat contributes to affinity.
 export function resident(host, visit) {
+  const basket = document.querySelector('.basket');
   const root = host.attachShadow({mode:'open'});
   root.innerHTML = `<style>${STYLES}
     dialog {position:absolute;--size:inherit}
@@ -59,11 +60,16 @@ export function resident(host, visit) {
     const action = state.action || 'idle';
     if (dialog.dataset.action !== action) {
       dialog.dataset.action = action;
+      const resting = action === 'sleep';
+      host.classList.toggle('resting',resting);
+      basket.setAttribute('aria-pressed',String(resting));
+      basket.setAttribute('aria-label',resting ? 'Wake Xiaoman' : 'Put Xiaoman to bed');
       button.setAttribute('aria-label',action === 'sleep' ? 'Wake Xiaoman' : 'Pet Xiaoman');
     }
   }
-  function respond(name, still) {
+  function respond(name, still, passive = false) {
     const asleep = state.action === 'sleep';
+    if (passive && (asleep || state.action === 'yawn')) return;
     if (name === 'pet' && !asleep) {
       const day = cityDay(Date.now(), visit.offset);
       let storage;

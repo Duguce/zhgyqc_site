@@ -12,6 +12,7 @@
   </button>
 </div>
 <script>{{ (resources.Get "xiaoman/runtime/entry.js" | js.Build (dict "minify" true "target" "es2020")).Content | safeJS }}</script>
+{{- partial "xiaoman/nest.html" $scripts -}}
 {{- if hugo.IsServer -}}
   {{- partial "xiaoman/preview.html" $scripts -}}
 {{- end -}}

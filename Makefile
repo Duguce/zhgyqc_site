@@ -46,7 +46,7 @@ check:
 	@sh scripts/check-hugo.sh "$(HUGO)"
 
 doctor:
-	"$(PYTHON)" scripts/doctor.py --hugo "$(HUGO)" --frameless features/city-spots/index.html
+	"$(PYTHON)" scripts/doctor.py --hugo "$(HUGO)" --frameless features/city-spots/index.html --frameless nest/index.html
 
 build: check
 	"$(HUGO)" --gc --minify --cleanDestinationDir --printPathWarnings --panicOnWarning \

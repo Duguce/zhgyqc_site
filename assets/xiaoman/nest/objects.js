@@ -1,7 +1,9 @@
+import { library } from './papers.js';
 import { localKeepsakes } from '../core/keepsakes.mjs';
 
 export function furnish(respond) {
   const memory = localKeepsakes();
+  const refreshPapers = library(memory, respond);
   const catalog = JSON.parse(document.getElementById('catalog').textContent);
   const book = document.querySelector('.book');
   const letter = document.querySelector('.letter');
@@ -11,11 +13,11 @@ export function furnish(respond) {
     return items && Object.hasOwn(items, id) ? items[id] : null;
   };
   function label(el, text) {
-    el.title = text;
     el.setAttribute('aria-label', text);
   }
 
   function update() {
+    refreshPapers();
     const mark = memory.book();
     const post = item('blogs', mark?.id);
     const finished = post && mark.progress === 1;
@@ -24,7 +26,9 @@ export function furnish(respond) {
     if (post) {
       book.href = post.path + (finished ? '' : '#xiaoman-resume');
       book.removeAttribute('role');
-      label(book, (finished ? 'Read again' : 'Continue reading') + ' · ' + post.title);
+      const percent = Math.min(99,Math.round(mark.progress * 100));
+      book.querySelector('.bookmark').style.left = (14 + 32*mark.progress) + '%';
+      label(book, (finished ? 'Read again' : 'Continue reading · ' + percent + '%') + ' · ' + post.title);
     } else {
       book.removeAttribute('href');
       book.setAttribute('role', 'button');
@@ -37,7 +41,7 @@ export function furnish(respond) {
       letter.href = note?.path || catalog.moments.path;
       letter.querySelector('time').textContent = note?.date || '';
       letter.classList.toggle('sealed', !!note);
-      label(letter, note ? 'Revisit · ' + note.title : 'Explore Moments');
+      label(letter, note ? 'Revisit · ' + note.date + ' · ' + note.title : 'Explore Moments');
     }
     if (catalog.photos) {
       // With empty history keep a pair of gallery prints on the wall.
@@ -54,6 +58,8 @@ export function furnish(respond) {
           img.removeAttribute('src');
           frame.classList.remove('mounted');
         } else if (img.getAttribute('src') !== photo.src) {
+          img.hidden = true;
+          frame.classList.remove('mounted');
           img.style.objectPosition = photo.focus || 'center';
           img.onload = () => {
             img.hidden = false;
@@ -82,10 +88,25 @@ export function furnish(respond) {
     let timer;
     object.addEventListener('pointerenter', e => {
       if (e.pointerType === 'mouse' && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-        timer = setTimeout(() => respond(action), 450);
+        timer = setTimeout(() => {
+          if (!document.querySelector('dialog[open]')) respond(action, true);
+        }, 450);
       }
     });
     object.addEventListener('pointerleave', () => clearTimeout(timer));
+  }
+  // One transient caption, outside the moving scene. No permanent hotspots.
+  const caption = document.querySelector('.caption');
+  for (const object of document.querySelectorAll('.room a, .room button')) {
+    const show = () => {
+      caption.textContent = object.dataset.hint || object.getAttribute('aria-label');
+    };
+    const hide = () => { caption.textContent = ''; };
+    object.addEventListener('focus', () => { if (object.matches(':focus-visible')) show(); });
+    object.addEventListener('blur', hide);
+    object.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(); });
+    object.addEventListener('pointerleave', hide);
+    object.addEventListener('click', hide);
   }
   window.addEventListener('storage', e => { if (memory.changed(e.key)) update(); });
   window.addEventListener('pageshow', e => { if (e.persisted) update(); });

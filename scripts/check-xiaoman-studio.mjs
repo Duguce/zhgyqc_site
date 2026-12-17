@@ -16,7 +16,14 @@ const update = process.argv.includes('--update');
 await mkdir(output, {recursive:true});
 if (update) await mkdir(refs, {recursive:true});
 assert.ok(!(await readdir(build)).includes('xiaoman-studio'));
-assert.ok(!(await readdir(build)).includes('nest'));
+const room = await readFile(join(build,'nest/index.html'),'utf8');
+assert.ok(!room.includes('data-preview') && !room.includes('127.0.0.1:1314'));
+assert.ok(room.includes('noindex') && /id=["']?catalog/.test(room));
+for (const section of ['','blogs','moments','photos','features/city-spots']) {
+  const html = await readFile(join(build,section,'index.html'),'utf8');
+  const script = html.match(/<script\b[^>]*\bdata-nest=[^>]*>/)?.[0];
+  assert.ok(script && !script.includes('data-preview'),section);
+}
 const files = await readdir(join(build,'xiaoman'));
 assert.ok(!files.some(name => name.includes('studio')));
 const sizes = {};

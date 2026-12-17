@@ -2,16 +2,41 @@ import { localKeepsakes } from '../core/keepsakes.mjs';
 import { trackReading } from './reading.js';
 import { trackViewer } from './gallery.js';
 
-// Personal Hugo preview only. No visible controls or room assets on site pages.
-const {nest, section, entry} = document.querySelector('script[data-nest]').dataset;
-const memory = localKeepsakes();
+// Personal site only. No visible controls or room assets on site pages.
+const {nest, section, entry, preview} = document.querySelector('script[data-nest]').dataset;
 let flush;
-if (entry && section === 'blogs') flush = trackReading(memory, entry);
-if (entry && section === 'moments') memory.letter(entry);
-if (section === 'photos') trackViewer(memory);
+if (MODE === 'blogs' && entry) flush = trackReading(localKeepsakes(), entry);
+if (MODE === 'moments' && entry) localKeepsakes().letter(entry);
+if (MODE === 'photos') trackViewer(localKeepsakes());
+if (MODE === 'home') {
+  const remember = event => {
+    const card = event.target.closest?.('.pub-links a')?.closest('.pub-item[id]');
+    if (card) localKeepsakes().openPaper(card.id.slice(6));
+  };
+  document.addEventListener('click',remember);
+  document.addEventListener('auxclick',e => { if (e.button === 1) remember(e); });
+}
+
+// An entry-local fallback for browsers that evict the page from memory.
+window.addEventListener('pageshow', () => {
+  if (!Number.isFinite(history.state?.nestScroll)) return;
+  const {nestScroll:top, ...state} = history.state;
+  history.replaceState(state,'');
+  const stop = new AbortController();
+  for (const name of ['pointerdown','wheel','keydown','touchstart','pagehide']) {
+    window.addEventListener(name, () => stop.abort(), {signal:stop.signal, passive:true});
+  }
+  document.fonts.ready.then(() => requestAnimationFrame(() => {
+    if (!stop.signal.aborted) window.scrollTo({top,behavior:'instant'});
+    stop.abort();
+  }));
+});
 
 function visit() {
   flush?.();
+  if (history.state === null || history.state?.constructor === Object) {
+    history.replaceState({...history.state,nestScroll:scrollY},'');
+  }
   const hints = new URLSearchParams({from:section});
   const weather = document.querySelector('.weather-layer')?.dataset;
   for (const name of ['temperature','flow','sky','season','period','intensity','sun','utcOffset']) {
@@ -20,7 +45,7 @@ function visit() {
   // Forward only development overrides, never arbitrary page parameters.
   const params = new URLSearchParams(location.search);
   const destination = new URL(nest, location.href);
-  if (params.has('weather')) {
+  if (preview !== undefined && params.has('weather')) {
     for (const key of ['weather','period','temp','wind','season','intensity']) {
       if (params.has(key)) destination.searchParams.set(key, params.get(key));
     }

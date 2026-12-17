@@ -30,7 +30,7 @@ def main():
     base = urlsplit(base_url)
     errors = set()
     check_url = local_checker(root, base_url, errors)
-    documents = inspect_site(root, base_url, errors, frameless=("features/city-spots/index.html",))
+    documents = inspect_site(root, base_url, errors, frameless=("features/city-spots/index.html", "nest/index.html"))
 
     for relative, doc in documents.items():
         if relative in ("index.html", "features/city-spots/index.html") or relative.startswith(("blogs/", "moments/")):

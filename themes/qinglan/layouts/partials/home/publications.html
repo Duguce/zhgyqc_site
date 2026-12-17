@@ -5,7 +5,7 @@
 {{ end }}
 <div class="pub-list">
   {{ range . }}
-  <div class="pub-item{{ if not .image }} pub-item--text{{ end }}">
+  <div{{ with .id }} id="paper-{{ . }}"{{ end }} class="pub-item{{ if not .image }} pub-item--text{{ end }}">
     {{ if .image }}
     <div class="pub-thumb">
       {{ $image := partial "media/image.html" (dict "page" $ "src" .image) }}

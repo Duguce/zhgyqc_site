@@ -7,14 +7,15 @@
   <meta name="theme-color" content="#38201c">
   {{ .theme | safeHTML }}
   {{ if .weather.enabled }}
-  <meta name="site-weather" data-preview content="{{ .source }}" data-refresh="{{ .weather.refreshMinutes }}">
+  <meta name="site-weather"{{ if .preview }} data-preview{{ end }} content="{{ .source }}" data-refresh="{{ .weather.refreshMinutes }}">
   {{ end }}
   <title>Xiaoman’s Nest</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="{{ .css }}">
 </head>
 <body>
-  <main aria-label="Xiaoman’s Nest">
+  <main aria-labelledby="nest-title">
+    <h1 id="nest-title">Xiaoman’s Nest</h1>
     <div class="room">
       <div class="vista" aria-hidden="true">
         <div class="stars"></div>
@@ -49,11 +50,19 @@
       <button class="lamp" aria-label="Desk lamp" aria-pressed="false"></button>
       <a class="print first" hidden><img alt="" hidden></a>
       <a class="print second" hidden><img alt="" hidden></a>
+      {{ if .papers }}
+      <button class="folder" aria-label="Research papers" aria-haspopup="dialog" aria-controls="papers">
+        <span class="folio" aria-hidden="true"><i></i></span>
+      </button>
+      {{ end }}
+      <button class="basket" aria-label="Put Xiaoman to bed" aria-pressed="false"></button>
       <button class="bell" aria-label="Call Xiaoman"></button>
       <div id="resident"></div>
     </div>
     <div class="bough" style="--winter:url('{{ .art.branch }}'); --bloom:url('{{ .art.blossoms }}')" aria-hidden="true"></div>
+    <div class="caption" aria-hidden="true"></div>
   </main>
+  {{ .papers | safeHTML }}
   <a id="exit" href="{{ .home }}" aria-label="Back to site" title="Back to site (Esc)">
     <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
       <path d="M10 4h9a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-9M14 12H3m5-5-5 5 5 5"/>

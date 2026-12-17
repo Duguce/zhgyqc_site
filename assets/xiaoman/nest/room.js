@@ -25,10 +25,11 @@ if (location.hash) history.replaceState({visit:hints},'',location.pathname + loc
 const visit = {from:input.from,
   offset: Math.abs(Number(input.utcOffset)) <= 50400 ? Number(input.utcOffset) : 28800};
 const pet = resident(document.getElementById('resident'),visit);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') exit.click(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) exit.click(); });
 pet.button.addEventListener('click', () => pet.respond('pet', reduced.matches));
 const scene = environment(room, input, reduced, pet);
-furnish(action => pet.respond(action, reduced.matches));
+furnish((action, passive) => pet.respond(action, reduced.matches, passive));
+document.querySelector('.basket').onclick = () => pet.respond('sleep', reduced.matches);
 document.querySelector('.bell').onclick = () => pet.respond('spread', reduced.matches);
 
 for (let i=0;i<26;i++) {

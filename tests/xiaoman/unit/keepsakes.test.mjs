@@ -34,3 +34,16 @@ test('Unavailable or damaged Nest memory is safe to ignore', () => {
   raw = '["one","one",null,{},2,"two","three"]';
   assert.deepEqual(room.photos(),['one','two']);
 });
+
+test('Paper IDs are deduplicated, independent of recent visits and safe with blocked storage', () => {
+  const data = new Map();
+  const room = keepsakes({getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)});
+  assert.equal(room.savePapers(['alpha', null, 'beta', 'alpha', '', 2]),true);
+  room.openPaper('gamma');
+  assert.deepEqual(room.papers(),['alpha','beta']);
+  assert.equal(room.lastPaper(),'gamma');
+  room.savePapers([]);
+  assert.deepEqual(room.papers(),[]);
+  assert.equal(keepsakes(null).savePapers(['alpha']),false);
+  assert.deepEqual(keepsakes({getItem:()=>'{}'}).papers(),[]);
+});

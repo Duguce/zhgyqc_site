@@ -57,7 +57,7 @@ export function environment(room, hints, reduced, pet) {
   let manual, auto, data, depth, target;
   function lightLamp() {
     const lit = manual ?? auto;
-    lamp.title = lit ? 'Turn off the lamp' : 'Turn on the lamp';
+    lamp.dataset.hint = lit ? 'Turn off the lamp' : 'Turn on the lamp';
     lamp.setAttribute('aria-pressed',String(lit));
     room.classList.toggle('lit',lit);
   }

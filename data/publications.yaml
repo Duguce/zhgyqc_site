@@ -1,4 +1,5 @@
-- title: "xVerify: Efficient Answer Verifier for Reasoning Model Evaluations"
+- id: xverify
+  title: "xVerify: Efficient Answer Verifier for Reasoning Model Evaluations"
   image: "images/publications/xverify_framework.png"
   image_alt: "xVerify framework"
   authors:
@@ -28,7 +29,8 @@
       url: "https://mp.weixin.qq.com/s/Un59Wi_vQB5JBaLASQbHKw"
     - label: "X Thread"
       url: "https://x.com/_akhaliq/status/1912419740393349234"
-- title: "TurtleBench: Evaluating Top Language Models via Real-World Yes/No Puzzles"
+- id: turtlebench
+  title: "TurtleBench: Evaluating Top Language Models via Real-World Yes/No Puzzles"
   image: "images/publications/turtle_framework.png"
   image_alt: "TurtleBench framework"
   authors:
@@ -59,7 +61,8 @@
       url: "https://mazzzystar.github.io/2024/08/09/turtle-benchmark-zh"
     - label: "Poster"
       url: "/files/TurtleBench-Poster_ICASSP2026.pdf"
-- title: "GuessArena: Guess Who I Am? A Self-Adaptive Framework for Evaluating LLMs in Domain-Specific Knowledge and Reasoning"
+- id: guessarena
+  title: "GuessArena: Guess Who I Am? A Self-Adaptive Framework for Evaluating LLMs in Domain-Specific Knowledge and Reasoning"
   image: "images/publications/guessarena_framework.png"
   image_alt: "GuessArena framework"
   authors:
@@ -84,7 +87,8 @@
       url: "https://github.com/IAAR-Shanghai/GuessArena"
     - label: "Poster"
       url: "/files/GuessArena-Poster_ACL25.pdf"
-- title: "xFinder: Large Language Models as Automated Evaluators for Reliable Evaluation"
+- id: xfinder
+  title: "xFinder: Large Language Models as Automated Evaluators for Reliable Evaluation"
   image: "images/publications/xfinder_framework.jpg"
   image_alt: "xFinder framework"
   authors:

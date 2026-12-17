@@ -28,9 +28,10 @@ export async function nest(page) {
     await page.locator('#resident dialog[data-action="'+greeting+'"]').waitFor({state:'attached'});
     assert.equal(new URL(page.url()).pathname,'/nest/');
     await page.keyboard.press('Escape');
-    await page.waitForURL(before);
+    await page.waitForURL(before,{waitUntil:'domcontentloaded'});
   }
   page.off('request',watch);
+  await checkLibrary(page);
   await page.evaluate(() => localStorage.removeItem('xiaoman.nest.v1.blogs'));
   await page.goto('/xiaoman-studio/');
   await page.getByRole('link', {name:'Visit Nest'}).click();
@@ -43,6 +44,12 @@ export async function nest(page) {
   await page.locator('#messenger').click();
   assert.equal(await actor.getAttribute('data-action'),'pet');
   assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('xiaoman.memory.v1')).pats > 0));
+  await page.locator('.basket').click();
+  assert.equal(await actor.getAttribute('data-action'),'sleep');
+  await page.locator('#resident.resting').waitFor({state:'attached'});
+  await page.locator('#messenger').click();
+  assert.equal(await actor.getAttribute('data-action'),'wake');
+  assert.equal(await page.locator('.basket').getAttribute('aria-pressed'),'false');
   const still = await page.locator('.room').getAttribute('style');
   await page.mouse.move(75,200);
   await page.waitForTimeout(100);
@@ -56,7 +63,7 @@ export async function nest(page) {
       const image = document.querySelector('.study');
       return image.complete && image.naturalWidth && image.currentSrc.includes('/'+art+'.');
     },art);
-    for (const selector of ['#messenger','.book','.letter','.print.first','.print.second','.lamp','.bell','#exit']) {
+    for (const selector of ['#messenger','.book','.letter','.print.first','.print.second','.lamp','.bell','.folder','.basket','#exit']) {
       const box = await page.locator(selector).boundingBox();
       assert.ok(box.x+box.width/2 > 0 && box.x+box.width/2 < width &&
         box.y+box.height/2 > 0 && box.y+box.height/2 < height, selector+' cropped at '+width);
@@ -66,6 +73,45 @@ export async function nest(page) {
   finally { await page.unroute('**/api/weather*', weather); }
   await checkEnvironment(page);
   console.log('Nest entry, return, gestures, motion preferences and responsive artwork OK');
+}
+
+async function checkLibrary(page) {
+  await page.goto('/?weather=clear');
+  await page.locator('#xm > button').press('Enter');
+  await page.locator('#messenger').press('Enter');
+  await page.locator('#wheel:not([inert]) [data-pick=Nest]').click();
+  await page.waitForURL('**/nest/?weather=clear');
+  const folder = page.locator('.folder');
+  const dialog = page.locator('#papers');
+  await folder.click();
+  const first = dialog.locator('article').first();
+  const mark = first.locator('button');
+  const filter = dialog.locator('.filters button');
+  await mark.click();
+  assert.equal(await mark.getAttribute('aria-pressed'),'true');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(new URL(page.url()).pathname,'/nest/');
+  await page.reload();
+  await page.locator('.folder.filled').click();
+  await filter.click();
+  assert.equal(await dialog.locator('article:visible').count(),1);
+  const hash = await first.locator('h3 a').evaluate(link => link.hash);
+  await first.locator('h3 a').click();
+  await page.waitForURL('**/'+hash,{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(hash => {
+    const y = document.querySelector(hash).getBoundingClientRect().top;
+    return y >= 0 && y < innerHeight;
+  },hash);
+  await page.keyboard.press('Alt+Shift+n');
+  await folder.click();
+  await first.locator('em').waitFor();
+  await filter.click();
+  await mark.click();
+  await dialog.locator('p').waitFor();
+  await dialog.locator('form button').click();
+  assert.equal(await page.locator('.folder.filled').count(),0);
+  console.log('Nest wheel, saved papers, return anchors and last opened paper OK');
 }
 
 async function checkKeepsakes(page) {
@@ -84,6 +130,10 @@ async function checkKeepsakes(page) {
     return scrollY;
   });
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('xiaoman.nest.v1.blogs'))?.progress > 0);
+  await visit();
+  await page.keyboard.press('Escape');
+  await page.waitForURL('**'+blog,{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(y => Math.abs(scrollY-y) < 4, y);
   await visit();
   await page.locator('.bookmark').waitFor();
   await page.locator('.book').click();

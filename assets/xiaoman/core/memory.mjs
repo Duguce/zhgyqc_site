@@ -62,7 +62,7 @@ function normalize(m) {
   return m;
 }
 
-// Read-only views such as the local Nest never advance the city calendar.
+// Read-only views such as the Nest never advance the city calendar.
 export function rememberedTraits() {
   let record;
   try { record = read(localStorage); } catch { /* Storage may be blocked. */ }
