@@ -1,4 +1,4 @@
-import { watchWeather, skies } from 'js/weather/source.mjs';
+import { skies } from 'js/weather/source.mjs';
 import { localSky, moonPhase, moonPath, seasonBlend } from 'js/weather/sky.mjs';
 import { lighting, seasons, settle, times } from './light.mjs';
 import { precipitation } from './precipitation.js';
@@ -32,7 +32,7 @@ function fallback(hints, dark) {
     utcOffset:Math.abs(+hints.utcOffset) <= 50400 ? +hints.utcOffset : undefined };
 }
 
-export function environment(room, hints, reduced, pet) {
+export function environment(room, hints, reduced, pet, connect) {
   const root = document.documentElement;
   const config = document.querySelector('meta[name="site-weather"]');
   const params = new URLSearchParams(location.search);
@@ -41,6 +41,20 @@ export function environment(room, hints, reduced, pet) {
   const lamp = room.querySelector('.lamp');
   const ridge = room.querySelector('.ridge');
   const cap = room.querySelector('.snowcap');
+  const bough = document.querySelector('.bough');
+  const portrait = matchMedia('(max-aspect-ratio: 39/50)');
+  function branches() {
+    if (portrait.matches) {
+      bough.removeAttribute('src');
+      return;
+    }
+    const path = root.classList.contains('bare') ? bough.dataset.winter : bough.dataset.bloom;
+    if (bough.getAttribute('src') !== path) {
+      bough.hidden = false;
+      bough.src = path;
+    }
+  }
+  portrait.addEventListener('change', branches);
   const glass = precipitation(room.querySelector('canvas'));
   const moon = room.querySelector('.moon path');
   const stars = room.querySelector('.stars');
@@ -49,10 +63,6 @@ export function environment(room, hints, reduced, pet) {
     star.style.cssText = `left:${i*61.803%100}%;top:${(i*i*9.42)%62}%;opacity:${.3+i%7/10};width:${1+i%3*.55}px`;
     stars.append(star);
   }
-  const glow = room.querySelector('picture').cloneNode(true);
-  glow.className = 'pool';
-  glow.setAttribute('aria-hidden','true');
-  room.querySelector('.lamplight').before(glow);
 
   let manual, auto, data, depth, target;
   function lightLamp() {
@@ -88,7 +98,9 @@ export function environment(room, hints, reduced, pet) {
     moon.setAttribute('d',moonPath(lunar));
     Object.assign(root.dataset,{ sky:weather.sky, season:solar.season,
       period:solar.day ? 'day' : 'night', wind:weather.wind < 0 ? 'west' : 'east' });
+    root.toggleAttribute('data-twilight', Math.abs(solar.twilight) > .45);
     root.classList.toggle('bare',weights[0] > .64);
+    branches();
     const scene = lighting(weather,solar,weights,dark);
     for (const [name,v] of Object.entries(scene.vars)) root.style.setProperty('--'+name,v);
     root.toggleAttribute('data-hot',scene.vars.heat > .1);
@@ -100,12 +112,10 @@ export function environment(room, hints, reduced, pet) {
     target = observation && {snow:scene.snow, temperature:weather.temperature, rain:weather.sky === 'rain'};
     glass.update(weather,scene.afterDark);
     pet.climate(weather,solar);
-    room.classList.add('ready');
   }
   followTheme(preview('theme'),() => paint(data));
   reduced.addEventListener('change', () => paint(data));
-  if (config) watchWeather(config,paint);
-  else paint(null);
+  connect(paint);
   function draw(dt) {
     glass.draw(dt);
     if (target && depth !== target.snow) {

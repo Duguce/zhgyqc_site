@@ -11,10 +11,13 @@
   {{ end }}
   <title>Xiaoman’s Nest</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ .css }}">
+  <link rel="preload" as="style" href="{{ .css }}">
+  <link rel="modulepreload" href="{{ .js }}">
+  <style>{{ .critical | safeCSS }}</style>
 </head>
 <body>
-  <main aria-labelledby="nest-title">
+  {{ .arrival | safeHTML }}
+  <main aria-labelledby="nest-title" inert aria-busy="true">
     <h1 id="nest-title">Xiaoman’s Nest</h1>
     <div class="room">
       <div class="vista" aria-hidden="true">
@@ -23,20 +26,25 @@
         <svg class="moon" viewBox="-16 -16 32 32"><path fill="#fff8d8"/></svg>
         <div class="clouds"></div>
         <div class="ridge">
-          <img class="hills" src="{{ if .wall }}{{ .art.ridge }}{{ else }}{{ .art.mountains }}{{ end }}" alt="">
+          <img fetchpriority="high" class="hills" src="{{ if .wall }}{{ .art.ridge }}{{ else }}{{ .art.mountains }}{{ end }}" alt="">
           {{ if .wall }}<img class="snowcap" data-src="{{ .art.snow }}" alt="">{{ end }}
         </div>
         <div class="mist"></div>
         <canvas hidden></canvas>
         <div class="glass"></div>
       </div>
-      <picture>
-        <source media="(max-aspect-ratio: 39/50)" srcset="{{ .art.loft }}">
-        <source media="(max-aspect-ratio: 4/3)" srcset="{{ .art.square }}">
-        <img class="study" src="{{ .art.study }}" alt="A warm study with a round window overlooking {{ if .wall }}the Great Wall{{ else }}the mountains{{ end }}." fetchpriority="high">
-      </picture>
+      {{/* Bind both plates to the same crop before the browser sees a fallback src. */}}
+      {{ range $lit := slice false true }}
+      {{ if $lit }}
       <div class="projection"></div>
       <div class="sunlight"></div>
+      {{ end }}
+      <picture{{ if $lit }} class="pool" aria-hidden="true"{{ end }}>
+        <source media="(max-aspect-ratio: 39/50)" srcset="{{ $.art.loft }}">
+        <source media="(max-aspect-ratio: 4/3)" srcset="{{ $.art.square }}">
+        <img class="study" srcset="{{ $.art.study }}" alt="{{ if not $lit }}A warm study with a round window overlooking {{ if $.wall }}the Great Wall{{ else }}the mountains{{ end }}.{{ end }}" fetchpriority="high">
+      </picture>
+      {{ end }}
       <div class="lamplight"></div>
       <div class="dust" aria-hidden="true"></div>
       <a class="book" role="button" tabindex="0" aria-label="Read with Xiaoman">
@@ -59,7 +67,7 @@
       <button class="bell" aria-label="Call Xiaoman"></button>
       <div id="resident"></div>
     </div>
-    <div class="bough" style="--winter:url('{{ .art.branch }}'); --bloom:url('{{ .art.blossoms }}')" aria-hidden="true"></div>
+    <img class="bough" data-winter="{{ .art.branch }}" data-bloom="{{ .art.blossoms }}" alt="">
     <div class="caption" aria-hidden="true"></div>
   </main>
   {{ .papers | safeHTML }}
@@ -69,6 +77,6 @@
     </svg>
   </a>
   <script type="application/json" id="catalog">{{ .catalog | jsonify | safeJS }}</script>
-  <script type="module" src="{{ .js }}"></script>
+  <script>{{ .boot | safeJS }}</script>
 </body>
 </html>

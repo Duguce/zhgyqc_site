@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { mkdir, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { arrival } from '../tests/xiaoman/browser/arrival.mjs';
 import { nest } from '../tests/xiaoman/browser/nest.mjs';
 import { frames, interrupt, soak, workbench, layouts, homepage } from '../tests/xiaoman/browser/studio.mjs';
 
@@ -17,7 +18,8 @@ await mkdir(output, {recursive:true});
 if (update) await mkdir(refs, {recursive:true});
 assert.ok(!(await readdir(build)).includes('xiaoman-studio'));
 const room = await readFile(join(build,'nest/index.html'),'utf8');
-assert.ok(!room.includes('data-preview') && !room.includes('127.0.0.1:1314'));
+assert.ok(!/<meta\b[^>]*\bdata-preview/.test(room) && !room.includes('127.0.0.1:1314'));
+assert.ok(!room.includes('get("arrival")') && room.includes('role="progressbar"'));
 assert.ok(room.includes('noindex') && /id=["']?catalog/.test(room));
 for (const section of ['','blogs','moments','photos','features/city-spots']) {
   const html = await readFile(join(build,section,'index.html'),'utf8');
@@ -54,6 +56,7 @@ try {
   await workbench(page);
   await layouts(page);
   await homepage(page);
+  await arrival(browser,baseURL);
   await nest(page);
   assert.deepEqual(errors,[]);
   console.log('Studio keyframes, controls, device/sky matrix and homepage OK');

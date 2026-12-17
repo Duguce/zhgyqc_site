@@ -1,0 +1,67 @@
+<div id="arrival">
+  <svg class="arr-mist" viewBox="0 0 800 180" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="na-fade" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".23"/><stop offset=".93" stop-color="currentColor" stop-opacity=".025"/></linearGradient>
+      <path id="na-ridge" d="M0 12Q14 21 31 24L59 43 81 38 116 63 130 59 145 67 158 63 178 78 198 79 221 91 250 90 278 102 314 104Q365 128 463 131L555 180H0Z"/>
+    </defs>
+    <g fill="url(#na-fade)">
+      <use href="#na-ridge" opacity=".64"/><use href="#na-ridge" transform="translate(800 14) scale(-1 .84)"/>
+      <use href="#na-ridge" transform="translate(-42 26) scale(.91 1.06)"/><use href="#na-ridge" transform="translate(861 54) scale(-1.22 .96)"/>
+      <path d="M0 94L53 111 68 108 123 138 138 135 162 148Q257 152 370 180H0ZM800 101L775 99 753 114 720 118Q650 158 568 160L489 180H800Z"/>
+    </g>
+  </svg>
+  <div class="arr-center">
+    <svg class="arr-port" viewBox="0 0 200 200" aria-hidden="true">
+      <defs>
+        <linearGradient id="na-sky" x2="0" y2="1"><stop stop-color="var(--sky)"/><stop offset=".66" stop-color="var(--dawn)"/><stop offset="1" stop-color="var(--fog)"/></linearGradient>
+        <radialGradient id="na-glow"><stop stop-color="var(--sun)" stop-opacity=".76"/><stop offset="1" stop-color="var(--sun)" stop-opacity="0"/></radialGradient>
+        <clipPath id="na-round"><circle cx="100" cy="100" r="89"/></clipPath>
+        <path id="na-bars" d="M28 39V73H12M18 65H35V45H46V27M28 161V126H13M18 134H35V155H46V171"/>
+        <path id="na-star" d="M0-6Q.65-.55 4.5 0Q.65 .55 0 6Q-.65 .55-4.5 0Q-.65-.55 0-6"/>
+      </defs>
+      <g clip-path="url(#na-round)">
+        <rect width="200" height="200" fill="url(#na-sky)"/>
+        <circle class="arr-orb" cx="92" cy="69" r="53" fill="url(#na-glow)"/>
+        <circle class="arr-orb" cx="92" cy="69" r="17" fill="var(--sun)"/>
+        <g fill="var(--sun)" class="arr-night"><use href="#na-star" transform="translate(60 52) scale(.63)"/><use href="#na-star" transform="translate(125 43) scale(.53)"/><circle cx="76" cy="30" r="1"/><circle cx="40" cy="85" r="1"/><circle cx="105" cy="39" r="1"/><circle cx="122" cy="68" r=".9"/></g>
+        <g class="arr-cloud" fill="var(--sun)" opacity=".57"><path d="M12 73Q29 72 38 69T55 70Q59 70 67 72L91 73Z M105 86L121 84Q128 78 134 82L162 85Z"/><path d="M37 79H76M114 89H147" stroke="var(--sun)" stroke-width=".8"/></g>
+        <path fill="var(--far)" opacity=".65" d="M0 82L20 92 40 89 48 94 58 91 83 109 107 92 119 96 132 90 140 92 162 79 200 84V200H0Z"/>
+        <path fill="var(--far)" d="M0 80L21 93 32 92 59 110 74 108 101 121 137 107 149 111 184 93 200 92V200H0Z"/>
+        <path fill="var(--near)" d="M0 93L14 101 24 98 38 110 46 109 58 120 72 124 93 136 148 147 200 146V200H0Z"/>
+        <path fill="var(--near)" d="M200 96L181 115 164 109 148 119 131 118 121 124 104 128 91 143 57 145 7 168V200H200Z"/>
+        <path fill="var(--pine)" d="M0 121Q38 128 57 141L73 143 100 160Q123 155 137 142L163 139 200 118V200H0Z"/>
+        <path d="M166 111Q152 114 142 128T117 139Q98 142 113 152T89 178" stroke="var(--wall)" stroke-width="4.5" fill="none"/>
+        <path d="M166 109Q152 112 142 126T117 137Q98 140 113 150T87 176" stroke="var(--sun)" stroke-width="1.2" fill="none"/>
+        <g fill="var(--wall)"><path d="M133 134V123H132V120H135V122H138V120H141V122H144V120H147V123H146V134Z"/><path d="M103 164V149H102V145H106V147H110V145H114V147H118V145H122V149H121V164Z"/></g>
+        <path fill="var(--pine)" d="M106 151H109V155H106Z M115 151H118V155H115Z M137 125H139V128H137Z M142 125H144V128H142Z"/>
+        <g stroke="#795335" stroke-width="3.4" fill="none"><use href="#na-bars"/><use href="#na-bars" transform="translate(200) scale(-1 1)"/></g>
+        <g class="arr-rain" fill="none" stroke="#e7f7ff" stroke-width="1.45" stroke-linecap="round">
+        <path d="M55 28l-4 13m33-21-4 13m32 15-4 13m28-30-4 13m-57 8-4 13m-24 15-4 13m62-12-4 13m30-20-4 13m38 3-4 13m-79 6-4 13m-19 6-4 13m86-23-4 13"/>
+      </g>
+      <g class="arr-snow" fill="#fff">
+        <path d="M35 90l5-1 8 4 10-3 18 13-18-9-10 3zm73 3 11 3 13-6 8 2 22-13-21 17-9-2-12 6zm23 27h16v2h-16zm-29 25h20v2h-20z"/>
+        <path class="arr-flakes" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray=".1 28" d="M42 56l7 77m11-112 8 120m13-91 7 110m17-124 10 125m12-138 7 120m22-96 8 92"/>
+      </g>
+      <g class="arr-bell" stroke="#80582e" stroke-linecap="round">
+          <path d="M148 17V58M148 76V87" fill="none" stroke-width="1.4"/>
+          <circle cx="148" cy="56" r="2.5" fill="#ffe3a6"/>
+          <path d="M137 73Q141 71 142 64Q148 52 154 64Q155 71 159 73Q148 77 137 73Z" fill="#bd8841" stroke-width="1.5"/>
+          <path d="M141 70Q148 72 155 70M147 60L144 66" fill="none" stroke="#fbd886" stroke-width="1.5"/>
+          <path d="M148 87Q133 90 137 104L143 101 142 105Q152 98 148 87Z" fill="#efd39c"/><path d="M148 87L135 108" stroke-width=".9"/>
+        </g>
+      </g>
+      <g fill="none" stroke="currentColor"><circle cx="100" cy="100" r="90" stroke-width="3"/><circle cx="100" cy="100" r="95" stroke-width=".85"/></g>
+      <g fill="var(--dust)"><use href="#na-star" transform="translate(-7 65)"/><use href="#na-star" transform="translate(196 148) scale(1.3)"/><use href="#na-star" transform="translate(210 133) scale(.55)"/><circle cx="0" cy="48" r="1.3"/><circle cx="207" cy="155" r="1.2"/></g>
+    </svg>
+    <div class="arr-label">Xiaoman’s Nest</div>
+    <div class="arr-track" role="progressbar" aria-label="Preparing Xiaoman’s Nest" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+      <div class="arr-fill"><svg class="arr-feather" viewBox="0 0 32 30" aria-hidden="true"><path d="M14 25Q3 4 30 1Q30 12 25 16L20 17L23 19Q21 23 14 25Z" fill="var(--gold)"/><path d="M11 30Q16 14 27 5" fill="none" stroke="var(--paper)" stroke-width="1.4"/></svg></div>
+    </div>
+    <div class="arr-caption"><span class="arr-phase" aria-live="polite">Opening the window</span><span class="arr-count">0%</span></div>
+    <div class="arr-actions" hidden>
+      <button type="button">Retry</button>
+      <a href="{{ .RelPermalink }}">Back to site</a>
+    </div>
+    <noscript>Enable JavaScript to visit the Nest. <a href="{{ .RelPermalink }}">Back to site</a></noscript>
+  </div>
+</div>

@@ -1,0 +1,119 @@
+import { watchWeather } from 'js/weather/source.mjs';
+
+// Runs inline so even a failed room bundle leaves a usable way out.
+const root = document.documentElement;
+const main = document.querySelector('main');
+const veil = document.getElementById('arrival');
+const exit = document.getElementById('exit');
+const track = veil.querySelector('.arr-track');
+const label = veil.querySelector('.arr-phase');
+const actions = veil.querySelector('.arr-actions');
+const reduced = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
+const hints = history.state?.visit || Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+if (location.hash) history.replaceState({visit:hints}, '', location.pathname + location.search);
+const origin = document.referrer && new URL(document.referrer);
+if (origin?.origin === location.origin && origin.pathname !== location.pathname) {
+  exit.href = origin.href;
+  exit.addEventListener('click', e => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || history.length < 2) return;
+    e.preventDefault();
+    history.back();
+  });
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !e.repeat && !document.querySelector('dialog[open]')) exit.click();
+});
+actions.querySelector('button').onclick = () => location.reload();
+actions.querySelector('a').onclick = e => {
+  e.preventDefault();
+  exit.click();
+};
+
+// Start the existing site weather cache in parallel with the room, then
+// hand the same subscription to the window. No network dependency for entry.
+let observation, paint;
+const config = document.querySelector('meta[name="site-weather"]');
+function weather(data) {
+  observation = data;
+  if (paint) return paint(data);
+  root.dataset.sky = data?.sky || hints.sky || 'clear';
+  root.dataset.period = data ? (data.day ? 'day' : 'night')
+    : hints.period || (root.dataset.theme === 'dark' ? 'night' : 'day');
+  root.toggleAttribute('data-twilight', Math.abs(data?.twilight || 0) > .45);
+}
+if (config) watchWeather(config, weather);
+else weather(null);
+function connect(update) {
+  paint = update;
+  paint(observation);
+}
+
+let value = 0, failed = false;
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const demo = PREVIEW && new URLSearchParams(location.search).get('arrival') === 'slow';
+let queue = Promise.resolve();
+function progress(points, final = false) {
+  const advance = () => {
+    if (failed) return;
+    value += points;
+    track.setAttribute('aria-valuenow', value);
+    track.firstElementChild.style.width = value + '%';
+    veil.querySelector('.arr-count').textContent = value + '%';
+    const text = value === 100 ? 'Welcome home' : value >= 85 ? 'Almost home'
+      : value >= 10 ? 'Preparing the room' : 'Opening the window';
+    if (label.textContent !== text) label.textContent = text;
+  };
+  // Only the local preview can slow down the display of completed steps.
+  if (demo && !final) queue = queue.then(() => wait(points * 48)).then(advance);
+  else advance();
+  return queue;
+}
+
+const started = performance.now();
+// A suspended tab or slow connection can still finish without a reload.
+const slow = setTimeout(() => {
+  label.textContent = 'Still preparing the room';
+  actions.hidden = false;
+}, 9000);
+function fail() {
+  failed = true;
+  clearTimeout(slow);
+  label.textContent = 'The room couldn’t load.';
+  actions.hidden = false;
+}
+async function open() {
+  const styled = new Promise((resolve, reject) => {
+    // Keep the preload intact. Changing its rel cancels the request in WebKit.
+    const style = document.createElement('link');
+    style.rel = 'stylesheet';
+    style.href = document.querySelector('link[as=style]').href;
+    style.onload = resolve;
+    style.onerror = reject;
+    document.head.append(style);
+  });
+  // WebKit may retain a failed module preload even across reloads. On a
+  // retry only, give the failed import a fresh URL without changing the page.
+  const url = new URL(document.querySelector('link[rel=modulepreload]').href);
+  if (history.state?.retryModule) url.searchParams.set('retry', Date.now());
+  const bundle = import(url.href).catch(error => {
+    history.replaceState({visit:hints, retryModule:true}, '');
+    throw error;
+  });
+  const [room] = await Promise.all([
+    bundle.then(module => { progress(5); return module; }),
+    styled.then(() => progress(5))
+  ]);
+  if (history.state?.retryModule) history.replaceState({visit:hints}, '');
+  const start = await room.prepare({hints, reduced, connect, progress});
+  clearTimeout(slow);
+  progress(5, true);
+  if (!reduced.matches && performance.now() - started > 220) {
+    veil.classList.add('leaving');
+    await wait(400);
+  }
+  veil.remove();
+  main.inert = false;
+  main.removeAttribute('aria-busy');
+  start();
+}
+open().catch(fail);

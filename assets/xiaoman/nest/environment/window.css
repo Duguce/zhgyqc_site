@@ -103,11 +103,10 @@
 .print, .letter, .book { filter:brightness(calc(.45 + .55 * var(--light))) drop-shadow(.17cqw .25cqw .13cqw #57240c77); }
 .lit .book { filter:none; }
 .bough {
-  background:center/contain no-repeat;
+  object-fit:contain;
   filter:blur(1px) brightness(calc(.88 * var(--light))) hue-rotate(var(--branch-hue)) saturate(var(--branch-chroma));
 }
-[data-season]:not(.bare) .bough { background-image:var(--bloom); }
-.bare .bough { background-image:var(--winter); }
+.bough:not([src]) { visibility:hidden; }
 @media (min-aspect-ratio: 19/10) {
   .sun { top:calc(12% + var(--sun-top)*.8); }
   .moon { top:calc(12% + var(--moon-top)*.8); }

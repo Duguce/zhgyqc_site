@@ -1,0 +1,48 @@
+const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+
+// Decode the browser's actual picture selection. A resize may invalidate
+// decode() while the browser is still choosing a replacement source.
+async function decode(image, required) {
+  const src = image.currentSrc || image.src || image.srcset;
+  try {
+    await image.decode();
+  } catch (error) {
+    await frame();
+    if (src !== (image.currentSrc || image.src || image.srcset) || !image.complete) return;
+    if (required) throw error;
+    image.hidden = true;
+  }
+}
+
+export async function firstFrame(room, progress) {
+  const plates = [...room.querySelectorAll('.study')];
+  const hills = room.querySelector('.hills');
+  const bough = document.querySelector('.bough');
+  const cap = room.querySelector('.snowcap');
+  const objects = [...room.querySelectorAll('.book img,.letter img,.print img')];
+  const groups = [
+    {points:30, required:true, images:plates},
+    {points:20, required:true, images:[hills]},
+    {points:5, images:[bough, cap]},
+    {points:10, images:objects}
+  ];
+  // Prints stay hidden until their onload handler mounts the frame.
+  const selected = img => (img?.src || img?.srcset) && !img.parentElement.hidden &&
+    (!img.hidden || img.parentElement.classList.contains('print'));
+  const sources = () => groups.flatMap(group => group.images.map(img =>
+    selected(img) ? img.currentSrc || img.src || img.srcset : ''));
+  // A late weather observation, a newly framed print or a change of crop
+  // can change the visible set. Only credit a group once.
+  do {
+    const before = sources();
+    await Promise.all(groups.map(async group => {
+      await Promise.all(group.images.filter(selected).map(img => decode(img, group.required)));
+      if (group.points) await progress(group.points);
+      group.points = 0;
+    }));
+    await frame();
+    await frame();
+    if (sources().every((src,i) => src === before[i]) &&
+        groups.every(group => group.images.every(img => !selected(img) || img.complete))) return;
+  } while (true);
+}
