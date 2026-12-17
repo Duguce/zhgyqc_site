@@ -14,7 +14,7 @@ async function decode(image, required) {
   }
 }
 
-export async function firstFrame(room, progress) {
+export async function firstFrame(room, progress, styled) {
   const plates = [...room.querySelectorAll('.study')];
   const hills = room.querySelector('.hills');
   const bough = document.querySelector('.bough');
@@ -40,7 +40,9 @@ export async function firstFrame(room, progress) {
       if (group.points) await progress(group.points);
       group.points = 0;
     }));
-    await frame();
+    // A decoded image and the applied stylesheet can be composited on
+    // the next frame. A subsequent source change starts another check.
+    await styled;
     await frame();
     if (sources().every((src,i) => src === before[i]) &&
         groups.every(group => group.images.every(img => !selected(img) || img.complete))) return;

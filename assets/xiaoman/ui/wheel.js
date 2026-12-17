@@ -99,6 +99,7 @@ export function mount(root, dock, interact, listen, tap) {
       if (ring.inert || item.parentNode.classList.contains('active')) return;
       for (const other of buttons) other.parentNode.classList.toggle('active', item === other);
       aim = [Math.cos(angle), Math.sin(angle)];
+      if (item.dataset.pick === 'Nest') window.dispatchEvent(new CustomEvent('xiaoman:approach', {detail:item}));
     };
     const clear = () => {
       if (!item.parentNode.classList.contains('active')) return;

@@ -36,7 +36,12 @@ const config = document.querySelector('meta[name="site-weather"]');
 function weather(data) {
   observation = data;
   if (paint) return paint(data);
-  root.dataset.sky = data?.sky || hints.sky || 'clear';
+  const sky = data?.sky || hints.sky;
+  const snow = document.querySelector('.snowcap');
+  if (snow && sky === 'snow' && (data?.temperature ?? Number(hints.temperature)) < 4) {
+    snow.src = snow.dataset.src;
+  }
+  root.dataset.sky = sky || 'clear';
   root.dataset.period = data ? (data.day ? 'day' : 'night')
     : hints.period || (root.dataset.theme === 'dark' ? 'night' : 'day');
   root.toggleAttribute('data-twilight', Math.abs(data?.twilight || 0) > .45);
@@ -99,12 +104,17 @@ async function open() {
     history.replaceState({visit:hints, retryModule:true}, '');
     throw error;
   });
-  const [room] = await Promise.all([
-    bundle.then(module => { progress(5); return module; }),
+  // The stylesheet must be applied before reveal, but it needn't delay
+  // the photo requests, weather layers, rig setup or image decoding.
+  const [start] = await Promise.all([
+    bundle.then(room => {
+      progress(5);
+      return room.prepare({hints, reduced, connect, progress, styled});
+    }),
     styled.then(() => progress(5))
   ]);
   if (history.state?.retryModule) history.replaceState({visit:hints}, '');
-  const start = await room.prepare({hints, reduced, connect, progress});
+  performance.mark('nest:prepared');
   clearTimeout(slow);
   progress(5, true);
   if (!reduced.matches && performance.now() - started > 220) {
@@ -115,5 +125,6 @@ async function open() {
   main.inert = false;
   main.removeAttribute('aria-busy');
   start();
+  performance.mark('nest:ready');
 }
 open().catch(fail);

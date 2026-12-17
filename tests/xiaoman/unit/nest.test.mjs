@@ -48,3 +48,15 @@ test('Invalid preview inputs are ignored or bounded', () => {
   const sample = previewWeather(new URLSearchParams('weather=snow&temp=oops&wind=9&intensity=-3'));
   assert.deepEqual([sample.temperature,sample.wind,sample.intensity],[-6,1,0]);
 });
+
+test('The sun moves across the floor, moonlight softens in rain and wind affects the bell', () => {
+  const light = (sky,time,season='summer',wind=.2) => {
+    const data = previewWeather(new URLSearchParams({weather:sky,period:time,wind}));
+    return lighting(data,{...localSky(data,0),progress:times[time]},
+      ['winter','spring','summer','autumn'].map(key=>+(season===key)),false).vars;
+  };
+  assert.ok(parseFloat(light('clear','morning')['beam-x']) > parseFloat(light('clear','afternoon')['beam-x']));
+  assert.ok(light('clear','night')['moon-cast'] > light('rain','night')['moon-cast']);
+  assert.ok(light('clear','day').shade > light('clear','day','winter').shade);
+  assert.ok(parseFloat(light('clear','day','summer',-1).pendulum) > parseFloat(light('clear','day').pendulum));
+});

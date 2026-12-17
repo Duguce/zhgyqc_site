@@ -51,6 +51,13 @@ export async function arrival(browser, baseURL) {
     study.release();
     await ready();
     assert.equal(await page.locator('#arrival,main[inert]').count(),0);
+    const timing = await page.evaluate(() => {
+      const mark = name => performance.getEntriesByName('nest:'+name)[0].startTime;
+      return {prepared:mark('prepared'),ready:mark('ready')};
+    });
+    assert.ok(timing.prepared > 0 && timing.ready >= timing.prepared);
+    // Reduced motion must not pay for an artificial reveal delay.
+    assert.ok(timing.ready - timing.prepared < 300, JSON.stringify(timing));
     assert.ok(await page.locator('.study,.snowcap,.hills,.print img').evaluateAll(images =>
       images.every(img => img.complete && img.naturalWidth > 0)));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),1024);

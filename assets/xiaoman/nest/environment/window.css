@@ -44,13 +44,17 @@
   opacity:var(--fog);
 }
 .glass {
-  background:radial-gradient(ellipse 48% 58% at 50% 48%, transparent 57%,#ecfaff70 85%,#e8f7fd);
+  background:
+    radial-gradient(ellipse 52% 59% at 50% 48%, transparent 54%,#ecfaff75 84%,#e8f7fd),
+    linear-gradient(transparent 70%, #e6faff50 91%,#dff5fff0);
   opacity:var(--frost);
 }
 .vista::after {
-  content:''; position:absolute; inset:auto 12% 0; height:calc(2% + 4% * var(--snow));
-  opacity:var(--snow); background:linear-gradient(#fffcf7,#c5dff4);
-  border-radius:60% 50% 0 0; filter:brightness(var(--outside));
+  content:''; position:absolute; inset:auto 12% 0;
+  height:calc(var(--sill, 2.3%) + 5% * var(--snow));
+  opacity:var(--snow); background:linear-gradient(#fffcf7 18%,#c5dff4 69%,#a8c9ed);
+  clip-path:polygon(0 35%,8% 21%,15% 27%,20% 14%,26% 18%,33% 4%,42% 9%,51% 0,64% 19%,73% 12%,87% 17%,97% 2%,100% 11%,100% 100%,0 100%);
+  filter:brightness(var(--outside));
 }
 .study {
   filter:brightness(var(--light)) sepia(var(--warmth)) saturate(calc(1 - var(--blue)*.63))
@@ -68,12 +72,12 @@
 .sunlight {
   background:
     radial-gradient(ellipse 37% 60% at var(--window-x) var(--window-y),transparent 37%,var(--ray-color) 63%,transparent 94%),
-    linear-gradient(115deg,transparent 37%,var(--ray-color) 45%,transparent 53%);
-  opacity:calc(var(--sunshine)*.28 + var(--moonlight)*.08);
+    linear-gradient(var(--sun-angle),transparent 37%,var(--ray-color) 45%,transparent 53%);
+  opacity:calc(var(--sunshine)*(.28 + .13 * var(--gold)) + var(--moonlight)*.08);
   mix-blend-mode:screen;
 }
 .projection {
-  position:absolute; left:29%; width:42%; top:var(--floor); height:25%;
+  position:absolute; left:var(--beam-x); translate:-50% 0; width:42%; top:var(--floor); height:25%;
   border-radius:50%; transform-origin:50% 0;
   transform:skewX(var(--beam-angle)) scaleY(var(--beam-length));
   background:
@@ -123,16 +127,19 @@
 @media (max-aspect-ratio: 39/50) {
   .room { --window-x:50%; --window-y:33%; --floor:69%; --lamp-width:14%; }
   .ridge { width:144%; left:-42%; }
-  .vista { left:12%; width:76%; top:14%; height:36%; }
+  .vista { --sill:6.9%; left:12%; width:76%; top:14%; height:36%; }
   .pool { mask-image:radial-gradient(ellipse 24cqw 32cqw at var(--lamp-x) calc(var(--lamp-y) + 12cqw),black 15%,transparent); }
-  .projection { width:64%; left:18%; height:20%; }
+  .projection { width:64%; height:20%; }
 }
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
   [data-hot] .ridge img { animation:shimmer 4s ease-in-out infinite alternate; }
   .clouds { animation:sail var(--cloud-speed) linear infinite alternate; }
   [data-wind="west"] .clouds { animation-direction:alternate-reverse; }
-  .ready :is(.pool,.lamplight) { transition:opacity .42s ease; }
-  .ready :is(.study,.hills,.ridge,.sun,.moon,.mist,.glass,.sunlight,.projection,.dust,.stars) {
+  .ready .pool { transition:opacity .74s ease; }
+  .ready .lamplight { transition:opacity .34s ease; }
+  .ready .projection { transition:opacity 1.2s, left 3s, transform 3s; }
+  .ready .glass { transition:opacity 2.5s; }
+  .ready :is(.study,.hills,.ridge,.sun,.moon,.mist,.sunlight,.dust,.stars) {
     transition:opacity 1.2s, filter 1.2s;
   }
   .ready :is(.sun,.moon) { transition:opacity 1s,left 2s,top 2s; }

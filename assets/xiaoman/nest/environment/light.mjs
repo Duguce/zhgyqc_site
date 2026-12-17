@@ -44,13 +44,19 @@ export function lighting(data, solar, weights, dark) {
   const horizon = mix(bottom,haze,veil*.78);
   const arc = solar.day ? progress : 1-progress;
   const altitude = Math.sin(progress*Math.PI);
+  const breeze = clamp(Math.abs(data.wind));
+  const moonlight = afterDark * (1-veil)**2;
   const lamp = light < .76;
   const snow = sky === 'snow' ? (.35+.65*intensity)*clamp((4-temperature)/7) : 0;
   return { lamp, snow, afterDark, vars:{
     zenith:rgb(zenith), horizon:rgb(horizon), haze:rgb(haze), fog,
     'sun-pos':(37+26*arc)+'%', 'sun-top':(47-13*altitude)+'%',
     'moon-pos':(37+26*progress)+'%', 'moon-top':(47-13*altitude)+'%',
-    sunshine:direct, moonlight:afterDark*(1-veil)**2, 'star-light':afterDark*(1-veil)**3,
+    'pendulum':(1.3+5.6*breeze)+'deg', 'gust-period':(10.5-4.5*breeze)+'s',
+    'sway':(.3+1.5*breeze)+'deg', 'shade':direct*(.28*summer+.11*spring+.07*autumn),
+    'sun-angle':(115+(arc-.5)*67)+'deg', 'moon-cast':moonlight*.29,
+    'beam-x':(50+(.5-arc)*24)+'%', 'page-period':(48-21*breeze)+'s',
+    sunshine:direct, moonlight, 'star-light':afterDark*(1-veil)**3,
     'cloud-light':(.28+.65*veil)*(1-afterDark*.82),
     'cloud-speed':(110-82*Math.abs(data.wind))+'s',
     light, warmth, blue, gold, 'pet-light':.7+.3*light, 'outside':level*(1-.21*veil),
@@ -61,7 +67,7 @@ export function lighting(data, solar, weights, dark) {
     'frost':clamp((-temperature-3)/14)*(.24+.65*veil),
     'heat':clamp((temperature-29)/10)*direct,
     'beam-angle':((.5-arc)*81)+'deg',
-    'beam-length':.53+.74*gold,
+    'beam-length':.53+.74*gold+.4*moonlight,
     'ray-color':rgb(mix([255,246,211],[255,174,79],gold)),
     'air':direct*(1-.54*veil),
   }};

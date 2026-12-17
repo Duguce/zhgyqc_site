@@ -24,6 +24,8 @@ export function furnish(respond) {
     book.querySelector('.bookmark').hidden = !post || finished;
     book.querySelector('.cover').hidden = !finished;
     if (post) {
+      const insert = book.querySelector(finished ? '.cover' : '.bookmark');
+      if (!insert.src) insert.src = insert.dataset.src;
       book.href = post.path + (finished ? '' : '#xiaoman-resume');
       book.removeAttribute('role');
       const percent = Math.min(99,Math.round(mark.progress * 100));

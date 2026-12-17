@@ -1,0 +1,110 @@
+/* Isolate the original feather below the bell, in plate coordinates.
+   The four edges sit in transparent sky except at the pivot. */
+.pendant { display:none; }
+.room {
+  --pin-x:69.65%; --pin-y:16.1%;
+  --cut-left:66.6%; --cut-right:71.6%; --cut-bottom:30%;
+}
+@media (max-aspect-ratio:4/3) {
+  .room {
+    --pin-x:68.3%; --pin-y:29.8%;
+    --cut-left:64.8%; --cut-right:71%; --cut-bottom:40.1%;
+  }
+}
+@media (max-aspect-ratio:39/50) {
+  .room {
+    --pin-x:72.1%; --pin-y:31.2%;
+    --cut-left:67%; --cut-right:75.2%; --cut-bottom:38.6%;
+  }
+}
+
+.dust .far { filter:blur(.7px); }
+.dust .near { filter:blur(1.2px); background:#ffedc0; }
+.lamplight::after {
+  content:''; position:absolute; inset:0; opacity:0;
+  background:radial-gradient(ellipse 21cqw 11cqw at var(--lamp-x) calc(var(--lamp-y) + 11cqw),#ffba584d,transparent);
+}
+.lit .lamplight::after { opacity:1; }
+.room .leaves {
+  pointer-events:none; position:absolute; inset:0; overflow:hidden;
+}
+.leaves::before, .leaves::after {
+  content:''; position:absolute; top:var(--floor); left:var(--beam-x);
+  width:48%; height:28%; border-radius:50%;
+  transform:translateX(-50%) skewX(var(--beam-angle)) scaleY(var(--beam-length));
+  transform-origin:50% 0;
+}
+/* Pale lunar reflection on the rug and soft, moving leaf shadows. */
+.leaves::after {
+  opacity:var(--moon-cast);
+  background:radial-gradient(ellipse closest-side,#bddcffaa,transparent);
+  filter:blur(.6cqw);
+}
+.leaves::before {
+  opacity:var(--shade);
+  background:
+    radial-gradient(ellipse 13% 11% at 30% 24%,#25402f,transparent),
+    radial-gradient(ellipse 9% 18% at 43% 39%,#233b28,transparent),
+    radial-gradient(ellipse 13% 8% at 20% 45%,#213628,transparent),
+    radial-gradient(ellipse 7% 19% at 70% 31%,#323a26,transparent),
+    radial-gradient(ellipse 11% 9% at 77% 53%,#203827,transparent);
+  filter:blur(.56cqw);
+}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  @supports (clip-path:polygon(evenodd,0 0,100% 0,100% 100%)) {
+    .base .study {
+      clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,
+        var(--cut-left) var(--pin-y),var(--cut-right) var(--pin-y),
+        var(--cut-right) var(--cut-bottom),var(--cut-left) var(--cut-bottom),
+        var(--cut-left) var(--pin-y));
+    }
+    .pendant { display:contents; }
+    .pendant .study {
+      clip-path:inset(var(--pin-y) calc(100% - var(--cut-right)) calc(100% - var(--cut-bottom)) var(--cut-left));
+      transform-origin:var(--pin-x) var(--pin-y);
+      animation:chime 3.65s ease-in-out infinite alternate;
+    }
+  }
+  .bough { transform-origin:5% 9%; animation:bend var(--gust-period) ease-in-out infinite alternate; }
+  .leaves::before { animation:dapple var(--gust-period) ease-in-out infinite alternate; }
+  .leaves::before,.leaves::after { transition:opacity 1.2s, left 3s, transform 3s; }
+  .ready .lamplight::after { transition:opacity .7s ease; }
+  .ready.lit .lamplight::after { transition-delay:.12s; }
+  .book:not(:has(.cover:not([hidden]))) .page-turn {
+    position:absolute; left:48%; top:5%; height:78%; width:38%;
+    transform-origin:0 52%; opacity:0;
+    background:linear-gradient(98deg,#b78047,#f5e0b7 19%,#ffefd2 90%,#bd9a6c);
+    clip-path:polygon(0 9%,74% 0,100% 79%,0 100%);
+    animation:turn-page var(--page-period) ease-in-out infinite;
+  }
+  .page-turn::after {
+    content:''; position:absolute; inset:23% 23%;
+    background:repeating-linear-gradient(#68492238 0 1px,transparent 1px 18%);
+  }
+  [data-paused] main * { animation-play-state:paused !important; }
+}
+@keyframes turn-page {
+  0%,26%,34%,100% { opacity:0; transform:perspective(23cqw) skewX(33deg) rotateY(0); }
+  27% { opacity:.85; transform:perspective(23cqw) skewX(33deg) rotateY(15deg); }
+  29% { opacity:1; transform:perspective(23cqw) skewX(26deg) rotateY(77deg) rotateX(22deg); }
+  32% { opacity:.93; transform:perspective(23cqw) skewX(32deg) rotateY(165deg); }
+  33% { opacity:0; transform:perspective(23cqw) skewX(32deg) rotateY(180deg); }
+}
+@keyframes chime {
+  from { rotate:calc(-.55 * var(--pendulum)); }
+  38% { rotate:var(--pendulum); }
+  71% { rotate:calc(-.74 * var(--pendulum)); }
+  to { rotate:calc(.46 * var(--pendulum)); }
+}
+@keyframes bend {
+  from { rotate:calc(-.36 * var(--sway)); }
+  42% { rotate:var(--sway); }
+  75% { rotate:calc(.43 * var(--sway)); }
+  to { rotate:calc(.68 * var(--sway)); }
+}
+@keyframes dapple {
+  0% { translate:-1.3% 1%; }
+  42% { translate:3% 3%; }
+  75% { translate:1.2% 0; }
+  100% { translate:1.9% -1%; }
+}

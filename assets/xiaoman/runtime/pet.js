@@ -5,7 +5,7 @@ import { perch } from '../site/perch.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
 
-export function summon(feather, createPose) {
+export function summon(feather, createPose, memory) {
   const host = document.createElement('div');
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `
@@ -13,7 +13,7 @@ export function summon(feather, createPose) {
     <dialog aria-label="Xiaoman, the mountain messenger">
       <div class="perch">
         <span id="shade"></span>
-        <button id="messenger" aria-expanded="false" aria-description="Tap for actions or to wake. Hold or press Shift+F10 for actions. Drag or use arrow keys to move. Home resets position." aria-label="Play with Xiaoman">
+        <button id="messenger" aria-expanded="false" aria-description="Tap to wake or open actions. Hold or use Shift+F10 for actions. Drag or use arrow keys to move. Home resets." aria-label="Play with Xiaoman">
           <span id="pet">${ART}</span>
         </button>
       </div>
@@ -140,6 +140,7 @@ export function summon(feather, createPose) {
     }
     const sleeping = state.action === 'sleep';
     behavior.interact(event, vx, vy);
+    memory.note(event, asleep && state.action);
     if (reduced.matches) {
       if (state.action === 'yawn') behavior.act('sleep');
       state.curl = +(state.action === 'sleep');
@@ -223,6 +224,7 @@ export function summon(feather, createPose) {
     frameState.pointer = tracking?.current?.pointer;
     const action = frameState.action || (frameState.rest > .5 ? 'rest' : 'idle');
     if (dialog.dataset.action !== action) {
+      if (action === 'sleep' && frameState.source !== 'idle') memory.note(action);
       dialog.dataset.action = action;
       dialog.classList.toggle('flying', action === 'fly');
     }
@@ -234,10 +236,12 @@ export function summon(feather, createPose) {
     frameState.days = days;
     renderFrame(frameState, pose, wheel, life, reduced.matches);
   }
-  if (!reduced.matches) {
-    behavior.act('fly');
-    paint();
-  }
+  listen(window, 'pagehide', () => memory.leave(state));
+  listen(window, 'pageshow', e => {
+    if (e.persisted && memory.resume(behavior)) paint();
+  });
+  if (!memory.resume(behavior) && !reduced.matches) behavior.act('fly');
+  paint();
   view.observe(button);
   sync();
 }

@@ -44,8 +44,8 @@ main {
 }
 #resident.resting { left: var(--bed-x); top: var(--bed-y); scale: var(--rest-size); }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  #resident { transition: left .69s ease-in-out, top .69s cubic-bezier(.5,-.5,.75,.36), scale .69s ease-in-out; }
-  #resident.resting { transition-timing-function: ease-in-out, cubic-bezier(.25,.64,.5,1.5), ease-in-out; }
+  .ready #resident { transition: left .69s ease-in-out, top .69s cubic-bezier(.5,-.5,.75,.36), scale .69s ease-in-out; }
+  .ready #resident.resting { transition-timing-function: ease-in-out, cubic-bezier(.25,.64,.5,1.5), ease-in-out; }
 }
 .caption:not(:empty) {
   position: absolute; left: 50%; translate: -50% 0; bottom: max(12px,env(safe-area-inset-bottom));

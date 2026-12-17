@@ -3,7 +3,7 @@ import { furnish } from './objects.js';
 import { environment } from './environment/index.js';
 import { firstFrame } from './arrival/frames.js';
 
-export async function prepare({hints, reduced, connect, progress}) {
+export async function prepare({hints, reduced, connect, progress, styled}) {
   const room = document.querySelector('.room');
   const bough = document.querySelector('.bough');
   const dust = document.querySelector('.dust');
@@ -14,11 +14,21 @@ export async function prepare({hints, reduced, connect, progress}) {
   furnish((action, passive) => pet.respond(action, reduced.matches, passive));
   pet.button.addEventListener('click', () => pet.respond('pet', reduced.matches));
   document.querySelector('.basket').onclick = () => pet.respond('sleep', reduced.matches);
-  document.querySelector('.bell').onclick = () => pet.respond('spread', reduced.matches);
+  const chime = room.querySelector('.pendant .study');
+  let swing;
+  room.querySelector('.bell').onclick = () => {
+    pet.respond('spread', reduced.matches);
+    if (reduced.matches) return;
+    swing?.cancel();
+    swing = chime.animate([0, -12, 9, -6, 4, -2, 1, 0].map(angle => ({
+      transform: 'rotate(' + angle + 'deg)', easing:'ease-in-out'
+    })), {duration: 2800});
+  };
+  reduced.addEventListener('change', () => swing?.cancel());
   pet.greet(reduced.matches);
   if (!reduced.matches) pet.draw(0);
   progress(20);
-  await firstFrame(room, progress);
+  await firstFrame(room, progress, styled);
   return () => {
     room.classList.add('ready');
     animateRoom(room, bough, dust, scene, pet, reduced);
@@ -28,9 +38,11 @@ export async function prepare({hints, reduced, connect, progress}) {
 function animateRoom(room, bough, dust, scene, pet, reduced) {
   for (let i=0;i<26;i++) {
     const speck = document.createElement('i');
-    const size = 1 + Math.random()*2;
+    const depth = i % 3;
+    const size = .85 + depth*.9 + Math.random()*.55;
+    speck.className = ['far','mid','near'][depth];
     speck.style.cssText = `left:${17+Math.random()*62}%;top:${33+Math.random()*43}%;
-      height:${size}px;width:${size}px;animation-duration:${6+Math.random()*9}s;
+      height:${size}px;width:${size}px;animation-duration:${14-4*depth+Math.random()*5}s;
       animation-delay:-${Math.random()*15}s`;
     dust.append(speck);
   }
@@ -77,6 +89,7 @@ function animateRoom(room, bough, dust, scene, pet, reduced) {
   }
   function resume() {
     cancelAnimationFrame(frame);
+    document.documentElement.toggleAttribute('data-paused', document.hidden);
     if (document.hidden) return;
     if (reduced.matches) {
       center();
@@ -89,5 +102,7 @@ function animateRoom(room, bough, dust, scene, pet, reduced) {
   }
   reduced.addEventListener('change',resume);
   document.addEventListener('visibilitychange',resume);
+  window.addEventListener('pagehide', () => cancelAnimationFrame(frame));
+  window.addEventListener('pageshow', e => { if (e.persisted) resume(); });
   resume();
 }

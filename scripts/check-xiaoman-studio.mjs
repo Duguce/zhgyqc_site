@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { mkdir, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { continuity } from '../tests/xiaoman/browser/continuity.mjs';
 import { arrival } from '../tests/xiaoman/browser/arrival.mjs';
 import { nest } from '../tests/xiaoman/browser/nest.mjs';
 import { frames, interrupt, soak, workbench, layouts, homepage } from '../tests/xiaoman/browser/studio.mjs';
@@ -26,6 +27,20 @@ for (const section of ['','blogs','moments','photos','features/city-spots']) {
   const script = html.match(/<script\b[^>]*\bdata-nest=[^>]*>/)?.[0];
   assert.ok(script && !script.includes('data-preview'),section);
 }
+// Budgets refer to the Beijing build. Count the heaviest selected plate
+// and seasonal branch, never the sum of mutually exclusive crops.
+const nestDir = join(build,'nest');
+const bytes = {};
+for (const file of await readdir(nestDir)) {
+  const source = await readFile(join(nestDir,file));
+  const size = /\.(js|css|html)$/.test(file) ? gzipSync(source).length : source.length;
+  bytes[file.split('.')[0] + (file.endsWith('.css') ? 'CSS' : '')] = size;
+}
+const background = Math.max(bytes.loft,bytes.square,bytes.study) + (bytes.ridge ?? bytes.mountains);
+const winter = background + (bytes.snow ?? 0) + bytes.branch;
+assert.ok(winter <= 2600*1024, 'Winter plate budget '+winter);
+assert.ok(background + bytes.blossoms <= 2060*1024, 'Bloom plate budget');
+assert.ok(bytes.index < 20*1024 && bytes.room + bytes.roomCSS < 50*1024, 'Room markup and code budgets');
 const files = await readdir(join(build,'xiaoman'));
 assert.ok(!files.some(name => name.includes('studio')));
 const sizes = {};
@@ -57,6 +72,7 @@ try {
   await layouts(page);
   await homepage(page);
   await arrival(browser,baseURL);
+  await continuity(browser,baseURL);
   await nest(page);
   assert.deepEqual(errors,[]);
   console.log('Studio keyframes, controls, device/sky matrix and homepage OK');

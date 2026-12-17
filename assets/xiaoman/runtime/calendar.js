@@ -48,6 +48,9 @@ export function createCalendar(root, signal, offset, sample, storage, load) {
   }
   signal.addEventListener('abort', () => clearTimeout(timer));
   document.addEventListener('visibilitychange', refresh, { signal });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) memory.observe(day());
+  }, {signal});
   refresh();
 
   function observeBlossom() {

@@ -79,14 +79,21 @@ export function precipitation(canvas) {
     for (const p of drops) {
       const roll = Math.max(0,Math.sin(time*.74+p.phase))**6;
       p.y += dt*(.002+.16*roll)*p.z;
-      if (p.y > 1.05) { p.y = 0; p.x = Math.random(); }
+      if (p.y > 1.05) { p.y = p.trace = 0; p.x = Math.random(); }
       const r = (.65+1.65*p.z)*scale, x = width*p.x, y = height*p.y;
-      ctx.lineWidth = r*.8;
-      ctx.globalAlpha = .29;
-      ctx.beginPath();
-      ctx.moveTo(x,y-r*(1+13*roll));
-      ctx.lineTo(x,y);
-      ctx.stroke();
+      // A wet trace lingers after the bead accelerates past the glass.
+      // Keep its length in pane units so resizing doesn't reset the rain.
+      const trace = p.trace = Math.max(roll, (p.trace || 0)*Math.exp(-dt*1.35));
+      if (trace > .05) {
+        const length = r*(2+23*trace), bow = 1.7*r*Math.sin(p.phase);
+        ctx.lineWidth = .6*r;
+        ctx.globalAlpha = .19*trace;
+        ctx.beginPath();
+        ctx.moveTo(x+bow,y-length);
+        ctx.bezierCurveTo(x-bow,y-length*.65,x+bow*.45,y-length*.34,x,y);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = .33;
       ctx.beginPath();
       ctx.arc(x,y,r,0,Math.PI*2);
       ctx.fill();

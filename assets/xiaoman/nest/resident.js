@@ -1,3 +1,4 @@
+import { tabState } from '../core/continuity.mjs';
 import { createBehavior, conditions } from '../core/behavior.mjs';
 import { createPose } from '../animation/motion.js';
 import { character } from '../animation/character.js';
@@ -26,6 +27,7 @@ export function resident(host, visit) {
   const dialog = root.querySelector('dialog');
   const button = root.getElementById('messenger');
   const signal = new AbortController().signal;
+  const continuity = tabState();
   const behavior = createBehavior();
   const state = behavior.state;
   let scores = rememberedTraits();
@@ -61,6 +63,7 @@ export function resident(host, visit) {
     if (dialog.dataset.action !== action) {
       dialog.dataset.action = action;
       const resting = action === 'sleep';
+      if (resting && state.source !== 'idle') continuity.note('sleep');
       host.classList.toggle('resting',resting);
       basket.setAttribute('aria-pressed',String(resting));
       basket.setAttribute('aria-label',resting ? 'Wake Xiaoman' : 'Put Xiaoman to bed');
@@ -70,7 +73,9 @@ export function resident(host, visit) {
   function respond(name, still, passive = false) {
     const asleep = state.action === 'sleep';
     if (passive && (asleep || state.action === 'yawn')) return;
+    if (asleep) continuity.note('wake');
     if (name === 'pet' && !asleep) {
+      continuity.note('pet');
       const day = cityDay(Date.now(), visit.offset);
       let storage;
       try { storage = localStorage; } catch { /* Storage disabled. */ }
@@ -85,7 +90,20 @@ export function resident(host, visit) {
       draw(.9);
     }
   }
+  function resume(still) {
+    if (!continuity.resume(behavior, true)) return false;
+    draw(0);
+    if (still) draw(.9);
+    return true;
+  }
+  window.addEventListener('pagehide', () => continuity.leave(state));
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    scores = rememberedTraits();
+    resume(matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches);
+  });
   function greet(still) {
+    if (resume(still)) return;
     draw(0);
     respond(welcome.get(visit.from) || 'wag',still);
   }

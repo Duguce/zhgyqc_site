@@ -100,6 +100,7 @@ export function createTraits() {
     if (time - shaken < 14) return 'wary';
     if (feeling?.wary > .22) return 'wary';
     if (feeling?.excitement > .49) return 'playful';
+    if (feeling?.fed > .3 || feeling?.trust > .3) return 'content';
     if (time - affection < 28) return 'content';
     if (weather.night && rest > .4) return 'sleepy';
     return weather.cold ? 'cozy' : 'calm';

@@ -116,6 +116,9 @@ export function environment(room, hints, reduced, pet, connect) {
   followTheme(preview('theme'),() => paint(data));
   reduced.addEventListener('change', () => paint(data));
   connect(paint);
+  window.addEventListener('pageshow', e => {
+    if (e.persisted) paint(data);
+  });
   function draw(dt) {
     glass.draw(dt);
     if (target && depth !== target.snow) {

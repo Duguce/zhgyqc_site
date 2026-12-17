@@ -27,29 +27,31 @@
         <div class="clouds"></div>
         <div class="ridge">
           <img fetchpriority="high" class="hills" src="{{ if .wall }}{{ .art.ridge }}{{ else }}{{ .art.mountains }}{{ end }}" alt="">
-          {{ if .wall }}<img class="snowcap" data-src="{{ .art.snow }}" alt="">{{ end }}
+          {{ if .wall }}<img fetchpriority="high" class="snowcap" data-src="{{ .art.snow }}" alt="">{{ end }}
         </div>
         <div class="mist"></div>
         <canvas hidden></canvas>
         <div class="glass"></div>
       </div>
-      {{/* Bind both plates to the same crop before the browser sees a fallback src. */}}
-      {{ range $lit := slice false true }}
-      {{ if $lit }}
+      {{/* Identical responsive sources reuse one decoded plate for the lamp and pendant. */}}
+      {{ range $layer := slice "base" "pendant" "pool" }}
+      {{ if eq $layer "pool" }}
       <div class="projection"></div>
       <div class="sunlight"></div>
+      <div class="leaves" aria-hidden="true"></div>
       {{ end }}
-      <picture{{ if $lit }} class="pool" aria-hidden="true"{{ end }}>
+      <picture class="{{ $layer }}"{{ if ne $layer "base" }} aria-hidden="true"{{ end }}>
         <source media="(max-aspect-ratio: 39/50)" srcset="{{ $.art.loft }}">
         <source media="(max-aspect-ratio: 4/3)" srcset="{{ $.art.square }}">
-        <img class="study" srcset="{{ $.art.study }}" alt="{{ if not $lit }}A warm study with a round window overlooking {{ if $.wall }}the Great Wall{{ else }}the mountains{{ end }}.{{ end }}" fetchpriority="high">
+        <img class="study" srcset="{{ $.art.study }}" alt="{{ if eq $layer "base" }}A warm study with a round window overlooking {{ if $.wall }}the Great Wall{{ else }}the mountains{{ end }}.{{ end }}" fetchpriority="high">
       </picture>
       {{ end }}
       <div class="lamplight"></div>
       <div class="dust" aria-hidden="true"></div>
       <a class="book" role="button" tabindex="0" aria-label="Read with Xiaoman">
-        <img class="bookmark" hidden src="{{ .art.feather }}" alt="">
-        <img class="cover" hidden src="{{ .art.cover }}" alt="">
+        <span class="page-turn" aria-hidden="true"></span>
+        <img class="bookmark" hidden data-src="{{ .art.feather }}" alt="">
+        <img class="cover" hidden data-src="{{ .art.cover }}" alt="">
       </a>
       <a class="letter" hidden>
         <img src="{{ .art.letter }}" alt="">
