@@ -3,12 +3,11 @@ import { secrets } from '../core/actions.mjs';
 import { cityDay, festival, meet, traits } from '../core/memory.mjs';
 
 // The clock follows the same city as the scene. Beijing is the offline default.
-export function arrive(root, signal) {
+export function arrive(root, signal, offset) {
   const dialog = root.querySelector('dialog');
   const params = PREVIEW ? new URLSearchParams(location.search) : null;
   const demo = params?.has('xiaoman') && ['welcome', 'holiday', 'idle', 'weather', 'trait'].some(k => params.has(k));
   const sample = name => demo ? params.get(name) : null;
-  const offset = () => Number(document.querySelector('.weather-layer')?.dataset.utcOffset ?? 28800);
   const day = () => cityDay(Date.now(), offset());
   let storage;
   try { if (!demo) storage = localStorage; } catch { /* Private browsing. */ }

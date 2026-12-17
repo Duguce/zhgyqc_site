@@ -1,4 +1,6 @@
-import { createBehavior, conditions } from '../core/behavior.mjs';
+import { renderFrame } from './frame.mjs';
+import { watchWeather } from '../site/weather.js';
+import { createBehavior } from '../core/behavior.mjs';
 import { perch } from '../site/perch.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
@@ -30,7 +32,7 @@ export function summon(feather, createPose) {
   let life, days, loading, attempts = 0;
   const calendar = DAYS;
   import(calendar).then(module => {
-    if (!lifetime.signal.aborted) days = module.arrive(root, lifetime.signal);
+    if (!lifetime.signal.aborted) days = module.arrive(root, lifetime.signal, () => offset);
   }).catch(() => {});
   function enhance() {
     if (loading) return;
@@ -42,30 +44,11 @@ export function summon(feather, createPose) {
     }).catch(() => { attempts++; loading = null; });
   }
 
-  // Subscribe to the same conditions as the landscape, including offline fallback.
+  let offset, currentWeather;
   function weather() {
-    const data = document.querySelector('.weather-layer')?.dataset;
-    dialog.dataset.sky = data?.sky || '';
-    dialog.dataset.period = data?.period || '';
-    state.weather = conditions(data);
+    state.weather = currentWeather;
     days?.refresh();
     if (visible && reduced.matches) paint();
-  }
-  // The deferred weather script may still be loading on a fast first click.
-  const observer = new MutationObserver(records => {
-    if (records.some(record => record.type === 'childList')) watchWeather();
-    else weather();
-  });
-  function watchWeather() {
-    observer.disconnect();
-    const layer = document.querySelector('.weather-layer');
-    observer.observe(document.body, { childList: true });
-    if (layer) observer.observe(layer, {
-      attributes: true,
-      attributeFilter: ['data-sky', 'data-period', 'data-tone', 'data-season',
-        'data-temperature', 'data-flow', 'data-intensity', 'data-sun', 'data-utc-offset']
-    });
-    weather();
   }
 
   function animate(now) {
@@ -284,11 +267,13 @@ export function summon(feather, createPose) {
       frameState.dy = origin.y - dock.point.y;
     }
     frameState.days = days;
-    pose(frameState, reduced.matches ? null : life);
-    wheel?.render(frameState, reduced.matches);
-    life?.render(frameState, reduced.matches);
+    renderFrame(frameState, pose, wheel, life, reduced.matches);
   }
-  watchWeather();
+  const observer = watchWeather(dialog, (w, utcOffset) => {
+    currentWeather = w;
+    offset = utcOffset;
+    weather();
+  });
   if (!reduced.matches) {
     behavior.act('fly');
     paint();

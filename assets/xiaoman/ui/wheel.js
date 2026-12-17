@@ -35,7 +35,7 @@ export function mount(root, dock, interact, listen) {
     if (ring.inert) return;
     const width = document.documentElement.clientWidth;
     const height = innerHeight - (parseFloat(getComputedStyle(dialog).getPropertyValue('--bottom')) || 0);
-    const top = Math.min(document.querySelector('.header').offsetHeight, Math.max(0, height - 228));
+    const top = Math.min(dock.headerHeight(), Math.max(0, height - 228));
     const diameter = Math.min(224, width - 16, height - top - 16);
     const pad = diameter / 2 + 8;
     const offset = (n, low, high) => Math.max(low + pad - n, Math.min(0, high - pad - n));

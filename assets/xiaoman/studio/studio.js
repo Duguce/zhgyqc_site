@@ -4,6 +4,7 @@ import { duration, episodes, scenes, secrets } from '../core/actions.mjs';
 import { createBehavior, conditions } from '../core/behavior.mjs';
 import { traits } from '../core/memory.mjs';
 import { createPose } from '../animation/motion.js';
+import { renderFrame } from '../runtime/frame.mjs';
 import { createLife } from '../runtime/life.js';
 import { createStage } from '../runtime/stage.js';
 import { createScenes } from '../animation/scenes.js';
@@ -63,7 +64,7 @@ function build() {
   behavior = createBehavior(random);
   s = behavior.state;
   pose = createPose(root);
-  const dock = { size:64, point:{ x:innerWidth/2, y:innerHeight/2+32 } };
+  const dock = { size:64, headerHeight: () => 0, point:{ x:innerWidth/2, y:innerHeight/2+32 } };
   wheel = mount(root, dock, () => {}, (node,type,fn) => node.addEventListener(type,fn,{signal}));
   const scores = traits.map(v => +(v === value('trait')));
   const personality = character(root, () => scores, signal);
@@ -108,9 +109,7 @@ function select(name) {
   length = Number.isFinite(duration[name]) ? duration[name] : 5;
 }
 function paint() {
-  pose(s,life);
-  wheel.render(s,false);
-  life.render(s,false);
+  renderFrame(s, pose, wheel, life);
 }
 function advance(dt) {
   if (s.action === 'drag') behavior.interact('drag',850*Math.sin(5*s.time),410*Math.cos(4*s.time));

@@ -1,0 +1,6 @@
+{{/* Source folders are independent of the public, fingerprinted module names. */}}
+{{- $options := dict "format" "esm" "target" "es2020" "minify" true
+    "targetPath" (printf "xiaoman/%s" (path.Base .src))
+    "defines" (.defines | default dict) -}}
+{{- $module := resources.Get (printf "xiaoman/%s" .src) | js.Build $options | fingerprint -}}
+{{- return $module.RelPermalink -}}

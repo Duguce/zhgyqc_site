@@ -2,9 +2,12 @@
 // document space, so scrolling the page never moves a hand-placed character.
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
+const headerHeight = () => document.querySelector('.header')?.offsetHeight || 0;
+
 function corner(bounds, size) {
   const { right, bottom } = bounds;
   const main = document.querySelector('main');
+  if (!main) return { x: right, y: bottom };
   const gutter = bounds.width - main.getBoundingClientRect().right + parseFloat(getComputedStyle(main).paddingRight);
   if (gutter >= size * 1.5 + 12) return { x: right - 12, y: bottom - 12 };
   if (gutter >= size * 1.16 + 9) return { x: right, y: bottom };
@@ -20,7 +23,7 @@ function corner(bounds, size) {
   for (const el of document.querySelectorAll('main a, main img, main button, footer a, .pub-item')) {
     for (const r of el.getClientRects()) add(r, el.matches('.pub-item') ? 1 : 100);
   }
-  const walker = document.createTreeWalker(document.querySelector('.wrapper'), NodeFilter.SHOW_TEXT);
+  const walker = document.createTreeWalker(document.querySelector('.wrapper') || main, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   while (walker.nextNode()) {
     const node = walker.currentNode;
@@ -94,7 +97,7 @@ export function perch(dialog, button, listen, interact, signal, touch) {
     const previous = bounds && key();
     size = button.offsetWidth;
     const width = document.documentElement.clientWidth, height = window.innerHeight;
-    const header = document.querySelector('.header').offsetHeight + 8;
+    const header = headerHeight() + 8;
     const inset = parseFloat(getComputedStyle(dialog).getPropertyValue('--bottom')) || 0;
     bounds = { width, left: size * .6 + 9, right: width - size * .67 - 9,
       top: header + size + 10, bottom: height - inset - 18 };
@@ -217,9 +220,10 @@ export function perch(dialog, button, listen, interact, signal, touch) {
   }
   listen(window, 'scroll', recheck);
   const layout = new ResizeObserver(recheck);
-  layout.observe(document.querySelector('main'));
+  const main = document.querySelector('main');
+  if (main) layout.observe(main);
   signal.addEventListener('abort', () => layout.disconnect());
   signal.addEventListener('abort', () => { clearTimeout(timer); clearTimeout(hold); });
   resize();
-  return { reset, get point() { return point; }, get size() { return size; } };
+  return { reset, headerHeight, get point() { return point; }, get size() { return size; } };
 }

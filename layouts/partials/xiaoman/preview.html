@@ -1,0 +1,29 @@
+{{- $studioDefines := merge .defines .wheelDefines (dict "WEATHER_PROPS" .weather) -}}
+{{- $studio := resources.Get "xiaoman/studio/studio.js" | js.Build (dict "targetPath" "xiaoman/studio.js" "format" "esm" "target" "es2020" "minify" true "defines" $studioDefines) -}}
+{{- $style := resources.Get "xiaoman/studio/studio.css" | resources.Copy "xiaoman/studio.css" | minify -}}
+{{- $page := resources.Get "xiaoman/studio/studio.html" | resources.ExecuteAsTemplate "xiaoman-studio/index.html" (dict "js" $studio.RelPermalink "css" $style.RelPermalink) -}}
+{{- $publish := $page.RelPermalink -}}
+<script>
+  const preview = new URLSearchParams(location.search);
+  if (['auto', 'menu'].includes(preview.get('xiaoman'))) {
+    window.addEventListener('load', async () => {
+      const trigger = document.querySelector('#xm > button');
+      const layer = document.querySelector('.weather-layer');
+      if (layer && preview.has('weather')) {
+        const season = preview.get('season');
+        if (['spring', 'summer', 'autumn', 'winter'].includes(season)) layer.dataset.season = season;
+        const wet = Number(preview.get('intensity'));
+        if (preview.has('intensity') && wet >= 0 && wet <= 1) layer.dataset.intensity = wet;
+      }
+      await trigger.onclick();
+      const pet = trigger.nextElementSibling?.shadowRoot?.querySelector('#messenger');
+      pet?.blur();
+      if (preview.get('xiaoman') !== 'menu') return;
+      if (pet) setTimeout(() => {
+        if (pet.isConnected && !pet.matches('[aria-expanded=true]')) {
+          pet.click();
+        }
+      }, 1650);
+    }, { once: true });
+  }
+</script>

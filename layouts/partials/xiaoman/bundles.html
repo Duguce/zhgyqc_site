@@ -1,0 +1,26 @@
+{{- $wheelDefines := dict "ACTIONS" (jsonify (resources.Get "xiaoman/ui/actions.html").Content)
+      "COOKIE" (jsonify (resources.Get "xiaoman/art/cookie.svg").Content)
+      "GLASS" (jsonify (resources.Get "xiaoman/ui/wheel.css" | minify).Content) -}}
+{{- $wheel := partial "xiaoman/module.html" (dict "src" "ui/wheel.js" "defines" $wheelDefines) -}}
+{{- $rig := partial "xiaoman/module.html" (dict "src" "animation/motion.js") -}}
+
+{{/* Build the dependency leaves first. Only URLs cross lazy-loading boundaries. */}}
+{{- $weather := jsonify (resources.Get "xiaoman/art/weather.svg").Content -}}
+{{- $scenes := partial "xiaoman/module.html" (dict "src" "animation/scenes.js") -}}
+{{- $stage := partial "xiaoman/module.html" (dict "src" "runtime/stage.js"
+      "defines" (dict "SCENES" (jsonify $scenes))) -}}
+{{- $life := partial "xiaoman/module.html" (dict "src" "runtime/life.js"
+      "defines" (dict "STAGE" (jsonify $stage) "WEATHER_PROPS" $weather)) -}}
+
+{{- $holiday := partial "xiaoman/module.html" (dict "src" "animation/holiday.js") -}}
+{{- $character := partial "xiaoman/module.html" (dict "src" "animation/character.js") -}}
+{{- $extras := partial "xiaoman/module.html" (dict "src" "animation/extras.js") -}}
+{{- $days := partial "xiaoman/module.html" (dict "src" "runtime/days.js" "defines"
+      (dict "EXTRAS" (jsonify $extras) "CHARACTER" (jsonify $character)
+            "HOLIDAY" (jsonify $holiday) "PREVIEW" (cond hugo.IsServer "true" "false"))) -}}
+
+{{- $art := (resources.Get "xiaoman/art/xiaoman.svg").Content | replaceRE "<!--[^>]*-->" "" | replaceRE ">[[:space:]]+<" "><" -}}
+{{- $defines := dict "DAYS" (jsonify $days) "LIFE" (jsonify $life) "ART" (jsonify $art)
+      "WHEEL" (jsonify $wheel) "STYLES" (jsonify (resources.Get "xiaoman/ui/pet.css" | minify).Content) -}}
+{{- $pet := partial "xiaoman/module.html" (dict "src" "runtime/pet.js" "defines" $defines) -}}
+{{- return dict "pet" $pet "rig" $rig "defines" $defines "wheelDefines" $wheelDefines "weather" $weather -}}
