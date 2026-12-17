@@ -1,0 +1,31 @@
+// A single clock owns the active clip. A gesture like a sneeze can be
+// spontaneous or requested, so priority belongs to its source, not its name.
+export const priority = { idle: 1, near: 2, pointer: 3, direct: 4, drag: 5 };
+
+export const episodes = {
+  sunbathe: 4.2, probe: 3.6, snowball: 4.6, blossoms: 3.9, maple: 4.8,
+  gust: 3.4, stargaze: 4.5, bundle: 4.2, preen: 3.3,
+  circle: 2.1, swat: 1.4, nuzzle: 2.2, startle: 1.25
+};
+
+export const duration = {
+  menu: Infinity, drag: Infinity, sleep: Infinity,
+  fly: 1.5, wag: 2.6, spread: 2.65, tilt: 2.3, blink: 1.35, breath: 3.6,
+  curious: 1.8, happy: 1.15, land: .6, yawn: 4, wake: 1.5, pet: 2.35, feed: 2.6,
+  groom: 3.8, scarf: 3.1, inspect: 3.4, tail: 3.1, scan: 3.6, dream: 3.8, sneeze: 2.4,
+  tumble: 2.7, play: 1.9, shy: 2.6, catch: 2.7, shelter: 3, stretch: 2.8, moon: 3.4,
+  petal: 3.8, leaf: 3.6, fan: 3.2, hug: 3.5, wipe: 2.3, shake: 1.4, flake: 3.5,
+  ...episodes
+};
+
+export function transition(state, name, source = 'direct') {
+  if (name && !Object.hasOwn(duration, name)) return false;
+  if (state.action === 'drag') {
+    if (name && name !== 'land' && name !== 'tumble') return false;
+  } else if (name && priority[source] < priority[state.source]) return false;
+  state.action = name;
+  state.source = name ? source : '';
+  state.start = state.time;
+  state.turn++;
+  return true;
+}

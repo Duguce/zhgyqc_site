@@ -1,9 +1,4 @@
-// Only offered once the corresponding animation bundle is available.
-export const durations = {
-  sunbathe: 4.2, probe: 3.6, snowball: 4.6, blossoms: 3.9, maple: 4.8,
-  gust: 3.4, stargaze: 4.5, bundle: 4.2, preen: 3.3,
-  circle: 2.1, swat: 1.4, nuzzle: 2.2, startle: 1.25
-};
+export { episodes as durations } from './actions.mjs';
 
 export function episodes(w) {
   const list = [];

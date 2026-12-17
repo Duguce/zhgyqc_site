@@ -97,6 +97,7 @@ export function summon(feather) {
 
   function sync() {
     stop();
+    days?.touch?.cancel();
     state.stage?.clear();
     if (!visible || document.hidden || lifetime.signal.aborted) return;
     dialog.toggleAttribute('data-still', reduced.matches);
@@ -138,6 +139,7 @@ export function summon(feather) {
   }
 
   function interact(event, vx, vy, displacement) {
+    if (state.action === 'drag' && !['drag', 'drop', 'move'].includes(event)) return;
     if (event === 'near' && (wheel?.open || reduced.matches)) return;
     const asleep = state.action === 'sleep' || state.action === 'yawn';
     if (event === 'feed' || event === 'pet') enhance();
@@ -226,6 +228,7 @@ export function summon(feather) {
   });
   listen(document, 'pointerdown', e => {
     state.stage?.clear();
+    if (!e.composedPath().includes(button)) days?.touch?.cancel();
     if ((wheel?.open || pending) && !e.composedPath().includes(host)) interact('close');
   });
 
@@ -256,7 +259,8 @@ export function summon(feather) {
   feather.after(host);
   feather.hidden = true;
   dialog.show();
-  const dock = perch(dialog, button, listen, interact, lifetime.signal);
+  const dock = perch(dialog, button, listen, interact, lifetime.signal, () =>
+    !reduced.matches && !wheel?.open && !pending && !['fly','sleep','yawn'].includes(state.action) ? days?.touch : null);
   function paint(frameState = state) {
     const action = frameState.action || (frameState.rest > .5 ? 'rest' : 'idle');
     if (dialog.dataset.action !== action) {

@@ -57,7 +57,7 @@ function corner(bounds, size) {
   return best || { x: right, y: bottom };
 }
 
-export function perch(dialog, button, listen, interact, signal) {
+export function perch(dialog, button, listen, interact, signal, touch) {
   let bounds, size, point, press, moved = false, manual = false, timer, hold;
 
   // A manual perch is relative to the usable area, independent of the temporary
@@ -125,6 +125,10 @@ export function perch(dialog, button, listen, interact, signal) {
       x: e.clientX, y: e.clientY, origin: point, manual,
       cx: rect.left + size / 2, feet: rect.bottom
     };
+    if (e.pointerType === 'touch') {
+      press.gesture = touch()?.begin((press.x - press.cx) / size,
+        (press.y - press.feet) / size + .5, size, dialog.classList.contains('left'), interact);
+    }
     button.setPointerCapture(e.pointerId);
     hold = setTimeout(() => {
       press.held = true;
@@ -142,6 +146,10 @@ export function perch(dialog, button, listen, interact, signal) {
     if (press?.id !== e.pointerId || press.held) return;
     const dx = e.clientX - press.x, dy = e.clientY - press.y;
     if (!moved) {
+      if (press.gesture?.move(dx, dy)) {
+        clearTimeout(hold);
+        return;
+      }
       if (Math.hypot(dx, dy) < (e.pointerType === 'touch' ? 9 : 5)) return;
       moved = true;
       clearTimeout(hold);
@@ -157,6 +165,16 @@ export function perch(dialog, button, listen, interact, signal) {
   function release(e) {
     if (press?.id !== e.pointerId) return;
     clearTimeout(hold);
+    if (!moved && !press.held && press.gesture && e.type === 'pointerup' && touch()) {
+      const action = press.gesture.end(e.clientX - press.x, e.clientY - press.y);
+      if (action === 'drag') {
+        moveTo(press.cx + e.clientX - press.x, press.feet + e.clientY - press.y);
+        moved = true;
+      } else {
+        press.held = true;
+        if (action !== 'pending') interact(action);
+      }
+    }
     if (moved && e.type !== 'pointerup') {
       manual = press.manual;
       place(press.origin);

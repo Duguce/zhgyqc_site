@@ -28,6 +28,9 @@ test('Weather stories fit actual conditions and leave room for existing actions'
     pet.act(name);
     pet.interact('drag');
     assert.equal(pet.state.action, 'drag');
+    pet.interact('menu');
+    assert.equal(pet.state.action, 'drag');
+    pet.interact('drop');
   }
 });
 

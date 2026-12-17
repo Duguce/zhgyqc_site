@@ -1,25 +1,49 @@
-import { cityDay, festival, meet } from './memory.mjs';
-import { gestures } from './gestures.js';
+import { cityDay, festival, meet, traits } from './memory.mjs';
 
 // The clock follows the same city as the scene. Beijing is the offline default.
 export function arrive(root, signal) {
   const dialog = root.querySelector('dialog');
   const params = PREVIEW ? new URLSearchParams(location.search) : null;
-  const demo = params?.has('xiaoman') && ['welcome', 'holiday', 'idle', 'weather'].some(k => params.has(k));
+  const demo = params?.has('xiaoman') && ['welcome', 'holiday', 'idle', 'weather', 'trait'].some(k => params.has(k));
   const sample = name => demo ? params.get(name) : null;
   const offset = () => Number(document.querySelector('.weather-layer')?.dataset.utcOffset ?? 28800);
   const day = () => cityDay(Date.now(), offset());
   let storage;
   try { if (!demo) storage = localStorage; } catch { /* Private browsing. */ }
   const memory = meet(storage, day());
-  const welcome = sample('welcome') || memory.welcome;
+  const preview = sample('trait');
+  const preset = traits.includes(preview) ? traits.map(name => +(name === preview)) : null;
+  const scores = () => preset || memory.scores;
+  const welcome = sample('welcome') || (preset ? 'wave' : memory.welcome);
+  let motion, loading;
+  function enhance() {
+    if (loading) return;
+    const url = CHARACTER;
+    loading = import(url).then(module => {
+      if (!signal.aborted) motion = module.character(root, scores, signal);
+    }).catch(() => {});
+  }
+  if (!dialog.hasAttribute('data-still')) enhance();
   const level = () => sample('welcome') === 'best' ? 4 : memory.level;
   let attire, season, timer, cancelled = false;
+  let date = day(), night, snow, spring;
   function refresh() {
     clearTimeout(timer);
     if (document.hidden || signal.aborted) return;
     const today = day();
     const next = sample('holiday') ?? festival(today);
+    if (date !== today) {
+      date = today;
+      memory.observe(today);
+    }
+    if (dialog.dataset.period === 'night' && night !== today) {
+      night = today;
+      memory.observe(today, 'night');
+    }
+    if (dialog.dataset.sky === 'snow' && snow !== today) {
+      snow = today;
+      memory.observe(today, 'snow');
+    }
     timer = setTimeout(refresh, (today + 1) * 86400000 - offset() * 1000 - Date.now() + 100);
     if (season === next) return;
     attire?.remove();
@@ -39,39 +63,47 @@ export function arrive(root, signal) {
   document.addEventListener('visibilitychange', refresh, { signal });
   refresh();
 
-  let previous, lastStart;
+  let previous;
   function note(s, snack, still) {
     if (still) {
       cancelled = true;
       delete dialog.dataset.greeting;
       attire?.hide();
+      motion?.hide();
     }
-    if (s.action === previous && s.start === lastStart) return;
-    previous = s.action;
-    lastStart = s.start;
-    memory.note(s.action, day(), snack);
+    if (!still && s.action === 'blossoms' && s.time - s.start >= 2.73 && spring !== date) {
+      spring = date;
+      memory.observe(date, 'blossom');
+    }
+    if (s.turn === previous) return;
+    previous = s.turn;
+    if (s.source === 'direct' || s.source === 'pointer') memory.note(s.action, day(), snack);
   }
 
-  const motion = gestures();
   let greeting;
   function interact(event, s, height) {
-    if (event !== 'near') cancelled = true;
-    motion.input(event, s, height);
+    if (event !== 'near') { cancelled = true; motion?.touch.cancel(); }
+    motion?.input(event, s, height);
   }
   function pose(s, controls, rig) {
+    enhance();
     if ((s.action && s.action !== 'fly') || s.time > 3.98) cancelled = true;
     const hello = cancelled || s.action || s.time < 1.5 ? '' :
-      (attire ? season : level() === 4 && welcome === 'wave' ? 'best' : welcome);
+      (attire && welcome !== 'anniversary' ? season : level() === 4 && welcome === 'wave' ? 'best' : welcome);
     if (greeting !== hello) {
       greeting = hello;
       if (hello) dialog.dataset.greeting = hello;
       else delete dialog.dataset.greeting;
     }
-    motion.pose(s, controls, rig, hello, level());
+    motion?.pose(s, controls, rig, hello, level());
   }
   function draw(s, rig) {
-    motion.draw(s, rig);
+    motion?.draw(s, rig);
     attire?.draw(s, greeting, rig);
   }
-  return { refresh, note, interact, pose, draw, snack: memory.snack, sample: sample('idle') };
+  return { refresh, note, interact, pose, draw, snack: memory.snack, sample: sample('idle'),
+    pick: (pool, random) => motion?.pick(pool, random),
+    get drowsy() { return 12 * scores()[3]; },
+    get touch() { return motion?.touch; }
+  };
 }

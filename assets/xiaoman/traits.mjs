@@ -1,3 +1,17 @@
+// Keep the current weather options and their cooldowns. Personality only
+// changes the relative odds of actions which are already available.
+export function choose(pool, random, [affection, food, play, sleep, curiosity]) {
+  const preferences = {
+    wag: affection, tilt: curiosity, breath: sleep, dream: sleep,
+    scan: curiosity, inspect: curiosity, spread: play, stretch: play,
+    tail: play, groom: food, scarf: affection, catch: play,
+    blossoms: play, snowball: play, maple: curiosity, stargaze: sleep
+  };
+  const weights = pool.map(name => 1 + 3 * (preferences[name] || 0));
+  let pick = random() * weights.reduce((a, b) => a + b, 0);
+  return pool.find((_, i) => (pick -= weights[i]) <= 0) ?? pool.at(-1);
+}
+
 // Count deliberate changes of direction, not pointer events. Tiny jitters and
 // motion on separate drags must never add up to a dizzy spell.
 export function createTraits() {

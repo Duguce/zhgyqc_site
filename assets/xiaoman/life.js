@@ -73,9 +73,9 @@ export function createLife(root) {
   const effects = ['flushed', 'sparkles', 'drizzle', 'steam'];
   const rig = { get, attr, shift, tf, move, rotate, reach, pulse, rise };
   const props = ['petal', 'leaf', 'flake', 'drops'];
-  let stage, loading;
+  let stage, loading, turn;
   function expression(s) {
-    if (previous !== s.action) for (const id of props) attr(id, 'opacity', 0);
+    if (turn !== s.turn || previous !== s.action) for (const id of props) attr(id, 'opacity', 0);
     const t = s.time, u = t - s.start, action = s.action, w = s.weather;
     const arc = (name, ...timing) => action === name ? pulse(u, ...timing) : 0;
     const shy = arc('shy', .08, .58, 1.14, .73);
@@ -148,7 +148,8 @@ export function createLife(root) {
     s.stage = still ? null : stage;
     const { action, weather: w } = s, t = s.time - s.start;
     if (still) for (const id of props) attr(id, 'opacity', 0);
-    if (previous !== action || still) {
+    if (turn !== s.turn || previous !== action || still) {
+      turn = s.turn;
       // Finish the same gesture if conditions refresh halfway through a catch.
       scene = w;
       for (const id of effects) attr(id, 'opacity', 0);

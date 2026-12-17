@@ -2,7 +2,7 @@
 // the leaf and petals in front of the head. Nothing spills into the page.
 export function createStories({ get, attr, tf, shift, reach, pulse, rise, rotate, move }) {
   const { sin, cos, PI, max } = Math;
-  get('forearm').insertAdjacentHTML('beforebegin', `
+  get('letter').insertAdjacentHTML('afterend', `
     <g id="snowball" fill="#f8fdff" stroke="#7099c0" stroke-width="8" opacity="0">
       <path d="M-119 3Q-126-39-100-61Q-94-92-54-99Q-22-130 16-113Q62-121 86-82Q125-65 114-27Q144 8 111 45Q112 80 77 92Q58 124 22 110Q-24 131-55 103Q-98 110-108 64Q-134 38-119 3Z"/>
       <path d="M-110 15Q-53 94 35 63Q86 52 114-3Q114 99 4 108Q-96 112-110 15" fill="#bdd9ef" stroke="none"/>

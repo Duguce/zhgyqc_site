@@ -265,11 +265,6 @@
     <path d="M542 928Q545 908 566 912Q550 913 542 928" fill="#fff7bc" stroke="none"/>
   </g>
 
-  <g id="forearm" visibility="hidden" stroke-width="116" fill="none">
-    <path id="elbow"/>
-    <path id="armFur" stroke="#ffe5cf" stroke-width="102"/>
-    <path id="armLight" stroke="#fff7ee" stroke-width="49"/>
-  </g>
   <g id="hand_R"><use xlink:href="#mitt"/><use xlink:href="#pads" id="beans_R" opacity="0"/></g>
   <g transform="translate(1120 0) scale(-1 1)">
   <g id="hand_L"><use xlink:href="#mitt"/><use xlink:href="#pads" id="beans_L" opacity="0"/></g>

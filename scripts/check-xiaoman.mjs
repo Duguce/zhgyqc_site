@@ -150,6 +150,69 @@ async function drag(touch) {
   console.log(touch ? 'Touch drag OK' : 'Mouse drag OK');
 }
 
+async function touchCompanion() {
+  const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true });
+  page.setDefaultTimeout(5000);
+  page.on('pageerror', err => errors.push(err.message));
+  await page.clock.setFixedTime(new Date('2026-11-02T11:00:00Z'));
+  const character = page.waitForResponse(r => new URL(r.url()).pathname.startsWith('/xiaoman/character.'));
+  await page.goto('/?weather=snow&period=night');
+  await page.locator('#xm > button').tap();
+  assert.ok(gzipSync(await (await character).body()).length < 4 * 1024);
+  const pet = page.locator('#messenger');
+  const action = name => page.locator('dialog[data-action="' + name + '"] #messenger').waitFor();
+  await action('idle');
+  const box = await pet.boundingBox();
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  const head = { x, y: y - 15 };
+  const session = await page.context().newCDPSession(page);
+  const send = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await send('touchStart', head);
+  await send('touchMove', { ...head, x: x + 13 });
+  await send('touchMove', { ...head, x: x - 7 });
+  await send('touchEnd');
+  await action('pet');
+  await page.touchscreen.tap(x, head.y);
+  await page.touchscreen.tap(x, head.y);
+  await action('shy');
+  await page.touchscreen.tap(x + 20, y + 9);
+  await action('tail');
+  await page.touchscreen.tap(x - 20, y + 9);
+  await action('spread');
+  assert.deepEqual(await pet.boundingBox(), box);
+  const memory = () => page.evaluate(() => JSON.parse(localStorage.getItem('xiaoman.memory.v1')));
+  const saved = await memory();
+  assert.equal(saved.days, 1);
+  assert.equal(saved.pats, 2);
+  assert.equal(saved.dates.snow, saved.first);
+  assert.equal(saved.dates.discovery, saved.first);
+  assert.ok(saved.scores[3] > 0);
+  await page.touchscreen.tap(x, head.y);
+  await action('menu');
+  await page.keyboard.press('Escape');
+  await action('idle');
+  await pet.evaluate(el => Promise.all(el.parentElement.getAnimations().map(a => a.finished)));
+  await send('touchStart', head);
+  await send('touchMove', { ...head, x: x + 12 });
+  await send('touchCancel');
+  assert.deepEqual(await pet.boundingBox(), box);
+  await send('touchStart', head);
+  await send('touchMove', { x: 124, y: 397 });
+  await action('drag');
+  await send('touchEnd');
+  await action('land');
+  assert.ok((await pet.boundingBox()).x < 140);
+  await page.goto('/?xiaoman=auto&welcome=anniversary&trait=playful&holiday=christmas');
+  await page.locator('dialog[data-greeting=anniversary] #anniversary').waitFor({ state: 'attached' });
+  assert.equal(await page.locator('#celebrate').getAttribute('opacity'), '0');
+  await pet.press('Shift+F10');
+  await action('menu');
+  assert.equal(await page.locator('#anniversary').getAttribute('opacity'), '0');
+  assert.deepEqual(await memory(), saved);
+  await page.close();
+  console.log('Forehead, stroke, wing, tail, touch cancellation, drag, local memories and anniversary OK');
+}
+
 async function motion() {
   const page = await browser.newPage({ baseURL, viewport: { width: 1360, height: 768 }, reducedMotion: 'no-preference' });
   page.setDefaultTimeout(4000);
@@ -558,7 +621,10 @@ try {
   await avoidance();
   await sleepCycle();
   await drag(false);
-  if (browser.browserType().name() === 'chromium') await drag(true);
+  if (browser.browserType().name() === 'chromium') {
+    await drag(true);
+    await touchCompanion();
+  }
   await recovery();
   assert.deepEqual(errors, []);
 } finally {

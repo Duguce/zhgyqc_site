@@ -1,11 +1,4 @@
-// Time is measured in visible seconds. A hidden tab never ages the companion.
-const duration = {
-  fly: 1.5, wag: 2.6, spread: 2.65, tilt: 2.3, blink: 1.35, breath: 3.6,
-  curious: 1.8, happy: 1.15, land: .6, yawn: 4, wake: 1.5, pet: 2.35, feed: 2.6,
-  groom: 3.8, scarf: 3.1, inspect: 3.4, tail: 3.1, scan: 3.6, dream: 3.8, sneeze: 2.4,
-  tumble: 2.7, play: 1.9, shy: 2.6, catch: 2.7, shelter: 3, stretch: 2.8, moon: 3.4,
-  petal: 3.8, leaf: 3.6, fan: 3.2, hug: 3.5, wipe: 2.3, shake: 1.4, flake: 3.5
-};
+import { duration, episodes, transition } from './actions.mjs';
 
 const limit = n => Math.max(-1, Math.min(1, n));
 
@@ -38,17 +31,14 @@ function accents(w) {
 
 export function createBehavior(random = Math.random) {
   const state = {
-    time: 0, start: 0, action: '', weather: conditions(), gaze: [0, 0], look: [0, 0],
+    time: 0, start: 0, turn: 0, source: '', action: '', weather: conditions(), gaze: [0, 0], look: [0, 0],
     rest: 0, curl: 0, held: 0, sway: 0, trail: 0,
     vertical: 0, impact: 0, wind: 0, snow: 0, rain: 0
   };
   let touched = 0, next = 4 + random() * 3, lastIdle = '', speed = 0, vertical = 0, lastDrag = 0;
   const cooldown = new Map();
 
-  function act(name) {
-    state.action = name;
-    state.start = state.time;
-  }
+  const act = (name, source) => transition(state, name, source);
 
   function interact(event, vx = 0, vy = 0) {
     const { time, action } = state;
@@ -56,17 +46,17 @@ export function createBehavior(random = Math.random) {
       if (action !== 'sleep' && action !== 'yawn') act('menu');
     } else if (event === 'close') {
       if (action === 'menu') act('');
-    } else if (['pet', 'feed', 'yawn', 'wake', 'play', 'shy'].includes(event)) {
+    } else if (['pet', 'feed', 'yawn', 'wake', 'play', 'shy', 'tail', 'spread'].includes(event)) {
       act(event);
     } else if (event === 'near') {
       if (action || time < (cooldown.get('curious') || 0)) return;
       cooldown.set('curious', time + 5);
-      act('curious');
+      act('curious', 'near');
     } else if (event === 'tap') {
       if (action === 'drag' || action === 'wake' || action === 'happy') return;
       act(action === 'sleep' || action === 'yawn' ? 'wake' : 'happy');
     } else if (event === 'drag') {
-      if (action !== 'drag') act('drag');
+      if (action !== 'drag') act('drag', 'drag');
       speed = limit(vx / 1100);
       vertical = limit(vy / 1100);
       lastDrag = time;
@@ -91,12 +81,12 @@ export function createBehavior(random = Math.random) {
     const seasonal = accents(w).concat(state.stage?.episodes(w) || []).filter(ready);
     const pool = seasonal.length && (!lastIdle || random() < .65) ? seasonal : common.filter(ready);
     const preview = !lastIdle && state.days?.sample;
-    if (preview && (common.includes(preview) || Number.isFinite(state.stage?.durations[preview]))) {
+    if (preview && (common.includes(preview) || (state.stage && Object.hasOwn(episodes, preview)))) {
       pool.splice(0, pool.length, preview);
     }
     if (pool.length) {
-      lastIdle = pool[Math.floor(random() * pool.length)];
-      act(lastIdle);
+      lastIdle = state.days?.pick?.(pool, random) || pool[Math.floor(random() * pool.length)];
+      act(lastIdle, 'idle');
       cooldown.set(lastIdle, time + (lastIdle === 'sneeze' ? 55 : common.includes(lastIdle) ? 24 : 22));
     }
     next = time + (8 + random() * 6) * (w.night || w.hot ? 1.45 : 1);
@@ -105,18 +95,17 @@ export function createBehavior(random = Math.random) {
   function tick(dt, edge) {
     state.time += dt;
     const { time, start, action, weather } = state;
-    if (time - start >= (duration[action] ?? state.stage?.durations[action] ?? Infinity)) {
+    if (action && time - start >= duration[action]) {
       act(action === 'yawn' ? 'sleep' : '');
     }
-    const response = state.stage?.react(state, state.action === lastIdle);
-    if (response) {
-      act(response);
+    const response = state.stage?.react(state, state.source === 'idle');
+    if (response && act(response, 'pointer')) {
       touched = time;
       next = time + 6;
     }
     if (!state.action) {
       const quiet = time - touched;
-      if (quiet >= (weather.night ? 50 : 90)) act('yawn');
+      if (quiet >= (weather.night ? 50 : 90) - (state.days?.drowsy || 0)) act('yawn');
       else if (time >= next) idle(edge);
     }
     const ease = (value, goal, rate) => Math.abs(goal - value) < .0001

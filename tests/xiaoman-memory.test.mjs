@@ -88,3 +88,68 @@ test('Every new idle gesture finishes and yields immediately to the wheel or dra
     assert.equal(pet.state.action, 'drag');
   }
 });
+
+test('Existing local records retain their totals, learn mixed habits once a day and adapt', () => {
+  const original = { first: 1, last: 8, active: 8, visits: 5, days: 4,
+    pats: 11, feeds: 12, snack: 'apple', discoveries: 3 };
+  const data = store(JSON.stringify(original));
+  const m = meet(data, 9);
+  assert.equal(m.snack, 'apple');
+  assert.equal(m.level, 2);
+  assert.deepEqual(m.scores, [0, 0, 0, 0, 0]);
+  m.note('pet', 9);
+  const first = m.scores[0];
+  for (let i = 0; i < 50; i++) m.note('pet', 9);
+  assert.equal(m.scores[0], first);
+  m.note('feed', 9, 'chestnut');
+  m.note('swat', 9);
+  m.observe(9, 'night');
+  m.note('tail', 9);
+  assert.ok(m.scores.every(n => n > 0));
+  assert.equal(data.read().pats, 62);
+  assert.equal(data.read().days, 5);
+  for (let i = 10; i <= 20; i++) m.note('feed', i, 'apple');
+  assert.ok(m.scores[1] > .75 && m.scores[0] < first);
+  const after = meet(data, 100);
+  assert.ok(after.scores.every(n => n < .01));
+  assert.equal(after.level, 4);
+  assert.equal(data.read().discoveries & 3, 3);
+});
+
+test('Continuous visits, leap days and one anniversary per calendar year', () => {
+  const d = date => cityDay(Date.parse(date + 'T00:00:00Z'), 0);
+  const start = d('2024-02-29');
+  const data = store();
+  assert.equal(meet(data, start).welcome, '');
+  assert.equal(meet(data, start + 1).welcome, 'wag');
+  assert.equal(meet(data, start + 2).welcome, 'close');
+  assert.equal(meet(data, start + 2).welcome, 'wave');
+  assert.equal(meet(data, start + 5).welcome, 'wag');
+  assert.equal(meet(data, d('2025-02-28')).welcome, 'anniversary');
+  assert.equal(meet(data, d('2025-02-28')).welcome, 'wave');
+  assert.equal(meet(data, d('2026-02-28')).welcome, 'anniversary');
+  assert.equal(meet(data, d('2028-02-28')).welcome, 'reunion');
+  assert.equal(meet(data, d('2028-02-29')).welcome, 'anniversary');
+  assert.equal(data.read().dates.anniversary, d('2025-02-28'));
+});
+
+test('Shared memories record first occurrences and count distinct visits, not interactions', () => {
+  const data = store();
+  const m = meet(data, 100);
+  m.observe(100, 'snow');
+  m.observe(101, 'snow');
+  m.note('circle', 103);
+  m.note('shy', 103);
+  m.observe(105, 'blossom');
+  for (let i = 106; i <= 200; i++) meet(data, i);
+  assert.equal(data.read().visits, 99);
+  assert.equal(data.read().days, 1);
+  assert.equal(data.read().dates.hundred, undefined);
+  meet(data, 202);
+  assert.deepEqual(data.read().dates, { snow: 100, discovery: 103, blossom: 105, hundred: 202 });
+  const january = cityDay(Date.parse('2027-01-01T00:00:00Z'), 0);
+  m.observe(january - 1);
+  assert.equal(data.read().dates.newYear, undefined);
+  m.observe(january);
+  assert.equal(data.read().dates.newYear, january);
+});

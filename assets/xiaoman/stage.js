@@ -1,5 +1,5 @@
 import { pointerGestures } from './pointer.mjs';
-import { durations, episodes } from './episodes.mjs';
+import { episodes } from './episodes.mjs';
 import { createStories } from './stories.js';
 
 const { sin, cos, min, max, abs, exp } = Math;
@@ -138,5 +138,5 @@ export function createStage(rig) {
       reach('R', d.preen, 889 + 55 * sin(t * 8), 807 + 43 * sin(t * 8));
     }
   }
-  return { durations, episodes, point: pointer.point, clear: pointer.clear, react: pointer.react, pose, draw };
+  return { episodes, point: pointer.point, clear: pointer.clear, react: pointer.react, pose, draw };
 }

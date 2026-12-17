@@ -124,8 +124,6 @@ export function createPose(root) {
       (pulse(u, 0, .12, 0, .2) - .32 * pulse(u, .21, .15, 0, .23)) : 0;
     const wake = smooth('wake', on('wake') ? pulse(u, 0, .24, .13, .87) : 0);
     const yawn = smooth('yawn', on('yawn') ? pulse(u, .2, .75, .78, .72) : 0);
-    const rub = smooth('rub', on('yawn') ? pulse(u, 1.7, .64, .86, .65) : 0);
-    const wipe = smooth('wipe', on('wipe') ? pulse(u, .12, .63, .63, .78) : 0);
     const catchLeaf = smooth('catchLeaf', on('leaf') ? pulse(u, 1.32, .87, .9, .5) : 0);
     const fan = smooth('fan', on('fan') ? pulse(u, .04, .58, 1.8, .76) : 0);
     const hug = smooth('hug', on('hug') ? pulse(u, .1, .68, 1.66, 1) : 0);
@@ -163,13 +161,13 @@ export function createPose(root) {
     const shake = sin(u * 27) * (on('shake') ? 9 * pulse(u, .1, .13, .53, .4) :
       on('flake') ? 7 * pulse(u, 2.13, .16, .31, .32) : 0);
     const tilt = -12 + smooth('roll', roll) + nod * 20 + 4 * x + 1.38 * idle + bank * 5 + lift * 10 + shake
-      + curious * 13 + 8 * wake - 5 * curl + swing * 5 + 8 * rub;
+      + curious * 13 + 8 * wake - 5 * curl + swing * 5;
     const bob = smooth('nodY', nodY) + 32 * tuck - 7.4 * breath + 42 * crouch + 5.5 * lag - 12 * lift + 5 * y
-      + 15 * vertical + 45 * rest + 54 * curl - 40 * wake - 31 * yawn + 24 * curious + 43 * settle + 44 * held + 46 * wipe;
+      + 15 * vertical + 45 * rest + 54 * curl - 40 * wake - 31 * yawn + 24 * curious + 43 * settle + 44 * held;
     const body = bob * .46;
     const blink = smooth('blink', on('blink') ? pulse(u, .06, .099, .065, .166) + pulse(u, .55, .076, .046, .18) : 0);
     const drowsy = smooth('drowsy', on('yawn') ? rise(u, .16, .6) : 0);
-    const close = max(smooth('lids', lids), drowsy, on('sleep') ? 1 : curl, happy, pat, wipe, .27 * hug, .22 * fog,
+    const close = max(smooth('lids', lids), drowsy, on('sleep') ? 1 : curl, happy, pat, .27 * hug, .22 * fog,
       d.blink || 0, blink, flight ? .95 * pulse(u, .032, .09, .048, .159) : 0);
     const head = move(12 + x * 10 + bank * 10, bob + close * 4 - 6) + rotate(tilt, 560, 620);
     life?.precipitation(s.action, u, head);
@@ -186,19 +184,6 @@ export function createPose(root) {
     tf('letter', move(0, -129 * lift - 33 * hugLetter + 28 * held) + size(1 - .43 * lift, 1 - .43 * lift, 560, 931));
     eyelids(close, 'R');
     eyelids(max(close, d.wink || 0), 'L');
-    // Bend the elbow when a paw comes up to the eyes or brow.
-    const raised = rub || wipe;
-    attr('forearm', 'visibility', raised ? 'visible' : 'hidden');
-    const pawX = 670 + (rub ? (22 + 18 * sin(u * 15)) * rub : (4 - 72 * sin(u * 5)) * wipe);
-    const pawY = 937 - 342 * rub - 451 * wipe;
-    if (raised) {
-      tf('forearm', rub ? '' : 'translate(1120 0) scale(-1 1)');
-      const bend = 'M696 839Q' + fix(790 + 103 * raised) + ' ' + fix(920 - 160 * raised) +
-        ' ' + fix(pawX) + ' ' + fix(pawY);
-      path('elbow', bend);
-      path('armFur', bend);
-      path('armLight', bend);
-    }
     for (const side of ['R', 'L']) {
       const a = side === 'R' ? 1 : -1;
       const twitch = d[side] || 0;
@@ -215,11 +200,9 @@ export function createPose(root) {
       const reach = lift * (-111 - 24 * a + flap * 4 + bank * 10) - 16 * held + 8 * hugLetter
         - (a === 1 ? catchLeaf * 85 : 0);
       const arm = move(0, -lift * 13 + 20 * held) + rotate(reach, 687, 821);
-      const reaching = a === 1 ? rub : wipe;
       tf('sleeve_' + side, arm);
-      attr('sleeve_' + side, 'opacity', fix(1 - rise(reaching, 0, .3)));
-      tf('hand_' + side, reaching ? move(pawX - 670, pawY - 937) + rotate(-45 * reaching, 670, 937)
-        : arm + rotate(-reach * .61, 667, 940));
+      attr('sleeve_' + side, 'opacity', 1);
+      tf('hand_' + side, arm + rotate(-reach * .61, 667, 940));
       attr('beans_' + side, 'opacity', fix(max(a === 1 ? catchLeaf : 0, curve((lift - .52) * 2.3))));
       tf('leg_' + side, move(9 + lift * (8 + 14 * a), lift * (7 + 20 * a) + lag * 6 + 58 * held - 32 * vertical) + rotate(lift * (9 + 11 * a) + held * 12 + a * trail * 24, 661, 1130));
       wings(side, open, flap, lag, bank, idle + 4 * tuck, body, cover);

@@ -21,6 +21,14 @@ export function gestures() {
       if (amount) hands[side] = [amount, x, y];
     }
 
+    const rub = arc('yawn', 1.7, .64, .86, .65);
+    const wipe = arc('wipe', .12, .63, .63, .78);
+    paw('R', rub, 692 + 18 * sin(t * 15), 595);
+    paw('L', wipe, 674 - 72 * sin(t * 5), 486);
+    p.roll += 8 * rub;
+    p.nodY += 46 * wipe;
+    p.lids = max(p.lids, wipe);
+
     // Lick the paw first, then use it to sweep the fur behind the ear.
     const lick = arc('groom', .1, .55, .46, .53);
     const comb = arc('groom', 1.13, .61, 1.02, .86);
@@ -96,7 +104,7 @@ export function gestures() {
     const wave = pulse(u, .08, .44, .85, .56);
     const bounce = pulse(u, .44, .25, .03, .32);
     const excited = ['bound', 'best', 'christmas', 'newyear'].includes(hello);
-    if (hello === 'wave' || hello === 'best') {
+    if (hello === 'wave' || hello === 'best' || hello === 'anniversary') {
       paw('R', wave, 922 + 44 * sin(13 * u), 660 + 23 * cos(13 * u));
       p.roll += 9 * wave;
     }
