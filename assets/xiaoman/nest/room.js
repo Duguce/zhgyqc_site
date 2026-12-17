@@ -1,7 +1,6 @@
-import { conditions } from '../core/weather.mjs';
 import { resident } from './resident.js';
 import { furnish } from './objects.js';
-import { windowLayer } from './environment.js';
+import { environment } from './environment/index.js';
 
 const room = document.querySelector('.room');
 const exit = document.getElementById('exit');
@@ -23,12 +22,12 @@ if (origin?.origin === location.origin && origin.pathname !== location.pathname)
 }
 const input = history.state?.visit || hints;
 if (location.hash) history.replaceState({visit:hints},'',location.pathname + location.search);
-const visit = {...conditions(input), from:input.from,
+const visit = {from:input.from,
   offset: Math.abs(Number(input.utcOffset)) <= 50400 ? Number(input.utcOffset) : 28800};
 const pet = resident(document.getElementById('resident'),visit);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') exit.click(); });
 pet.button.addEventListener('click', () => pet.respond('pet', reduced.matches));
-const mountains = windowLayer(room, visit);
+const scene = environment(room, input, reduced, pet);
 furnish(action => pet.respond(action, reduced.matches));
 document.querySelector('.bell').onclick = () => pet.respond('spread', reduced.matches);
 
@@ -63,7 +62,7 @@ function camera(dt) {
   y += (targetY-y)*k;
   // Keep the feet and cast shadow in the same plane as the woven rug.
   room.style.transform = `translate3d(${-.8*x}vw,${-.65*y}vh,0)`;
-  mountains.style.transform = `translate3d(${.37*x}vw,${.27*y}vh,0)`;
+  scene.ridge.style.transform = `translate3d(${.37*x}vw,${.27*y}vh,0)`;
   dust.style.transform = `translate3d(${-.6*x}vw,${-.55*y}vh,0)`;
   bough.style.transform = `translate3d(${-1.9*x}vw,${-1.8*y}vh,0)`;
 }
@@ -74,7 +73,9 @@ function animate(now) {
   }
   last = now;
   if (now-lastPose >= 1000/32) {
-    pet.draw(Math.min(.08,(now-lastPose)/1000));
+    const dt = Math.min(.08,(now-lastPose)/1000);
+    pet.draw(dt);
+    scene.draw(dt);
     lastPose = now;
   }
   frame = requestAnimationFrame(animate);

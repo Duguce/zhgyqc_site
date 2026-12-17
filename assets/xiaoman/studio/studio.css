@@ -26,6 +26,10 @@ section {display:flex;flex-direction:column}
 [data-season=summer] {--hills:#316e62}
 [data-season=autumn] {--hills:#996552;--haze:#ffe0ba}
 [data-season=winter] {--hills:#5c7999;--sky:#c5ddf5}
+[data-period=dawn] {--sky:#a5aed0;--haze:#ffe1bb;--hills:#84737b}
+[data-period=dawn] .sun {left:27%;top:52%;background:#fff7d7}
+[data-period=morning] .sun {left:32%;top:26%}
+[data-period=afternoon] .sun {left:63%;top:26%}
 [data-period=dusk] {--sky:#b3bed6;--haze:#ffd8af;--hills:#826572}
 [data-period=dusk] .sun {top:52%;background:#ffefc2}
 [data-period=night] {--sky:#172941;--haze:#516477;--hills:#101e32;color:#eef9ff}
@@ -120,5 +124,11 @@ button:disabled {opacity:.42;cursor:default;box-shadow:none}
   .transport {padding-top:19px}
   .zoom {top:auto;bottom:12px}
 }
+#nest-preview {
+  display:block; text-align:center; margin-top:16px; font-size:14px;
+  color:var(--site-accent); padding:8px 0; border:1px solid var(--line);
+  border-radius:10px; text-decoration:none;
+}
+#nest-preview:hover { border-color:currentColor; }
 .nest-link {color:inherit;font-weight:600;text-underline-offset:.25em}
 @media (max-width:560px) {header small {display:none}.nest-link {margin-left:auto}}

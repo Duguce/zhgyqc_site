@@ -1,22 +1,40 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-default="{{ .defaultTheme }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#38201c">
+  {{ .theme | safeHTML }}
+  {{ if .weather.enabled }}
+  <meta name="site-weather" data-preview content="{{ .source }}" data-refresh="{{ .weather.refreshMinutes }}">
+  {{ end }}
   <title>Xiaoman’s Nest</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="{{ .css }}">
 </head>
 <body>
   <main aria-label="Xiaoman’s Nest">
-    <div class="room" style="--study-pane:url('{{ .art.studyPane }}'); --loft-pane:url('{{ .art.loftPane }}'); --square-pane:url('{{ .art.squarePane }}')">
+    <div class="room">
+      <div class="vista" aria-hidden="true">
+        <div class="stars"></div>
+        <div class="sun"></div>
+        <svg class="moon" viewBox="-16 -16 32 32"><path fill="#fff8d8"/></svg>
+        <div class="clouds"></div>
+        <div class="ridge">
+          <img class="hills" src="{{ if .wall }}{{ .art.ridge }}{{ else }}{{ .art.mountains }}{{ end }}" alt="">
+          {{ if .wall }}<img class="snowcap" data-src="{{ .art.snow }}" alt="">{{ end }}
+        </div>
+        <div class="mist"></div>
+        <canvas hidden></canvas>
+        <div class="glass"></div>
+      </div>
       <picture>
         <source media="(max-aspect-ratio: 39/50)" srcset="{{ .art.loft }}">
         <source media="(max-aspect-ratio: 4/3)" srcset="{{ .art.square }}">
-        <img class="study" src="{{ .art.study }}" alt="A warm study overlooking the Great Wall at sunset." fetchpriority="high">
+        <img class="study" src="{{ .art.study }}" alt="A warm study with a round window overlooking {{ if .wall }}the Great Wall{{ else }}the mountains{{ end }}." fetchpriority="high">
       </picture>
+      <div class="projection"></div>
       <div class="sunlight"></div>
       <div class="lamplight"></div>
       <div class="dust" aria-hidden="true"></div>
@@ -28,16 +46,13 @@
         <img src="{{ .art.letter }}" alt="">
         <time></time>
       </a>
-      <div class="plaster" hidden aria-hidden="true"></div>
+      <button class="lamp" aria-label="Desk lamp" aria-pressed="false"></button>
       <a class="print first" hidden><img alt="" hidden></a>
       <a class="print second" hidden><img alt="" hidden></a>
       <button class="bell" aria-label="Call Xiaoman"></button>
       <div id="resident"></div>
     </div>
-    <picture>
-      <source media="(max-aspect-ratio: 39/50)" srcset="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
-      <img class="bough" src="{{ .art.blossoms }}" alt="" draggable="false">
-    </picture>
+    <div class="bough" style="--winter:url('{{ .art.branch }}'); --bloom:url('{{ .art.blossoms }}')" aria-hidden="true"></div>
   </main>
   <a id="exit" href="{{ .home }}" aria-label="Back to site" title="Back to site (Esc)">
     <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">

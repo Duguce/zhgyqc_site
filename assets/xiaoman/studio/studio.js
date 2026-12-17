@@ -22,7 +22,7 @@ for (const [label, items] of [
 for (const [id, opts] of Object.entries({
   trait: traits, mood: ['calm','happy','curious','wary','sleepy'],
   sky: ['clear','clouds','overcast','rain','snow','fog'], season: ['spring','summer','autumn','winter'],
-  theme: ['light','dark'], period: ['day','dusk','night'], rate: [1,.5,.25,.1], zoom: [1,2,4,8]
+  theme: ['light','dark'], period: ['day','dawn','morning','afternoon','dusk','night'], rate: [1,.5,.25,.1], zoom: [1,2,4,8]
 })) {
   for (const v of opts) $(id).add(new Option(typeof v === 'number' ? v + '×' : title(v), v));
 }
@@ -132,6 +132,13 @@ function update(reset = false, carry = false) {
   $('label').textContent = title(name);
   $('degrees').textContent = value('temp') + ' °C';
   $('breeze').textContent = value('flow') + '%';
+  $('strength').textContent = value('intensity') + '%';
+  const url = new URL($('nest-preview').href);
+  url.search = new URLSearchParams({
+    weather:value('sky'), season:value('season'), period:value('period'), theme:value('theme'),
+    temp:value('temp'), wind:+value('flow')/100, intensity:+value('intensity')/100
+  });
+  $('nest-preview').href = url;
   scale();
   if (reset) {
     history.replaceState(null,'','#'+name);

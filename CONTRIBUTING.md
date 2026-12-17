@@ -42,9 +42,23 @@ letter to revisit a Moment or a print to view its photo. The room uses the
 first two gallery photos until you open others. Petting Xiaoman contributes
 to the same affection score as on the homepage.
 
-[Room art](assets/xiaoman/nest/art/) loads only inside the Nest. Each window
-mask shares its viewBox with the source illustration. Check the masks and
-object positions in all three compositions when changing the artwork.
+**Visit Nest** uses the configured city's weather and the site's saved theme.
+Run `python3.11 api/weather.py` alongside Hugo for live local observations.
+The desk lamp switches on in low light. Click it to override the lighting
+until it matches the automatic setting again. **Preview in Nest** opens a
+scene using Studio's environment controls, without changing site preferences.
+
+Try [spring dawn](http://127.0.0.1:1313/nest/?weather=clear&period=dawn&season=spring),
+[summer rain](http://127.0.0.1:1313/nest/?weather=rain&temp=28&wind=-0.6&season=summer),
+[autumn dusk](http://127.0.0.1:1313/nest/?weather=clear&period=dusk&season=autumn)
+or [winter snow](http://127.0.0.1:1313/nest/?weather=snow&temp=-9&period=night&season=winter).
+Add `phase=0.5` to a clear night preview for a full moon.
+
+[Room art](assets/xiaoman/nest/art/) loads only inside the Nest. Keep the
+window transparent in all three compositions. Check the sill, lamp, chime,
+book and rug against their CSS positions after replacing a plate. The
+[environment](assets/xiaoman/nest/environment/) uses Qinglan's weather
+cache and solar clock. Only the Nest renders rain and snow behind the frame.
 
 In Studio, filter clips by group or name and use **Add clip** to build a
 loop. Pause to mark a pose, then select its diamond to return to that frame.

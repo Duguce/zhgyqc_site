@@ -5,9 +5,6 @@ export function furnish(respond) {
   const catalog = JSON.parse(document.getElementById('catalog').textContent);
   const book = document.querySelector('.book');
   const letter = document.querySelector('.letter');
-  const plaster = document.querySelector('.plaster');
-  const wallpaper = document.querySelector('.room > picture').cloneNode(true);
-  plaster.append(wallpaper);
   const frames = [...document.querySelectorAll('.print')];
   const item = (section, id) => {
     const items = catalog[section]?.items;
@@ -46,7 +43,6 @@ export function furnish(respond) {
       // With empty history keep a pair of gallery prints on the wall.
       const ids = [...new Set([...memory.photos(), ...catalog.photos.featured])]
         .filter(id => item('photos', id));
-      plaster.hidden = ids.length === 0;
       frames.forEach((frame, i) => {
         const photo = item('photos', ids[i]);
         const img = frame.querySelector('img');
@@ -67,7 +63,6 @@ export function furnish(respond) {
             img.hidden = true;
             frame.hidden = true;
             frame.classList.remove('mounted');
-            plaster.hidden = frames.every(f => f.hidden);
           };
           img.src = photo.src;
         }

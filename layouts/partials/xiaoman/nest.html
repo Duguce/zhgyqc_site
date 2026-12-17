@@ -2,17 +2,24 @@
 {{- $options := dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/room.js"
     "defines" (dict "ART" .defines.ART "WEATHER_PROPS" .weather "STYLES" .defines.STYLES) -}}
 {{- $js := resources.Get "xiaoman/nest/room.js" | js.Build $options | fingerprint -}}
-{{- $style := resources.Get "xiaoman/nest/room.css" | resources.Copy "nest/room.css" | minify | fingerprint -}}
+{{- $style := slice (resources.Get "xiaoman/nest/room.css") (resources.Get "xiaoman/nest/environment/window.css") | resources.Concat "nest/room.css" | minify | fingerprint -}}
+{{- $weather := site.Params.weather -}}
+{{- $location := printf "%s/%s" (upper (trim ($weather.country | default "") " ")) (lower (trim ($weather.city | default "") " ")) -}}
+{{- $wall := eq (index site.Data.qinglan.landmarks $location) "great-wall" -}}
 {{- $art := dict -}}
-{{- range slice "study" "loft" "square" "blossoms" -}}
+{{- $plates := slice "study" "loft" "square" "blossoms" "branch" -}}
+{{- $plates = $plates | append (cond $wall (slice "ridge" "snow") (slice "mountains")) -}}
+{{- range $plates -}}
   {{- $source := resources.Get (printf "xiaoman/nest/art/%s.png" .) -}}
   {{- $image := $source.Process "webp q97" | resources.Copy (printf "nest/%s.webp" .) | fingerprint -}}
   {{- $art = merge $art (dict . $image.RelPermalink) -}}
 {{- end -}}
-{{- range $id, $file := dict "studyPane" "study-pane" "loftPane" "loft-pane" "squarePane" "square-pane" "feather" "feather" "letter" "letter" "cover" "cover" -}}
+{{- range $id, $file := dict "feather" "feather" "letter" "letter" "cover" "cover" -}}
   {{- $vector := resources.Get (printf "xiaoman/nest/art/%s.svg" $file) | resources.Copy (printf "nest/%s.svg" $file) | fingerprint -}}
   {{- $art = merge $art (dict $id $vector.RelPermalink) -}}
 {{- end -}}
-{{- $view := dict "js" $js.RelPermalink "css" $style.RelPermalink "home" site.Home.RelPermalink "art" $art "catalog" (partial "xiaoman/catalog.html" .) -}}
+{{- $view := dict "js" $js.RelPermalink "css" $style.RelPermalink "home" site.Home.RelPermalink "art" $art "wall" $wall
+    "weather" $weather "source" (partial "site/weather-url.html" site.Home)
+    "defaultTheme" (site.Params.appearance.theme | default "auto") "theme" (partial "site/theme-bootstrap.html" site.Home) "catalog" (partial "xiaoman/catalog.html" .) -}}
 {{- $page := resources.Get "xiaoman/nest/room.html" | resources.ExecuteAsTemplate "nest/index.html" $view -}}
 {{- $page.Publish -}}

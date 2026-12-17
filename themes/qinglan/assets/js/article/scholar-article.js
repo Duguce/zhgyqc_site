@@ -59,7 +59,16 @@
     window.addEventListener('resize', measure);
     window.addEventListener('pageshow', measure);
     if (window.ResizeObserver) {
-      const observer = new ResizeObserver(measure);
+      // WebKit can deliver the article and header in one resize cycle on
+      // history navigation. Apply layout-dependent styles in the next frame.
+      let resizeFrame;
+      const observer = new ResizeObserver(() => {
+        if (resizeFrame) return;
+        resizeFrame = requestAnimationFrame(() => {
+          resizeFrame = 0;
+          measure();
+        });
+      });
       observer.observe(article);
       observer.observe(header);
     }

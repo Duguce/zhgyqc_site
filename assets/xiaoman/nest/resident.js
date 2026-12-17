@@ -16,7 +16,7 @@ export function resident(host, visit) {
     dialog {position:absolute;--size:inherit}
     #messenger {cursor:pointer;touch-action:manipulation}
     #shade {background:radial-gradient(ellipse closest-side,#3d170c 40%,transparent)}
-    #pet {filter:drop-shadow(0 3px 2px #5222084a) sepia(.11)}
+    #pet {filter:drop-shadow(0 3px 2px #5222084a) sepia(var(--warmth)) brightness(var(--pet-light))}
     .perch::before {content:'';position:absolute;inset:88% 2% -5%;background:radial-gradient(ellipse closest-side,#4820128a,transparent)}
   </style><dialog open aria-label="Xiaoman"><div class="perch">
     <span id="shade"></span>
@@ -38,7 +38,14 @@ export function resident(host, visit) {
   });
   // The window is closed. Soften outside temperatures and keep precipitation
   // and outdoor-only stories away from the carpet.
-  state.weather = conditions({period:'day',sun:.71,temperature:20 + 5 * visit.warmth});
+  function climate(data, solar) {
+    if (Number.isFinite(data.utcOffset)) visit.offset = data.utcOffset;
+    state.weather = conditions({
+      period: solar.day ? 'day' : 'night', sun: solar.progress, season: solar.season,
+      temperature: 20 + .65*(data.temperature-20), flow:.09*data.wind,
+      sky: data.sky === 'clear' ? 'clear' : 'clouds'
+    });
+  }
   state.days = {
     pose(s,p,rig) { companion.pose(s,p,rig,'',0); },
     draw: companion.draw, note() {},
@@ -76,5 +83,5 @@ export function resident(host, visit) {
     draw(0);
     respond(welcome.get(visit.from) || 'wag',still);
   }
-  return {button,draw,respond,greet,gaze:state.gaze};
+  return {button,climate,draw,respond,greet,gaze:state.gaze};
 }

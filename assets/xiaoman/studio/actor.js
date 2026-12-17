@@ -49,9 +49,9 @@ export function actor(root, value, panel) {
   Object.assign(dialog.dataset,{sky,period,season});
   if (panel) Object.assign(panel.dataset,{sky,period,season});
 
-  const dusk = period === 'dusk';
-  s.weather = conditions({sky,period:dusk?'day':period,season,temperature:value('temp'),
-    flow:+value('flow')/100,intensity:.75,sun:dusk?1:.81});
+  const sun = {dawn:0,morning:.24,afternoon:.76,dusk:1}[period] ?? .81;
+  s.weather = conditions({sky,period:period === 'night' ? 'night' : 'day',season,temperature:value('temp'),
+    flow:+value('flow')/100,intensity:+value('intensity')/100,sun});
   s.wind = s.weather.wind;
   s.rain = +s.weather.rain;
   s.snow = s.weather.snow ? .8 * (1-.65*s.weather.thaw) : 0;

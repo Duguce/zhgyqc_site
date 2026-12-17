@@ -1,0 +1,142 @@
+/* The transparent study determines all occlusion, including lattice gaps.
+   The exterior stops just behind the sill, never at the edge of the screen. */
+.room { --window-x: 53%; --window-y: 23%; --floor: 69%; --lamp-width: 10%; }
+.vista {
+  position:absolute; left:25%; width:56%; top:-7%; height:54%;
+  overflow:hidden; pointer-events:none;
+  background: linear-gradient(var(--zenith,#83b5dd), var(--horizon,#fff4d9) 68%);
+}
+.vista > *, .ridge img, .stars i { position:absolute; }
+.stars, .mist, .glass, .vista canvas, .pool { inset:0; width:100%; height:100%; }
+.stars { opacity:var(--star-light); }
+.stars i {
+  border-radius:50%; aspect-ratio:1;
+  background:ivory; box-shadow:0 0 4px #c5e4ffe6;
+}
+.sun, .moon { translate:-50% -50%; width:8.4%; aspect-ratio:1; }
+.sun {
+  left:var(--sun-pos); top:var(--sun-top); opacity:var(--sunshine);
+  background:linear-gradient(#fffef0,#fff9c9); border-radius:50%;
+  box-shadow:0 0 2cqw .4cqw #ffeda6,0 0 7cqw 3cqw var(--ray-color);
+}
+.moon {
+  left:var(--moon-pos); top:var(--moon-top); opacity:var(--moonlight);
+  filter:drop-shadow(0 0 .65cqw #fff6d8ab);
+}
+.clouds {
+  inset:0 -25% 28%; opacity:var(--cloud-light); filter:blur(.32cqw);
+  background:
+    radial-gradient(ellipse 13% 4% at 33% 55%, #fff9eb, transparent),
+    radial-gradient(ellipse 16% 6% at 28% 51%, #fffaf1, transparent),
+    radial-gradient(ellipse 24% 3% at 63% 35%, #fff9f0, transparent),
+    radial-gradient(ellipse 11% 5% at 70% 33%, #fff, transparent),
+    radial-gradient(ellipse 27% 5% at 50% 75%, #fff8ea, transparent);
+}
+.ridge {
+  width:97%; left:-2%; bottom:-3%; height:75%;
+  filter:brightness(var(--outside)) sepia(var(--warmth));
+}
+.ridge img { width:100%; height:100%; }
+.hills { filter:hue-rotate(var(--leaf-hue)) saturate(var(--leaf-chroma)); }
+.snowcap { opacity:var(--snow); }
+.mist {
+  background:linear-gradient(transparent 6%, var(--haze) 55%, transparent 147%);
+  opacity:var(--fog);
+}
+.glass {
+  background:radial-gradient(ellipse 48% 58% at 50% 48%, transparent 57%,#ecfaff70 85%,#e8f7fd);
+  opacity:var(--frost);
+}
+.vista::after {
+  content:''; position:absolute; inset:auto 12% 0; height:calc(2% + 4% * var(--snow));
+  opacity:var(--snow); background:linear-gradient(#fffcf7,#c5dff4);
+  border-radius:60% 50% 0 0; filter:brightness(var(--outside));
+}
+.study {
+  filter:brightness(var(--light)) sepia(var(--warmth)) saturate(calc(1 - var(--blue)*.63))
+    hue-rotate(calc(var(--blue)*-19deg));
+}
+.room::after {
+  position:absolute; inset:0; content:''; pointer-events:none;
+  background:radial-gradient(ellipse 65% 82% at var(--window-x) var(--window-y),transparent 36%,#28142152);
+}
+.room::before {
+  position:absolute; inset:0; content:''; pointer-events:none;
+  z-index:1; background:#23396c; mix-blend-mode:screen; opacity:calc(var(--blue)*.47);
+  mask-image:radial-gradient(circle 24cqw at var(--lamp-x) var(--lamp-y),transparent,black);
+}
+.sunlight {
+  background:
+    radial-gradient(ellipse 37% 60% at var(--window-x) var(--window-y),transparent 37%,var(--ray-color) 63%,transparent 94%),
+    linear-gradient(115deg,transparent 37%,var(--ray-color) 45%,transparent 53%);
+  opacity:calc(var(--sunshine)*.28 + var(--moonlight)*.08);
+  mix-blend-mode:screen;
+}
+.projection {
+  position:absolute; left:29%; width:42%; top:var(--floor); height:25%;
+  border-radius:50%; transform-origin:50% 0;
+  transform:skewX(var(--beam-angle)) scaleY(var(--beam-length));
+  background:
+    radial-gradient(ellipse closest-side, var(--ray-color) 75%,transparent 76%),
+    repeating-linear-gradient(90deg,transparent 0 1%,var(--ray-color) 1% 7%),
+    repeating-linear-gradient(transparent 0 13%,#5834145c 14% 17%);
+  filter:blur(.5cqw); mix-blend-mode:soft-light;
+  pointer-events:none; opacity:calc(.64 * var(--sunshine));
+}
+.dust { opacity:var(--air); }
+.lamp {
+  left:var(--lamp-x); top:var(--lamp-y); width:var(--lamp-width); height:7%;
+}
+.pool {
+  position:absolute; pointer-events:none;
+  mask-image:radial-gradient(ellipse 17cqw 21cqw at var(--lamp-x) calc(var(--lamp-y) + 8cqw),#000 10%,transparent);
+}
+.pool .study { filter:brightness(1.12) sepia(.45) saturate(1.25); }
+.lamplight {
+  background:
+    radial-gradient(ellipse 5cqw 1.4cqw at var(--lamp-x) calc(var(--lamp-y) + 1.8cqw),#fffbc9,#ffcf7080 50%,transparent),
+    radial-gradient(circle 14cqw at var(--lamp-x) calc(var(--lamp-y) + 5cqw),#ffb4385e,transparent);
+  mix-blend-mode:screen;
+}
+.pool,.lamplight { opacity:0; }
+.lit :is(.pool,.lamplight) { opacity:1; }
+.print, .letter, .book { filter:brightness(calc(.45 + .55 * var(--light))) drop-shadow(.17cqw .25cqw .13cqw #57240c77); }
+.lit .book { filter:none; }
+.bough {
+  background:center/contain no-repeat;
+  filter:blur(1px) brightness(calc(.88 * var(--light))) hue-rotate(var(--branch-hue)) saturate(var(--branch-chroma));
+}
+[data-season]:not(.bare) .bough { background-image:var(--bloom); }
+.bare .bough { background-image:var(--winter); }
+@media (min-aspect-ratio: 19/10) {
+  .sun { top:calc(12% + var(--sun-top)*.8); }
+  .moon { top:calc(12% + var(--moon-top)*.8); }
+}
+@media (min-aspect-ratio: 11/5) {
+  .sun { top:calc(29% + var(--sun-top)*.52); }
+  .moon { top:calc(29% + var(--moon-top)*.52); }
+}
+@media (max-aspect-ratio: 4/3) {
+  .room { --window-x:50%; --window-y:34%; --floor:70%; }
+  .ridge { width:130%; left:-32%; }
+  .vista { left:22%; width:56%; top:9%; height:43%; }
+}
+@media (max-aspect-ratio: 39/50) {
+  .room { --window-x:50%; --window-y:33%; --floor:69%; --lamp-width:14%; }
+  .ridge { width:144%; left:-42%; }
+  .vista { left:12%; width:76%; top:14%; height:36%; }
+  .pool { mask-image:radial-gradient(ellipse 24cqw 32cqw at var(--lamp-x) calc(var(--lamp-y) + 12cqw),black 15%,transparent); }
+  .projection { width:64%; left:18%; height:20%; }
+}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  [data-hot] .ridge img { animation:shimmer 4s ease-in-out infinite alternate; }
+  .clouds { animation:sail var(--cloud-speed) linear infinite alternate; }
+  [data-wind="west"] .clouds { animation-direction:alternate-reverse; }
+  .ready :is(.pool,.lamplight) { transition:opacity .42s ease; }
+  .ready :is(.study,.hills,.ridge,.sun,.moon,.mist,.glass,.sunlight,.projection,.dust,.stars) {
+    transition:opacity 1.2s, filter 1.2s;
+  }
+  .ready :is(.sun,.moon) { transition:opacity 1s,left 2s,top 2s; }
+}
+@keyframes shimmer { to { translate:0 calc(var(--heat) * .16cqw); } }
+@keyframes sail { from { transform:translateX(-12%); } to { transform:translateX(12%); } }

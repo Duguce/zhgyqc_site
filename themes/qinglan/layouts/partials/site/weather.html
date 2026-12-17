@@ -1,13 +1,6 @@
 {{- $config := .Site.Params.weather -}}
-{{- $source := "/api/weather" -}}
-{{- if hugo.IsServer -}}
-  {{- $source = "http://127.0.0.1:1314/api/weather" -}}
-{{- else if and $config.endpoint (or (not $config.allowedOrigin) (eq (urls.Parse .Site.BaseURL).Host (urls.Parse $config.allowedOrigin).Host)) -}}
-  {{- $source = $config.endpoint -}}
-{{- end -}}
-{{- $version := substr (sha256 (printf "v6:%s" (jsonify $config))) 0 12 -}}
 {{- $scope := partial "site/weather-scope.html" . -}}
-<meta name="site-weather" content="{{ $source }}?v={{ $version }}" data-scope="{{ $scope }}"
+<meta name="site-weather" content="{{ partial "site/weather-url.html" . }}" data-scope="{{ $scope }}"
       data-refresh="{{ $config.refreshMinutes }}"{{ if hugo.IsServer }} data-preview{{ end }}
       {{ if ne $scope "ambient" }}data-motion="{{ (resources.Get "js/weather/weather-motion.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020") | fingerprint).RelPermalink }}"{{ end }}>
 {{ $css := resources.Get "css/weather/weather.css" }}

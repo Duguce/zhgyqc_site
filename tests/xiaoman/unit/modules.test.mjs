@@ -18,6 +18,8 @@ test('Companion imports follow layer boundaries and stay acyclic', () => {
     assert.ok(!stack.includes(file), [...stack,file].join(' -> '));
     const source = readFileSync(join(root,file),'utf8');
     for (const [,spec] of source.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"]([^'"]+)['"]/g)) {
+      // Hugo resolves these shared modules from Qinglan's asset root.
+      if (layer === 'nest' && ['js/weather/sky.mjs','js/weather/source.mjs'].includes(spec)) continue;
       const dep = relative(root,resolve(root,dirname(file),spec));
       assert.ok([layer,...allowed[layer]].includes(dep.split(sep)[0]), file+' -> '+dep);
       visit(dep,[...stack,file]);

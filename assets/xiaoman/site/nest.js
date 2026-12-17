@@ -17,7 +17,16 @@ function visit() {
   for (const name of ['temperature','flow','sky','season','period','intensity','sun','utcOffset']) {
     if (weather?.[name]) hints.set(name,weather[name]);
   }
-  location.assign(nest + '#' + hints);
+  // Forward only development overrides, never arbitrary page parameters.
+  const params = new URLSearchParams(location.search);
+  const destination = new URL(nest, location.href);
+  if (params.has('weather')) {
+    for (const key of ['weather','period','temp','wind','season','intensity']) {
+      if (params.has(key)) destination.searchParams.set(key, params.get(key));
+    }
+  }
+  destination.hash = hints;
+  location.assign(destination);
 }
 window.addEventListener('xiaoman:visit-nest', visit);
 window.addEventListener('keydown', event => {

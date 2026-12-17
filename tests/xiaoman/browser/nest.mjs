@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 
 export async function nest(page) {
+  // Stub direct room visits and pages reached through keepsakes.
+  const weather = route => route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},
+    json:{sky:'clear',day:true,wind:0,clouds:0,intensity:0,temperature:19}});
+  await page.route('**/api/weather*', weather);
   const requests = [];
   const watch = req => {
     if (new URL(req.url()).pathname.startsWith('/nest/')) requests.push(req.url());
@@ -11,7 +15,7 @@ export async function nest(page) {
   const links = [['/','wag'],['/blogs/','study'],['/moments/','inspect'],['/photos/','scan']];
   for (const [path,greeting] of links) {
     requests.length = 0;
-    await page.goto(path+'?weather=clear&temp=27');
+    await page.goto(path+'?weather=clear&temp=27',{waitUntil:'domcontentloaded'});
     if (path === '/blogs/' || path === '/moments/') {
       const article = await page.locator('.entry-card h2 a').first().getAttribute('href');
       if (article) links.push([article,greeting]);
@@ -52,18 +56,15 @@ export async function nest(page) {
       const image = document.querySelector('.study');
       return image.complete && image.naturalWidth && image.currentSrc.includes('/'+art+'.');
     },art);
-    for (const selector of ['#messenger','.book','.letter','.print.first','.print.second','.bell','#exit']) {
+    for (const selector of ['#messenger','.book','.letter','.print.first','.print.second','.lamp','.bell','#exit']) {
       const box = await page.locator(selector).boundingBox();
       assert.ok(box.x+box.width/2 > 0 && box.x+box.width/2 < width &&
         box.y+box.height/2 > 0 && box.y+box.height/2 < height, selector+' cropped at '+width);
     }
   }
-  // Deep links from the room have no Hugo preview weather query.
-  const weather = route => route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},
-    json:{sky:'clear',day:true,wind:0,clouds:0,intensity:0,temperature:19}});
-  await page.route('**/api/weather*', weather);
   try { await checkKeepsakes(page); }
   finally { await page.unroute('**/api/weather*', weather); }
+  await checkEnvironment(page);
   console.log('Nest entry, return, gestures, motion preferences and responsive artwork OK');
 }
 
@@ -120,4 +121,61 @@ async function checkKeepsakes(page) {
   await page.locator('.print.first.mounted').waitFor();
   assert.equal(await page.locator('.print.first').evaluate(el=>el.hash),first);
   console.log('Nest bookmarks, completion, dated letters and gallery deep links OK');
+}
+
+async function checkEnvironment(page) {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/xiaoman-studio/');
+  await page.selectOption('#theme','dark');
+  await page.selectOption('#period','morning');
+  await page.selectOption('#sky','snow');
+  await page.selectOption('#season','winter');
+  await page.locator('#temp').fill('-12');
+  await page.locator('#nest-preview').click();
+  const pane = page.locator('.vista canvas');
+  await page.waitForFunction(()=>document.querySelector('.snowcap')?.naturalWidth);
+  assert.equal(await page.getAttribute('html','data-theme'),'dark');
+  assert.equal(await page.getAttribute('html','data-period'),'day');
+  const frozen = await pane.evaluate(el=>el.toDataURL());
+  await page.waitForTimeout(120);
+  assert.equal(await pane.evaluate(el=>el.toDataURL()),frozen);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.waitForFunction(image=>document.querySelector('.vista canvas').toDataURL() !== image,frozen);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/nest/?weather=clear&period=night&phase=.5&theme=light');
+  await page.locator('.room.ready').waitFor();
+  assert.ok(await pane.isHidden());
+  assert.equal(await page.locator('.snowcap').getAttribute('src'),null);
+  const lamp = page.locator('.lamp');
+  assert.equal(await lamp.getAttribute('aria-pressed'),'true');
+  await lamp.click();
+  assert.equal(await lamp.getAttribute('aria-pressed'),'false');
+  await lamp.press('Enter');
+  assert.equal(await lamp.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.getAttribute('html','data-theme'),'light');
+
+  // One valid observation, shared with the page we just left.
+  let requests = 0;
+  const forecast = route => {
+    requests++;
+    return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},
+      json:{sky:'rain',temperature:12,wind:-.4,day:true,clouds:.95,intensity:.8,
+        issued:Math.floor(Date.now()/1000),utcOffset:28800}});
+  };
+  await page.evaluate(()=>sessionStorage.removeItem('site-weather'));
+  await page.route('**/api/weather*',forecast);
+  try {
+    await page.goto('/moments/');
+    await page.waitForFunction(()=>sessionStorage.getItem('site-weather'));
+    await page.keyboard.press('Alt+Shift+n');
+    await page.waitForURL('**/nest/');
+    await pane.waitFor();
+    assert.equal(await page.getAttribute('html','data-sky'),'rain');
+    assert.equal(await page.getAttribute('html','data-wind'),'west');
+    assert.equal(requests,1);
+  } finally {
+    await page.unroute('**/api/weather*',forecast);
+    await page.evaluate(()=>sessionStorage.removeItem('site-weather'));
+  }
+  console.log('Nest Studio presets, still/animated snow, lamp and shared weather cache OK');
 }

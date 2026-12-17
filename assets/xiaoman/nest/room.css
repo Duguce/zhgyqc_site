@@ -8,39 +8,11 @@ main {
   position: absolute; left: 50%; top: 65%;
   width: max(103vw, 183.02dvh); aspect-ratio: 1672/941;
   translate: -50% -65%; container-type: inline-size;
-  --sun-x: 57%; --sun-y: 22%; --lamp-x: 19%; --lamp-y: 36%;
+  --lamp-x: 17.5%; --lamp-y: 31.8%;
   --feet: 82%; --size: min(18.7cqw, 38dvh);
 }
 .study, .dust, .sunlight, .lamplight {
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
-}
-/* The distant plane shares the decoded room image. Keep its soft edge
-   inside the round opening, clear of the chime, flowers and woodwork. */
-.view {
-  position: absolute; inset: 0; pointer-events: none;
-  mask: var(--study-pane) center / 100% 100% no-repeat;
-}
-.haze :is(.view, .ridge) { filter: saturate(.68) brightness(.97); }
-.ridge {
-  position: absolute; inset: 0; pointer-events: none;
-  mask-image: radial-gradient(ellipse 12% 20% at 54% 22%, #000 73%, transparent);
-}
-@media (max-aspect-ratio: 4/3) {
-  .view { mask-image: var(--square-pane); }
-  .ridge { mask-image: radial-gradient(ellipse 12% 14% at 52% 35%, #000 70%, transparent); }
-}
-@media (max-aspect-ratio: 39/50) {
-  .view { mask-image: var(--loft-pane); }
-  .ridge { mask-image: radial-gradient(ellipse 16% 10% at 52% 33%, #000 70%, transparent); }
-}
-.sunlight {
-  background: radial-gradient(ellipse 30% 52% at var(--sun-x) var(--sun-y), #ffdc8c38, transparent),
-    linear-gradient(116deg, transparent 38%, #ffe8a318 47%, transparent 53%);
-  mix-blend-mode: screen;
-}
-.lamplight {
-  background: radial-gradient(circle 9cqw at var(--lamp-x) var(--lamp-y), #ffe89561, transparent);
-  mix-blend-mode: screen;
 }
 .dust i {
   position: absolute; border-radius: 50%; background: #fff6bc; box-shadow: 0 0 5px #ffecac;
@@ -54,7 +26,7 @@ main {
 }
 .bough {
   position: absolute; pointer-events: none; width: min(39vw, 62vh);
-  top: -2.8vh; left: -2.6vw; filter: blur(1px) brightness(.85);
+  top: -2.8vh; left: -2.6vw; aspect-ratio: 3/2;
 }
 #resident {
   position: absolute; left: 50%; top: var(--feet);
@@ -84,18 +56,18 @@ button, .book {
 @media (max-aspect-ratio: 4/3) {
   .room {
     width: max(103vw,103dvh); aspect-ratio: 1; --feet: 82%;
-    --size: 26cqw; --lamp-x: 17%; --lamp-y: 44%; --sun-y: 34%;
+    --size: 26cqw; --lamp-x: 17%; --lamp-y: 41.5%;
   }
   .bell { left: 68.3%; top: 32%; width: 6%; height: 16%; }
   .bough { width: 50vw; }
 }
 @media (max-aspect-ratio: 39/50) {
   .room {
-    width: max(104vw,48dvh); aspect-ratio: 852/1846; --feet: 73%;
+    width: max(104vw,57dvh); aspect-ratio: 934/1684; --feet: 81%;
     top: 57%; translate: -50% -57%;
-    --size: 41cqw; --lamp-x: 15%; --lamp-y: 45%; --sun-y: 33%;
+    --size: 41cqw; --lamp-x: 16%; --lamp-y: 46.8%;
   }
-  .bell { left: 72%; top: 31%; width: 9%; height: 10%; }
+  .bell { left: 72%; top: 32%; width: 9%; height: 10%; }
   .bough { display: none; }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
@@ -120,7 +92,6 @@ button, .book {
 .cover { position: absolute; inset: -2% -1%; width: 102%; height: 104%; filter: drop-shadow(0 3px 1px #46220bb0); }
 .letter, .print {
   position: absolute; touch-action: manipulation;
-  filter: drop-shadow(.17cqw .25cqw .13cqw #57240c77);
 }
 .letter {
   left: 37.3%; bottom: 51.25%; width: 8.25%; transform-origin: 50% 100%;
@@ -136,24 +107,6 @@ button, .book {
   background: linear-gradient(145deg,#ffcb58,#cd3a0d 57%,#7e250f);
   clip-path: polygon(0 99%,35% 62%,0 43%,16% 35%,11% 12%,39% 31%,51% 1%,62% 32%,92% 16%,79% 44%,100% 58%,64% 68%,68% 89%,39% 68%,5% 100%);
   transform: rotate(18deg);
-}
-/* Extend the bare plaster just above the painted postcards into their
-   original footprint. The two movable prints can now follow narrow crops. */
-.plaster {
-  position: absolute; inset: 0; pointer-events: none;
-  --x: 87%; --y: 12%; --end: 37%;
-  mask-image: linear-gradient(to right, transparent calc(var(--x) - 1%), black var(--x)),
-    linear-gradient(transparent calc(var(--y) - 1%), black var(--y), black var(--end), transparent calc(var(--end) + 2%));
-  mask-composite: intersect;
-}
-.plaster img { transform-origin: top right; transform: translateY(-8%) scale(2,4.6); }
-@media (max-aspect-ratio: 4/3) {
-  .plaster { --x: 86.5%; --y: 27%; --end: 45%; }
-  .plaster img { transform: translateY(-88%) scale(1.7,5.2); }
-}
-@media (max-aspect-ratio: 39/50) {
-  .plaster { --x: 88.7%; --y: 36.6%; --end: 46%; }
-  .plaster img { transform: translateY(-7%) scale(1.1,1.55); }
 }
 .print {
   width: max(8.75%,48px); aspect-ratio: 1.33;
@@ -177,8 +130,10 @@ button, .book {
 @media (prefers-reduced-motion: no-preference) {
   .print, .letter, .book { transition: filter .24s ease; }
 }
-@media (min-aspect-ratio: 19/10) {
+@media (min-aspect-ratio: 19/10), (min-aspect-ratio: 4/3) and (max-height: 640px) {
   #exit { right: auto; left: max(16px,env(safe-area-inset-left)); }
+}
+@media (min-aspect-ratio: 19/10) {
   .print.first { top: 21%; right: 6%; }
   .print.second { top: 33%; }
 }
@@ -195,8 +150,8 @@ button, .book {
   .print.second { right: max(1.2%, 50% - 47vw); top: 40.3%; }
 }
 @media (max-aspect-ratio: 39/50) {
-  .book { left: 17%; top: 51.9%; width: 22.5%; height: 4.3%; }
-  .letter { left: 34%; bottom: 51.1%; width: 16.7%; }
+  .book { left: 17%; top: 55.6%; width: 22.5%; height: 4.3%; }
+  .letter { left: 34%; bottom: 47.7%; width: 16.7%; }
   .letter time { font-size: 1.6cqw; }
   .print { width: max(13%,53px); }
   .print.first { right: max(1.7%, 50% - 47vw); top: 39%; }
