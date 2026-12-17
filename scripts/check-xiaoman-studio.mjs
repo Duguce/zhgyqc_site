@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { mkdir, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { frames, interrupt, soak, layouts, homepage } from '../tests/xiaoman/browser/studio.mjs';
+import { frames, interrupt, soak, workbench, layouts, homepage } from '../tests/xiaoman/browser/studio.mjs';
 
 const build = process.argv[2] || 'public';
 const output = join(process.env.UI_OUTPUT || '.audit/ui','xiaoman');
@@ -42,6 +42,7 @@ try {
   await frames(page, { refs, update, errors, output });
   console.log('Checked interruptions across',await interrupt(page),'clips at start, midpoint and end');
   await soak(page);
+  await workbench(page);
   await layouts(page);
   await homepage(page);
   assert.deepEqual(errors,[]);

@@ -11,6 +11,12 @@
 </header>
 <main>
   <section aria-label="Stage">
+    <div class="toolbar">
+      <strong>Stage</strong>
+      <button id="bones" aria-pressed="false">Joints</button>
+      <button id="compare" aria-pressed="false">Compare</button>
+    </div>
+    <div id="panels">
     <div class="frame" id="frame">
       <div class="sun"></div>
       <svg class="mountains" viewBox="0 0 800 280" preserveAspectRatio="none" aria-hidden="true">
@@ -23,13 +29,24 @@
       <div class="caption"><small id="group"></small><h2 id="label"></h2></div>
       <label class="zoom">Zoom <select id="zoom" aria-label="Zoom"></select></label>
     </div>
+    <div class="frame" id="other" hidden><div class="sun"></div><div class="mist"></div><div id="peer"></div>
+      <div class="caption"><small>Comparison</small><h2 id="peer-title"></h2></div>
+    </div>
+    </div>
     <div class="transport">
       <button id="play" aria-label="Pause"></button>
       <button id="replay" aria-label="Replay" title="Replay">↺</button>
-      <input type="range" id="seek" aria-label="Playback time" min="0" step=".001" value="0">
+      <div class="scrub"><div id="marks"></div><input type="range" id="seek" aria-label="Playback time" min="0" step=".001" value="0"></div>
       <output id="time"></output>
       <select id="rate" aria-label="Playback speed"></select>
     </div>
+    <div class="controls">
+      <button id="mark">+ Keyframe</button>
+      <button id="add">+ Add clip</button>
+      <button id="sequence" disabled>Play queue</button>
+      <button id="clear" disabled>Clear</button>
+    </div>
+    <div id="queue" aria-label="Queued actions"></div>
   </section>
   <aside>
     <fieldset>
@@ -53,8 +70,28 @@
         <input type="range" id="flow" min="-100" max="100" value="20">
       </label>
     </fieldset>
+    <fieldset id="alternative" hidden>
+      <legend>Comparison</legend>
+      <div class="pair">
+        <label>Personality<select id="b-trait"></select></label>
+        <label>Emotion<select id="b-mood"></select></label>
+        <label>Weather<select id="b-sky"></select></label>
+        <label>Time<select id="b-period"></select></label>
+        <label>Season<select id="b-season"></select></label>
+        <label>Temp °C<input id="b-temp" type="number" min="-20" max="40" value="-8"></label>
+      </div>
+    </fieldset>
   </aside>
 </main>
+<section class="library" aria-label="Clip library">
+  <div class="toolbar"><strong>Clips <span id="count" aria-live="polite"></span></strong>
+    <input id="search" type="search" placeholder="Find an action" aria-label="Find an action">
+    <select id="category" aria-label="Category"><option>All groups</option></select>
+  </div>
+  <div id="clips"></div>
+  <p id="empty" hidden>No matching clips. Try another group or search term.</p>
+</section>
+<div class="telemetry"><small>Live</small><span id="fps"></span><span id="nodes"></span><span id="bytes"></span></div>
 <footer>Space to play or pause · Arrow keys to step through frames</footer>
 <script type="module" src="{{ .js }}"></script>
 </html>

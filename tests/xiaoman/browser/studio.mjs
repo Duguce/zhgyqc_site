@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { keyframes } from '../../../assets/xiaoman/studio/keyframes.mjs';
 import { pixelDifference } from '../../../scripts/pixel-difference.mjs';
 
 export async function frames(page, { refs, update, errors, output }) {
   // A fixed panel removes font metrics and OS-dependent control height.
   await page.addStyleTag({content:'.frame{width:820px;height:520px;flex:none}'});
-  for (const [clip,t] of [['butterfly',2.55],['snowPal',3.51],['reading',1.86],['fly',.85],['drag',.94]]) {
+  for (const [clip,t] of Object.entries(keyframes)) {
     await page.selectOption('#action',clip);
     await page.evaluate(t=>studio.seek(t),t);
     const {x,y,width,height} = await page.locator('#frame').boundingBox();
@@ -87,6 +88,44 @@ export async function soak(page) {
   assert.ok(after.nodes-before.nodes < 40);
   assert.ok(after.jsEventListeners-before.jsEventListeners <= 2);
   await cdp.detach();
+}
+
+export async function workbench(page) {
+  await page.goto('/xiaoman-studio/?tools#land');
+  await page.evaluate(()=>studio.seek(.3));
+  await page.click('#mark');
+  await page.fill('#seek','0.1');
+  await page.click('#marks button');
+  assert.equal(await page.inputValue('#seek'),'0.3');
+  await page.click('#mark');
+  assert.equal(await page.locator('#marks button').count(),0);
+  await page.click('#add');
+  await page.selectOption('#category',{label:'Stories'});
+  await page.fill('#search','mel');
+  await page.waitForFunction(()=>document.querySelector('#clips button:not([hidden]) img')?.naturalWidth);
+  assert.equal(await page.textContent('#count'),'1');
+  await page.click('#clips button:not([hidden])');
+  assert.equal(await page.inputValue('#action'),'melt');
+  await page.click('#add');
+  await page.click('#sequence');
+  await page.waitForFunction(()=>document.querySelector('#queue [aria-current]')?.textContent.includes('Melt'));
+  await page.click('#play');
+  await page.click('#compare');
+  await page.selectOption('#b-sky','rain');
+  assert.equal(await page.getAttribute('#other','data-sky'),'rain');
+  assert.equal(await page.getAttribute('#frame','data-sky'),'clear');
+  await page.click('#bones');
+  assert.equal(await page.locator('#joints circle').count(),24);
+  assert.match(await page.textContent('#nodes'),/SVG nodes/);
+  for (const width of [1280,320]) {
+    await page.setViewportSize({width,height:840});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+  }
+  await page.click('#compare');
+  await page.click('#bones');
+  assert.equal(await page.locator('#joints').count(),0);
+  await page.click('#clear');
+  assert.ok(await page.isDisabled('#sequence'));
 }
 
 export async function layouts(page) {

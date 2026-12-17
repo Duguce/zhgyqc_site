@@ -1,16 +1,9 @@
 // Hugo server only. Reuse the production rig and a fixed clock, with no
 // page observers, visitor history, storage or requests for live weather.
 import { duration, episodes, scenes, secrets } from '../core/actions.mjs';
-import { createBehavior, conditions } from '../core/behavior.mjs';
 import { traits } from '../core/memory.mjs';
-import { createPose } from '../animation/motion.js';
-import { renderFrame } from '../runtime/frame.mjs';
-import { createLife } from '../runtime/life.js';
-import { createStage } from '../runtime/stage.js';
-import { createScenes } from '../animation/scenes.js';
-import { character } from '../animation/character.js';
-import { createExtras } from '../animation/extras.js';
-import { mount } from '../ui/wheel.js';
+import { actor } from './actor.js';
+import { library, inspector, timeline } from './tools.js';
 
 const $ = id => document.getElementById(id);
 const root = $('actor').attachShadow({ mode:'open' });
@@ -47,87 +40,49 @@ function bookmark() {
   for (const [key,v] of Object.entries(presets[name] || {})) $(key).value = v;
   update(true);
 }
-let controller, s, wheel, life, pose, behavior, length, elapsed, last, playing, frame;
+const peer = $('peer').attachShadow({mode:'open'});
+$('other').querySelector('.sun').after($('frame').querySelector('.mountains').cloneNode(true));
 const step = 1 / 30;
-function build() {
-  controller?.abort();
-  controller = new AbortController();
-  const { signal } = controller;
-  root.innerHTML = `<style>${STYLES}
-    dialog {position:absolute;top:32px;--size:64px}
-    * {transition:none!important;animation:none!important}
-  </style><dialog open><div class="perch"><span id="shade"></span>
-    <button id="messenger" tabindex="-1"><span id="pet">${ART}</span></button>
-    </div><button hidden id="dismiss"></button></dialog>`;
-  const dialog = root.querySelector('dialog');
-  const random = () => .42;
-  behavior = createBehavior(random);
-  s = behavior.state;
-  pose = createPose(root);
-  const dock = { size:64, headerHeight: () => 0, point:{ x:innerWidth/2, y:innerHeight/2+32 } };
-  wheel = mount(root, dock, () => {}, (node,type,fn) => node.addEventListener(type,fn,{signal}));
-  const scores = traits.map(v => +(v === value('trait')));
-  const personality = character(root, () => scores, signal);
-  let extras;
-  life = createLife(root, signal, {
-    mood:value('mood'), random,
-    stage(rig) {
-      extras = createExtras(rig);
-      return createStage(rig,dialog,signal,{ random, scenes:createScenes(rig) });
-    }
-  });
-  s.days = {
-    pose(state,p,rig) {
-      personality.pose(state,p,rig,'',0);
-      extras.pose(state,p,state.action in secrets ? state.action : null,state.time-state.start);
-    },
-    draw(state,rig) { personality.draw(state,rig); extras.draw(); },
-    note(state,snack,still) { if (still) extras.clear(); }
-  };
-  const sky = value('sky'), period = value('period'), season = value('season');
-  for (const el of [dialog,$('frame')]) Object.assign(el.dataset,{sky,period,season});
-  document.documentElement.dataset.theme = value('theme');
-  s.weather = conditions({ sky,period,season,temperature:value('temp'),flow:+value('flow')/100,intensity:.75,sun:.81 });
-  s.wind = s.weather.wind;
-  s.rain = +s.weather.rain;
-  s.snow = s.weather.snow ? .8 * (1-.65*s.weather.thaw) : 0;
-  s.impact = .86;
-  s.dx = -32;
-  s.dy = 21;
-  elapsed = 0;
-  select(value('action'));
-}
+const comparing = () => $('compare').getAttribute('aria-pressed') === 'true';
+let left, right, elapsed, last, playing, frame, remainder;
+const tools = inspector($,root,peer);
+const clips = library($,title,actor,change);
+const track = timeline($,title,change,jump);
 
-function select(name) {
-  wheel.hide();
-  if (s.action === 'drag') behavior.interact('drop');
-  behavior.act(name);
-  if (name === 'menu') wheel.show(s);
-  if (name === 'sleep' || name === 'snackDream') s.curl = s.rest = 1;
-  if (name === 'wake') s.curl = 1;
-  if (name === 'curious' || value('mood') === 'curious') s.gaze = [1,-.65];
-  length = Number.isFinite(duration[name]) ? duration[name] : 5;
+function change(name) {
+  $('action').value = name;
+  update(true);
 }
-function paint() {
-  renderFrame(s, pose, wheel, life);
+function jump(t) { play(false); seek(t,true); }
+function build() {
+  left?.dispose();
+  right?.dispose();
+  left = actor(root,value,$('frame'));
+  right = comparing() ? actor(peer,id => $('b-'+id)?.value ?? value(id),$('other')) : null;
+  if (!right) peer.replaceChildren();
+  else $('peer-title').textContent = title(value('b-sky')) + ' · ' + value('b-temp') + ' °C';
+  document.documentElement.dataset.theme = value('theme');
+  elapsed = 0;
 }
+function select(name) { left.select(name); right?.select(name); }
+function paint() { left.paint(); right?.paint(); }
 function advance(dt) {
-  if (s.action === 'drag') behavior.interact('drag',850*Math.sin(5*s.time),410*Math.cos(4*s.time));
-  behavior.tick(dt);
-  if (s.action === 'snackDream') s.curl = s.rest = 1;
-  paint();
+  left.advance(dt);
+  right?.advance(dt);
 }
 function display() {
-  $('time').textContent = elapsed.toFixed(2) + ' / ' + length.toFixed(2) + ' s';
-  $('seek').max = length;
+  $('time').textContent = elapsed.toFixed(2) + ' / ' + left.length.toFixed(2) + ' s';
+  $('seek').max = left.length;
   $('seek').value = elapsed;
+  track.position(elapsed);
+  tools.draw(!!right,playing);
 }
 function seek(seconds, reset = false) {
   if (reset || seconds < elapsed) {
     build();
     paint();
   }
-  const end = Math.max(0,Math.min(seconds,length-.00001));
+  const end = Math.max(0,Math.min(seconds,left.length-.00001));
   while (elapsed < end) {
     const dt = Math.min(end-elapsed,step);
     advance(dt);
@@ -138,20 +93,26 @@ function seek(seconds, reset = false) {
 function animate(now) {
   if (!playing || document.hidden) return;
   if (last == null) last = now;
-  const dt = Math.min(.15,(now-last)/1000)*Number(value('rate'));
-  if (dt >= step) {
-    last = now;
-    if (elapsed + dt >= length) seek(0,true);
-    else seek(elapsed + dt);
+  remainder += Math.min(.15,(now-last)/1000)*Number(value('rate'));
+  last = now;
+  const ticks = Math.floor(remainder/step);
+  if (ticks) {
+    const dt = ticks*step;
+    remainder -= dt;
+    if (elapsed + dt >= left.length) {
+      if (!track.next()) seek(0,true);
+    } else seek(elapsed + dt);
   }
   frame = requestAnimationFrame(animate);
 }
 function play(on) {
   cancelAnimationFrame(frame);
   last = null;
+  remainder = 0;
   playing = on;
   $('play').textContent = on ? 'Ⅱ' : '▶';
   $('play').setAttribute('aria-label',on?'Pause':'Play');
+  tools.reset(on);
   if (on && !document.hidden) frame = requestAnimationFrame(animate);
 }
 function update(reset = false) {
@@ -161,8 +122,12 @@ function update(reset = false) {
   $('degrees').textContent = value('temp') + ' °C';
   $('breeze').textContent = value('flow') + '%';
   scale();
-  if (reset) history.replaceState(null,'','#'+name);
+  if (reset) {
+    history.replaceState(null,'','#'+name);
+    clips.active(name);
+  }
   seek(reset ? 0 : elapsed,true);
+  track.render(name,left.length);
 }
 $('play').onclick = () => play(!playing);
 $('replay').onclick = () => { seek(0,true); play(true); };
@@ -170,7 +135,8 @@ $('seek').oninput = () => { play(false); seek(+$('seek').value,true); };
 function scale() {
   const menu = value('action') === 'menu';
   $('zoom').disabled = menu;
-  $('actor').style.setProperty('--scale',menu ? 1 : value('zoom'));
+  const zoom = menu ? 1 : +value('zoom');
+  for (const id of ['actor','peer']) $(id).style.setProperty('--scale',zoom);
 }
 $('zoom').onchange = scale;
 for (const el of document.querySelectorAll('aside select,aside input')) el.oninput = () => update(el.id === 'action');
@@ -184,12 +150,33 @@ document.addEventListener('keydown',e => {
   } else return;
   e.preventDefault();
 });
+for (const id of ['trait','mood','sky','period','season']) {
+  $('b-'+id).innerHTML = $(id).innerHTML;
+}
+for (const [id,setting] of Object.entries({sky:'snow',period:'night',season:'winter',trait:traits[2]})) {
+  $('b-'+id).value = setting;
+}
+$('compare').onclick = () => {
+  const enabled = !comparing();
+  $('compare').setAttribute('aria-pressed',enabled);
+  $('panels').classList.toggle('split',enabled);
+  $('other').hidden = $('alternative').hidden = !enabled;
+  update();
+};
+$('bones').onclick = () => {
+  const el = $('bones');
+  el.setAttribute('aria-pressed',el.getAttribute('aria-pressed')!=='true');
+  tools.draw(!!right,playing);
+};
+$('sequence').onclick = () => {
+  if (track.start()) play(true);
+};
 window.addEventListener('hashchange',bookmark);
 bookmark();
 play(!matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 // Test the real, mounted rig across interruptions without resetting its DOM.
 window.studio = {
-  actions, duration: () => length, seek(t) { play(false); seek(t,true); },
-  select, advance, paint, state:() => s
+  actions, duration: () => left.length, seek(t) { play(false); seek(t,true); },
+  select, advance, paint, state:() => left.state
 };
