@@ -82,7 +82,10 @@ browser-xiaoman: check
 	curl -fsS --retry 10 --retry-delay 1 --retry-connrefused "http://127.0.0.1:$(PORT)/xiaoman-studio/" -o /dev/null; \
 	kill -0 "$$server"; \
 	"$(NODE)" scripts/check-xiaoman-studio.mjs "$(BUILD_DIR)"; \
-	"$(NODE)" scripts/check-xiaoman.mjs
+	"$(NODE)" scripts/check-xiaoman.mjs; \
+	for engine in $(EXTRA_BROWSERS); do \
+		UI_CHANNEL= UI_BROWSER="$$engine" "$(NODE)" scripts/check-xiaoman.mjs; \
+	done
 
 # Optional, requires Playwright and the selected browser.
 ui ui-update: build

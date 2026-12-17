@@ -78,3 +78,29 @@ export function dress(root, holiday) {
   }
   return { draw, hide, remove() { fx.remove(); hatNode.remove(); } };
 }
+
+export function anniversary(root) {
+  let hearts;
+  return {
+    hide() { hearts?.setAttribute('opacity', 0); },
+    draw(s, rig) {
+      if (!hearts) {
+        root.getElementById('xiaoman').insertAdjacentHTML('beforeend', `
+          <defs><path id="heart" d="M0 62C-147-29-41-113 0-51C44-113 143-26 0 62Z" fill="url(#ruby)"/></defs>
+          <g id="anniversary" stroke="#963f32" stroke-width="9" stroke-linejoin="round">
+            <use href="#heart"/><use href="#heart"/><use href="#heart"/>
+          </g>`);
+        hearts = root.getElementById('anniversary');
+      }
+      const u = s.time - 1.5;
+      hearts.setAttribute('opacity', 1);
+      for (let i = 0; i < 3; i++) {
+        const age = u - i * .27, a = rig.rise(age, .07, 1.72);
+        const piece = hearts.children[i];
+        piece.setAttribute('opacity', rig.pulse(age, .11, .22, .66, .65));
+        piece.setAttribute('transform', rig.move([108, 1023, 539][i] + Math.sin(5 * age) * 32, [361, 327, 127][i] - 253 * a)
+          + rig.rotate((i - 1) * 14, 0, 0) + 'scale(' + (.48 + a * .72) + ')');
+      }
+    }
+  };
+}

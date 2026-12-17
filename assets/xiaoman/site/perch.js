@@ -61,7 +61,7 @@ function corner(bounds, size) {
 }
 
 export function perch(dialog, button, listen, interact, signal, touch) {
-  let bounds, size, point, press, moved = false, manual = false, timer, hold;
+  let bounds, size, point, press, moved = false, manual = false, timer, hold, tap;
 
   // A manual perch is relative to the usable area, independent of the temporary
   // inward offset of the wheel. Keep narrow and wide layouts independent.
@@ -191,6 +191,7 @@ export function perch(dialog, button, listen, interact, signal, touch) {
   for (const event of ['pointerup','pointercancel','lostpointercapture']) listen(button, event, release);
   // Native click includes Enter and Space. Discard the synthetic click after a drag.
   listen(button, 'click', e => {
+    if (e.detail) tap = e;
     if (!moved || e.detail === 0) interact('tap');
   });
   listen(button, 'keydown', e => {
@@ -225,5 +226,5 @@ export function perch(dialog, button, listen, interact, signal, touch) {
   signal.addEventListener('abort', () => layout.disconnect());
   signal.addEventListener('abort', () => { clearTimeout(timer); clearTimeout(hold); });
   resize();
-  return { reset, headerHeight, get point() { return point; }, get size() { return size; } };
+  return { reset, headerHeight, get tap() { return tap; }, get point() { return point; }, get size() { return size; } };
 }

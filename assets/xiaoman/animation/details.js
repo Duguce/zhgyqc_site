@@ -4,7 +4,7 @@ const { sin, cos, min, max, abs, exp } = Math;
 
 // Short irregular beats are scheduled against the same visible-time clock as
 // the large gestures. Integrating phase avoids jumps when the mood changes.
-export function createDetails(rig, pointer, random) {
+export function createDetails(rig, random) {
   const { pulse, rise, attr, move, shift, rotate, reach } = rig;
   const feeling = createFeeling();
   let last = 0, breathing = 0, tail = 0, ease = 0, wind = 0;
@@ -104,6 +104,7 @@ export function createDetails(rig, pointer, random) {
     d.preen = groom;
     const circle = arc('circle', 0, .25, 1.21, .6);
     if (circle) {
+      const pointer = s.pointer || {};
       const angle = (pointer.angle ?? 0) + (pointer.direction ?? 1) * 6.28 * rise(t, 0, 1.9);
       const x = cos(angle) * (s.mirror ? -1 : 1);
       p.aim = [1.9 * x, 1.6 * sin(angle), circle];

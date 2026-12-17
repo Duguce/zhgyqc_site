@@ -1,4 +1,4 @@
-import { conditions } from '../core/behavior.mjs';
+import { conditions } from '../core/weather.mjs';
 
 // The weather layer can mount late or be replaced. Share the same reading
 // with the animation and the city calendar, including the offline fallback.

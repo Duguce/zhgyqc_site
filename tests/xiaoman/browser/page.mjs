@@ -111,11 +111,14 @@ export async function recovery(openPage) {
   page.setDefaultTimeout(4000);
   await page.route('**/api/weather*', route => route.fulfill({ status: 503, body: '{}' }));
   await page.route('**/xiaoman/*.js', route => route.abort(), { times: 1 });
+  await page.route('**/xiaoman/life.*.js', route => route.abort(), { times: 1 });
+  await page.route('**/xiaoman/days.*.js', route => route.abort(), { times: 1 });
   await page.goto('/');
   const feather = page.locator('#xm > button');
   await feather.click();
   await page.getByRole('button', { name: /Try again/ }).click();
   const dialog = page.locator('#xm dialog');
+  await page.locator('dialog[data-sky=""][data-mood]').waitFor({state:'attached'});
   assert.equal(await dialog.getAttribute('data-sky'), '');
   await page.locator('.weather-layer').evaluate(el => {
     Object.assign(el.dataset, { sky: 'rain', period: 'night', tone: 'cool' });

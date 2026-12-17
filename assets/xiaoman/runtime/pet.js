@@ -1,6 +1,6 @@
+import { optional } from './load.mjs';
 import { renderFrame } from './frame.mjs';
-import { watchWeather } from '../site/weather.js';
-import { createBehavior } from '../core/behavior.mjs';
+import { createController } from '../core/controller.mjs';
 import { perch } from '../site/perch.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
@@ -25,26 +25,29 @@ export function summon(feather, createPose) {
   const lifetime = new AbortController();
   const listen = (target, type, fn, capture = false) =>
     target.addEventListener(type, fn, { signal: lifetime.signal, capture });
-  let behavior = createBehavior();
+  let behavior = createController();
   let state = behavior.state;
-  let frame, timer, last, visible = true, target = [0, 0], nearby = false;
+  let frame, timer, last, visible = true, tracking;
   let wheel, pending, retry = 0;
-  let life, days, loading, attempts = 0;
-  const calendar = DAYS;
-  import(calendar).then(module => {
-    if (!lifetime.signal.aborted) days = module.arrive(root, lifetime.signal, () => offset);
-  }).catch(() => {});
-  function enhance() {
-    if (loading) return;
-    const url = LIFE + (attempts ? '?retry=' + attempts : '');
-    loading = import(url).then(module => {
-      if (lifetime.signal.aborted) return;
-      life = module.createLife(root, lifetime.signal);
-      if (reduced.matches) paint();
-    }).catch(() => { attempts++; loading = null; });
-  }
+  let life, days, observer;
+  const load = optional(lifetime.signal);
+  load(DAYS, module => {
+    observer = module.watchWeather(dialog, (w, utcOffset) => {
+      currentWeather = w;
+      offset = utcOffset;
+      weather();
+    });
+    days = module.arrive(root, lifetime.signal, () => offset, load);
+  })();
+  const enhance = load(LIFE, module => {
+    life = module.createLife(root, lifetime.signal, null, load);
+    tracking = module.activate(load, listen, dock, interact,
+      () => visible && !reduced.matches && state.action !== 'sleep');
+    if (reduced.matches) paint();
+    else behavior.enable(life.schedule);
+  });
 
-  let offset, currentWeather;
+  let offset, currentWeather = state.weather;
   function weather() {
     state.weather = currentWeather;
     days?.refresh();
@@ -57,18 +60,12 @@ export function summon(feather, createPose) {
     if (dt >= .032) {
       last = now;
       behavior.tick(Math.min(dt, .25), dialog.classList.contains('edge'));
-      const tracking = !['fly', 'sleep', 'drag', 'yawn'].includes(state.action);
-      const direction = dialog.classList.contains('left') ? -1 : 1;
-      for (let i = 0; i < 2; i++) {
-        const aim = tracking ? (wheel?.aim || target)[i] * (i === 0 ? direction : 1) : 0;
-        state.gaze[i] += (aim - state.gaze[i]) * (1 - Math.exp(-17 * dt));
-        state.look[i] += (state.gaze[i] - state.look[i]) * (1 - Math.exp(-6.8 * dt));
-      }
+      tracking?.current?.follow(state, wheel?.aim, dt);
       paint();
     }
     // Keep the full rate through transitions, brief blinks and direct input.
     const delay = state.action === 'sleep' && state.curl > .98 ? 176 :
-      !state.action && state.rest > .98 && !nearby && !state.rain && !state.snow ? 48 : 0;
+      !state.action && state.rest > .98 && !tracking?.current?.nearby && !state.rain && !state.snow ? 48 : 0;
     if (delay) timer = setTimeout(() => { timer = null; frame = requestAnimationFrame(animate); }, delay);
     else frame = requestAnimationFrame(animate);
   }
@@ -81,20 +78,21 @@ export function summon(feather, createPose) {
 
   function sync() {
     stop();
+    tracking?.leave();
     days?.touch?.cancel();
     state.stage?.pause?.();
-    state.stage?.clear();
     if (!visible || document.hidden || lifetime.signal.aborted) return;
     dialog.toggleAttribute('data-still', reduced.matches);
     if (reduced.matches) {
       if (!wheel?.open && state.action !== 'sleep') {
         life?.reset();
-        behavior = createBehavior();
+        behavior = createController();
         state = behavior.state;
       }
       weather();
     } else {
       enhance();
+      if (life) behavior.enable(life.schedule);
       last = performance.now();
       frame = requestAnimationFrame(animate);
     }
@@ -108,7 +106,7 @@ export function summon(feather, createPose) {
         const url = WHEEL + (retry ? '?retry=' + retry : '');
         const module = await import(url);
         if (pending !== token || lifetime.signal.aborted) return;
-        wheel = module.mount(root, dock, interact, listen);
+        wheel = module.mount(root, dock, interact, listen, dock.tap);
         button.removeAttribute('title');
       } catch {
         retry++;
@@ -169,7 +167,7 @@ export function summon(feather, createPose) {
     if (lifetime.signal.aborted) return;
     lifetime.abort();
     view.disconnect();
-    observer.disconnect();
+    observer?.disconnect();
     stop();
     if (restore && !reduced.matches && visible && state.action !== 'fly') {
       dialog.inert = true;
@@ -192,20 +190,6 @@ export function summon(feather, createPose) {
     if (restore) feather.focus({ preventScroll: true });
   }
 
-  // The ring slides inward at a corner. A second tap on the original spot
-  // should still hit Xiaoman, even when a sector has moved under the pointer.
-  let tap;
-  listen(dialog, 'click', e => {
-    if (!e.detail || reduced.matches) return;
-    if (button.contains(e.target)) tap = e;
-    else if (wheel?.open && tap && e.timeStamp - tap.timeStamp < 490 &&
-        Math.hypot(e.clientX - tap.clientX, e.clientY - tap.clientY) < 16) {
-      tap = null;
-      e.stopPropagation();
-      interact('tap');
-      button.focus({ preventScroll: true });
-    }
-  }, true);
   listen(get('#dismiss'), 'click', () => dismiss());
   listen(document, 'keydown', e => {
     if (e.key !== 'Escape' || e.defaultPrevented || e.repeat) return;
@@ -217,31 +201,11 @@ export function summon(feather, createPose) {
     if (visible) dismiss(document.activeElement === host);
   });
   listen(document, 'pointerdown', e => {
-    state.stage?.clear();
+    tracking?.leave();
     if (!e.composedPath().includes(button)) days?.touch?.cancel();
     if ((wheel?.open || pending) && !e.composedPath().includes(host)) interact('close');
   });
 
-  listen(window, 'pointermove', e => {
-    if (!visible || reduced.matches || e.pointerType !== 'mouse' || e.buttons || state.action === 'sleep') return;
-    const bound = n => Math.max(-1, Math.min(1, n / 175));
-    const dx = e.clientX - dock.point.x;
-    const dy = e.clientY - dock.point.y + dock.size / 2;
-    state.stage?.point(dx / dock.size, dy / dock.size, e.timeStamp, state.mirror);
-    target = [bound(dx), bound(dy)];
-    const distance = Math.hypot(dx, dy);
-    if (!nearby && distance < 108) {
-      nearby = true;
-      interact('near');
-    } else if (distance > 135) nearby = false;
-  });
-  function leave() { target = [0,0]; nearby = false; state.stage?.clear(); }
-  listen(document.documentElement, 'pointerleave', () => {
-    target = [0,0];
-    nearby = false;
-    state.stage?.depart?.();
-  });
-  listen(window, 'blur', leave);
   listen(document, 'visibilitychange', sync);
   listen(reduced, 'change', sync);
 
@@ -256,6 +220,7 @@ export function summon(feather, createPose) {
   const dock = perch(dialog, button, listen, interact, lifetime.signal, () =>
     !reduced.matches && !wheel?.open && !pending && !['fly','sleep','yawn'].includes(state.action) ? days?.touch : null);
   function paint(frameState = state) {
+    frameState.pointer = tracking?.current?.pointer;
     const action = frameState.action || (frameState.rest > .5 ? 'rest' : 'idle');
     if (dialog.dataset.action !== action) {
       dialog.dataset.action = action;
@@ -269,11 +234,6 @@ export function summon(feather, createPose) {
     frameState.days = days;
     renderFrame(frameState, pose, wheel, life, reduced.matches);
   }
-  const observer = watchWeather(dialog, (w, utcOffset) => {
-    currentWeather = w;
-    offset = utcOffset;
-    weather();
-  });
   if (!reduced.matches) {
     behavior.act('fly');
     paint();

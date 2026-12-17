@@ -21,14 +21,19 @@ export const secrets = {
   twirl: 2.25, heart: 2.8, reading: 6.2, bow: 1.85, chase: 2.75, seek: 2.6
 };
 
-export const duration = {
-  ...secrets,
-  ...scenes,
+export const direct = {
   menu: Infinity, drag: Infinity, sleep: Infinity,
   fly: 1.5, wag: 2.6, spread: 2.65, tilt: 2.3, blink: 1.35, breath: 3.6,
   curious: 1.8, happy: 1.15, land: .6, yawn: 4, wake: 1.5, pet: 2.35, feed: 2.6,
-  groom: 3.8, scarf: 3.1, inspect: 3.4, tail: 3.1, scan: 3.6, dream: 3.8, sneeze: 2.4,
-  tumble: 2.7, play: 1.9, shy: 2.6, catch: 2.7, shelter: 3, stretch: 2.8, moon: 3.4,
+  tumble: 2.7, play: 1.9, shy: 2.6, tail: 3.1
+};
+
+export const duration = {
+  ...secrets,
+  ...scenes,
+  ...direct,
+  groom: 3.8, scarf: 3.1, inspect: 3.4, scan: 3.6, dream: 3.8, sneeze: 2.4,
+  catch: 2.7, shelter: 3, stretch: 2.8, moon: 3.4,
   petal: 3.8, leaf: 3.6, fan: 3.2, hug: 3.5, wipe: 2.3, shake: 1.4, flake: 3.5,
   ...episodes
 };

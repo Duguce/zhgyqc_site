@@ -18,8 +18,17 @@ async function openPage(options) {
   return page;
 }
 
-try {
+async function check() {
   await optionalSiteElements(openPage);
+  if (browser.browserType().name() !== 'chromium') {
+    await journey(openPage, 1280, 'clear', 'day');
+    await motion(openPage);
+    await drag(openPage, false);
+    await recovery(openPage);
+    assert.deepEqual(errors, []);
+    console.log(browser.browserType().name(), 'companion smoke checks OK');
+    return;
+  }
   for (const [width, sky, period] of [
     [320, 'clear', 'day'], [390, 'snow', 'night'], [768, 'fog', 'day'], [1024, 'rain', 'night'],
     [1160, 'clouds', 'day'], [1280, 'overcast', 'night'], [1360, 'clear', 'day'], [1920, 'snow', 'night']
@@ -40,6 +49,10 @@ try {
   await pageReactions(openPage);
   await recovery(openPage);
   assert.deepEqual(errors, []);
+}
+
+try {
+  await check();
 } finally {
   await browser.close();
 }

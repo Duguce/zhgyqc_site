@@ -73,7 +73,7 @@ jobs:
           HUGO_PARAMS_APPEARANCE_LANDSCAPE: "true"
         run: |
           export NODE_PATH="$RUNNER_TEMP/ui/node_modules" UI_OUTPUT="$RUNNER_TEMP/ui-results"
-          make browser-xiaoman HUGO="$RUNNER_TEMP/hugo"
+          make browser-xiaoman HUGO="$RUNNER_TEMP/hugo" EXTRA_BROWSERS="webkit firefox"
       - name: Check visuals, keyboard access, contrast and asset budgets
         run: |
           export UI_STARTER="$RUNNER_TEMP/starter/public"

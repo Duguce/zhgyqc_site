@@ -1,3 +1,4 @@
+import { food } from '../animation/food.js';
 import { reactions } from '../animation/reactions.js';
 import { outlineCenter } from './outline.js';
 
@@ -19,12 +20,25 @@ function sector(slice, angle) {
   slice.parentNode.append(line);
 }
 
-export function mount(root, dock, interact, listen) {
+export function mount(root, dock, interact, listen, tap) {
   const get = id => root.getElementById(id);
   const dialog = root.querySelector('dialog'), button = get('messenger');
   button.insertAdjacentHTML('afterend', '<style>' + GLASS + '</style>' + ACTIONS);
   button.setAttribute('aria-controls', 'wheel');
   const ring = get('wheel'), art = get('xiaoman');
+  // The ring slides inward at a corner. A second tap on the original spot
+  // should still hit Xiaoman, even when a sector has moved under the pointer.
+  listen(dialog, 'click', e => {
+    if (!e.detail || dialog.hasAttribute('data-still')) return;
+    if (button.contains(e.target)) tap = e;
+    else if (!ring.inert && tap && e.timeStamp - tap.timeStamp < 490 &&
+        Math.hypot(e.clientX - tap.clientX, e.clientY - tap.clientY) < 16) {
+      tap = null;
+      e.stopPropagation();
+      interact('tap');
+      button.focus({ preventScroll: true });
+    }
+  }, true);
   const react = reactions(root);
   const center = outlineCenter(get);
   const buttons = [...ring.querySelectorAll('button')];
@@ -129,5 +143,5 @@ export function mount(root, dock, interact, listen) {
     art.style.setProperty('--art-x', dx * zoom / 19.2 + '%');
     art.style.setProperty('--art-y', 1.563 + dy * zoom / 13.44 + '%');
   }
-  return { show, hide, render, get aim() { return aim; }, get open() { return !ring.inert; } };
+  return { food, show, hide, render, get aim() { return aim; }, get open() { return !ring.inert; } };
 }

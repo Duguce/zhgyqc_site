@@ -1,30 +1,26 @@
 import { traits } from '../core/memory.mjs';
 import { createCalendar } from './calendar.js';
-import { createDiscoveries } from './discoveries.js';
+export { watchWeather } from '../site/weather.js';
 
-export function arrive(root, signal, offset) {
+export function arrive(root, signal, offset, load) {
   const dialog = root.querySelector('dialog');
   const params = PREVIEW ? new URLSearchParams(location.search) : null;
   const demo = params?.has('xiaoman') && ['welcome', 'holiday', 'idle', 'weather', 'trait'].some(k => params.has(k));
   const sample = name => demo ? params.get(name) : null;
   let storage;
   try { if (!demo) storage = localStorage; } catch { /* Private browsing. */ }
-  const calendar = createCalendar(root, signal, offset, sample, storage);
+  const calendar = createCalendar(root, signal, offset, sample, storage, load);
   const { memory, day, refresh } = calendar;
-  const discoveries = createDiscoveries(signal, offset, sample('idle'));
+  let discoveries;
   const preview = sample('trait');
   const preset = traits.includes(preview) ? traits.map(name => +(name === preview)) : null;
   const scores = () => preset || memory.scores;
   const welcome = sample('welcome') || (preset ? 'wave' : memory.welcome);
-  let motion, loading, cancelled = false;
-  function enhance() {
-    if (loading || signal.aborted) return;
-    const url = CHARACTER;
-    loading = import(url).then(module => {
-      if (!signal.aborted) motion = module.character(root, scores, signal);
-    }).catch(() => {});
+  let motion, cancelled = false;
+  function connect(create, discover) {
+    motion ??= create(root, scores, signal);
+    discoveries ??= discover(load, offset, sample('idle'));
   }
-  if (!dialog.hasAttribute('data-still')) enhance();
   const level = () => sample('welcome') === 'best' ? 4 : memory.level;
 
   let previous;
@@ -33,8 +29,7 @@ export function arrive(root, signal, offset) {
       cancelled = true;
       delete dialog.dataset.greeting;
       calendar.hide();
-      motion?.hide();
-      discoveries.clear();
+      discoveries?.clear();
     }
     if (!still && s.action === 'blossoms' && s.time - s.start >= 2.73) {
       calendar.observeBlossom();
@@ -50,7 +45,6 @@ export function arrive(root, signal, offset) {
     motion?.input(event, s, height);
   }
   function pose(s, controls, rig) {
-    enhance();
     if ((s.action && s.action !== 'fly') || s.time > 3.98) cancelled = true;
     const hello = cancelled || s.action || s.time < 1.5 ? '' :
       (calendar.outfit && welcome !== 'anniversary' ? calendar.outfit : level() === 4 && welcome === 'wave' ? 'best' : welcome);
@@ -67,7 +61,7 @@ export function arrive(root, signal, offset) {
     calendar.draw(s, greeting, rig);
     discoveries.draw();
   }
-  return { refresh, note, interact, pose, draw, events: discoveries.events, snack: memory.snack, sample: sample('idle'),
+  return { connect, refresh, note, interact, pose, draw, get events() { return discoveries?.events; }, snack: memory.snack, sample: sample('idle'),
     pick: (pool, random, feeling) => motion?.pick(pool, random, feeling),
     get reunion() { return ['bound', 'reunion', 'anniversary'].includes(welcome); },
     get drowsy() { return 12 * scores()[3]; },

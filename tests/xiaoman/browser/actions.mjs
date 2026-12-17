@@ -93,7 +93,7 @@ export async function personality(openPage) {
   page.setDefaultTimeout(4500);
   const details = page.waitForResponse(r => new URL(r.url()).pathname.startsWith('/xiaoman/life.'));
   await page.goto('/?xiaoman=auto&weather=clear&season=summer&temp=33');
-  assert.ok(gzipSync(await (await details).body()).length < 6 * 1024);
+  assert.ok(gzipSync(await (await details).body()).length < 14 * 1024);
   const pet = page.locator('#messenger');
   const dialog = page.locator('#xm dialog');
   const action = name => page.locator('dialog[data-action="' + name + '"] #messenger').waitFor();

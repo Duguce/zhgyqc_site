@@ -93,3 +93,20 @@ Leave version tags and releases to the maintainer.
 The [theme license](themes/qinglan/LICENSE) covers the theme and examples.
 The personal site's original content uses a [separate license](LICENSE).
 Preserve [third-party notices](themes/qinglan/THIRD_PARTY_NOTICES.md).
+
+### Companion regression checks
+
+Run `make verify-xiaoman EXTRA_BROWSERS="webkit firefox"` with the corresponding
+Playwright engines installed. Chromium runs the full interaction suite and the
+Studio snapshots. WebKit and Firefox check the main user journeys. The Linux
+headless Chromium references in `tests/xiaoman/frames/linux/` come from run
+[49973434546](https://github.com/Duguce/zhgyqc_site/actions/runs/49973434546)
+on the pre-refactor revision. The original Chrome references stay in the parent
+directory. Both use the same pixel thresholds. Inspect failures before updating
+either set.
+
+The first summon loads the controller and rig in parallel. The calendar and
+weather adapter can run in reduced motion. The animation clock, stage and
+character share one request. Pointer tracking, the menu with snack art,
+holiday artwork, scenes and discoveries load on demand. Test the combined
+transfer size when moving code between these groups.

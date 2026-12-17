@@ -2,12 +2,23 @@ import { cityDay, festival, meet } from '../core/memory.mjs';
 
 // Use the site's UTC offset for day boundaries and holiday changes.
 // The Studio never instantiates this adapter or touches visitor storage.
-export function createCalendar(root, signal, offset, sample, storage) {
+export function createCalendar(root, signal, offset, sample, storage, load) {
   const dialog = root.querySelector('dialog');
   const day = () => cityDay(Date.now(), offset());
   const memory = meet(storage, day());
   let attire, season, timer;
   let date = day(), night, snow, spring;
+  let holiday, hearts;
+  function dress() {
+    if (holiday && !attire && (season === 'christmas' || season === 'newyear')) {
+      attire = holiday.dress(root, season);
+      dialog.dataset.holiday = season;
+    }
+  }
+  const prepare = load(HOLIDAY, module => { holiday = module; dress();
+    if (anniversary) hearts = module.anniversary(root); });
+  const anniversary = (sample('welcome') || memory.welcome) === 'anniversary';
+  if (anniversary) prepare();
   function refresh() {
     clearTimeout(timer);
     if (document.hidden || signal.aborted) return;
@@ -32,13 +43,8 @@ export function createCalendar(root, signal, offset, sample, storage) {
     season = next;
     delete dialog.dataset.holiday;
     if (next !== 'christmas' && next !== 'newyear') return;
-    const url = HOLIDAY;
-    import(url).then(module => {
-      if (!signal.aborted && season === next && !attire) {
-        attire = module.dress(root, next);
-        dialog.dataset.holiday = next;
-      }
-    }).catch(() => { if (season === next) season = ''; });
+    if (holiday) dress();
+    else prepare();
   }
   signal.addEventListener('abort', () => clearTimeout(timer));
   document.addEventListener('visibilitychange', refresh, { signal });
@@ -53,7 +59,11 @@ export function createCalendar(root, signal, offset, sample, storage) {
   return {
     day, memory, refresh, observeBlossom,
     get outfit() { return attire ? season : ''; },
-    hide() { attire?.hide(); },
-    draw(s, greeting, rig) { attire?.draw(s, greeting, rig); }
+    hide() { attire?.hide(); hearts?.hide(); },
+    draw(s, greeting, rig) {
+      attire?.draw(s, greeting, rig);
+      if (greeting === 'anniversary') hearts?.draw(s, rig);
+      else hearts?.hide();
+    }
   };
 }

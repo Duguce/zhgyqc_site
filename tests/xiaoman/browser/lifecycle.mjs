@@ -66,7 +66,7 @@ export async function sleepCycle(openPage) {
   await page.locator('#xm > button').evaluate(el => el.click());
   const baseBytes = gzipSync(await (await module).body()).length;
   assert.ok(baseBytes < 18 * 1024);
-  assert.ok(baseBytes + gzipSync(await (await rig).body()).length < 21 * 1024);
+  assert.ok(baseBytes + gzipSync(await (await rig).body()).length <= 19 * 1024);
   const pet = page.locator('#messenger');
   await pet.waitFor();
   assert.equal(await page.locator('.weather-layer').getAttribute('data-temperature'), '33');

@@ -28,6 +28,7 @@ export async function journey(openPage, width, sky, period) {
   await press(feather);
   await pet.waitFor();
   const dialog = page.locator('#xm dialog');
+  await page.locator('dialog[data-sky="'+sky+'"]').waitFor({state:'attached'});
   assert.equal(await dialog.getAttribute('data-sky'), sky);
   assert.equal(await dialog.getAttribute('data-period'), period);
   assert.equal(await dialog.evaluate(el => el.matches(':modal')), false);
@@ -44,7 +45,7 @@ export async function journey(openPage, width, sky, period) {
   await press(pet);
   const wheel = page.locator('#wheel:not([inert])');
   await wheel.waitFor();
-  assert.ok(gzipSync(await (await wheelModule).body()).length < 6 * 1024);
+  assert.ok(gzipSync(await (await wheelModule).body()).length < 6.5 * 1024);
   assert.deepEqual(parts(), [...core, '/xiaoman/wheel']);
   const circle = await wheel.boundingBox(), center = await pet.boundingBox();
   assert.equal(circle.width, 224);

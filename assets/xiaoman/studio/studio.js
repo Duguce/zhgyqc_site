@@ -190,6 +190,6 @@ play(!matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 // Test the real, mounted rig across interruptions without resetting its DOM.
 window.studio = {
-  actions, seek(t) { play(false); seek(t,true); },
+  actions, duration: () => length, seek(t) { play(false); seek(t,true); },
   select, advance, paint, state:() => s
 };

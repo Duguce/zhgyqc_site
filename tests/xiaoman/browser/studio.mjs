@@ -28,10 +28,11 @@ export async function interrupt(page) {
     const root = document.getElementById('actor').shadowRoot;
     const props = ['cookie','leaf','petal','snowball','muffler','spray','bloom','autumn','spectacles',
       'sparkles','steam','drizzle','drops','flake','flushed'];
-    for (const name of studio.actions) {
+    for (const name of studio.actions) for (const progress of [0.02, 0.5, 0.96]) {
       studio.select(name);
       studio.paint();
-      for (let i=0; i<5; i++) studio.advance(.09);
+      const end = studio.duration() * progress;
+      for (let t=0; t<end; t+=.1) studio.advance(Math.min(.1, end-t));
       if (/NaN|Infinity|undefined/.test(root.querySelector('svg').outerHTML)) throw Error(name+' generated invalid SVG');
       studio.select('drag');
       studio.paint();

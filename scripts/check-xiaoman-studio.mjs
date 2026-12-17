@@ -9,7 +9,8 @@ import { frames, interrupt, soak, layouts, homepage } from '../tests/xiaoman/bro
 
 const build = process.argv[2] || 'public';
 const output = join(process.env.UI_OUTPUT || '.audit/ui','xiaoman');
-const refs = 'tests/xiaoman/frames';
+// Linux headless Chromium uses a different SVG rasterizer from macOS Chrome.
+const refs = join('tests/xiaoman/frames', process.platform === 'linux' && !process.env.UI_CHANNEL ? 'linux' : '');
 const update = process.argv.includes('--update');
 await mkdir(output, {recursive:true});
 if (update) await mkdir(refs, {recursive:true});
@@ -21,9 +22,10 @@ for (const file of files) {
   const name = file.split('.')[0];
   sizes[name] = gzipSync(await readFile(join(build,'xiaoman',file))).length;
 }
-assert.ok(sizes.motion < 5120 && sizes.extras < 6144);
-const summon = ['pet','motion','life','days','character','stage'].reduce((n,k)=>n+sizes[k],0);
-assert.ok(summon <= 40*1024, 'Summon size '+summon);
+assert.ok(sizes.motion < 5120 && sizes.extras <= 5*1024 && sizes.hover < 2560);
+assert.ok(sizes.pet + sizes.motion <= 19*1024, 'Initial rig and controller size '+(sizes.pet+sizes.motion));
+const summon = ['pet','motion','life','days'].reduce((n,k)=>n+sizes[k],0);
+assert.ok(summon <= 36*1024, 'Summon size '+summon);
 console.log('Production excludes Studio. Summon and discoveries (gzip bytes)',summon,sizes.extras);
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -38,7 +40,7 @@ page.setDefaultTimeout(6000);
 try {
   await page.goto('/xiaoman-studio/');
   await frames(page, { refs, update, errors, output });
-  console.log('Checked interruptions across',await interrupt(page),'clips');
+  console.log('Checked interruptions across',await interrupt(page),'clips at start, midpoint and end');
   await soak(page);
   await layouts(page);
   await homepage(page);
