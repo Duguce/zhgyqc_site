@@ -4,7 +4,7 @@ export function createTraits() {
   let lastTap = -Infinity, lastPat = -Infinity, taps = 0, pats = 0;
   let lastTurn = -Infinity, turns = 0, direction = 0, dizzyAfter = 0;
   let origin = [0, 0];
-  let affection = -Infinity;
+  let affection = -Infinity, shaken = -Infinity;
 
   function input(s, event, vx, vy, position) {
     const { time, action } = s;
@@ -18,6 +18,7 @@ export function createTraits() {
       }
     } else taps = 0;
     if (event === 'pet') {
+      shaken = -Infinity;
       affection = time;
       pats = time - lastPat < 5 ? pats + 1 : 1;
       lastPat = time;
@@ -47,6 +48,8 @@ export function createTraits() {
     }
     if (event === 'drop' && turns >= 3 && time - lastTurn < .4 && time >= dizzyAfter) {
       dizzyAfter = time + 8;
+      shaken = time;
+      affection = -Infinity;
       return 'tumble';
     }
     return event;
@@ -59,6 +62,8 @@ export function createTraits() {
     if (action === 'play') return 'playful';
     if (action === 'curious' || action === 'catch') return 'curious';
     if (action === 'happy' || time - affection < 8) return 'happy';
+    if (time - shaken < 14) return 'wary';
+    if (time - affection < 28) return 'content';
     if (weather.night && rest > .4) return 'sleepy';
     return weather.cold ? 'cozy' : 'calm';
   }

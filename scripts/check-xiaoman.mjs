@@ -299,6 +299,63 @@ async function personality() {
   console.log('Corner taps, shy pose, seasonal food, dizzy landing and motion preferences OK');
 }
 
+async function gestures() {
+  const page = await browser.newPage({ baseURL, viewport: { width: 1360, height: 844 } });
+  page.setDefaultTimeout(5000);
+  page.on('pageerror', err => errors.push(err.message));
+  await page.addInitScript(() => { Math.random = () => .5; });
+  const stage = page.waitForResponse(r => new URL(r.url()).pathname.startsWith('/xiaoman/stage.'));
+  await page.goto('/?xiaoman=auto&weather=clear');
+  assert.ok(gzipSync(await (await stage).body()).length < 6 * 1024);
+  const pet = page.locator('#messenger');
+  const action = name => page.locator('dialog[data-action="' + name + '"] #messenger').waitFor();
+  await action('idle');
+  const box = await pet.boundingBox();
+  const move = (x, y) => page.mouse.move(box.x + (.5 + x) * box.width, box.y + (.5 + y) * box.height);
+  await move(0, -.29);
+  await action('nuzzle');
+  await pet.press('Shift+F10');
+  await action('menu');
+  await page.keyboard.press('Escape');
+  await action('idle');
+  await page.waitForTimeout(3600);
+  await move(0, 0);
+  await action('sneeze');
+  await page.waitForTimeout(3600);
+  for (let i = 0; i <= 22; i++) {
+    const a = Math.PI * i / 11;
+    await move(.59 * Math.cos(a), .59 * Math.sin(a));
+    await page.waitForTimeout(40);
+  }
+  await action('circle');
+  await page.waitForTimeout(3600);
+  for (const x of [-.59, .59, -.59, .59, -.59]) {
+    await move(x, 0);
+    await page.waitForTimeout(54);
+  }
+  await action('swat');
+  assert.deepEqual(await pet.boundingBox(), box);
+  await page.goto('/?xiaoman=auto&weather=snow&temp=-7&idle=snowball');
+  await action('idle');
+  await page.locator('#snowball[opacity="1"]').waitFor({ state: 'attached', timeout: 9000 });
+  await pet.press('Shift+F10');
+  await action('menu');
+  assert.equal(await page.locator('#snowball').getAttribute('opacity'), '0');
+  await page.keyboard.press('Escape');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.locator('dialog[data-still] #messenger').waitFor();
+  await move(0, -.29);
+  await page.waitForTimeout(1050);
+  assert.equal(await page.locator('#xm dialog').getAttribute('data-action'), 'idle');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.locator('dialog:not([data-still]) #messenger').waitFor();
+  await page.waitForTimeout(150);
+  await move(.04, -.28);
+  await action('nuzzle');
+  await page.close();
+  console.log('Mouse dwell, orbit, swat, stable anchor and weather prop interruption OK');
+}
+
 async function calendar() {
   const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true });
   page.setDefaultTimeout(5000);
@@ -496,6 +553,7 @@ try {
   await actions();
   await personality();
   await calendar();
+  await gestures();
   await environment();
   await avoidance();
   await sleepCycle();

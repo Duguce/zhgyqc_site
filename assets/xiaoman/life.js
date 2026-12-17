@@ -73,6 +73,7 @@ export function createLife(root) {
   const effects = ['flushed', 'sparkles', 'drizzle', 'steam'];
   const rig = { get, attr, shift, tf, move, rotate, reach, pulse, rise };
   const props = ['petal', 'leaf', 'flake', 'drops'];
+  let stage, loading;
   function expression(s) {
     if (previous !== s.action) for (const id of props) attr(id, 'opacity', 0);
     const t = s.time, u = t - s.start, action = s.action, w = s.weather;
@@ -98,10 +99,6 @@ export function createLife(root) {
     if (lookUp) aim = [w.light * (s.mirror ? -1 : 1), -1.6, lookUp];
     if (dizzy) aim = [1.35 * sin(9 * u), 1.25 * cos(9 * u), dizzy];
     if (action === 'catch') aim = [1.1, -1.6 + 2 * rise(u, .23, 1.17), pulse(u, 0, .35, 1.65, .59)];
-    if (!action && Math.hypot(...s.gaze) < .2) {
-      const glance = t % 8.3;
-      aim = [sin(t * .76), -.48, pulse(glance, 2, .23, .77, .39)];
-    }
     const pose = {
       aim, hop, hood: cover,
       brace: free ? -gust * (5.5 + 1.8 * sin(t * 4)) : 0,
@@ -117,6 +114,8 @@ export function createLife(root) {
         - 11 * arc('curious', .02, .16, .04, .31) + 6 * s.held * sin(13 * t - .8)
     };
     s.days?.pose(s, pose, rig);
+    if (stage) stage.pose(s, pose, mood);
+    else pose.lids = Math.max(pose.lids, pulse(t % 5, 3, .09, .05, .15));
     return pose;
   }
 
@@ -140,6 +139,13 @@ export function createLife(root) {
   }
 
   function render(s, still) {
+    if (!still && !loading) {
+      const url = STAGE;
+      loading = import(url).then(module => {
+        if (dialog.isConnected) stage = module.createStage(rig);
+      }).catch(() => {});
+    }
+    s.stage = still ? null : stage;
     const { action, weather: w } = s, t = s.time - s.start;
     if (still) for (const id of props) attr(id, 'opacity', 0);
     if (previous !== action || still) {
@@ -160,6 +166,7 @@ export function createLife(root) {
     if (eating && action !== 'feed') delete dialog.dataset.snack;
     eating = action === 'feed';
     s.days?.note(s, snack, still);
+    stage?.draw(s, still);
     if (still) return;
     s.days?.draw(s, rig);
     if (action === 'land' || action === 'tumble') {

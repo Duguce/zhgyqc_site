@@ -58,7 +58,8 @@
     <ellipse cx="716" cy="630" rx="99" ry="49" fill="url(#blush)" transform="rotate(7 716 630)"/>
     <path fill="#f08e60" opacity=".65" d="M684 613Q707 627 718 646L695 627M708 612Q732 622 741 643Q721 622 708 612M739 610Q761 623 767 642L746 624M773 616L791 633L788 625Z"/>
   </g>
-  <clipPath id="eyeCut"><path id="lid" d="M612 603C623 492 730 456 761 533Q762 578 726 606Q682 591 612 603Z"/></clipPath>
+  <clipPath id="eyeCutR"><path id="lidR" d="M612 603C623 492 730 456 761 533Q762 578 726 606Q682 591 612 603Z"/></clipPath>
+  <clipPath id="eyeCutL"><path id="lidL" d="M612 603C623 492 730 456 761 533Q762 578 726 606Q682 591 612 603Z"/></clipPath>
   <g id="irisArt" transform="translate(3 6)" stroke="none">
     <ellipse cx="672" cy="553" rx="55" ry="69" fill="url(#iris)" stroke="#1a1d2a" stroke-width="6"/>
     <path d="M624 566Q639 550 664 563Q688 543 720 568Q712 615 673 618Q634 614 624 566" fill="#32a3a0" opacity=".52"/>
@@ -222,7 +223,7 @@
 
   <g id="eye_R" transform="translate(682 547) scale(.94 .88) translate(-672 -548)">
     <g id="open_R">
-      <g clip-path="url(#eyeCut)">
+      <g clip-path="url(#eyeCutR)">
         <path d="M601 460H801V626H601Z" fill="#fffcf9" stroke="none"/>
         <path d="M618 543Q706 492 774 561V470H618Z" fill="#d9ba9a" stroke="none"/>
         <use xlink:href="#irisArt" id="pupil_R"/>
@@ -235,7 +236,7 @@
   <g transform="translate(1120 0) scale(-1 1)">
   <g id="eye_L" transform="translate(682 547) scale(.94 .88) translate(-672 -548)">
     <g id="open_L">
-      <g clip-path="url(#eyeCut)">
+      <g clip-path="url(#eyeCutL)">
         <path d="M601 460H801V626H601Z" fill="#fffcf9" stroke="none"/>
         <path d="M618 543Q706 492 774 561V470H618Z" fill="#d9ba9a" stroke="none"/>
         <use xlink:href="#irisArt" id="pupil_L"/>

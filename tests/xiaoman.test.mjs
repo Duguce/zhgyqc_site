@@ -199,6 +199,8 @@ test('Rapid taps, repeated pets and affection use only visible time', () => {
   pet.tick(2);
   assert.equal(mood(s), 'happy');
   pet.tick(6);
+  assert.equal(mood(s), 'content');
+  pet.tick(20);
   assert.equal(mood(s), 'cozy');
   pet.act('sleep');
   for (let i = 0; i < 3; i++) assert.equal(input(s, 'tap'), 'tap');

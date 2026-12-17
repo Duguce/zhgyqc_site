@@ -16,19 +16,17 @@ export function createPose(root) {
   // Interpolate only the eyelid contour. The iris stays behind the moving eyelid.
   const opened = [605, 610, 601, 515, 665, 456, 737, 475, 765, 480, 785, 457, 782, 477, 768, 490, 788, 505, 811, 491, 799, 518, 774, 525, 788, 578, 726, 606, 783, 512, 676, 437, 623, 577, 617, 587, 612, 603, 608, 585];
   const closed = [605, 597, 624, 550, 681, 530, 736, 563, 761, 578, 779, 553, 779, 567, 767, 571, 781, 583, 794, 573, 783, 591, 759, 586, 750, 585, 742, 581, 695, 557, 650, 559, 621, 589, 613, 594, 609, 600, 607, 596];
-  let lastBlink;
-  function eyelids(c) {
-    if (c === lastBlink) return;
-    lastBlink = c;
+  const blinkCache = {};
+  function eyelids(c, side) {
+    if (c === blinkCache[side]) return;
+    blinkCache[side] = c;
     const p = opened.map((v, i) => fix(mix(v, closed[i], c)));
     const seg = (i, j) => p.slice(i, j).join(' ');
     const outline = 'M' + seg(0, 2) + 'C' + seg(2, 8) + 'Q' + seg(8, 12) + 'Q' + seg(12, 16) + 'Q' + seg(16, 20) + 'Q' + seg(20, 24) + 'Q' + seg(24, 28) + 'C' + seg(28, 34) + 'Q' + seg(34, 38) + 'L' + seg(38, 40) + 'Z';
     const drop = curve(c * 1.17);
-    path('lid', 'M612 603C623 ' + fix(492 + 101 * drop) + ' 730 ' + fix(456 + 134 * drop) + ' 761 ' + fix(533 + 76 * drop) + ' Q762 598 726 606Q682 591 612 603Z');
-    for (const side of ['R', 'L']) {
-      path('lash_' + side, outline);
-      attr('open_' + side, 'opacity', fix(1 - curve((c - .45) * 4)));
-    }
+    path('lid' + side, 'M612 603C623 ' + fix(492 + 101 * drop) + ' 730 ' + fix(456 + 134 * drop) + ' 761 ' + fix(533 + 76 * drop) + ' Q762 598 726 606Q682 591 612 603Z');
+    path('lash_' + side, outline);
+    attr('open_' + side, 'opacity', fix(1 - curve((c - .45) * 4)));
   }
   const feathers = [[750, 839, 84, .55, .83], [753, 819, 75, .69, .89], [765, 823, 65, .91, 1], [791, 840, 55, 1.21, 1], [766, 800, 45, 1.01, .9]];
   function wings(side, open, flap, lag, bank, idle, body, hood) {
@@ -109,7 +107,7 @@ export function createPose(root) {
     };
     const { rest, held, vertical } = s;
     const { roll = 0, nodY = 0, lids = 0, flutter = 0, flick = 0, joy = 0, hop = 0,
-      aim, brace = 0, hood = 0 } = life?.expression(s) || {};
+      aim, brace = 0, hood = 0, detail: d = {} } = life?.expression(s) || {};
     const bounce = smooth('hop', hop);
     const cover = smooth('hood', hood);
     const ear = smooth('ear', flick);
@@ -142,7 +140,7 @@ export function createPose(root) {
     // Glide from the feather to the current perch, then settle before folding the wings.
     const flight = on('fly');
     const arc = rise(u, .24, .9);
-    const crouch = flight ? pulse(u, 0, .14, .02, .15) + .84 * pulse(u, 1.02, .15, .02, .28) : 0;
+    const crouch = flight ? pulse(u, 0, .14, .02, .15) + .84 * pulse(u, 1.02, .15, .02, .28) : d.squash || 0;
     const lift = flight ? pulse(u, .2, .39, .18, .36) : 0;
     const open = flight ? pulse(u, .14, .3, .62, .38) : smooth('open', flutter + .28 * wake +
       fan * (.41 + .2 * sin(10 * u)) + (on('spread') ? pulse(u, .05, .66, 1.09, .83) : 0));
@@ -160,21 +158,19 @@ export function createPose(root) {
     attr('snowcap', 'opacity', fix(clamp(s.snow * 2.5)));
     tf('snowcap', size(1, s.snow, 520, 294));
     const respire = sec => .82 * sin(sec * 1.78 + .34 * sin(sec * .59)) + .18 * sin(sec * 3.56 - .7);
-    const breath = (1 - .85 * lift) * mix(respire(t) + 1.72 * inhale, 1.45 * sin(t * 1.22), curl);
+    const breath = (1 - .85 * lift) * mix(respire(d.breath ?? t) + 1.72 * inhale, 1.45 * sin(t * 1.22), curl);
     const idle = sin(t * 1.21 + .15 * sin(t * .92)) + .21 * sin(t * 2.4);
     const shake = sin(u * 27) * (on('shake') ? 9 * pulse(u, .1, .13, .53, .4) :
       on('flake') ? 7 * pulse(u, 2.13, .16, .31, .32) : 0);
     const tilt = -12 + smooth('roll', roll) + nod * 20 + 4 * x + 1.38 * idle + bank * 5 + lift * 10 + shake
       + curious * 13 + 8 * wake - 5 * curl + swing * 5 + 8 * rub;
     const bob = smooth('nodY', nodY) + 32 * tuck - 7.4 * breath + 42 * crouch + 5.5 * lag - 12 * lift + 5 * y
-      + 15 * vertical + 45 * rest + 54 * curl - 40 * wake - 31 * yawn + 24 * curious + 43 * settle + 15 * held + 46 * wipe;
+      + 15 * vertical + 45 * rest + 54 * curl - 40 * wake - 31 * yawn + 24 * curious + 43 * settle + 44 * held + 46 * wipe;
     const body = bob * .46;
-    const cycle = t % 14.9;
     const blink = smooth('blink', on('blink') ? pulse(u, .06, .099, .065, .166) + pulse(u, .55, .076, .046, .18) : 0);
-    const natural = pulse(cycle, 2.61, .079, .04, .144) + pulse(cycle, 6.8, .086, .06, .158) + pulse(cycle, 7.23, .08, .019, .117) + pulse(cycle, 12.42, .075, .06, .182);
     const drowsy = smooth('drowsy', on('yawn') ? rise(u, .16, .6) : 0);
     const close = max(smooth('lids', lids), drowsy, on('sleep') ? 1 : curl, happy, pat, wipe, .27 * hug, .22 * fog,
-      night * pulse(cycle, 9.1, .32, .72, .4), natural, blink, flight ? .95 * pulse(u, .032, .09, .048, .159) : 0);
+      d.blink || 0, blink, flight ? .95 * pulse(u, .032, .09, .048, .159) : 0);
     const head = move(12 + x * 10 + bank * 10, bob + close * 4 - 6) + rotate(tilt, 560, 620);
     life?.precipitation(s.action, u, head);
     for (const name of ['faceBase', 'eyes', 'ears']) tf(name, head);
@@ -188,7 +184,8 @@ export function createPose(root) {
     tf('post', move(0, body - 6 * lift));
     const hugLetter = .3 * cold + hug;
     tf('letter', move(0, -129 * lift - 33 * hugLetter + 28 * held) + size(1 - .43 * lift, 1 - .43 * lift, 560, 931));
-    eyelids(close);
+    eyelids(close, 'R');
+    eyelids(max(close, d.wink || 0), 'L');
     // Bend the elbow when a paw comes up to the eyes or brow.
     const raised = rub || wipe;
     attr('forearm', 'visibility', raised ? 'visible' : 'hidden');
@@ -202,10 +199,9 @@ export function createPose(root) {
       path('armFur', bend);
       path('armLight', bend);
     }
-    const rattle = sec => sin(sec * 22) * pulse(sec, 0, .09, .14, .28);
     for (const side of ['R', 'L']) {
       const a = side === 'R' ? 1 : -1;
-      const twitch = rattle((t + 1.15) % 9.3 - 2.7 - (a === 1 ? 0 : .18)) + .58 * rattle((t + .4) % 10.6 - 6.5 - (a === 1 ? .22 : 0));
+      const twitch = d[side] || 0;
       // Track the outside contour of each ear, then let the drop fall free.
       const bead = (t + (a === 1 ? 0 : 2.1)) % 4.8;
       const slide = rise(bead, .18, 1.4), fall = rise(bead, 1.6, .41);
@@ -225,11 +221,11 @@ export function createPose(root) {
       tf('hand_' + side, reaching ? move(pawX - 670, pawY - 937) + rotate(-45 * reaching, 670, 937)
         : arm + rotate(-reach * .61, 667, 940));
       attr('beans_' + side, 'opacity', fix(max(a === 1 ? catchLeaf : 0, curve((lift - .52) * 2.3))));
-      tf('leg_' + side, move(9 + lift * (8 + 14 * a), lift * (7 + 20 * a) + lag * 6 + 35 * held - 32 * vertical) + rotate(lift * (9 + 11 * a) + held * 12 + a * trail * 24, 661, 1130));
+      tf('leg_' + side, move(9 + lift * (8 + 14 * a), lift * (7 + 20 * a) + lag * 6 + 58 * held - 32 * vertical) + rotate(lift * (9 + 11 * a) + held * 12 + a * trail * 24, 661, 1130));
       wings(side, open, flap, lag, bank, idle + 4 * tuck, body, cover);
     }
     const drift = trail - gust(1.3) * .6;
-    tail(t, lift, bank + drift * 1.9, flap, wag);
+    tail(d.tail ?? t, lift, bank + drift * 1.9, flap, wag);
     foldTail(max(curl, smooth('wrap', on('hug') ? pulse(u, .74, .96, .79, 1) : 0)), drift, breath);
     tf('rig', rotate(smooth('brace', brace) * mirror, 560, 1198) + size(1, 1 - curl * .08, 560, 1198));
     tf('ribbons', move(0, body) + rotate(-13 * open, 676, 774));
@@ -237,10 +233,10 @@ export function createPose(root) {
     tf('ribbonB', rotate(6 * sin(1.9 * t) + flap * 13 - 34 * gust(.6), 684, 787));
     const start = flight ? 1 - arc : 0;
     const px = flight ? s.dx * start - sin(arc * PI) * 15 : 0;
-    const py = flight ? s.dy * start - lift * 28 + flap * 1.8 : -(jump + bounce) * 9 - wake * 3 - held * 6 + settle * 2 - 3 * vertical;
+    const py = flight ? s.dy * start - lift * 28 + flap * 1.8 : -(jump + bounce) * 9 - wake * 3 - held * 6 + settle * 2 - 3 * vertical + crouch * 1.6;
     const scale = 1 - .66 * start - .09 * lift;
     pet.style.transform = 'translate(' + fix(px) + 'px,' + fix(py) + 'px) rotate(' + fix(bank * 7 + s.sway * 11) +
-      'deg) scale(' + fix(scale + settle * .05 - held * .035) + ',' + fix(scale - settle * .1 + held * .06 - vertical * .04) + ')';
+      'deg) scale(' + fix(scale + (settle + crouch) * .05 - held * .035) + ',' + fix(scale - (settle + crouch) * .1 + held * .06 - vertical * .04) + ')';
     pet.style.opacity = flight ? rise(u, 0, .22) : 1;
     $('shade').style.opacity = fix(shade * (1 - start) * (1 - lift) * (1 - held) * (1 - .6 * (jump + bounce)));
   };

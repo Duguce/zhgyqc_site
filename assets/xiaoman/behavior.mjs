@@ -16,7 +16,7 @@ export function conditions({ sky, period, season, temperature, tone, flow, inten
     light: limit((Number(sun ?? .5) - .5) * 2 || 0),
     thaw: Number.isFinite(c) ? Math.max(0, limit((c + 6) / 10)) : .5,
     dawn: period === 'day' && +sun < .1, freezing: c <= -5,
-    night: period === 'night', rain: sky === 'rain', snow: sky === 'snow',
+    night: period === 'night', clear: sky === 'clear', rain: sky === 'rain', snow: sky === 'snow',
     fog: sky === 'fog', cloudy: sky === 'clouds' || sky === 'overcast',
     cold: Number.isFinite(c) ? c <= 6 : tone === 'cool', hot: c >= 30, season
   };
@@ -87,10 +87,13 @@ export function createBehavior(random = Math.random) {
     if (state.days) common.push('groom', 'scarf', 'inspect', 'tail', 'scan', 'stretch', 'dream', 'sneeze');
     if (!edge && !w.rain && !w.snow && !w.night && !w.hot && !w.cloudy) common.push('spread');
     const ready = name => name !== lastIdle && time >= (cooldown.get(name) || 0);
-    const seasonal = accents(w).filter(ready);
+    if (state.stage) common.push('preen');
+    const seasonal = accents(w).concat(state.stage?.episodes(w) || []).filter(ready);
     const pool = seasonal.length && (!lastIdle || random() < .65) ? seasonal : common.filter(ready);
     const preview = !lastIdle && state.days?.sample;
-    if (preview && common.includes(preview)) pool.splice(0, pool.length, preview);
+    if (preview && (common.includes(preview) || Number.isFinite(state.stage?.durations[preview]))) {
+      pool.splice(0, pool.length, preview);
+    }
     if (pool.length) {
       lastIdle = pool[Math.floor(random() * pool.length)];
       act(lastIdle);
@@ -102,8 +105,14 @@ export function createBehavior(random = Math.random) {
   function tick(dt, edge) {
     state.time += dt;
     const { time, start, action, weather } = state;
-    if (action in duration && time - start >= duration[action]) {
+    if (time - start >= (duration[action] ?? state.stage?.durations[action] ?? Infinity)) {
       act(action === 'yawn' ? 'sleep' : '');
+    }
+    const response = state.stage?.react(state, state.action === lastIdle);
+    if (response) {
+      act(response);
+      touched = time;
+      next = time + 6;
     }
     if (!state.action) {
       const quiet = time - touched;
