@@ -25,6 +25,7 @@ function accents(w) {
 }
 
 export function schedule(state, drag, cooldown, random = Math.random) {
+  const recent = [];
   let touched = state.start, next = touched + 4 + random() * 3, lastIdle = '', waiting = '';
   const routines = createRoutines(random);
   const act = (name, source) => transition(state, name, source);
@@ -39,7 +40,8 @@ export function schedule(state, drag, cooldown, random = Math.random) {
     const common = ['wag', 'tilt', 'breath'];
     if (state.days) common.push('groom', 'scarf', 'inspect', 'tail', 'scan', 'stretch', 'dream', 'sneeze');
     if (!edge && !w.rain && !w.snow && !w.night && !w.hot && !w.cloudy) common.push('spread');
-    const ready = name => name !== lastIdle && time >= (cooldown.get(name) || 0);
+    if (state.days && state.feeling?.trust > .34 && !w.hot) common.push('hug');
+    const ready = name => !recent.includes(name) && time >= (cooldown.get(name) || 0);
     if (state.stage) common.push('preen');
     const stories = state.stage?.episodes(w) || [];
     const seasonal = accents(w).concat(stories).filter(ready);
@@ -63,6 +65,8 @@ export function schedule(state, drag, cooldown, random = Math.random) {
         lastIdle = 'tilt';
       } else lastIdle = choice;
       waiting = '';
+      recent.push(lastIdle);
+      if (recent.length > 2) recent.shift();
       act(lastIdle, 'idle');
       cooldown.set(lastIdle, time + (lastIdle === 'sneeze' ? 55 : common.includes(lastIdle) ? 24 : 22));
     }

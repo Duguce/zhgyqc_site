@@ -7,14 +7,14 @@ const { sin, cos, min, max, abs, exp } = Math;
 export function createDetails(rig, random) {
   const { pulse, rise, attr, move, shift, rotate, reach } = rig;
   const feeling = createFeeling();
-  let last = 0, breathing = 0, tail = 0, ease = 0, wind = 0;
+  let thermal = 0, last = 0, breathing = 0, tail = 0, ease = 0, wind = 0;
   let blinkAt, twice, twitchAt, side, glanceAt, glanceX, glanceY, gesture;
   let d, pawSide;
   function pose(s, p, mood) {
     const { action, time, weather: w } = s, t = time - s.start;
     if (time < last || !last) {
       last = breathing = tail = time;
-      ease = wind = 0;
+      thermal = ease = wind = 0;
       blinkAt = time + 2 + random() * 2;
       twitchAt = time + 1.8;
       glanceAt = time + 4;
@@ -61,8 +61,28 @@ export function createDetails(rig, random) {
     if (!action && !p.aim && Math.hypot(...s.gaze) < .16 && glanceX != null) {
       p.aim = [glanceX, glanceY, pulse(time, glanceAt, .16, .8, .48)];
     }
+    if (action === 'land') {
+      // The wing tips trail the feet through the first rebound.
+      const brake = arc('land', 0, .1, .04, .4) * min(1, s.impact);
+      p.flutter += .33 * brake;
+      p.flick -= 7 * brake;
+    }
     d.focus = (d.focus ?? f.focus) + (w.night ? .23 : -.13 * abs(w.light));
     if (free) {
+      // Follow temperature gradually. The eyes lead the head, the far ear
+      // follows on the next beat, and a recent pat leaves a quiet smile.
+      thermal += ((w.warmth || 0) - thermal) * (1 - exp(-dt * 1.5));
+      const inhale = sin(breathing * 1.78);
+      // Finish a glance with the nearer ear, then soften the eyelids.
+      d.blink = max(d.blink, .22 * max(0, -inhale) * s.rest);
+      p.flutter += .09 * arc('wag', .12, .33, .13, .64);
+      const attention = (s.gaze[0] - s.look[0]) * (s.mirror ? -1 : 1);
+      d.R += .32 * wind - .62 * max(0, attention) + .13 * inhale;
+      d.L -= .21 * wind + .62 * max(0, -attention) + .09 * inhale;
+      p.flutter += .11 * max(0, thermal) + .08 * abs(wind);
+      p.nodY -= 8 * thermal + 4 * f.trust * inhale;
+      p.joy += .21 * f.trust;
+      p.lids = max(p.lids, f.trust * (.19 + .08 * inhale));
       const nudge = f.trust * min(1, Math.hypot(...s.gaze)) * (1 - s.rest);
       p.brace += (nudge * 5 - f.wary * 4) * s.gaze[0] * (s.mirror ? -1 : 1);
       p.roll += 9 * nudge + 4 * f.fed * sin(2.1 * time);

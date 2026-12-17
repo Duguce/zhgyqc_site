@@ -13,7 +13,10 @@ const size = (a, b, x, y) => move(x, y) + `scale(${a} ${b}) ` + move(-x, -y);
 // posing the next clip and reset the paws before drawing new scene layers.
 export function createRig(root) {
   const get = id => root.getElementById(id);
-  const attr = (id, name, value) => get(id).setAttribute(name, value);
+  const attr = (id, name, value) => {
+    const el = get(id);
+    if (el.getAttribute(name) !== String(value)) el.setAttribute(name, value);
+  };
   const tf = (id, value) => attr(id, 'transform', value);
   const shift = (id, value) => tf(id, value + get(id).getAttribute('transform'));
   // Use the same path for the falling object and the eyes tracking it.

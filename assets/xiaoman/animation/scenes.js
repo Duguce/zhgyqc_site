@@ -93,9 +93,13 @@ export function createScenes(rig) {
       }
       case 'melt': {
         const fall = f.fall = rise(t, .36, 1.69);
-        f.paw = a(.82, .74, 1.96, .89);
+        f.paw = a(.82, .74, 2.36, .62);
         f.thaw = rise(t, 2.24, 1.39 - .73 * s.weather.thaw);
-        const watch = a(0, .47, 2.96, .93);
+        const flick = f.flick = a(3.34, .23, .04, .54) * sin((t - 3.34) * 17);
+        f.release = rise(t, 3.59, .54);
+        p.flutter += .13 * Math.abs(flick);
+        p.roll -= 7 * flick;
+        const watch = a(0, .47, 3.24, .8);
         look(1.29 + .22 * sin(5 * fall), -1.74 + 2.83 * fall, watch);
         p.nodY += (-51 + 87 * fall) * watch;
         p.roll += 12 * watch + 6 * a(2.73, .26, .45, .72);
@@ -189,12 +193,16 @@ export function createScenes(rig) {
     }
     if (last === 'melt') {
       const x = 914 + 93 * sin(f.fall * 6.28), y = -32 + 685 * f.fall;
-      reach('R', f.paw, 914, 720);
+      const offset = -62 * f.flick;
+      reach('R', f.paw, 914 + offset, 720 + 24 * f.flick);
       attr('beans_R', 'opacity', f.paw);
       tf('flake', move(x, y) + rotate(157 * f.fall, 0, 0) + 'scale(' + (1 - .82 * f.thaw) + ')');
       attr('flake', 'opacity', rise(t, .3, .29) * (1 - f.thaw));
-      tf('drizzle', move(914, 652 + 21 * f.thaw));
-      attr('drizzle', 'opacity', f.thaw * (1 - rise(t, 3.37, .39)));
+      // The bead detaches at the end of the wrist flick and falls in an arc.
+      const u = Math.max(0, t - 3.59);
+      tf('drizzle', move(914 + (u ? 55.5 + 305*u : offset),
+        652 + 21*f.thaw + (u ? -21.5 - 120*u + 920*u*u : 24*f.flick)));
+      attr('drizzle', 'opacity', f.thaw * (1 - f.release));
     }
     if (last === 'study') {
       attr('spectacles', 'opacity', rise(f.wear, .13, .69));

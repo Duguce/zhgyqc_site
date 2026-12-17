@@ -45,6 +45,18 @@ export async function interrupt(page) {
       }
       if (root.getElementById('surprise')) throw Error(name+' left a discovery');
     }
+    studio.select('melt');
+    studio.paint();
+    for (let i=0; i<35; i++) studio.advance(.1);
+    const bead = root.getElementById('drizzle');
+    const held = bead.getAttribute('transform');
+    studio.advance(.32);
+    if (+bead.getAttribute('opacity') <= 0 || held === bead.getAttribute('transform')) {
+      throw Error('Melt should release the water bead');
+    }
+    studio.select('drag');
+    studio.paint();
+    if (+bead.getAttribute('opacity')) throw Error('Drag left a water bead');
     return studio.actions.length;
   });
 }

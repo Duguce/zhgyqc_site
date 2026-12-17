@@ -144,7 +144,7 @@ export function createPose(root) {
     const arc = rise(u, .24, .9);
     const crouch = flight ? pulse(u, 0, .14, .02, .15) + .84 * pulse(u, 1.02, .15, .02, .28) : d.squash || 0;
     const lift = flight ? pulse(u, .2, .39, .18, .36) : 0;
-    const open = flight ? pulse(u, .14, .3, .62, .38) : smooth('open', flutter - (d.fold || 0) + .28 * wake +
+    const open = smooth('open', flight ? pulse(u, .14, .3, .62, .38) : flutter - (d.fold || 0) + .28 * wake +
       fan * (.41 + .2 * sin(10 * u)) + (on('spread') ? pulse(u, .05, .66, 1.09, .83) : 0));
     const bank = flight ? -sin(arc * PI) * lift * Math.sign(s.dx) : 0;
     const beat = flight ? pulse(u, .2, .19, .57, .28) : 0;

@@ -131,3 +131,23 @@ test('Stress rapid gestures and weather changes without invalid state or stale c
     assert.ok([s.rain,s.snow,s.rest,s.curl,s.held].every(x => x >= 0 && x <= 1));
   }
 });
+
+test('Quiet gestures remember the last two even after cooldowns expire', () => {
+  const pet = createBehavior(() => 0);
+  pet.tick(5);
+  assert.equal(pet.state.action, 'wag');
+  pet.tick(26);
+  assert.equal(pet.state.action, 'tilt');
+  pet.tick(26);
+  assert.equal(pet.state.action, 'breath');
+  pet.tick(26);
+  assert.equal(pet.state.action, 'wag');
+});
+
+test('Temperature posture is continuous, bounded and neutral offline', () => {
+  assert.equal(conditions().warmth, 0);
+  assert.equal(conditions({temperature:'16'}).warmth, 0);
+  assert.equal(conditions({temperature:'-25'}).warmth, -1);
+  assert.equal(conditions({temperature:'55'}).warmth, 1);
+  assert.ok(conditions({temperature:26}).warmth > conditions({temperature:22}).warmth);
+});
