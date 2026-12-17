@@ -15,6 +15,7 @@ async function journey(width, sky, period) {
     colorScheme: period === 'night' ? 'dark' : 'light', reducedMotion: 'reduce'
   });
   page.setDefaultTimeout(4000);
+  await page.clock.setFixedTime(new Date('2026-07-05T14:00:00Z'));
   const requests = [];
   page.on('pageerror', err => errors.push(err.message));
   page.on('request', req => requests.push(new URL(req.url()).pathname));
@@ -40,7 +41,9 @@ async function journey(width, sky, period) {
   assert.equal(await dialog.evaluate(el => el.matches(':modal')), false);
   const corner = await pet.boundingBox();
   assert.ok(corner.x > width - 165 && corner.y > 500);
-  assert.equal(assets().length, 1);
+  // Reduced motion still remembers visits. The animation and holiday
+  // bundles stay unloaded on a regular day.
+  assert.deepEqual(assets().map(url => url.split('.')[0]), ['/xiaoman/pet', '/xiaoman/days']);
   assert.equal(requests.includes('/api/weather'), false);
   const url = page.url();
   const wheelModule = page.waitForResponse(r => new URL(r.url()).pathname.startsWith('/xiaoman/wheel.'));
@@ -48,7 +51,7 @@ async function journey(width, sky, period) {
   const wheel = page.locator('#wheel:not([inert])');
   await wheel.waitFor();
   assert.ok(gzipSync(await (await wheelModule).body()).length < 6 * 1024);
-  assert.equal(assets().length, 2);
+  assert.deepEqual(assets().map(url => url.split('.')[0]), ['/xiaoman/pet', '/xiaoman/days', '/xiaoman/wheel']);
   const circle = await wheel.boundingBox(), center = await pet.boundingBox();
   assert.equal(circle.width, 224);
   assert.equal(circle.height, circle.width);
@@ -184,7 +187,7 @@ async function motion() {
   assert.deepEqual(await page.locator('#messenger').boundingBox(), corner);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.waitForTimeout(100);
+  await page.locator('dialog[data-still] #messenger').waitFor();
   const still = await pose();
   await page.waitForTimeout(250);
   assert.equal(still, await pose());
@@ -294,6 +297,59 @@ async function personality() {
   assert.ok(await food());
   await page.close();
   console.log('Corner taps, shy pose, seasonal food, dizzy landing and motion preferences OK');
+}
+
+async function calendar() {
+  const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true });
+  page.setDefaultTimeout(5000);
+  page.on('pageerror', err => errors.push(err.message));
+  const record = () => page.evaluate(() => localStorage.getItem('xiaoman.memory.v1'));
+  const pet = page.locator('#messenger');
+  const dialog = page.locator('#xm dialog');
+  const now = date => page.clock.setFixedTime(new Date(date + 'T11:00:00Z'));
+  await now('2026-10-01');
+  const days = page.waitForResponse(r => new URL(r.url()).pathname.startsWith('/xiaoman/days.'));
+  await page.goto('/?weather=clear');
+  assert.equal(await record(), null);
+  await page.locator('#xm > button').tap();
+  assert.ok(gzipSync(await (await days).body()).length < 4 * 1024);
+  await page.locator('dialog[data-action="idle"] #messenger').waitFor();
+  await pet.press('Shift+F10');
+  await page.locator('#wheel:not([inert]) [data-pick=Pet]').tap();
+  await page.locator('dialog[data-action="pet"] #messenger').waitFor();
+  assert.equal(JSON.parse(await record()).days, 1);
+  for (const [date, greeting] of [
+    ['2026-10-01', 'wave'], ['2026-10-02', 'wag'], ['2026-10-09', 'bound'], ['2026-11-08', 'reunion']
+  ]) {
+    await now(date);
+    await page.goto('/?xiaoman=auto');
+    await page.locator('dialog[data-greeting="' + greeting + '"] #messenger').waitFor();
+  }
+  const saved = await record();
+  assert.equal(JSON.parse(saved).visits, 4);
+  assert.equal(JSON.parse(saved).days, 1);
+  const holiday = page.waitForResponse(r => new URL(r.url()).pathname.startsWith('/xiaoman/holiday.'));
+  await page.goto('/?xiaoman=auto&weather=snow&holiday=christmas');
+  assert.ok(gzipSync(await (await holiday).body()).length < 3 * 1024);
+  await page.locator('#celebrate[opacity="1"]').waitFor({ state: 'attached' });
+  assert.equal(await dialog.getAttribute('data-holiday'), 'christmas');
+  await pet.press('Shift+F10');
+  await page.locator('#wheel:not([inert])').waitFor();
+  await page.locator('#celebrate[opacity="0"]').waitFor({ state: 'attached' });
+  assert.equal(await record(), saved);
+  await now('2026-12-31');
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { get() { throw new Error('Blocked'); } });
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/?weather=clear');
+  await page.locator('#xm > button').tap();
+  await page.locator('dialog[data-holiday=newyear] #headpiece').waitFor({ state: 'attached' });
+  assert.equal(await page.locator('#celebrate').getAttribute('opacity'), '0');
+  await pet.tap();
+  await page.locator('#wheel:not([inert])').waitFor();
+  await page.close();
+  console.log('Visit memory, reunions, isolated previews, seasonal outfits and blocked storage OK');
 }
 
 async function sleepCycle() {
@@ -439,6 +495,7 @@ try {
   await motion();
   await actions();
   await personality();
+  await calendar();
   await environment();
   await avoidance();
   await sleepCycle();

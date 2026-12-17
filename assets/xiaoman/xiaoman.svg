@@ -284,23 +284,5 @@
   </g>
   <use id="frontTuft" xlink:href="#tuft"/>
 </g>
-<!-- Small accents stay in the character's coordinate system. -->
-<g id="petal" opacity="0" stroke="#c27684" stroke-width="6">
-  <path d="M43 -38C53 12 11 55 -34 36Q-61 4 -34 -34L-7 -18L-6 -45Q17 -55 43 -38Z" fill="#ffc5cf"/>
-  <path d="M-28 34Q-6 21 15 -21Q3 19 -28 34" stroke="none" fill="#fff7ed"/>
-</g>
-<g id="leaf" opacity="0" stroke="#a45229" stroke-width="6">
-  <path d="M-51 37Q-72 -32 56 -61Q49 48 -51 37" fill="#f1a23e"/>
-  <path d="M-72 57L31 -33M-26 17L-23 -10M-8 2L23 3" fill="none"/>
-</g>
-<g id="flake" opacity="0" fill="none" stroke="#74aace" stroke-width="19">
-  <path id="crystal" d="M0 -57V57M-49 -29L49 29M-49 29L49 -29"/>
-  <use xlink:href="#crystal" style="stroke:white;stroke-width:10"/>
-  <circle r="15" fill="white" stroke="none"/>
-</g>
-<g id="drops" opacity="0" stroke="#5695bf" stroke-width="5" fill="#bce4f9">
-  <path d="M180 499Q105 503 111 469Q120 436 180 499M928 383Q987 308 1000 344Q1012 375 928 383"/>
-  <circle cx="967" cy="490" r="19"/><circle cx="220" cy="369" r="16"/>
-</g>
 </g>
 </svg>

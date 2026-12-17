@@ -28,7 +28,11 @@ export function summon(feather) {
   let state = behavior.state;
   let frame, timer, last, visible = true, target = [0, 0], nearby = false;
   let wheel, pending, retry = 0;
-  let life, loading, attempts = 0;
+  let life, days, loading, attempts = 0;
+  const calendar = DAYS;
+  import(calendar).then(module => {
+    if (!lifetime.signal.aborted) days = module.arrive(root, lifetime.signal);
+  }).catch(() => {});
   function enhance() {
     if (loading) return;
     const url = LIFE + (attempts ? '?retry=' + attempts : '');
@@ -45,6 +49,7 @@ export function summon(feather) {
     dialog.dataset.sky = data?.sky || '';
     dialog.dataset.period = data?.period || '';
     state.weather = conditions(data);
+    days?.refresh();
     if (visible && reduced.matches) paint();
   }
   // The deferred weather script may still be loading on a fast first click.
@@ -59,12 +64,13 @@ export function summon(feather) {
     if (layer) observer.observe(layer, {
       attributes: true,
       attributeFilter: ['data-sky', 'data-period', 'data-tone', 'data-season',
-        'data-temperature', 'data-flow', 'data-intensity', 'data-sun']
+        'data-temperature', 'data-flow', 'data-intensity', 'data-sun', 'data-utc-offset']
     });
     weather();
   }
 
   function animate(now) {
+    if (reduced.matches) return sync();
     const dt = (now - last) / 1000;
     if (dt >= .032) {
       last = now;
@@ -92,6 +98,7 @@ export function summon(feather) {
   function sync() {
     stop();
     if (!visible || document.hidden || lifetime.signal.aborted) return;
+    dialog.toggleAttribute('data-still', reduced.matches);
     if (reduced.matches) {
       if (!wheel?.open && state.action !== 'sleep') {
         life?.reset();
@@ -132,7 +139,8 @@ export function summon(feather) {
   function interact(event, vx, vy, displacement) {
     if (event === 'near' && (wheel?.open || reduced.matches)) return;
     const asleep = state.action === 'sleep' || state.action === 'yawn';
-    if (event === 'feed') enhance();
+    if (event === 'feed' || event === 'pet') enhance();
+    days?.interact(event, state, dock.point.y);
     if (!reduced.matches && life) event = life.input(state, event, vx, vy, displacement);
     if (event === 'menu') return open();
     if (event === 'tap') {
@@ -255,6 +263,7 @@ export function summon(feather) {
       frameState.dx = origin.x - dock.point.x;
       frameState.dy = origin.y - dock.point.y;
     }
+    frameState.days = days;
     pose(frameState, reduced.matches ? null : life);
     wheel?.render(frameState, reduced.matches);
     life?.render(frameState, reduced.matches);

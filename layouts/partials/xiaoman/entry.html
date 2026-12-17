@@ -3,8 +3,12 @@
       "GLASS" (jsonify (resources.Get "xiaoman/wheel.css" | minify).Content) -}}
 {{- $wheel := resources.Get "xiaoman/wheel.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true "defines" $wheelDefines) | fingerprint -}}
 {{- $art := (resources.Get "xiaoman/xiaoman.svg").Content | replaceRE "<!--[^>]*-->" "" | replaceRE ">[[:space:]]+<" "><" -}}
-{{- $life := resources.Get "xiaoman/life.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true) | fingerprint -}}
-{{- $defines := dict "LIFE" (jsonify $life.RelPermalink) "ART" (jsonify $art) "WHEEL" (jsonify $wheel.RelPermalink)
+{{- $life := resources.Get "xiaoman/life.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true
+      "defines" (dict "WEATHER_PROPS" (jsonify (resources.Get "xiaoman/weather.svg").Content))) | fingerprint -}}
+{{- $holiday := resources.Get "xiaoman/holiday.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true) | fingerprint -}}
+{{- $days := resources.Get "xiaoman/days.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true
+      "defines" (dict "HOLIDAY" (jsonify $holiday.RelPermalink) "PREVIEW" (cond hugo.IsServer "true" "false"))) | fingerprint -}}
+{{- $defines := dict "DAYS" (jsonify $days.RelPermalink) "LIFE" (jsonify $life.RelPermalink) "ART" (jsonify $art) "WHEEL" (jsonify $wheel.RelPermalink)
       "STYLES" (jsonify (resources.Get "xiaoman/pet.css" | minify).Content) -}}
 {{- $module := resources.Get "xiaoman/pet.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true "defines" $defines) | fingerprint -}}
 <style>{{ (resources.Get "xiaoman/entry.css" | minify).Content | safeCSS }}</style>

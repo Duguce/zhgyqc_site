@@ -47,6 +47,7 @@ export function createLife(root) {
     }
   }
 
+  get('rig').insertAdjacentHTML('beforeend', WEATHER_PROPS);
   get('faceBase').insertAdjacentHTML('beforeend', `
     <g id="flushed" opacity="0" fill="#ee827c" stroke="none">
       <ellipse cx="382" cy="631" rx="58" ry="27"/><ellipse cx="738" cy="631" rx="58" ry="27"/>
@@ -70,7 +71,10 @@ export function createLife(root) {
 
   let snack, eating = false, previous, scene, release = 0;
   const effects = ['flushed', 'sparkles', 'drizzle', 'steam'];
+  const rig = { get, attr, shift, tf, move, rotate, reach, pulse, rise };
+  const props = ['petal', 'leaf', 'flake', 'drops'];
   function expression(s) {
+    if (previous !== s.action) for (const id of props) attr(id, 'opacity', 0);
     const t = s.time, u = t - s.start, action = s.action, w = s.weather;
     const arc = (name, ...timing) => action === name ? pulse(u, ...timing) : 0;
     const shy = arc('shy', .08, .58, 1.14, .73);
@@ -98,7 +102,7 @@ export function createLife(root) {
       const glance = t % 8.3;
       aim = [sin(t * .76), -.48, pulse(glance, 2, .23, .77, .39)];
     }
-    return {
+    const pose = {
       aim, hop, hood: cover,
       brace: free ? -gust * (5.5 + 1.8 * sin(t * 4)) : 0,
       roll: 9 * shy + 13 * dizzy * sin(u * 7) + 8 * play * sin(u * 10) - 7 * lookUp
@@ -112,10 +116,14 @@ export function createLife(root) {
       flick: 7 * cozy + 9 * sleepy + 19 * shy - 12 * hop + 9 * dizzy * cos(7 * u - .7) + 7 * cover
         - 11 * arc('curious', .02, .16, .04, .31) + 6 * s.held * sin(13 * t - .8)
     };
+    s.days?.pose(s, pose, rig);
+    return pose;
   }
 
   // Bend from each shoulder to the paw, in its own mirrored coordinate space.
+  const raised = new Set();
   function reach(side, progress, x, y) {
+    raised.add(side);
     const arm = get('bend' + side);
     arm.setAttribute('visibility', 'visible');
     const dx = (x - 670) * progress, dy = (y - 937) * progress;
@@ -133,23 +141,27 @@ export function createLife(root) {
 
   function render(s, still) {
     const { action, weather: w } = s, t = s.time - s.start;
+    if (still) for (const id of props) attr(id, 'opacity', 0);
     if (previous !== action || still) {
       // Finish the same gesture if conditions refresh halfway through a catch.
       scene = w;
       for (const id of effects) attr(id, 'opacity', 0);
-      for (const side of ['R', 'L']) attr('bend' + side, 'visibility', 'hidden');
       previous = action;
     }
+    for (const side of raised) attr('bend' + side, 'visibility', 'hidden');
+    raised.clear();
     const mood = still ? 'calm' : traits.mood(s);
     if (dialog.dataset.mood !== mood) dialog.dataset.mood = mood;
     if (action === 'feed' && !eating) {
-      snack = chooseSnack(w, snack);
+      snack = chooseSnack(w, snack || s.days?.snack);
       food(get('serving'), snack);
       dialog.dataset.snack = snack;
     }
     if (eating && action !== 'feed') delete dialog.dataset.snack;
     eating = action === 'feed';
+    s.days?.note(s, snack, still);
     if (still) return;
+    s.days?.draw(s, rig);
     if (action === 'land' || action === 'tumble') {
       // Settle around the saved anchor. Never change the hit target or the saved position.
       const swing = 101 * release * Math.exp(-6 * t) * sin(13 * t) * (1 - rise(t, .39, .2));

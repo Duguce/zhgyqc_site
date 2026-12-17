@@ -87,6 +87,7 @@ import { colorLandscape, lightLandscape, observeLandscape } from './landscape.js
     current = { ...data, thaw };
     if (!layer.isConnected) document.body.prepend(layer);
     layer.dataset.sky = data.sky;
+    if (Number.isFinite(data.utcOffset)) layer.dataset.utcOffset = data.utcOffset;
     layer.dataset.flow = data.wind;
     layer.dataset.intensity = data.intensity;
     if (temperature === null) delete layer.dataset.temperature;

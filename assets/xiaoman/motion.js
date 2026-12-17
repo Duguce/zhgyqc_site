@@ -97,7 +97,6 @@ export function createPose(root) {
     const t = s.time, u = t - s.start;
     const on = k => s.action === k;
     if (previous !== s.action) {
-      for (const id of ['petal', 'leaf', 'flake', 'drops']) attr(id, 'opacity', 0);
       from = controls;
       controls = {};
       changed = t;
@@ -231,7 +230,7 @@ export function createPose(root) {
     }
     const drift = trail - gust(1.3) * .6;
     tail(t, lift, bank + drift * 1.9, flap, wag);
-    foldTail(max(curl, hug), drift, breath);
+    foldTail(max(curl, smooth('wrap', on('hug') ? pulse(u, .74, .96, .79, 1) : 0)), drift, breath);
     tf('rig', rotate(smooth('brace', brace) * mirror, 560, 1198) + size(1, 1 - curl * .08, 560, 1198));
     tf('ribbons', move(0, body) + rotate(-13 * open, 676, 774));
     tf('ribbonA', size(1 + lift * .84 + .22 * breeze, 1, 680, 776) + rotate(4 * idle + 11 * lag - 21 * breeze, 680, 776));
