@@ -14,7 +14,7 @@ const size = (a, b, x, y) => move(x, y) + `scale(${a} ${b}) ` + move(-x, -y);
 
 // Optional details share the base pose's clock. The wheel, drag and basic
 // poses still work if this chunk is unavailable on a slow connection.
-export function createLife(root, signal) {
+export function createLife(root, signal, studio) {
   let traits = createTraits();
   const dialog = root.querySelector('dialog');
   const get = id => root.getElementById(id);
@@ -73,7 +73,7 @@ export function createLife(root, signal) {
   const effects = ['flushed', 'sparkles', 'drizzle', 'steam'];
   const rig = { get, attr, shift, tf, move, rotate, reach, pulse, rise };
   const props = ['petal', 'leaf', 'flake', 'drops'];
-  let stage, loading, turn;
+  let stage = studio?.stage(rig), loading, turn;
   function expression(s) {
     if (turn !== s.turn || previous !== s.action) for (const id of props) attr(id, 'opacity', 0);
     const t = s.time, u = t - s.start, action = s.action, w = s.weather;
@@ -89,7 +89,7 @@ export function createLife(root, signal) {
     const heat = w.hot ? arc('fan', .2, .58, 1.53, .81) : 0;
     const gust = rise(Math.abs(s.wind), .66, .34) * s.wind;
     const free = !action || ['wag', 'tilt', 'breath', 'curious', 'fan', 'hug', 'shelter', 'flake', 'catch'].includes(action);
-    const mood = traits.mood(s);
+    const mood = (studio?.mood || traits.mood(s));
     const affection = free && mood === 'happy' ? .36 : 0;
     const cozy = free && mood === 'cozy' ? 1 : 0;
     const sleepy = free && mood === 'sleepy' ? 1 : 0;
@@ -139,7 +139,7 @@ export function createLife(root, signal) {
   }
 
   function render(s, still) {
-    if (!still && !loading) {
+    if (!still && !stage && !loading) {
       const url = STAGE;
       loading = import(url).then(module => {
         if (dialog.isConnected) stage = module.createStage(rig, dialog, signal);
@@ -157,10 +157,10 @@ export function createLife(root, signal) {
     }
     for (const side of raised) attr('bend' + side, 'visibility', 'hidden');
     raised.clear();
-    const mood = still ? 'calm' : traits.mood(s);
+    const mood = still ? 'calm' : (studio?.mood || traits.mood(s));
     if (dialog.dataset.mood !== mood) dialog.dataset.mood = mood;
     if (action === 'feed' && !eating) {
-      snack = chooseSnack(w, snack || s.days?.snack);
+      snack = chooseSnack(w, snack || s.days?.snack, studio?.random);
       s.favorite = ['sakura','lemonade','mooncake','tanghulu'].includes(snack);
       food(get('serving'), snack);
       dialog.dataset.snack = snack;

@@ -76,7 +76,9 @@ jobs:
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl -fsS --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:1313/ -o /dev/null
-          NODE_PATH="$RUNNER_TEMP/ui/node_modules" node scripts/check-xiaoman.mjs
+          export NODE_PATH="$RUNNER_TEMP/ui/node_modules"
+          node scripts/check-xiaoman.mjs
+          UI_OUTPUT="$RUNNER_TEMP/ui-results" node scripts/check-xiaoman-studio.mjs public
       - name: Check visuals, keyboard access, contrast and asset budgets
         run: |
           export UI_STARTER="$RUNNER_TEMP/starter/public"

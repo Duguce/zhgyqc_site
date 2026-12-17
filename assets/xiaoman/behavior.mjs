@@ -1,4 +1,4 @@
-import { duration, episodes, scenes, transition } from './actions.mjs';
+import { duration, episodes, scenes, secrets, transition } from './actions.mjs';
 import { createRoutines } from './routines.mjs';
 
 const limit = n => Math.max(-1, Math.min(1, n));
@@ -86,10 +86,11 @@ export function createBehavior(random = Math.random) {
     const seasonal = accents(w).concat(stories).filter(ready);
     const preview = !lastIdle && state.days?.sample;
     const sample = preview && (common.includes(preview) ||
-      (state.stage && (Object.hasOwn(episodes, preview) || Object.hasOwn(scenes, preview))));
+      (state.stage && (Object.hasOwn(episodes, preview) || Object.hasOwn(scenes, preview) || Object.hasOwn(secrets, preview))));
     const pool = seasonal.length && (!lastIdle || random() < .65) ? seasonal : common.filter(ready);
     // Re-evaluate conditions before starting a scene that just finished loading.
-    const pending = sample ? preview : seasonal.includes(waiting) && waiting;
+    const pending = sample ? preview : (seasonal.includes(waiting) && waiting) ||
+      (state.stage && state.days?.events?.idle(state));
     if (pending || pool.length) {
       const choice = pending || state.days?.pick?.(pool, random, state.feeling) ||
         pool[Math.floor(random() * pool.length)];
@@ -113,8 +114,8 @@ export function createBehavior(random = Math.random) {
     state.time += dt;
     const { time, start, action, weather } = state;
     if (action && time - start >= duration[action]) {
-      const follow = state.stage && routines.finish(state);
-      if (follow && (follow === 'yawn' || state.stage.prepare?.() !== false)) {
+      const follow = state.stage && (state.days?.events?.after(state) || routines.finish(state));
+      if (follow && (follow === 'yawn' || follow === 'twirl' || state.stage.prepare?.() !== false)) {
         act(follow, follow === 'yawn' ? 'direct' : 'idle');
         next = time + duration[follow] + 4;
       } else act(action === 'yawn' ? 'sleep' : '');

@@ -12,8 +12,9 @@
       "defines" (dict "STAGE" (jsonify $stage.RelPermalink) "WEATHER_PROPS" (jsonify (resources.Get "xiaoman/weather.svg").Content))) | fingerprint -}}
 {{- $holiday := resources.Get "xiaoman/holiday.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true) | fingerprint -}}
 {{- $character := resources.Get "xiaoman/character.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true) | fingerprint -}}
+{{- $extras := resources.Get "xiaoman/extras.js" | js.Build $options | fingerprint -}}
 {{- $days := resources.Get "xiaoman/days.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true
-      "defines" (dict "CHARACTER" (jsonify $character.RelPermalink) "HOLIDAY" (jsonify $holiday.RelPermalink) "PREVIEW" (cond hugo.IsServer "true" "false"))) | fingerprint -}}
+      "defines" (dict "EXTRAS" (jsonify $extras.RelPermalink) "CHARACTER" (jsonify $character.RelPermalink) "HOLIDAY" (jsonify $holiday.RelPermalink) "PREVIEW" (cond hugo.IsServer "true" "false"))) | fingerprint -}}
 {{- $defines := dict "DAYS" (jsonify $days.RelPermalink) "LIFE" (jsonify $life.RelPermalink) "ART" (jsonify $art) "WHEEL" (jsonify $wheel.RelPermalink)
       "STYLES" (jsonify (resources.Get "xiaoman/pet.css" | minify).Content) -}}
 {{- $module := resources.Get "xiaoman/pet.js" | js.Build (dict "format" "esm" "target" "es2020" "minify" true "defines" $defines) | fingerprint -}}
@@ -31,6 +32,11 @@
 </div>
 <script>{{ (resources.Get "xiaoman/entry.js" | js.Build (dict "minify" true "target" "es2020")).Content | safeJS }}</script>
 {{- if hugo.IsServer -}}
+{{- $studioDefines := merge $defines $wheelDefines (dict "WEATHER_PROPS" (jsonify (resources.Get "xiaoman/weather.svg").Content)) -}}
+{{- $studio := resources.Get "xiaoman/studio.js" | js.Build (merge $options (dict "defines" $studioDefines)) -}}
+{{- $style := resources.Get "xiaoman/studio.css" | minify -}}
+{{- $page := resources.Get "xiaoman/studio.html" | resources.ExecuteAsTemplate "xiaoman-studio/index.html" (dict "js" $studio.RelPermalink "css" $style.RelPermalink) -}}
+{{- $publish := $page.RelPermalink -}}
 <script>
   const preview = new URLSearchParams(location.search);
   if (['auto', 'menu'].includes(preview.get('xiaoman'))) {

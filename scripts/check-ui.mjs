@@ -2,6 +2,7 @@
 // images, then "make ui" on the same machine. Set UI_BROWSER=webkit for WebKit.
 // --ci uses the committed, text-free landscape crops. Refresh only after review
 // with: node scripts/check-ui.mjs public --ci --update (Chromium).
+import { pixelDifference } from './pixel-difference.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -187,26 +188,7 @@ async function snapshot(page, name, png = null, tolerance = .001) {
   if (update) return writeFile(reference, png);
   const expected = await readFile(reference);
   if (png.equals(expected)) return;
-  const difference = await page.evaluate(async sources => {
-    const pixels = await Promise.all(sources.map(async src => {
-      const img = new Image();
-      img.src = 'data:image/png;base64,' + src;
-      await img.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0);
-      return ctx.getImageData(0, 0, img.width, img.height).data;
-    }));
-    const [a, b] = pixels;
-    if (a.length !== b.length) return 1;
-    let changed = 0;
-    for (let i = 0; i < a.length; i += 4) {
-      if (Math.abs(a[i] - b[i]) + Math.abs(a[i+1] - b[i+1]) + Math.abs(a[i+2] - b[i+2]) > 45) changed++;
-    }
-    return changed * 4 / a.length;
-  }, [expected.toString('base64'), png.toString('base64')]);
+  const difference = await pixelDifference(page, expected, png);
   if (difference > tolerance) {
     await writeFile(join(output, name + '.actual.png'), png);
     errors.push(name + ' changed by ' + (difference * 100).toFixed(2) + '%');

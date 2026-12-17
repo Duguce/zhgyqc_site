@@ -15,7 +15,14 @@ export const scenes = {
   dim: 1.65, shield: 2.3, return: 2.85
 };
 
+export const secrets = {
+  wish: 4.8, butterfly: 5.4, fireflies: 5.6, leafCrown: 4.9, snowPal: 5.8,
+  rainbow: 4.6, windCatch: 4.2, gold: 3.3, snackDream: 5.8, vault: 2.4,
+  twirl: 2.25, heart: 2.8, reading: 6.2, bow: 1.85, chase: 2.75, seek: 2.6
+};
+
 export const duration = {
+  ...secrets,
   ...scenes,
   menu: Infinity, drag: Infinity, sleep: Infinity,
   fly: 1.5, wag: 2.6, spread: 2.65, tilt: 2.3, blink: 1.35, breath: 3.6,
@@ -27,7 +34,7 @@ export const duration = {
 };
 
 export function transition(state, name, source = 'direct') {
-  if (name && !Object.hasOwn(duration, name)) return false;
+  if (name && (!Object.hasOwn(priority, source) || !Object.hasOwn(duration, name))) return false;
   if (state.action === 'drag') {
     if (name && name !== 'land' && name !== 'tumble') return false;
   } else if (name && priority[source] < priority[state.source] &&

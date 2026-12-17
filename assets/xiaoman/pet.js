@@ -244,7 +244,7 @@ export function summon(feather, createPose) {
     const bound = n => Math.max(-1, Math.min(1, n / 175));
     const dx = e.clientX - dock.point.x;
     const dy = e.clientY - dock.point.y + dock.size / 2;
-    state.stage?.point(dx / dock.size, dy / dock.size, e.timeStamp);
+    state.stage?.point(dx / dock.size, dy / dock.size, e.timeStamp, state.mirror);
     target = [bound(dx), bound(dy)];
     const distance = Math.hypot(dx, dy);
     if (!nearby && distance < 108) {
@@ -253,7 +253,11 @@ export function summon(feather, createPose) {
     } else if (distance > 135) nearby = false;
   });
   function leave() { target = [0,0]; nearby = false; state.stage?.clear(); }
-  listen(document.documentElement, 'pointerleave', leave);
+  listen(document.documentElement, 'pointerleave', () => {
+    target = [0,0];
+    nearby = false;
+    state.stage?.depart?.();
+  });
   listen(window, 'blur', leave);
   listen(document, 'visibilitychange', sync);
   listen(reduced, 'change', sync);

@@ -1,32 +1,66 @@
 // Positions are relative to the center of the pet, in pet widths. Only retain
 // the last point and accumulated turns. No pointer data goes into storage.
 export function pointerGestures(random = Math.random) {
+  let stroke, lobeL, lobeR, notch, tip, orbit, start, tail, tailTurns, away;
   let last, zone, since, sweep, pivot, direction, turns, turnAt, rush;
   let next = 0, previous = 0, angle, spin;
   const cooldown = new Map();
   function clear() {
-    last = zone = rush = null;
+    last = zone = rush = stroke = tail = null;
+    away = false;
+    tailTurns = orbit = 0;
+    lobeL = lobeR = 1;
+    notch = -Infinity;
+    tip = -1;
     sweep = turns = direction = 0;
   }
   clear();
 
-  function point(x, y, ms) {
+  function point(x, y, ms, mirror) {
     const r = Math.hypot(x, y);
     if (r > 2.35) return clear();
     const dt = last ? ms - last.ms : Infinity;
     if (dt > 360 && last) {
-      last = rush = null;
-      sweep = turns = direction = 0;
+      const hold = zone;
+      clear();
+      zone = hold;
+    }
+    away = false;
+    const side = mirror ? -x : x;
+    if (Math.abs(x) > .24 || y > .12) stroke = null;
+    else if (y < -.33 && !stroke) stroke = { ms, y };
+    if (side > .2 && side < .78 && y > .04 && y < .44) {
+      if (!tail) tail = { side, sign: 0, ms };
+      const dx = side - tail.side;
+      if (Math.abs(dx) > .14) {
+        if (tail.sign === -Math.sign(dx)) tailTurns++;
+        tail.side = side;
+        tail.sign = Math.sign(dx);
+      }
+    } else { tail = null; tailTurns = 0; }
+    if (!last || ms - start > 3000 || r > 1.3 || r < .1) {
+      start = ms;
+      orbit = 0;
+      lobeL = lobeR = 1;
+      notch = -Infinity;
+      tip = -1;
+    }
+    if (x < -.22) lobeL = Math.min(lobeL, y);
+    else if (x > .22) lobeR = Math.min(lobeR, y);
+    else if (Math.abs(x) < .12) {
+      if (y < 0) notch = Math.max(notch, y);
+      tip = Math.max(tip, y);
     }
     const nose = Math.hypot(x, y + .018) <= .135;
     const forehead = Math.abs(x) <= .27 && y < -.19 && y > -.47;
-    const area = nose ? 'sneeze' : forehead ? 'nuzzle' : null;
+    const area = nose ? 'sneeze' : forehead ? 'nuzzle' : side < -.29 && side > -.59 && y > .06 && y < .36 ? 'spread' : null;
     if (area !== zone) {
       since = null;
       zone = area;
     }
     if (last && dt > 0) {
       const angle = Math.atan2(last.x * y - last.y * x, last.x * x + last.y * y);
+      if (Math.abs(angle) < 1.2) orbit += angle;
       if (r > .34 && last.r > .34 && r < 1.32 && Math.abs(angle) < 1.2) sweep += angle;
       else sweep = 0;
       if (Math.abs(y) < .52 && Math.abs(last.y) < .52) {
@@ -63,7 +97,13 @@ export function pointerGestures(random = Math.random) {
     if (!last) return;
     since ??= time;
     let name;
-    if (Math.abs(sweep) > 5.15) {
+    if (away) name = 'seek';
+    else if (Math.abs(orbit) > 5.1 && notch < 0 && tip > .35 &&
+      Math.max(lobeL, lobeR) < notch - .115) name = 'heart';
+    else if (stroke && last.y - stroke.y >= .32 && last.ms - stroke.ms > 290 &&
+      last.ms - stroke.ms < 1550) name = 'bow';
+    else if (tailTurns >= 2 && last.ms - tail.ms < 1250) name = 'chase';
+    else if (Math.abs(sweep) > 5.15) {
       name = 'circle';
       angle = Math.atan2(last.y, last.x);
       spin = Math.sign(sweep);
@@ -83,5 +123,9 @@ export function pointerGestures(random = Math.random) {
     next = time + 3.4;
     return name;
   }
-  return { point, clear, react, get angle() { return angle; }, get direction() { return spin; } };
+  function depart() {
+    if (last?.r < 1.35) away = true;
+    else clear();
+  }
+  return { point, clear, react, depart, get angle() { return angle; }, get direction() { return spin; } };
 }

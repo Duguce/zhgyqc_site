@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Xiaoman Studio</title>
+<link rel="stylesheet" href="{{ .css }}">
+<header class="header">
+  <svg viewBox="0 0 32 32" width="32" fill="currentColor" aria-hidden="true"><path d="M3 26Q5 5 29 3L26 13L17 18L24 18Q16 29 3 26Z"/><path fill="none" stroke="var(--bg)" stroke-width="2" d="M1 28L21 10"/></svg>
+  <h1>Xiaoman Studio</h1><small>Local preview</small>
+</header>
+<main>
+  <section aria-label="Stage">
+    <div class="frame" id="frame">
+      <div class="sun"></div>
+      <svg class="mountains" viewBox="0 0 800 280" preserveAspectRatio="none" aria-hidden="true">
+        <path opacity=".22" d="M0 38L42 54L68 51L176 117L298 143L345 129L410 147L529 91L581 95L673 51L720 68L800 29V280H0Z"/>
+        <path opacity=".29" d="M0 102Q72 99 179 159T422 178L492 138L545 148L694 84L724 91L800 63V280H0Z"/>
+        <path opacity=".41" d="M0 142L70 155L199 200L302 213L492 190L527 170L592 166L726 126L800 120V280H0Z"/>
+        <path opacity=".65" d="M0 208Q146 238 243 222T414 231L573 206Q686 165 800 190V280H0Z"/>
+      </svg>
+      <div class="mist"></div><div id="actor"></div>
+      <div class="caption"><small id="group"></small><h2 id="label"></h2></div>
+      <label class="zoom">Zoom <select id="zoom" aria-label="Zoom"></select></label>
+    </div>
+    <div class="transport">
+      <button id="play" aria-label="Pause"></button>
+      <button id="replay" aria-label="Replay" title="Replay">↺</button>
+      <input type="range" id="seek" aria-label="Playback time" min="0" step=".001" value="0">
+      <output id="time"></output>
+      <select id="rate" aria-label="Playback speed"></select>
+    </div>
+  </section>
+  <aside>
+    <fieldset>
+      <legend>Performance</legend>
+      <label>Action<select id="action"></select></label>
+      <label>Personality<select id="trait"></select></label>
+      <label>Emotion<select id="mood"></select></label>
+    </fieldset>
+    <fieldset>
+      <legend>Environment</legend>
+      <div class="pair">
+        <label>Theme<select id="theme"></select></label>
+        <label>Time<select id="period"></select></label>
+        <label>Weather<select id="sky"></select></label>
+        <label>Season<select id="season"></select></label>
+      </div>
+      <label>Temperature <output id="degrees"></output>
+        <input type="range" id="temp" min="-20" max="40" value="18">
+      </label>
+      <label>Wind <output id="breeze"></output>
+        <input type="range" id="flow" min="-100" max="100" value="20">
+      </label>
+    </fieldset>
+  </aside>
+</main>
+<footer>Space to play or pause · Arrow keys to step through frames</footer>
+<script type="module" src="{{ .js }}"></script>
+</html>

@@ -1,3 +1,5 @@
+import { createSecrets } from './secrets.mjs';
+import { secrets } from './actions.mjs';
 import { cityDay, festival, meet, traits } from './memory.mjs';
 
 // The clock follows the same city as the scene. Beijing is the offline default.
@@ -15,7 +17,19 @@ export function arrive(root, signal) {
   const preset = traits.includes(preview) ? traits.map(name => +(name === preview)) : null;
   const scores = () => preset || memory.scores;
   const welcome = sample('welcome') || (preset ? 'wave' : memory.welcome);
-  let motion, loading;
+  const events = createSecrets(Math.random, () => {
+    const hour = (Date.now() / 3600000 + offset() / 3600) % 24;
+    return hour >= 22 || hour < 5;
+  });
+  let motion, loading, extras, request, retry = 0, retryAt = 0;
+  let accent, accentStart, prior, previousHello;
+  function load(rig, time) {
+    if (request || signal.aborted || time < retryAt) return;
+    const url = EXTRAS + (retry ? '?retry=' + retry : '');
+    request = import(url).then(module => {
+      if (!signal.aborted) extras = module.createExtras(rig);
+    }).catch(() => { retry++; request = null; retryAt = time + 15; });
+  }
   function enhance() {
     if (loading) return;
     const url = CHARACTER;
@@ -70,6 +84,8 @@ export function arrive(root, signal) {
       delete dialog.dataset.greeting;
       attire?.hide();
       motion?.hide();
+      extras?.clear();
+      accent = null;
     }
     if (!still && s.action === 'blossoms' && s.time - s.start >= 2.73 && spring !== date) {
       spring = date;
@@ -96,12 +112,24 @@ export function arrive(root, signal) {
       else delete dialog.dataset.greeting;
     }
     motion?.pose(s, controls, rig, hello, level());
+    events.weather(s);
+    if (prior !== s.turn || previousHello !== hello) {
+      prior = s.turn;
+      previousHello = hello;
+      accent = events.accent(hello || s.action, s.time);
+      accentStart = s.time;
+    }
+    if (accent && s.time - accentStart >= secrets[accent]) accent = null;
+    const clip = Object.hasOwn(secrets, s.action) ? s.action : accent;
+    if (clip || Object.hasOwn(secrets, sample('idle'))) load(rig, s.time);
+    extras?.pose(s, controls, clip, s.time - (accent ? accentStart : s.start));
   }
   function draw(s, rig) {
     motion?.draw(s, rig);
     attire?.draw(s, greeting, rig);
+    extras?.draw();
   }
-  return { refresh, note, interact, pose, draw, snack: memory.snack, sample: sample('idle'),
+  return { refresh, note, interact, pose, draw, events, snack: memory.snack, sample: sample('idle'),
     pick: (pool, random, feeling) => motion?.pick(pool, random, feeling),
     get reunion() { return ['bound', 'reunion', 'anniversary'].includes(welcome); },
     get drowsy() { return 12 * scores()[3]; },

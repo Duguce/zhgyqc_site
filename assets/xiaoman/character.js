@@ -1,9 +1,11 @@
+import { springs } from './springs.mjs';
 import { choose } from './traits.mjs';
 import { gestures } from './gestures.js';
 import { touchGestures } from './touch.mjs';
 
 export function character(root, scores, signal) {
   const motion = gestures();
+  const joints = springs();
   const touch = touchGestures(signal);
   let hearts, celebration;
   function hide() {
@@ -12,6 +14,8 @@ export function character(root, scores, signal) {
   }
   function pose(s, p, rig, hello, level) {
     motion.pose(s, p, rig, hello, level);
+    joints.begin(s.time);
+    p.detail = { follow: joints.follow };
     const { pulse } = rig;
     const t = s.time - s.start, u = s.time - 1.5;
     const [affection, food, play, sleep, curiosity] = scores();
