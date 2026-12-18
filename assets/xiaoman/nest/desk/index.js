@@ -11,36 +11,8 @@ const remote = room.querySelector('.remote');
 const scenery = room.querySelector('.scenery');
 const branch = document.querySelector('.bough');
 const reduced = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
-let styled, wired, seated = false;
+let wired, seated = false;
 let frame, position = 0, speed = 0, stay;
-
-function stylesheet(url) {
-  if (!styled) styled = new Promise((resolve,reject) => {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = url;
-    link.onload = resolve;
-    link.onerror = () => {
-      link.remove();
-      styled = null;
-      reject(new Error('Desk style unavailable'));
-    };
-    document.head.append(link);
-  });
-  return styled;
-}
-
-// The two resolutions have identical registration. Keep the original
-// visible while decoding, and reuse the sharper surface on the way back.
-async function compose(sit, signal) {
-  const surfaces = room.querySelectorAll('.surface');
-  const src = sit.dataset.surface;
-  if (surfaces[0].getAttribute('src') === src) return;
-  const image = new Image();
-  image.src = src;
-  await image.decode();
-  if (!signal.aborted) for (const layer of surfaces) layer.src = src;
-}
 
 // One reversible timeline drives every depth plane. Interruptions change
 // direction without restarting the easing curve or duplicating Xiaoman.
@@ -112,7 +84,7 @@ function connectObjects({catalog,pet:resident}) {
   const taskLight = desk.querySelector('.task-light');
   const hint = desk.querySelector('.desk-caption');
   const tea = desk.querySelector('.tea');
-  const react = deskReactions(desk,resident,reduced);
+  const react = deskReactions(desk,resident,reduced,pet);
   let clearHint;
   const vapour = room.querySelector('.vapour');
   const cool = () => vapour.classList.remove('steeping');
@@ -192,15 +164,19 @@ function wire(sit,scene) {
   window.addEventListener('popstate', () => {
     if (location.hash !== '#desk' && seated) leave();
   });
-  const paws = document.getElementById('desk-paws');
+  const paws = document.createElement('template');
+  paws.innerHTML = PAWS;
   pet.shadowRoot.querySelector('.perch').append(paws.content);
   connectObjects(scene);
   wired = true;
 }
 
-export async function enter(sit, signal, scene, restore) {
-  await Promise.all([stylesheet(sit.dataset.style), compose(sit,signal)]);
-  if (signal.aborted || seated || document.querySelector('dialog[open]')) return;
+export function enter(sit, scene, restore, surface) {
+  if (seated || document.querySelector('dialog[open]')) return;
+  // Both the base and the lamp reflection use the same decoded plate.
+  for (const layer of room.querySelectorAll('.surface')) {
+    if (layer.src !== surface.src) layer.src = surface.src;
+  }
   if (!wired) wire(sit,scene);
   if (location.hash !== '#desk') history.pushState({...history.state,desk:true},'','#desk');
   sit.setAttribute('aria-expanded','true');

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { sceneMemory } from '../../../assets/xiaoman/nest/memory/state.mjs';
-import { expression } from '../../../assets/xiaoman/nest/desk/reactions.mjs';
+import { expression, perchPose } from '../../../assets/xiaoman/nest/desk/reactions.mjs';
 import { lighting } from '../../../assets/xiaoman/nest/environment/light.mjs';
 
 const catalog = {
@@ -49,4 +49,28 @@ test('Colder air strengthens steam continuously with bounded extremes', () => {
   assert.equal(steam(-30),1);
   assert.ok(steam(0)>steam(10) && steam(10)>steam(20) && steam(20)>steam(30));
   assert.equal(steam(42),0);
+});
+
+test('Camera ear flick precedes head movement and the journal has a slow blink', () => {
+  const pose = {nodY:0,flick:0,roll:0,lids:0};
+  expression(pose,'camera',.14);
+  assert.ok(pose.flick>9 && pose.roll===0);
+  expression(pose,'journal',.86);
+  assert.ok(pose.lids>.8 && pose.nodY>15);
+});
+
+test('The perch always has a supporting paw and settles earlier at night', () => {
+  for (const night of [false,true]) {
+    for (let i=0; i<7600; i++) {
+      const pose = perchPose(i/100,night);
+      assert.equal(pose.left*pose.right,0);
+      assert.equal(pose.rest*(pose.left+pose.right+pose.glance+pose.lean),0);
+      assert.ok(Object.values(pose).every(value=>value>=0 && value<=1));
+    }
+    assert.ok(perchPose(3.4,night).left && perchPose(4.6,night).right);
+    assert.ok(perchPose(12,night).glance);
+    assert.deepEqual(perchPose(night ? 54 : 72,night),perchPose(0,night));
+  }
+  assert.equal(perchPose(23,true).rest,1);
+  assert.equal(perchPose(23,false).rest,0);
 });

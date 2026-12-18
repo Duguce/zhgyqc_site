@@ -74,31 +74,3 @@
   from{opacity:0;transform:perspective(1200px) translateY(18%) rotateX(24deg) scale(.64)}
   to{opacity:1;transform:none}
 }
-
-/* Local reflections, drawn on the prop rather than the whole scene. */
-.glass-panel::before,.lens::before,.cup::before {
-  content:''; position:absolute; pointer-events:none;
-}
-.glass-panel:not(.catchlight) {
-  opacity:calc(var(--push) * (.07 + .12 * var(--night)));
-  background:linear-gradient(142deg,#aff8ff70,transparent 44%,#56c8e05e);
-}
-.glass-panel::before {
-  inset:0; background:radial-gradient(ellipse at 45% 85%,#49deeb82,transparent 68%);
-}
-.lens::before {
-  z-index:1; left:47%; top:50%; width:27%; height:32%; border-radius:50%;
-  background:radial-gradient(ellipse at 28% 28%,#fffbda66,transparent 24%);
-  opacity:calc(var(--push) * (.14 + .4 * var(--rim-light) + var(--bounce,0)));
-}
-.lit {--bounce:calc(.52 * var(--lamp-weight))}
-.cup::before {
-  z-index:1; top:18%; left:36%; width:43%; height:9%; border-radius:50%;
-  background:linear-gradient(98deg,transparent 28%,#ffdb9e7d 50%, transparent 67%);
-  opacity:calc(var(--push) * (.16 + .28 * var(--sunshine) + var(--bounce,0)));
-}
-.wax:not(.catchlight) {opacity:calc(var(--push) * (.12 + .32 * var(--rim-light) + var(--bounce,0)))}
-.snapshot {box-shadow:0 .11cqw .15cqw #150c0b9c, inset 0 .07cqw #fffbed}
-@media (prefers-reduced-motion:no-preference) {
-  .cup::before,.lens::before,.wax {transition:opacity .32s ease}
-}

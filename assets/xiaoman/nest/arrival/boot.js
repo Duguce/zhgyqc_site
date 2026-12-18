@@ -1,3 +1,4 @@
+import { prepareDesk } from './desk.js';
 import { rememberView } from './return.js';
 import { materialFeedback } from '../desk/materials.js';
 import { firstFrame } from './frames.js';
@@ -32,7 +33,8 @@ document.addEventListener('keydown', e => {
 // Keep full-resolution artwork and all close-up interaction off the arrival path.
 function offerDesk(scene) {
   const caption = document.querySelector('.caption');
-  let pending, retry, timer;
+  const load = prepareDesk(sit);
+  let pending, timer;
   function cancel() {
     if (pending) {
       pending.abort();
@@ -48,13 +50,8 @@ function offerDesk(scene) {
     timer = setTimeout(() => { caption.textContent = 'Opening the desk…'; }, 250);
     const attempt = pending = new AbortController();
     try {
-      const url = new URL(sit.dataset.module,location.href);
-      if (retry) url.searchParams.set('retry', retry);
-      const desk = await import(url.href).catch(error => {
-        retry = Date.now();
-        throw error;
-      });
-      if (!attempt.signal.aborted) await desk.enter(sit,attempt.signal,scene,restore);
+      const [desk,,surface] = await load();
+      if (!attempt.signal.aborted) desk.enter(sit,scene,restore,surface);
     } catch {
       if (!attempt.signal.aborted) {
         cancel();

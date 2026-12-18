@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 
 export async function desk(browser,baseURL) {
+  await checkApproach(browser,baseURL);
   const page = await browser.newPage({baseURL,viewport:{width:1280,height:800},reducedMotion:'reduce'});
   page.setDefaultTimeout(6000);
   const errors = [], resources = [];
@@ -142,5 +143,64 @@ async function checkTravel(page) {
     assert.equal(await room.locator('#resident').count(),1);
     assert.equal(await page.evaluate(()=>document.activeElement.id),'sit');
     assert.equal(new URL(page.url()).hash,'');
+  }
+}
+
+// Hold the module in flight. Both other requests must already be running
+// and neither speculation nor a cancelled entry may replace the wide plate.
+async function checkApproach(browser,baseURL) {
+  const page = await browser.newPage({baseURL,reducedMotion:'reduce'});
+  page.setDefaultTimeout(6500);
+  const requests = [];
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  try {
+    await page.route(/\/nest\/(table|surface)\./, async route => {
+      const url = route.request().url();
+      requests.push(url);
+      if (url.endsWith('.js')) await gate;
+      await route.continue();
+    });
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator,'connection',{value:{saveData:true}});
+    });
+    await page.goto('/nest/?weather=clear&period=day');
+    await page.locator('.room.ready').waitFor();
+    const sit = page.locator('#sit');
+    await sit.hover();
+    await page.waitForTimeout(430);
+    assert.equal(requests.length,0);
+    await page.mouse.move(5,5);
+    await page.evaluate(()=>{ navigator.connection.saveData = false; });
+    const started = ['js','css','webp'].map(ext=>page.waitForRequest(req=>
+      /\/nest\/(table|surface)\./.test(req.url()) && req.url().endsWith('.'+ext)));
+    await sit.hover();
+    await Promise.all(started);
+    assert.equal(await sit.getAttribute('aria-busy'),null);
+    await sit.click();
+    await page.keyboard.press('Escape');
+    assert.equal(await sit.getAttribute('aria-busy'),null);
+    assert.equal(await page.locator('.seated,.surface[src*="surface."]').count(),0);
+    release();
+    await sit.click();
+    await page.locator('.seated #desk').waitFor();
+    assert.equal(requests.length,3);
+    assert.ok(await page.locator('.surface').first().evaluate(img=>img.naturalWidth>2000));
+    const fold = await page.locator('.page-turn').evaluate(el=>getComputedStyle(el,'::before').content);
+    assert.equal(fold,'none','No floating fold when motion is reduced');
+    const [base,lift,rest] = await page.locator('#resident').evaluate(pet => {
+      const bottom = selector => pet.shadowRoot.querySelector('.paws .left '+selector).getBoundingClientRect().bottom;
+      function position(lift,rest) {
+        pet.style.setProperty('--grip-left',lift);
+        pet.style.setProperty('--grip-rest',rest);
+        return {paw:bottom('use'),shadow:bottom('ellipse')};
+      }
+      return [position(0,0),position(1,0),position(0,1)];
+    });
+    assert.ok(lift.paw < base.paw-1 && lift.shadow === base.shadow,'The shadow stays on the rail');
+    assert.ok(Math.abs(rest.paw-base.paw)<1,'Resting paws stay planted');
+  } finally {
+    release();
+    await page.close();
   }
 }

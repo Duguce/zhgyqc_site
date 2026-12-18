@@ -88,7 +88,7 @@ export function resident(host, visit) {
       if (host.classList.contains('at-desk')) deskPose?.(s,p);
     },
     draw: companion.draw, note() {},
-    pick: (pool,random,feeling,w) => choose(pool,random,scores,feeling,w)
+    pick: (pool,random,feeling,w) => host.classList.contains('at-desk') ? 'breath' : choose(pool,random,scores,feeling,w)
   };
   const welcome = new Map([['blogs','study'],['moments','inspect'],['photos','scan']]);
   function draw(dt) {

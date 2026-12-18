@@ -141,7 +141,12 @@ export function roam(host, behavior, visit, continuity) {
     } else return false;
     return true;
   }
+  const seat = document.getElementById('sit');
+  let waiting = 0;
   function tick(dt) {
+    const look = seat.hasAttribute('aria-busy') && !layer.inert && !route && !pending &&
+      state.action !== 'yawn' && state.action !== 'sleep' && place !== 'bed' && watchStart == null;
+    waiting = Math.max(0, Math.min(.72, waiting + (look ? dt : -dt*3)));
     if (host.parentElement !== layer) return;
     // Finish an existing basket trip even while the desk owns focus.
     if (layer.inert && (!route || layer.classList.contains('crossing'))) return;
@@ -202,6 +207,10 @@ export function roam(host, behavior, visit, continuity) {
       p.nodY += 20*stride*Math.sin(2*phase-.82)+28*press;
       p.flutter += .44*air+.12*stride;
       p.joy += turn*.23;
+    } else if (waiting > .2) {
+      const weight = smooth((waiting-.2)/.52);
+      p.aim = [0,1.2,weight];
+      p.nodY += 15*weight;
     } else if (watchStart!=null) {
       const t = state.time-watchStart;
       const weight = smooth(t/.45)*smooth((5-t)/.6);

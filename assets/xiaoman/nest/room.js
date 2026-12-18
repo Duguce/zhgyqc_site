@@ -47,6 +47,7 @@ function animateRoom(room, bough, dust, scene, pet, reduced) {
     dust.append(speck);
   }
 
+  const plane = room.querySelector('.furniture').style;
   let x=0, y=0, targetX=0, targetY=0;
   function center() {
     targetX = targetY = 0;
@@ -70,6 +71,8 @@ function animateRoom(room, bough, dust, scene, pet, reduced) {
     const k = 1-Math.exp(-5*dt);
     x += (targetX-x)*k;
     y += (targetY-y)*k;
+    plane.setProperty('--view-x',x.toFixed(3));
+    plane.setProperty('--view-y',y.toFixed(3));
     // Keep the feet and cast shadow in the same plane as the woven rug.
     room.style.transform = `translate3d(${-.8*x}vw,${-.65*y}vh,0)`;
     scene.ridge.style.transform = `translate3d(${.37*x}vw,${.27*y}vh,0)`;

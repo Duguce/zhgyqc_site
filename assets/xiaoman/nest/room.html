@@ -69,9 +69,11 @@
           <div class="reflection page-corner"></div>
           <div class="reflection wax"></div>
           {{ with .catalog.photos }}<img class="snapshot" hidden alt="">{{ end }}
-          <div class="cast"></div>
+          <div class="cast">
+            <i class="binding"></i><i class="crease"></i><i class="stitch"></i>
+          </div>
           {{ range slice "brass" "maple" "cup" "lens" }}
-          <div class="prop {{ . }}"><img src="{{ $.art.fixtures }}" alt="">{{ if eq . "maple" }}<img src="{{ $.art.fixtures }}" alt="">{{ end }}</div>
+          <div class="prop {{ . }}">{{ if eq . "brass" }}<i></i>{{ end }}<img src="{{ $.art.fixtures }}" alt="">{{ if eq . "maple" }}<img src="{{ $.art.fixtures }}" alt="">{{ end }}</div>
           {{ end }}
           <div class="vapour"><i></i><i></i><i></i></div>
           <div class="lamplight"></div>

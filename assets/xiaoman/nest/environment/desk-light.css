@@ -31,6 +31,7 @@
   content:''; mix-blend-mode:soft-light;
   background:linear-gradient(var(--sun-angle),transparent 8%,var(--ray-color) 18%,transparent 20% 22%,
     var(--ray-color) 25%,var(--ray-color) 36%,transparent 39% 40%,var(--ray-color) 44%,transparent 64%);
+  background-size:117% 100%;
   mask-image:radial-gradient(ellipse 56% 110% at calc(36% - var(--cast-x)*35%) 0,black,transparent);
   opacity:calc(.38 * var(--sunshine) + .36 * var(--rim-light));
 }
@@ -102,4 +103,26 @@
 @keyframes steep {
   30% {opacity:calc(.21 + .41 * var(--steam))}
   100% {transform:translate(88%,-70%) rotate(18deg)}
+}
+
+/* A single pass of reflected skylight below the upright cutouts. Only
+   the direct component is interrupted by a cloud, never the lamp pool. */
+[data-sky=rain] .furniture {--wet:.19}
+.cast::after {
+  content:''; position:absolute; inset:0;
+  background:radial-gradient(ellipse 68% 75% at var(--beam-x) 7%,#ddf3ff,transparent),
+    linear-gradient(117deg,transparent 48%,#87cfff54 51%,transparent 63%);
+  opacity:calc(.19 * var(--snow-light) + var(--wet,0) * var(--light));
+  mix-blend-mode:screen;
+}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  .cast::after {transition:opacity 2s}
+  .ready .furniture::after {animation:passing-light var(--cloud-speed) linear alternate infinite}
+  [data-paused] .ready .furniture::after {animation-play-state:paused}
+}
+@keyframes passing-light {
+  from {background-position:0 0}
+  to {background-position:100% 0}
+  32%,68% {opacity:calc(.38 * var(--sunshine) + .36 * var(--rim-light))}
+  46%,53% {opacity:calc(.09 * var(--sunshine) + .14 * var(--rim-light))}
 }

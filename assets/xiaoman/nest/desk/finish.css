@@ -1,0 +1,100 @@
+/* Only resolve fine details on approach. No second camera or independent
+   light source. The same reverse dolly takes all overlays back to zero. */
+.furniture {
+  --eye:calc(var(--view-x,0) + .38 * var(--cast-x));
+  --incline:calc(var(--view-y,0) + 1 - var(--push));
+  --shine:calc(.14 + .3 * var(--rim-light) + .14 * var(--snow-light) + var(--wet,0));
+}
+.lit .furniture {--bounce:var(--lamp-weight)}
+.glass-panel::before,.glass-panel::after,.lens::before,.cup::before,.wax::before,
+.furniture::before,.brass i,.cast i {
+  content:''; position:absolute; pointer-events:none;
+}
+/* Reflections in the outer coating and the recessed front element
+   move at different rates and stay within the dark optical glass. */
+.lens::before {
+  z-index:1; left:44.5%; top:37%; width:30%; aspect-ratio:1; border-radius:50%;
+  background:
+    radial-gradient(ellipse 13% 8% at calc(35% - 14% * var(--eye)) calc(25% - 9% * var(--incline)),#fffbea,transparent),
+    radial-gradient(ellipse 30% 26% at calc(43% - 6% * var(--eye)) 27%,#8de6ffb0,transparent),
+    radial-gradient(circle at calc(40% + 7% * var(--eye)) calc(44% + 6% * var(--incline)),transparent 51%,#99efff85 56%,transparent 60%);
+  box-shadow:inset .1cqw .1cqw .21cqw #ffe5bf73;
+  opacity:calc(var(--push) * (var(--shine) + .23 * var(--bounce,0)));
+}
+.glass-panel:not(.catchlight) {
+  opacity:calc(var(--push) * (var(--shine) + .29 * var(--bounce,0)));
+  background:linear-gradient(123deg,transparent 8%,#ebfeff50 25%,#eaffff36 35%,transparent 36% 39%,#f7fcff24 40%,transparent 58%)
+    calc(50% + 20% * var(--eye)) 0 / 152% 100%;
+}
+.glass-panel::before {
+  inset:0; border-radius:5%;
+  box-shadow:inset -.085cqw -.1cqw .12cqw #d4faff73,inset .12cqw .06cqw .21cqw #ffddae99;
+  background:radial-gradient(ellipse at 45% 91%,#51deec6b,transparent 62%);
+}
+.glass-panel::after {
+  inset:0; background:repeating-linear-gradient(117deg,transparent 0 8%,#ccfaff78 10%,transparent 14% 23%);
+  opacity:calc(2 * var(--wet,0));
+}
+.furniture::before {
+  z-index:1; left:23%; top:73%; width:16%; height:7%;
+  background:radial-gradient(ellipse at 50% 42%,#4adeef45,transparent 68%);
+  opacity:calc(var(--night) * var(--push));
+}
+/* Elliptical tea surface. The inner meniscus catches the lamp on the
+   left and the moving skylight further back. */
+.cup::before {
+  z-index:1; top:15.4%; left:35%; width:44%; height:10.6%; border-radius:50%;
+  box-shadow:inset .16cqw -.06cqw .18cqw #ffda92ba,inset -.08cqw .1cqw .14cqw #4326159e;
+  background:linear-gradient(102deg,transparent 35%,#ffe8a7b0 47%,transparent 55%)
+    calc(50% + 19% * var(--eye)) 0 / 160% 100%;
+  opacity:calc(var(--push) * (var(--shine) + .57 * var(--bounce,0)));
+}
+.wax:not(.catchlight) {opacity:calc(var(--push) * (var(--shine) + .28 * var(--bounce,0)))}
+.wax::before {
+  inset:6% 10%; border-radius:50%; box-shadow:inset .07cqw .1cqw .08cqw #180e25,0 .09cqw .07cqw #ffd398;
+}
+.snapshot {box-shadow:0 .11cqw .15cqw #150c0b9c,inset 0 calc(.07cqw * var(--push)) #fffbed}
+.workbench:has(.cover:not([hidden])) :is(.binding,.page-corner) {visibility:hidden}
+/* Fine tooling stays inside the painted pad, below the cast shadows. */
+.cast i {opacity:calc(.32 * var(--push) * var(--light)); mix-blend-mode:soft-light}
+.binding {
+  left:40.4%; top:69%; width:28%; height:6.4%;
+  background:repeating-linear-gradient(0deg,#61391688 0 .05cqw,#ffe9bc80 .06cqw .13cqw);
+  mask-image:linear-gradient(90deg,black 42%,transparent 47% 54%,black 59%);
+  clip-path:polygon(0 45%,31% 4%,47% 57%,53% 57%,65% 0,99% 46%,100% 88%,57% 74%,52% 96%,47% 96%,43% 74%,0 95%);
+}
+.crease {
+  left:57.4%; top:12%; width:15.7%; height:21%;
+  clip-path:polygon(9% 0,50% 48%,100% 12%,94% 100%,54% 61%,51% 53%,0 80%,38% 49%);
+  mask-image:radial-gradient(ellipse 15% 20% at 53% 53%,transparent 68%,black);
+  background:conic-gradient(from 80deg at 53% 53%,#6733114d,#ffeab5 30%,#32160578 53%,#fff8d7 68%,#6937166b);
+}
+/* Two broken runs of grain between the objects pick up grazing light.
+   Keep the original illustration visible through the texture. */
+.stitch::before {
+  content:''; position:absolute; left:0; right:0; bottom:100%; height:5cqw;
+  background:repeating-linear-gradient(164deg,#edd8b93d 0 .04cqw,transparent .06cqw .28cqw),
+    repeating-linear-gradient(32deg,#16182355 0 .05cqw,transparent .06cqw .21cqw);
+  mask-image:radial-gradient(ellipse 25% 26% at 27% 89%,black,transparent),
+    radial-gradient(ellipse 31% 24% at 77% 88%,black,transparent);
+}
+.stitch {
+  left:10%; top:82.3%; width:80%; height:.64%;
+  background:repeating-linear-gradient(100deg,#f6d8a570 0 .62cqw,transparent .64cqw .85cqw);
+}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  .book:has(.cover[hidden]):has(.bookmark[hidden]) .page-turn::before {
+    content:''; position:absolute; inset:0;
+    background:linear-gradient(83deg,#55280c68,transparent 12% 68%,#fff3cc 87%,#9d774e);
+    box-shadow:inset 0 -.12cqw #684a307a,inset 0 -.21cqw #fff5d3;
+  }
+  .room:not([data-moving]) :is(.cup,.lens,.glass-panel)::before,
+  .room:not([data-moving]) :is(.glass-panel,.wax) {transition:opacity .42s ease}
+}
+.brass i {
+  z-index:1; left:31%; top:4%; width:64%; height:5.4%; border-radius:.3cqw;
+  background:linear-gradient(104deg,transparent,#ffe6a4a3,transparent)
+    calc(50% + 34% * var(--eye)) 0 / 160% 100%,
+    repeating-linear-gradient(#fff3c74d 0 .04cqw,#55321d45 .06cqw .09cqw);
+  opacity:calc(var(--push) * (var(--shine) + .29 * var(--bounce,0)));
+}
