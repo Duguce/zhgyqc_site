@@ -71,6 +71,7 @@ uniform bool powered;
 uniform vec3 cap;
 uniform float shine;
 uniform float wheel;
+uniform vec3 rings;
 float hash(vec2 p){
   vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));
   a+=dot(a,a.yzx+33.33);
@@ -172,12 +173,15 @@ void main(){
     float radial=atan(axis.y,axis.x);
     float groove=1.;
     if(finish==6 && p.z>19.){
-      groove=cos(radial*160.);
+      groove=cos((radial-rings.z*.17)*160.);
     }else if(finish==7 || finish==8){
       vec2 q=p.y>32. ? p.xz-vec2(p.x < -27.?-40.:-14.,-2.) : p.xy-vec2(-40.,-9.);
       float a=atan(q.y,q.x);
       if(p.y<32.)a-=wheel;
+      else a-=(p.x< -27. ? rings.x*.36 : rings.y*.483);
       groove=cos(a*64.);
+      if(p.y>44. && length(q)>5. && length(q)<9. && cos(a+1.57)>.982)
+        metal=vec3(1.,.8,.47);
       if(finish==8 && length(q)>6.2 && length(q)<8.7)
         metal+=.43*smoothstep(.92,.985,cos(a*28.));
     }
@@ -196,6 +200,11 @@ void main(){
       vec2 q=p.xy-vec2(-40.,-9.);
       float tick=length(q-vec2(-sin(wheel),cos(wheel))*7.7);
       color+=vec3(1.,.79,.43)*band(tick,1.08);
+    }
+    if(finish==3 && p.x< -50. && p.y>39.){
+      float d=length(p.xz-vec2(-55.,-5.));
+      color+=gold*(.11*shine+.16*band(d-3.6,.18));
+      color*=.90+.1*smoothstep(.1,3.8,d);
     }
     if(cap.z>0.){
       vec3 tint=cap.z==2. ? vec3(.31,.94,1.) : vec3(1.,.83,.55);

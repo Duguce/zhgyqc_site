@@ -3,6 +3,9 @@
 export function precipitation(canvas) {
   let ctx, weather, darkness, width, height, flakes = [], drops = [], time = 0;
   const pane = canvas.parentElement;
+  // The viewfinder reads this field synchronously, without a second
+  // random seed or advancing the weather clock.
+  canvas.particles = ()=>({flakes,drops,weather,time,drying,fading});
   const observer = new ResizeObserver(resize);
 
   function resize() {

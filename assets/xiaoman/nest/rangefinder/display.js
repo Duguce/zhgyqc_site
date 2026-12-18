@@ -46,7 +46,7 @@ export function display() {
       text(count,44,65,50,white,194);
       ctx.globalAlpha = 1;
     } else if (mode === 'album') {
-      text('ALBUM',pad,48,49,gold);
+      text(meta?.local ? 'NEST' : 'SITE',pad,48,49,gold);
       text(count,888,48,48,white,208);
       images.forEach((thumb,i)=>{
         const x = pad+i%3*w, y = top+Math.floor(i/3)*h;
@@ -71,7 +71,7 @@ export function display() {
       }
       text([meta.place,meta.camera,meta.iso && 'ISO '+meta.iso].filter(Boolean).join('   ·   '),44,429,47,'#bfccdc');
       rect(44,490,1032,3,'#495764');
-      text(meta.moment ? 'Open Moment' : 'Open photo wall',44,564,54,'#92e4ea');
+      text(meta.local ? 'Project photo' : meta.moment ? 'Open Moment' : 'Open photo wall',44,564,54,'#92e4ea');
     }
     if (failed) {
       rect(0,248,width,144,'#111a26ee');

@@ -11,19 +11,19 @@ export async function mount(room,link,reduced,project,catalog) {
   const plate = document.createElement('canvas');
   const print = document.createElement('a');
   const model = await rig(canvas,room);
-  const {gallery,controls} = model.controls;
-  const photos = gallery(panel,catalog,reduced,image=>{
+  const {camera,controls} = model.controls;
+  const scope = new AbortController();
+  const on = (el,name,fn) => el.addEventListener(name,fn,{signal:scope.signal});
+  const photos = camera(room,panel,catalog,reduced,on,queue,image=>{
     model.preview(image);
     if (panel.open) queue();
   },putDown);
-  const scope = new AbortController();
-  const on = (el,name,fn) => el.addEventListener(name,fn,{signal:scope.signal});
   let active = false, refreshTimer, frame, hold = 0;
   let lift = 0, goal = 0, last = 0, yaw, pitch, zoom;
   let dx, dy, scale, targetZoom, destination, returning;
   let wheel = 0, detent = 0;
   const notch = Math.PI/4;
-  const home = () => { yaw = -Math.PI; pitch = .055; targetZoom = zoom = .94; };
+  const home = () => { yaw = -Math.PI; pitch = .24; targetZoom = zoom = .94; };
   const ready = () => goal && lift===1;
   const keys = controls({model,canvas,on,queue,photos,ready,advance,putDown,
     interrupt() {
@@ -177,7 +177,7 @@ export async function mount(room,link,reduced,project,catalog) {
     if (!returningPose && lift<1) {
       const u = smooth(clamp((lift-.32)/.68,0,1));
       yaw = -.34-(Math.PI-.34)*u;
-      pitch = .21-.155*u;
+      pitch = .21+.03*u;
       targetZoom = zoom = .8+.14*u;
     } else if (goal && lastLift<1) home();
     const feedback = keys.feedback(now,dt,reduced.matches);
@@ -204,6 +204,7 @@ export async function mount(room,link,reduced,project,catalog) {
   // Only handle shortcuts while this modal owns the scene.
   on(document,'keydown',e => {
     if (!panel.open || !ready() || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+    if (photos.key(e)) return e.preventDefault();
     switch (e.key) {
       case 'ArrowLeft': yaw -= .2; break;
       case 'ArrowRight': yaw += .2; break;
@@ -217,7 +218,7 @@ export async function mount(room,link,reduced,project,catalog) {
     e.preventDefault();
     queue();
   });
-  on(panel,'cancel',e => { e.preventDefault(); putDown(); });
+  on(panel,'cancel',e => { e.preventDefault(); if (!goal || !photos.escape()) putDown(); });
   on(panel,'click',e => { if (e.target===panel) putDown(); });
   on(panel,'close',() => { if (!panel.open) { stop(); schedule(); } });
   on(canvas,'webglcontextlost',fallback);

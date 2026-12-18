@@ -48,6 +48,7 @@ assert.ok(bytes.index < 20*1024 && bytes.room + bytes.roomCSS < 53*1024, 'Room m
 assert.ok(bytes.roam <= 5*1024, 'Post-arrival movement budget');
 assert.ok(bytes.worktop + bytes.fixtures < 800*1024, 'Shared desk layers budget');
 assert.ok(bytes.three < 160*1024 && bytes.inspect < 9*1024 && bytes.controls < 8*1024 && bytes.qy35 < 1024*1024, "On-demand 3D camera budget");
+assert.ok(bytes.capture < 12*1024, 'On-demand capture budget');
 assert.ok(bytes.surface < 600*1024, 'On-demand desk plate budget');
 const files = await readdir(join(build,'xiaoman'));
 assert.ok(!files.some(name => name.includes('studio')));

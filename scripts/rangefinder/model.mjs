@@ -104,8 +104,8 @@ export function camera() {
     disc('dial',x,44.35,-2,9.35,.42,'y',.12);
     disc('gunmetal',x,44.6,-2,4.4,.5,'y',.12);
   }
-  disc('edge',-29,38.5,10,4.1,1.2,'y');
-  disc('brass',-29,39.8,10,3.55,2.1,'y',.44);
+  disc('edge',-55,38.8,-5,5,1.8,'y');
+  disc('shutter',-55,41.3,-5,4.7,4.6,'y',.68);
   box('edge',12,38.6,-3,19,1.5,16,1);
   for (const x of [4,20]) box('gunmetal',x,40,-3,3,2.6,15,.7);
   for (const x of [8,12,16]) disc('brass',x,39.5,-3,1,.4,'y',.1);
@@ -152,7 +152,7 @@ export function camera() {
   disc('engraving',10,-39.1,0,3.3,.35,'y',.1);
   const model = new Group();
   for (const [kind,geometries] of parts) {
-    const finish = Object.hasOwn(palette,kind) ? kind : 'enamel';
+    const finish = kind==='shutter' ? 'brass' : Object.hasOwn(palette,kind) ? kind : 'enamel';
     const material = new MeshStandardMaterial({color:palette[finish]});
     material.name = finish;
     const mesh = new Mesh(mergeGeometries(geometries),material);

@@ -1,4 +1,48 @@
-export {gallery} from './gallery.js';
+import {gallery} from './gallery.js';
+import {cell,display} from './display.js';
+
+// Keep the original roll available while the shooting module loads, or if
+// the capture renderer isn't supported. Never replace an active selection.
+export function camera(room,panel,catalog,reduced,on,queue,update,putDown) {
+  const site = gallery(panel,catalog,reduced,update,putDown);
+  let current = site, generation = 0;
+  function cancel() {
+    generation++;
+    current.cancel();
+    current = site;
+  }
+  function start(image,hash) {
+    if (!site.start(image,hash)) return false;
+    const session = ++generation;
+    import(new URL(CAPTURE,location.href).href).then(({capture})=>{
+      if (session!==generation) return;
+      const fallback = ()=>{
+        if (session!==generation) return;
+        cancel();
+        site.start(image,hash);
+      };
+      current = capture({room,panel,reduced,update,queue,putDown,site,cell,display,image,hash,fallback});
+      current.start();
+    }).catch(()=>{
+      if (session===generation) { cancel(); site.start(image,hash); }
+    });
+    return true;
+  }
+  on(document,'keyup',e=>current.up?.(e));
+  const abort = ()=>current.abort?.();
+  on(window,'blur',abort);
+  on(window,'resize',abort);
+  on(document,'visibilitychange',abort);
+  return {start,cancel,abort,
+    get settings(){ return current.settings; },
+    get travel(){ return current.travel || 0; },
+    key:e=>current.key?.(e),escape:()=>current.escape?.(),
+    down:part=>current.down?.(part),move:(...args)=>current.move?.(...args),
+    release:(...args)=>current.release?.(...args),
+    press(...args){ generation += +(current===site); current.press(...args); },
+    step(n){ generation += +(current===site); current.step(n); }
+  };
+}
 
 const notch = Math.PI/4;
 const keys = {a:'album',i:'info',p:'project',Backspace:'back',Enter:'ok',' ':'ok'};
@@ -34,7 +78,14 @@ export function controls({model,canvas,on,queue,photos,ready,advance,putDown,rot
       shine.value = approach(shine.value,lit);
       moving ||= mesh.position.z!==target || shine.value!==lit;
     }
-    return moving || now<until;
+    const settings = photos.settings;
+    model.rings.set(settings?.ev || 0,settings?.speed || 0,settings?.aperture || 0);
+    const button = model.shutter;
+    const target = reduced ? 0 : -photos.travel;
+    const delta = target-button.position.y;
+    button.position.y += Math.sign(delta)*Math.min(Math.abs(delta),dt/130);
+    button.material.uniforms.shine.value = +(hover==='shutter' || !!target);
+    return moving || now<until || button.position.y!==target;
   }
   function release(project) {
     drag = hover = null;
@@ -43,6 +94,8 @@ export function controls({model,canvas,on,queue,photos,ready,advance,putDown,rot
   }
   function reset() {
     release(false);
+    model.rings.set(0,0,0);
+    model.shutter.position.y = model.shutter.material.uniforms.shine.value = 0;
     pressed = null;
     until = 0;
     for (const mesh of model.caps.values()) {
@@ -55,6 +108,7 @@ export function controls({model,canvas,on,queue,photos,ready,advance,putDown,rot
     const hit = probe(e);
     drag = {id:e.pointerId,x:e.clientX,y:e.clientY,hit,travel:0};
     if (hit?.part==='wheel') drag.angle = probe(e,model.dial);
+    photos.down(hit?.part);
     push(hit?.part);
   });
   on(canvas,'pointermove',e=>{
@@ -63,6 +117,13 @@ export function controls({model,canvas,on,queue,photos,ready,advance,putDown,rot
     const dx = e.clientX-drag.x, dy = e.clientY-drag.y;
     if (!drag.moved && Math.hypot(dx,dy)<5) return;
     drag.moved = true;
+    if (photos.move(drag.hit?.part,dx,dy,canvas.clientWidth)) {
+      if (drag.hit.part!=='shutter') {
+        drag.x = e.clientX;
+        drag.y = e.clientY;
+      }
+      return;
+    }
     if (drag.angle!=null) {
       const angle = probe(e,model.dial);
       const d = angle-drag.angle;
@@ -85,14 +146,21 @@ export function controls({model,canvas,on,queue,photos,ready,advance,putDown,rot
     const {hit,moved,x,y} = drag;
     drag = null;
     queue();
-    if (moved || Math.hypot(e.clientX-x,e.clientY-y)>=5 || hit?.part!==probe(e)?.part) return;
+    const tap = !moved && Math.hypot(e.clientX-x,e.clientY-y)<5 && hit?.part===probe(e)?.part;
+    if (photos.release(hit?.part,tap) || !tap) return;
     if (!hit) return putDown();
     if (hit.part==='wheel') return advance(hit.x<0 ? -1 : 1);
     photos.press(hit.part,hit);
   });
-  on(canvas,'lostpointercapture',e=>{
-    if (drag?.id===e.pointerId) { drag=null; queue(); }
+  const cancelDrag = ()=>{
+    drag=null;
+    photos.abort();
+    queue();
+  };
+  for (const name of ['pointercancel','lostpointercapture']) on(canvas,name,e=>{
+    if (drag?.id===e.pointerId) cancelDrag();
   });
+  on(window,'blur',()=>{ if (drag) cancelDrag(); });
   on(canvas,'pointerleave',()=>light(null));
   function shortcut(e) {
     if (e.key==='PageUp' || e.key==='PageDown') advance(e.key==='PageUp' ? -1 : 1);

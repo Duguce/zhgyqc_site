@@ -8,8 +8,9 @@
 {{- $engine := resources.Get "vendor/three-rangefinder.js" | resources.Copy "nest/three.js" | fingerprint -}}
 {{- $glb := resources.Get "xiaoman/nest/rangefinder/qy35.glb" | resources.Copy "nest/qy35.glb" | fingerprint -}}
 {{- $catalog := partial "xiaoman/catalog.html" . -}}
+{{- $capture := resources.Get "xiaoman/nest/rangefinder/capture/index.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/capture.js") | fingerprint -}}
 {{- $controls := resources.Get "xiaoman/nest/rangefinder/controls.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/controls.js"
-    "defines" (dict "FILM" (jsonify (jsonify $catalog.film)))) | fingerprint -}}
+    "defines" (dict "CAPTURE" (jsonify $capture.RelPermalink) "FILM" (jsonify (jsonify $catalog.film)))) | fingerprint -}}
 {{- $inspect := resources.Get "xiaoman/nest/rangefinder/index.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/inspect.js"
     "defines" (dict "CONTROLS" (jsonify $controls.RelPermalink) "ENGINE" (jsonify $engine.RelPermalink) "MODEL" (jsonify $glb.RelPermalink) "PREVIEW" (cond hugo.IsServer "true" "false"))) | fingerprint -}}
 {{- $desk := resources.Get "xiaoman/nest/desk/index.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/table.js" "defines" (dict "INSPECT" (jsonify $inspect.RelPermalink) "SCREEN" (jsonify (resources.Get "xiaoman/nest/workstation/screen.html").Content) "PAWS" (jsonify (resources.Get "xiaoman/nest/desk/paws.html").Content))) | fingerprint -}}

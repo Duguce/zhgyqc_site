@@ -136,5 +136,9 @@ export function gallery(panel,photos,reduced,update,putDown) {
     opening = -1;
     selection?.step(delta);
   }
-  return {start,press,cancel,step};
+  function select(hash) {
+    const n = ids.indexOf(decodeURIComponent(hash.slice(1)));
+    if (n>=0) step(n-index);
+  }
+  return {start,press,cancel,step,select};
 }

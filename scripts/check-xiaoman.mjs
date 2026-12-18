@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { workstation } from '../tests/xiaoman/browser/workstation.mjs';
+import { shutter } from '../tests/xiaoman/browser/shutter.mjs';
 import { rangefinder } from '../tests/xiaoman/browser/rangefinder.mjs';
 import { camera } from '../tests/xiaoman/browser/camera.mjs';
 import { scene } from '../tests/xiaoman/browser/scene.mjs';
@@ -26,6 +27,7 @@ async function check() {
   await optionalSiteElements(openPage);
   await camera(browser,baseURL);
   await rangefinder(browser,baseURL);
+  await shutter(browser,baseURL);
   await scene(browser,baseURL);
   await workstation(browser,baseURL);
   if (browser.browserType().name() !== 'chromium') {

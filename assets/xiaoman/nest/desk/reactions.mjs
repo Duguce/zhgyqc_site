@@ -72,6 +72,9 @@ export function deskReactions(desk, resident, reduced, host) {
   const pose = perchPose(0,false);
   const keys = ['left','right','rest','lean'];
   const room = desk.closest('.room');
+  let snap = -10, look = -10;
+  room.addEventListener('focus-subject',()=>{ if (now-look>1.8) look=now; });
+  room.addEventListener('shutter',()=>{ if (now-snap>1.8) snap=now; });
   function grip() {
     for (const key of keys) {
       const value = pose[key].toFixed(3);
@@ -130,6 +133,16 @@ export function deskReactions(desk, resident, reduced, host) {
         (s.source === 'direct' && s.action !== 'wag')) {
       // A pat takes priority, but both wrists return to their contacts
       // over several frames rather than jumping out of a deep rest.
+      if (s.action !== 'sleep' && s.action !== 'yawn' && !reduced.matches &&
+          document.querySelector('#inspect[open][data-mode=live]')) {
+        const t = now-snap;
+        if (t<1.78) expression(p,'camera',t);
+        const a = now-look;
+        if (a<1.9) {
+          p.aim = [0,-.1,smooth(a/.14)-smooth((a-1.3)/.6)];
+          p.nodY -= 10*(smooth((a-.12)/.42)-smooth((a-1.2)/.7));
+        }
+      }
       if (host.classList.contains('beside-screen')) {
         // A small glance along the bottom of the display. Keep the idle
         // breath and blink, without following the pointer over the text.

@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 
 export async function rangefinder(browser,baseURL) {
   const page = await browser.newPage({baseURL,viewport:{width:1200,height:760}});
-  const errors = [], loads = [];
+  const errors = [], loads = [], captures = [];
   page.setDefaultTimeout(12000);
   page.on('pageerror',e=>errors.push(e.message));
+  page.on('request',r=>{ if (/\/nest\/capture\./.test(r.url())) captures.push(r.url()); });
   page.on('request',r=>{ if (/\/nest\/(inspect|three|qy35|controls)\./.test(r.url())) loads.push(r.url()); });
   const el = s=>page.locator(s);
   const open = async () => {
@@ -36,6 +37,7 @@ export async function rangefinder(browser,baseURL) {
       await el('.task-light').click();
       await page.waitForFunction(before=>document.querySelector('.lens canvas').toDataURL() !== before,original);
       assert.equal(loads.length,4);
+      assert.deepEqual(captures,[],'Shooting code waits for pickup');
       assert.equal(await el('#inspect button,#inspect a,.roll,.playback').count(),0);
       const display = el('#inspect canvas');
       const mode = value=>el('#inspect[data-mode="'+value+'"]').waitFor();
@@ -52,7 +54,7 @@ export async function rangefinder(browser,baseURL) {
       const aim = async (x,y) => {
         const box = await display.boundingBox();
         const mm = box.width*.94/144;
-        return [box.x+box.width/2+x*mm,box.y+box.height/2+(y-1.1)*mm];
+        return [box.x+box.width/2+x*mm,box.y+box.height/2+(y*Math.cos(.24)+20*Math.sin(.24))*mm];
       };
       const tap = async (x,y)=>page.mouse.click(...await aim(x,y));
       await el('.camera').click();
@@ -61,6 +63,8 @@ export async function rangefinder(browser,baseURL) {
       await el('#inspect').waitFor({state:'hidden'});
       await open();
       assert.ok(await el('.lens').isHidden());
+      await mode('live');
+      await page.keyboard.press('a');
       await mode('single');
       await number(1);
       const back = await display.screenshot();
@@ -68,11 +72,24 @@ export async function rangefinder(browser,baseURL) {
       await page.mouse.down();
       await page.mouse.move(...await aim(45,12),{steps:8});
       await page.mouse.up();
+      // The raycaster sees the last rendered pose. Let pending pointer
+      // events and their draw finish before taking the comparison frame.
+      const painted = () => page.evaluate(()=>new Promise(resolve=>{
+        requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)));
+      }));
+      await painted();
       const side = await display.screenshot();
       assert.ok(!back.equals(side),'Drag rotates without activating the LCD');
+      // mouse.wheel can return before the zoom handler runs on slow GPUs.
+      await display.evaluate(canvas=>{
+        canvas.addEventListener('wheel',()=>canvas.dataset.zoomHandled='true',{once:true});
+      });
       await page.mouse.wheel(0,150);
+      await el('#inspect canvas[data-zoom-handled]').waitFor();
+      await painted();
       assert.ok(!side.equals(await display.screenshot()),'Wheel zooms the object');
       await page.keyboard.press('Home');
+      await painted();
       await page.keyboard.press('a');
       await mode('album');
       await page.keyboard.press('PageUp');
@@ -98,6 +115,8 @@ export async function rangefinder(browser,baseURL) {
       await page.setViewportSize({width:390,height:844});
       await page.emulateMedia({reducedMotion:'reduce'});
       await open();
+      await mode('live');
+      await page.keyboard.press('a');
       await number(1);
       await page.mouse.move(...await aim(40,1));
       await page.mouse.down();
@@ -134,6 +153,9 @@ export async function rangefinder(browser,baseURL) {
       await closeProjection();
       await page.waitForFunction(id=>decodeURIComponent(document.querySelector('.camera').hash.slice(1))===id,chosen);
       await open();
+      await mode('live');
+      await page.keyboard.press('a');
+      await mode('single');
       assert.equal(await selected(),chosen);
       await page.keyboard.press('i');
       await mode('info');
@@ -148,6 +170,7 @@ export async function rangefinder(browser,baseURL) {
       await el('#inspect').waitFor({state:'hidden'});
       await open();
       assert.equal(loads.length,4,'Reopening reuses the rig');
+      assert.equal(captures.length,1,'Reopening reuses capture code');
       await display.evaluate(c=>c.dispatchEvent(new Event('webglcontextlost')));
       await el('#inspect').waitFor({state:'hidden'});
     }

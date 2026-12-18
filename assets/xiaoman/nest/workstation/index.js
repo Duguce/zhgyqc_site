@@ -99,6 +99,7 @@ export function workstation(room,rail,reduced,catalog) {
     last = performance.now();
     if (!frame) frame = requestAnimationFrame(tick);
   }
+  let closePrint;
   function stop() {
     if (!rail.projecting) return;
     cancelAnimationFrame(frame);
@@ -109,6 +110,8 @@ export function workstation(room,rail,reduced,catalog) {
     room.style.removeProperty('translate');
     backdrop.style.removeProperty('scale');
     rail.projecting = false;
+    closePrint?.();
+    closePrint = null;
     site.reset();
     panel.classList.remove('large');
     delete panel.dataset.phase;
@@ -126,7 +129,8 @@ export function workstation(room,rail,reduced,catalog) {
     panel.focus({preventScroll:true});
     enlarge(false);
     tick(performance.now());
-    site.start(url);
+    if (url?.showPrint) closePrint = url.showPrint(panel);
+    else site.start(url);
   }
   expand.onclick = () => {
     if (time === 1 && target) enlarge(!panel.classList.contains('large'));

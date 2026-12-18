@@ -20,12 +20,24 @@ export async function rig(canvas,room) {
   camera.position.z=300;
   const renderer=new T.WebGLRenderer({context:gl,canvas,alpha:true,antialias:true});
   const probe=new T.Raycaster();
+  let shutter;
+  const rings = new T.Vector3();
   const caps = new Map();
   function pick(u,v,touch) {
     probe.setFromCamera({x:2*u-1,y:1-2*v},camera);
     const hit = probe.intersectObject(body,true)[0];
+    // Grow the release into empty space only, never through a dial.
+    if (!hit && touch && shutter) {
+      const at = new T.Vector3(-55,42,-5).applyMatrix4(shutter.matrixWorld).project(camera);
+      const distance = Math.hypot(2*u-1-at.x,1-2*v-at.y)*canvas.clientWidth/2;
+      if (distance<22 && body.matrixWorld.elements[6]>0) return {part:'shutter'};
+    }
     if (!hit) return;
     const p = body.worldToLocal(hit.point);
+    if (hit.object === shutter || (touch && p.x < -50 && p.y>34 && p.z<1)) return {part:'shutter'};
+    if (p.y>38 && p.x < -3 && p.x>=-50 && Math.abs(p.z+2)<11)
+      return {part:p.x < -27 ? 'ev' : 'speed'};
+    if (p.z>32 && Math.hypot(p.x-10,p.y+6)>23) return {part:'aperture'};
     if (p.z < -16.8) {
       const x = -p.x-40, y = p.y+9;
       const r = Math.hypot(x,y);
@@ -63,6 +75,7 @@ export async function rig(canvas,room) {
   const clay=PREVIEW && new URLSearchParams(location.search).get('camera')==='clay';
   body.traverse(mesh=>{
     if (!mesh.isMesh) return;
+    if (mesh.name==="shutter") shutter=mesh;
     const finish=finishes.indexOf(mesh.material.name);
     const cap = new T.Vector3();
     const i = ['album','project','back','info','ok'].indexOf(mesh.name);
@@ -75,7 +88,7 @@ export async function rig(canvas,room) {
     mesh.material.dispose();
     mesh.material=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{
       finish:{value:finish},sky:{value:sky},light:{value:light},label:{value:label},clay:{value:clay},
-      playback,powered,wheel,cap:{value:cap},shine:{value:0}
+      playback,powered,wheel,rings:{value:rings},cap:{value:cap},shine:{value:0}
     }});
   });
   await renderer.compileAsync(scene,camera);
@@ -125,7 +138,7 @@ export async function rig(canvas,room) {
       throw new Error('No rendered frame');
     cached=key;
   }
-  return {controls,caps,draw,pick,dial,preview,size,snapshot,illuminate,dispose(){
+  return {controls,caps,shutter,rings,draw,pick,dial,preview,size,snapshot,illuminate,dispose(){
     body.traverse(mesh=>{ if(mesh.isMesh){mesh.geometry.dispose();mesh.material.dispose();} });
     label.dispose();
     playback.value?.dispose();

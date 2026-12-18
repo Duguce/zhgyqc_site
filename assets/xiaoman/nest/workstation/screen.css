@@ -104,3 +104,9 @@
   #projector .monitor {border:2px solid CanvasText; background:Canvas}
   #projector :is(.spill,.beam,.emitter) {display:none}
 }
+#projector.printing header > :is(.back,.forward,.home,form) {display:none}
+#projector .negative {width:100%; height:100%; object-fit:contain; background:#09141e}
+#projector .print-tools {flex:1; min-width:0; display:flex; align-items:center; gap:10px; padding-left:8px}
+#projector .print-tools span {flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+#projector .print-tools a {color:#aff3fa; text-decoration:none}
+#projector .print-tools button {width:auto; padding-inline:6px; color:#ffd2b1}
