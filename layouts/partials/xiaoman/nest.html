@@ -7,6 +7,7 @@
 {{- $deskCSS := slice (resources.Get "xiaoman/nest/desk/view.css") (resources.Get "xiaoman/nest/desk/finish.css") | resources.Concat "nest/table.css" | minify | fingerprint -}}
 {{- $style := slice (resources.Get "xiaoman/nest/room.css") (resources.Get "xiaoman/nest/papers.css") (resources.Get "xiaoman/nest/environment/window.css") (resources.Get "xiaoman/nest/environment/ambience.css") | resources.Concat "nest/room.css" | minify | fingerprint -}}
 {{- $critical := slice (resources.Get "xiaoman/nest/arrival/screen.css") (resources.Get "xiaoman/nest/desk/materials.css") (resources.Get "xiaoman/nest/environment/desk-light.css") | resources.Concat "nest/inline.css" | minify -}}
+{{- $palette := resources.Get "xiaoman/nest/arrival/palette.js" | js.Build (dict "target" "es2020" "minify" true) -}}
 {{- $boot := resources.Get "xiaoman/nest/arrival/boot.js" | js.Build (dict "target" "es2020" "minify" true "defines" (dict "PREVIEW" (cond hugo.IsServer "true" "false"))) -}}
 {{- $weather := site.Params.weather -}}
 {{- $location := printf "%s/%s" (upper (trim ($weather.country | default "") " ")) (lower (trim ($weather.city | default "") " ")) -}}
@@ -26,7 +27,7 @@
   {{- $art = merge $art (dict $file $vector.RelPermalink) -}}
 {{- end -}}
 {{- $view := dict "js" $js.RelPermalink "css" $style.RelPermalink "home" site.Home.RelPermalink "art" $art "wall" $wall
-    "arrival" (partial "xiaoman/arrival.html" site.Home) "critical" $critical.Content "boot" $boot.Content
+    "arrival" (partial "xiaoman/arrival.html" site.Home) "critical" $critical.Content "boot" $boot.Content "palette" $palette.Content
     "papers" (partial "xiaoman/papers.html" site.Home) "preview" hugo.IsServer "weather" $weather "source" (partial "site/weather-url.html" site.Home)
     "defaultTheme" (site.Params.appearance.theme | default "auto") "theme" (partial "site/theme-bootstrap.html" site.Home) "catalog" (partial "xiaoman/catalog.html" .) -}}
 {{- $page := resources.Get "xiaoman/nest/room.html" | resources.ExecuteAsTemplate "nest/index.html" (merge $view (dict "roam" $roam.RelPermalink "desk" $desk.RelPermalink "deskCSS" $deskCSS.RelPermalink)) -}}

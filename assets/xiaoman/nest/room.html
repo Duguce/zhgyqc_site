@@ -9,6 +9,7 @@
   {{ if .weather.enabled }}
   <meta name="site-weather"{{ if .preview }} data-preview{{ end }} content="{{ .source }}" data-refresh="{{ .weather.refreshMinutes }}">
   {{ end }}
+  <script>{{ .palette | safeJS }}</script>
   <title>Xiaoman’s Nest</title>
   <link rel="icon" href="data:,">
   <link rel="preload" as="style" href="{{ .css }}">
@@ -17,7 +18,7 @@
 </head>
 <body>
   {{ .arrival | safeHTML }}
-  <main aria-labelledby="nest-title" inert aria-busy="true">
+  <main data-stage="loading" aria-labelledby="nest-title" inert aria-busy="true">
     <h1 id="nest-title">Xiaoman’s Nest</h1>
     <svg width="0" height="0" aria-hidden="true" style="position:absolute">
       <defs>
@@ -66,7 +67,7 @@
           <img class="surface" src="{{ .art.worktop }}" alt="">
           <div class="pool"><img class="surface" src="{{ .art.worktop }}" alt=""></div>
           <div class="reflection glass-panel"></div>
-          <div class="reflection page-corner"></div>
+          <canvas class="page-turn" hidden></canvas>
           <div class="reflection wax"></div>
           {{ with .catalog.photos }}<img class="snapshot" hidden alt="">{{ end }}
           <div class="cast">
@@ -83,7 +84,6 @@
             data-module="{{ .desk }}" data-style="{{ .deskCSS }}" data-surface="{{ .art.surface }}"></button>
           {{ with .catalog.photos }}<a class="desk-camera" href="{{ .path }}" aria-label="Photo wall"></a>{{ end }}
           <a class="book" role="button" tabindex="0" aria-label="Read with Xiaoman">
-            <span class="page-turn" aria-hidden="true"></span>
             <img class="bookmark" hidden data-src="{{ .art.feather }}" alt="">
             <img class="cover" hidden data-src="{{ .art.cover }}" alt="">
           </a>

@@ -1,3 +1,5 @@
+import { pages } from './desk/pages.js';
+import { stage } from './stage.js';
 import { resident } from './resident.js';
 import { furnish } from './objects.js';
 import { environment } from './environment/index.js';
@@ -27,15 +29,16 @@ export function prepare({hints, reduced, connect, progress}) {
   pet.greet(reduced.matches);
   if (!reduced.matches) pet.draw(0);
   progress(20);
-  function start() {
+  function start(animate) {
+    const main = stage(room);
     room.classList.add('ready');
     pet.explore(reduced);
-    animateRoom(room, bough, dust, scene, pet, reduced);
+    animateRoom(room, bough, dust, scene, pet, reduced, main, animate);
   }
   return {catalog,pet,start};
 }
 
-function animateRoom(room, bough, dust, scene, pet, reduced) {
+function animateRoom(room, bough, dust, scene, pet, reduced, main, animateEntry) {
   for (let i=0;i<26;i++) {
     const speck = document.createElement('i');
     const depth = i % 3;
@@ -47,6 +50,7 @@ function animateRoom(room, bough, dust, scene, pet, reduced) {
     dust.append(speck);
   }
 
+  const turn = pages(room,reduced);
   const plane = room.querySelector('.furniture').style;
   let x=0, y=0, targetX=0, targetY=0;
   function center() {
@@ -79,17 +83,24 @@ function animateRoom(room, bough, dust, scene, pet, reduced) {
     dust.style.transform = `translate3d(${-.6*x}vw,${-.55*y}vh,0)`;
     bough.style.transform = `translate3d(${-1.9*x}vw,${-1.8*y}vh,0)`;
   }
-  let last, lastPose, frame;
+  let last, lastPose, frame, settle = animateEntry ? .8 : 0;
+  const engage = () => { settle = 0; };
+  for (const type of ['pointerdown','keydown']) main.addEventListener(type,engage,{once:true});
+
   function animate(now) {
-    if (room.hasAttribute('data-moving')) center();
+    const mode = main.dataset.stage;
+    const moving = mode === 'approaching' || mode === 'leaving';
+    if (moving || mode === 'reading') center();
     if (Math.abs(x-targetX) + Math.abs(y-targetY) > .0005) {
       camera(Math.min(.08,(now-last)/1000));
     }
     last = now;
-    if (room.hasAttribute('data-moving') || now-lastPose >= 1000/32) {
+    if (moving || now-lastPose >= 1000/32) {
       const dt = Math.min(.08,(now-lastPose)/1000);
-      pet.draw(dt);
-      scene.draw(dt);
+      settle = moving ? 0 : Math.max(0,settle-dt);
+      if (!settle && mode !== 'reading') pet.draw(dt);
+      turn(dt,mode);
+      scene.draw(mode === 'reading' ? dt*.3 : dt);
       lastPose = now;
     }
     frame = requestAnimationFrame(animate);

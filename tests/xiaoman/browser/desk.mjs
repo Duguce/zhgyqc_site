@@ -186,8 +186,8 @@ async function checkApproach(browser,baseURL) {
     await page.locator('.seated #desk').waitFor();
     assert.equal(requests.length,3);
     assert.ok(await page.locator('.surface').first().evaluate(img=>img.naturalWidth>2000));
-    const fold = await page.locator('.page-turn').evaluate(el=>getComputedStyle(el,'::before').content);
-    assert.equal(fold,'none','No floating fold when motion is reduced');
+    assert.ok(await page.locator('canvas.page-turn').evaluate(el=>el.hidden),
+      'No moving leaf when motion is reduced');
     const [base,lift,rest] = await page.locator('#resident').evaluate(pet => {
       const bottom = selector => pet.shadowRoot.querySelector('.paws .left '+selector).getBoundingClientRect().bottom;
       function position(lift,rest) {

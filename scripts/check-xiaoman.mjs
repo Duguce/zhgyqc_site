@@ -1,6 +1,7 @@
 // Run against a local Hugo server with params.companion.enabled set to true.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { scene } from '../tests/xiaoman/browser/scene.mjs';
 import { journey, avoidance } from '../tests/xiaoman/browser/layout.mjs';
 import { drag, touchCompanion, gestures } from '../tests/xiaoman/browser/input.mjs';
 import { motion, actions, personality } from '../tests/xiaoman/browser/actions.mjs';
@@ -20,6 +21,7 @@ async function openPage(options) {
 
 async function check() {
   await optionalSiteElements(openPage);
+  await scene(browser,baseURL);
   if (browser.browserType().name() !== 'chromium') {
     await journey(openPage, 1280, 'clear', 'day');
     await motion(openPage);

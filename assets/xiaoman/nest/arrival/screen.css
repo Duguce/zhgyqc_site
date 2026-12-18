@@ -1,7 +1,14 @@
 /* Critical CSS. Keep the room covered even if its stylesheet never arrives. */
-body { margin: 0; }
+html { background:#f6efdf }
+html[data-arrival-period=night] { background:#141f31 }
+body { margin:0 }
+main[data-stage=loading] { visibility:hidden }
+main[inert], main[inert] *, main[inert] *::before, main[inert] *::after {
+  animation-play-state:paused !important;
+  transition:none !important;
+}
 main[inert] { position: fixed; inset: 0; overflow: hidden; }
-main[inert] * { animation-play-state: paused !important; }
+
 #arrival ~ #exit { visibility: hidden; }
 #arrival {
   position: fixed;
@@ -33,9 +40,10 @@ main[inert] * { animation-play-state: paused !important; }
   background: radial-gradient(ellipse 72% 87% at 50% 42%,var(--haze),transparent 90%),linear-gradient(170deg,var(--edge),var(--paper) 62%,var(--edge));
   background-color: var(--paper);
   color: var(--ink);
-  transition: opacity .4s ease;
+  transition: opacity .66s ease;
+  isolation:isolate;
 }
-[data-period=night] #arrival, :root[data-theme=dark]:not([data-period]) #arrival {
+[data-arrival-period=night] #arrival {
   --paper: #141f31;
   --edge: #0f1726;
   --haze: #30465c;
@@ -71,7 +79,6 @@ main[inert] * { animation-play-state: paused !important; }
   align-items: center;
   width: min(80vw,clamp(222px,39vw,280px));
   text-align: center;
-  animation: arr-enter .16s .09s backwards;
 }
 .arr-port {
   display: block;
@@ -141,7 +148,6 @@ main[inert] * { animation-play-state: paused !important; }
   transform-origin: 148px 40px;
   animation: arr-sway 4s ease-in-out infinite alternate;
 }
-@keyframes arr-enter { from { opacity: 0; } }
 @keyframes arr-wisp{from{transform:translateX(-3px)}to{transform:translateX(6px)}}
 @keyframes arr-sway{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
 
@@ -155,16 +161,15 @@ main[inert] * { animation-play-state: paused !important; }
 #arrival noscript a { color: inherit; }
 
 .arr-rain, .arr-snow, .arr-night { display: none; }
-[data-period=night] .arr-night,
-[data-theme=dark]:not([data-period]) .arr-night,
-[data-sky=rain] .arr-rain, [data-sky=snow] .arr-snow { display: inline; }
-[data-sky=clouds] .arr-orb { opacity: .7; }
-:is([data-sky=rain],[data-sky=snow],[data-sky=fog],[data-sky=overcast]) .arr-orb { opacity: .18; }
-[data-period=day][data-sky=rain] #arrival,
-[data-period=day][data-sky=overcast] #arrival { --sky: #7190a0; --dawn: #d4e0df; --far: #7c9298; --edge: #ccd9db; }
-[data-period=day][data-sky=snow] #arrival { --sky: #849bad; --far: #889baa; --dawn: #e7eeee; --edge: #d9e4ec; --haze: #fafafa; }
-[data-sky=fog] .arr-port { filter: saturate(.6) contrast(.78); }
-[data-twilight] #arrival { --sky: #967895; --dawn: #ffb169; --far: #896c72; }
+[data-arrival-period=night] .arr-night,
+[data-arrival-sky=rain] .arr-rain, [data-arrival-sky=snow] .arr-snow { display: inline; }
+[data-arrival-sky=clouds] .arr-orb { opacity: .7; }
+:is([data-arrival-sky=rain],[data-arrival-sky=snow],[data-arrival-sky=fog],[data-arrival-sky=overcast]) .arr-orb { opacity: .18; }
+[data-arrival-period=day][data-arrival-sky=rain] #arrival,
+[data-arrival-period=day][data-arrival-sky=overcast] #arrival { --sky: #7190a0; --dawn: #d4e0df; --far: #7c9298; --edge: #ccd9db; }
+[data-arrival-period=day][data-arrival-sky=snow] #arrival { --sky: #849bad; --far: #889baa; --dawn: #e7eeee; --edge: #d9e4ec; --haze: #fafafa; }
+[data-arrival-sky=fog] .arr-port { filter: saturate(.6) contrast(.78); }
+[data-arrival-twilight] #arrival { --sky: #967895; --dawn: #ffb169; --far: #896c72; }
 .arr-rain { animation: arr-fall .8s linear infinite; }
 .arr-flakes { animation: arr-fall 3s linear infinite; }
 @keyframes arr-fall {

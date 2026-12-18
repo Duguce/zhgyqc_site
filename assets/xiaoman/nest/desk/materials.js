@@ -3,7 +3,7 @@
 export function materialFeedback(room,pet,reduced) {
   const materials = [
     ['.lamp,.task-light','.brass'], ['.desk-camera,.camera','.lens'],
-    ['.book,.journal','.page-corner'], ['.folder,.binder','.glass-panel'],
+    ['.folder,.binder','.glass-panel'],
     ['.letter,.mail','.wax'], ['.tea','.cup']
   ];
   const effects = new Map();

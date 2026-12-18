@@ -13,6 +13,8 @@ const branch = document.querySelector('.bough');
 const reduced = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
 let wired, seated = false;
 let frame, position = 0, speed = 0, stay;
+let lastTick;
+document.addEventListener('visibilitychange', () => { lastTick = undefined; });
 
 // One reversible timeline drives every depth plane. Interruptions change
 // direction without restarting the easing curve or duplicating Xiaoman.
@@ -20,7 +22,7 @@ function travel(forward, restore = false) {
   cancelAnimationFrame(frame);
   seated = forward;
   desk.hidden = false;
-  room.setAttribute('data-moving','');
+  room.dataset.moving = forward ? 'approaching' : 'leaving';
   for (const layer of [desk,remote,scenery,floor]) layer.inert = true;
   const perch = desk.querySelector('.perch-at-desk');
   // Lock the decision for a round trip, even if the camera reverses.
@@ -29,10 +31,9 @@ function travel(forward, restore = false) {
       ['gate','bed'].includes(pet.dataset.walk) || pet.dataset.spot === 'gate';
     floor.classList.toggle('crossing',!stay);
   }
-  let last = performance.now();
   function tick(now) {
-    const dt = Math.min(64, Math.max(0,now-last));
-    last = now;
+    const dt = document.hidden ? 0 : Math.min(64, Math.max(0,now-(lastTick ?? now)));
+    lastTick = now;
     if (restore || reduced.matches) position = +forward;
     else ({position,speed} = advance(position,speed,forward,dt));
     const pose = travelPose(position);
@@ -73,7 +74,8 @@ function travel(forward, restore = false) {
     }
     room.dispatchEvent(new Event('settled'));
   }
-  tick(last);
+  lastTick = undefined;
+  tick(performance.now());
 }
 
 function connectObjects({catalog,pet:resident}) {

@@ -14,7 +14,7 @@ async function decode(image, required) {
   }
 }
 
-export async function firstFrame(room, progress, styled) {
+export async function firstFrame(room, progress, styled, buffer = 0) {
   const plates = [...room.querySelectorAll('.study,.furniture img:not(.snapshot)')];
   const hills = room.querySelector('.hills');
   const bough = document.querySelector('.bough');
@@ -29,22 +29,26 @@ export async function firstFrame(room, progress, styled) {
   // Prints stay hidden until their onload handler mounts the frame.
   const selected = img => (img?.src || img?.srcset) && !img.parentElement.hidden &&
     (!img.hidden || img.parentElement.classList.contains('print'));
-  const sources = () => groups.flatMap(group => group.images.map(img =>
-    selected(img) ? img.currentSrc || img.src || img.srcset : ''));
+  const sources = () => [room.clientWidth,room.clientHeight, ...groups.flatMap(group => group.images.map(img =>
+    selected(img) ? img.currentSrc || img.src || img.srcset : ''))];
   // A late weather observation, a newly framed print or a change of crop
   // can change the visible set. Only credit a group once.
   do {
     const before = sources();
     await Promise.all(groups.map(async group => {
       await Promise.all(group.images.filter(selected).map(img => decode(img, group.required)));
-      if (group.points) await progress(group.points);
+      if (progress && group.points) await progress(group.points);
       group.points = 0;
     }));
-    // A decoded image and the applied stylesheet can be composited on
-    // the next frame. A subsequent source change starts another check.
     await styled;
-    await frame();
-    if (sources().every((src,i) => src === before[i]) &&
-        groups.every(group => group.images.every(img => !selected(img) || img.complete))) return;
+    const until = performance.now() + buffer;
+    let stable = 0;
+    do {
+      await frame();
+      if (sources().some((src,i) => src !== before[i]) ||
+          groups.some(group => group.images.some(img => selected(img) && !img.complete))) break;
+      stable++;
+      if (stable >= (progress ? 1 : 4) && performance.now() >= until) return;
+    } while (true);
   } while (true);
 }

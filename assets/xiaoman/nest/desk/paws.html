@@ -28,7 +28,7 @@
   scale:1 calc(.83 + .17 * var(--land) + .07 * var(--lift) - .055 * var(--grip-rest,0));
   rotate:calc(var(--side)*var(--lift)*-8deg);
 }
-.paws ellipse {fill:url(#contact); opacity:calc(1 - .69 * var(--lift))}
+.paws ellipse {fill:url(#contact); opacity:calc((1 - .76 * var(--lift)) * (.88 + .12 * var(--grip-rest,0)))}
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
   :host(.at-desk) #messenger,:host(.at-desk) .paws {transition:filter .42s ease}
 }
@@ -43,9 +43,9 @@
     </g>
   </defs>
   <g class="left" transform="translate(339 650)">
-    <g class="wrist"><ellipse cy="38" rx="108" ry="25"/><use href="#grip"/></g>
+    <g class="wrist"><ellipse cy="38" rx="98" ry="21"/><use href="#grip"/></g>
   </g>
   <g class="right" transform="translate(651 650)">
-    <g class="wrist"><ellipse cy="38" rx="108" ry="25"/><use href="#grip"/></g>
+    <g class="wrist"><ellipse cy="38" rx="98" ry="21"/><use href="#grip"/></g>
   </g>
 </svg>

@@ -43,7 +43,8 @@ const background = branch => Math.max(bytes.loft,bytes.square + branch,bytes.stu
 const winter = background(bytes.branch) + (bytes.snow ?? 0);
 assert.ok(winter <= 2600*1024, 'Winter plate budget '+winter);
 assert.ok(background(bytes.blossoms) <= 2060*1024, 'Bloom plate budget');
-assert.ok(bytes.index < 20*1024 && bytes.room + bytes.roomCSS < 50*1024, 'Room markup and code budgets');
+// Allow 3 KiB for the curved leaf renderer and scene coordination.
+assert.ok(bytes.index < 20*1024 && bytes.room + bytes.roomCSS < 53*1024, 'Room markup and code budgets');
 assert.ok(bytes.roam <= 5*1024, 'Post-arrival movement budget');
 assert.ok(bytes.worktop + bytes.fixtures < 800*1024, 'Shared desk layers budget');
 assert.ok(bytes.surface < 600*1024, 'On-demand desk plate budget');

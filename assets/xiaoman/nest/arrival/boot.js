@@ -84,20 +84,17 @@ actions.querySelector('a').onclick = e => {
 
 // Start the existing site weather cache in parallel with the room, then
 // hand the same subscription to the window. No network dependency for entry.
-let observation, paint;
+let observation, paint, revealing = false;
 const config = document.querySelector('meta[name="site-weather"]');
 function weather(data) {
   observation = data;
+  if (revealing) return;
   if (paint) return paint(data);
   const sky = data?.sky || hints.sky;
   const snow = document.querySelector('.snowcap');
   if (snow && sky === 'snow' && (data?.temperature ?? Number(hints.temperature)) < 4) {
     snow.src = snow.dataset.src;
   }
-  root.dataset.sky = sky || 'clear';
-  root.dataset.period = data ? (data.day ? 'day' : 'night')
-    : hints.period || (root.dataset.theme === 'dark' ? 'night' : 'day');
-  root.toggleAttribute('data-twilight', Math.abs(data?.twilight || 0) > .45);
 }
 if (config) watchWeather(config, weather);
 else weather(null);
@@ -159,11 +156,12 @@ async function open() {
   });
   // The stylesheet must be applied before reveal, but it needn't delay
   // the photo requests, weather layers, rig setup or image decoding.
+  const resume = !!history.state?.returnTo;
   const [scene] = await Promise.all([
     bundle.then(async room => {
       progress(5);
       const scene = room.prepare({hints, reduced, connect, progress});
-      await firstFrame(main.querySelector('.room'), progress, styled);
+      await firstFrame(main.querySelector('.room'),progress,styled);
       return scene;
     }),
     styled.then(() => progress(5))
@@ -171,19 +169,30 @@ async function open() {
   if (history.state?.retryModule) history.replaceState({...history.state,retryModule:false}, '');
   const restore = rememberView();
   const enter = offerDesk(scene);
-  const resume = !!history.state?.returnTo;
   if (resume && atDesk) await enter(true);
+  // Prepaint under the still-opaque card. A late observation is queued
+  // until the transition finishes, so it cannot relight a half-visible room.
+  const animate = !resume && !reduced.matches;
+  if (animate) await wait(Math.max(0,800 - (performance.now()-started)));
+  revealing = true;
+  const initial = observation;
+  main.dataset.stage = 'arriving';
+  await firstFrame(main.querySelector('.room'),null,styled,animate ? 220 : 0);
   performance.mark('nest:prepared');
   clearTimeout(slow);
   progress(5, true);
-  if (!resume && !reduced.matches && performance.now() - started > 220) {
+  if (animate && !reduced.matches) {
     veil.classList.add('leaving');
-    await wait(400);
+    // Wait on the actual compositor transition (including cancellation).
+    await Promise.allSettled(veil.getAnimations().map(animation => animation.finished));
   }
   veil.remove();
   main.inert = false;
   main.removeAttribute('aria-busy');
-  scene.start();
+  document.querySelector('meta[name="theme-color"]').content = '#38201c';
+  scene.start(animate);
+  revealing = false;
+  if (initial !== observation) paint(observation);
   materialFeedback(main.querySelector('.room'),scene.pet,reduced);
   if (atDesk && !resume) enter();
   restore();

@@ -6,6 +6,7 @@
   --pot-y:calc(36% - 4% * var(--push));
   --cup-y:calc(84% - 5% * var(--push));
   --lens-y:calc(82% - 5% * var(--push));
+  --contact:calc(.8 + .18 * var(--sunshine) - .13 * var(--snow-light));
   --drift:calc(3.2% * var(--cast-x));
   --length:calc(1.4% + 3% * var(--rim-light));
 }
@@ -15,6 +16,10 @@
 }
 .cast {
   background:
+    radial-gradient(ellipse 4.8% 2.3% at 16.7% calc(var(--cup-y) - .57cqw),rgb(19 12 8 / var(--contact)),transparent),
+    radial-gradient(ellipse 6.2% 2.3% at 83% calc(var(--lens-y) - .88cqw),rgb(13 10 13 / var(--contact)),transparent),
+    radial-gradient(ellipse 3.8% 2% at 83.3% calc(var(--pot-y) - .73cqw),#1d1714bd,transparent),
+    radial-gradient(ellipse 5% 2.1% at 18.6% calc(var(--base-y) - .85cqw),#391606be,transparent),
     radial-gradient(ellipse 6% 6% at 19% calc(var(--base-y) - .85cqw),#160e09ac,transparent),
     radial-gradient(ellipse 5.5% 6% at 83.3% calc(var(--pot-y) - 1cqw),#130f11c2,transparent),
     radial-gradient(ellipse 7% 5% at 16.5% calc(var(--cup-y) - .57cqw),#130f11d3,transparent),
@@ -41,7 +46,8 @@
 .pool .surface {filter:brightness(1.12) sepia(.29) saturate(1.24)}
 .pool::after {
   content:''; position:absolute; inset:0; mix-blend-mode:screen;
-  background:radial-gradient(ellipse 33% 65% at 28% 28%,#ffbf6557,transparent);
+  background:radial-gradient(ellipse 19% 42% at 26% 32%,#ffe3a633,transparent),
+    radial-gradient(ellipse 33% 65% at 28% 28%,#ffbf6557,transparent);
 }
 .brass::before {
   content:''; position:absolute; z-index:1; top:9%; left:35%; width:56%; height:1.5%;
@@ -86,7 +92,7 @@
   .bookmark {transition:left .62s cubic-bezier(.22,.61,.36,1)}
   .maple img:first-child {transition:filter 1.2s ease}
   .vapour i {
-    display:block; position:absolute; left:56%; bottom:79%; width:11%;
+    display:block; position:absolute; left:56%; bottom:78%; width:11%;
     height:calc(23% + 54% * var(--steam)); border-left:.13cqw solid #fff8e9;
     border-radius:48%; filter:blur(.13cqw); opacity:0;
     animation:steam 3s ease-in-out infinite;
