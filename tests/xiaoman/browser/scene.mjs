@@ -59,6 +59,10 @@ async function turnFrames(page) {
     const raf = requestAnimationFrame.bind(window), cancel = cancelAnimationFrame.bind(window);
     const queue = new Map();
     let now, serial = 0;
+    // On tab restore the room samples performance.now() to restart its clock.
+    // Keep it on the same timeline as the stepped frames, even on slow CI.
+    const realNow = performance.now.bind(performance);
+    performance.now = () => now ?? realNow();
     window.requestAnimationFrame = fn=>{
       if (!document.querySelector('.room.ready')) return raf(fn);
       queue.set(--serial,fn);
