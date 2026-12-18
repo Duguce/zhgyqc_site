@@ -49,6 +49,7 @@ uniform bool clay;
 uniform sampler2D label;
 uniform sampler2D playback;
 uniform float aspect;
+uniform float wheel;
 float hash(vec2 p){
   vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));
   a+=dot(a,a.yzx+33.33);
@@ -154,6 +155,7 @@ void main(){
     }else if(finish==7 || finish==8){
       vec2 q=p.y>32. ? p.xz-vec2(p.x < -27.?-40.:-14.,-2.) : p.xy-vec2(-40.,-9.);
       float a=atan(q.y,q.x);
+      if(p.y<32.)a-=wheel;
       groove=cos(a*64.);
       if(finish==8 && length(q)>6.2 && length(q)<8.7)
         metal+=.43*smoothstep(.92,.985,cos(a*28.));
@@ -169,6 +171,15 @@ void main(){
       .13*fresnel+(.10+.22*lamp)*gold*spot(n,vec3(-.85,.2,.4),6.));
     color+=glow*spec*(.48*spot(n,vec3(-.57,.61,.51),12.)+.055);
     color*=.69+.31*groove;
+    if(p.z< -20. && face.z<-.8){
+      vec2 q=p.xy-vec2(-40.,-9.);
+      float tick=length(q-vec2(-sin(wheel),cos(wheel))*7.7);
+      color+=vec3(1.,.79,.43)*band(tick,1.08);
+      if(length(q)<4.6){
+        float arrow=abs(q.x)-2.55+.84*abs(q.y);
+        color+=vec3(.86,.78,.65)*band(arrow,.51)*band(q.y,2.45);
+      }
+    }
     if(finish==12 && p.z>44. && face.z>.8)
       color=mix(color,vec3(.94,.79,.56),texture2D(label,axis/58.+.5).a);
     if(finish==0 && p.z>16.9)color*=.68+.32*smoothstep(31.,34.,length(axis));

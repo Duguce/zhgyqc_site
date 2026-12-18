@@ -18,14 +18,26 @@ export async function rig(canvas,room) {
   const probe=new T.Raycaster();
   function pick(u,v) {
     probe.setFromCamera({x:2*u-1,y:1-2*v},camera);
-    return probe.intersectObject(body,true)[0]?.object.name;
+    const hit = probe.intersectObject(body,true)[0];
+    if (!hit) return;
+    const p = body.worldToLocal(hit.point);
+    if (p.z < -17 && Math.hypot(p.x+40,p.y+9) <= 10.3) return 'wheel';
+    return hit.object.name;
+  }
+  // Project into the wheel's own plane, even after the pointer slips
+  // outside its metal rim. Positive angles advance clockwise from twelve.
+  function dial(u,v) {
+    probe.setFromCamera({x:2*u-1,y:1-2*v},camera);
+    const ray = probe.ray.clone().applyMatrix4(body.matrixWorld.clone().invert());
+    const p = ray.at((-20-ray.origin.z)/ray.direction.z,new T.Vector3());
+    return Math.atan2(-p.x-40,p.y+9);
   }
   const sky=new T.Vector4(), light=new T.Vector3();
   const label=new T.CanvasTexture(lettering());
   label.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);
   // Share the room's decoded print. The full photo is requested only
   // when the visitor chooses to project it or opens the photo wall.
-  const playback={value:null}, aspect={value:0};
+  const playback={value:null}, aspect={value:0}, wheel={value:0};
   function preview(image) {
     if (playback.value?.image === image) return;
     playback.value?.dispose();
@@ -40,7 +52,7 @@ export async function rig(canvas,room) {
     mesh.material.dispose();
     mesh.material=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{
       finish:{value:finish},sky:{value:sky},light:{value:light},label:{value:label},clay:{value:clay},
-      playback,aspect
+      playback,aspect,wheel
     }});
   });
   await renderer.compileAsync(scene,camera);
@@ -61,8 +73,9 @@ export async function rig(canvas,room) {
     const edge=Math.min(Math.ceil(pixels),renderer.capabilities.maxTextureSize);
     if (canvas.width!==edge || canvas.height!==edge) renderer.setSize(edge,edge,false);
   }
-  function draw(yaw,pitch,zoom,lift=1) {
+  function draw(yaw,pitch,zoom,lift=1,angle=0) {
     if (gl.isContextLost()) throw new Error('Context lost');
+    wheel.value=angle;
     light.x=exposure*(level+(1-level)*lift);
     body.rotation.set(pitch,yaw,0,'XYZ');
     camera.zoom=zoom;
@@ -89,7 +102,7 @@ export async function rig(canvas,room) {
       throw new Error('No rendered frame');
     cached=key;
   }
-  return {draw,pick,preview,size,snapshot,illuminate,dispose(){
+  return {draw,pick,dial,preview,size,snapshot,illuminate,dispose(){
     body.traverse(mesh=>{ if(mesh.isMesh){mesh.geometry.dispose();mesh.material.dispose();} });
     label.dispose();
     playback.value?.dispose();

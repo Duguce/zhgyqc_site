@@ -62,14 +62,37 @@ export async function rangefinder(browser,baseURL) {
       // Neither turning the model nor cancelling its return projects a photo.
       await rear();
       assert.equal(await el('#projector iframe').count(),0);
+      const number = n=>page.waitForFunction(n=>parseInt(document.querySelector('#inspect output').value,10)===n,n);
+      await number(1);
+      await page.keyboard.press('PageDown');
+      await number(2);
+      const chosen = await el('.view-photo').evaluate(a=>a.href);
+      assert.notEqual(chosen,await el('.camera').evaluate(a=>a.href));
       await el('#inspect .playback').click();
       await page.keyboard.press('Escape');
       await el('#inspect').waitFor({state:'hidden'});
       assert.equal(await el('#projector[open]').count(),0);
+      assert.equal(await page.evaluate(()=>localStorage.getItem('xiaoman.nest.v1.photos')),null);
       await page.setViewportSize({width:390,height:844});
       await page.emulateMedia({reducedMotion:'reduce'});
       await rear();
+      await number(1);
+      // Rotate the rear wheel one notch. Dragging here must leave the
+      // camera facing the viewer. Tapping the left rim reverses the step.
+      const box = await display.boundingBox();
+      const mm = box.width*.94/144;
+      const x = box.x+box.width/2+40*mm, y = box.y+box.height/2+8*mm;
+      await page.mouse.move(x,y-8*mm);
+      await page.mouse.down();
+      await page.mouse.move(x+7*mm,y-4*mm,{steps:5});
+      await page.mouse.up();
+      await number(2);
+      await page.mouse.click(x-6*mm,y);
+      await number(1);
+      await el('.roll button').last().click();
+      await number(2);
       const photo = await el('.view-photo').evaluate(a=>a.href);
+      assert.equal(photo,chosen);
       // A drag starting on the LCD must not be treated as a tap.
       await page.mouse.move(170,425);
       await page.mouse.down();
@@ -84,6 +107,7 @@ export async function rangefinder(browser,baseURL) {
       await el('#projector').waitFor({state:'hidden'});
       assert.ok(await el('.camera').evaluate(link=>link===document.activeElement));
       assert.equal(new URL(page.url()).hash,'#desk');
+      await page.waitForFunction(href=>document.querySelector('.camera').href===href,chosen);
       await open();
       await page.mouse.click(195,410);
       assert.ok(await el('#inspect').isVisible(),'A tap on the model keeps it in hand');

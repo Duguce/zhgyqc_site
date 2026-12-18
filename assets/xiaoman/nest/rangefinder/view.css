@@ -47,3 +47,29 @@
   .room:not([data-moving]) .cast :is(.footprints,.shadows) > span + span {transition:opacity .14s ease-out}
 }
 .room.holding :is(.shadows,.footprints) > span + span {opacity:0}
+#inspect .roll:not([hidden]) {
+  position:relative;display:flex;align-items:center;justify-content:center;gap:2px;
+  background:linear-gradient(#171e27a3,#10171fc2);border:1px solid #e6cfab46;
+  border-radius:24px;box-shadow:inset 0 1px 4px #ffead211;
+}
+#inspect .guide:has(.roll:not([hidden])) span {display:none}
+#inspect .guide span {min-width:140px;text-align:center}
+#inspect .roll button {
+  font:300 24px/1 system-ui;color:inherit;cursor:pointer;
+  width:40px;height:40px;padding:0 0 4px;border:0;border-radius:50%;background:none;
+}
+#inspect .roll button:is(:hover,:focus-visible) {color:#fff;background:#fff2}
+#inspect .roll output {font:500 12px/1.2 ui-monospace,monospace;letter-spacing:.05em}
+#inspect .roll[aria-busy] output {color:#a0d6eb}
+#inspect .roll[aria-busy]::before,
+#inspect .roll[data-failed]::before {
+  content:"Photo unavailable";position:absolute;bottom:100%;padding-bottom:8px;
+}
+#inspect .roll[aria-busy]::before {content:"Loading…";animation:roll-wait .35s step-end}
+@keyframes roll-wait {from {opacity:0} to {opacity:1}}
+@media(max-width:430px) {
+  #inspect .roll:not([hidden]) {position:absolute;bottom:calc(100% + 12px);left:50%;translate:-50% 0}
+}
+@media(max-height:450px) {
+  #inspect .guide {bottom:1%;column-gap:6px}
+}

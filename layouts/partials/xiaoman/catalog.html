@@ -1,16 +1,23 @@
 {{/* Only the room gets this index. Resolve stored IDs against the current build. */}}
 {{- $sections := partialCached "site/sections.html" site -}}
 {{- $catalog := dict -}}
+{{- $film := dict -}}
 {{- range $name, $section := $sections -}}
   {{- with $section -}}
     {{- $items := dict -}}
     {{- $featured := slice -}}
     {{- if eq $name "photos" -}}
+      {{- $frames := slice -}}
       {{- range partial "media/wall-photos.html" . -}}
+        {{- $key := strings.TrimSuffix (path.Ext .resource.Name) (path.Base .resource.Name) -}}
+        {{- $frames = $frames | append (dict "id" .id "key" $key) -}}
         {{- if lt (len $featured) 2 }}{{ $featured = $featured | append .id }}{{ end -}}
         {{- $preview := .resource.Resize (printf "%dx webp q82" (int (math.Min 480 .resource.Width))) -}}
         {{- $items = merge $items (dict .id (dict "alt" .alt "src" $preview.RelPermalink "focus" .focus)) -}}
       {{- end -}}
+      {{- $layout := .Params.exhibit | default dict -}}
+      {{- $film = dict "frames" $frames "groups" ($layout.groups | default dict)
+          "portrait" ($layout.portrait | default slice) "landscape" ($layout.landscape | default slice) -}}
     {{- else -}}
       {{- range .RegularPages -}}
         {{- $items = merge $items (dict .File.UniqueID (dict "title" .Title "path" .RelPermalink "date" (.Date.Format "2006.01.02"))) -}}
@@ -19,4 +26,4 @@
     {{- $catalog = merge $catalog (dict $name (dict "path" .RelPermalink "items" $items "featured" $featured)) -}}
   {{- end -}}
 {{- end -}}
-{{- return $catalog -}}
+{{- return (dict "sections" $catalog "film" $film) -}}
