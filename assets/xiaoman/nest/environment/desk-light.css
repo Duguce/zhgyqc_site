@@ -1,11 +1,9 @@
 /* Coordinates belong to the leather pad. Keep cast shadows under the
    atlas cutouts and place the emitter on the brass arm at either pitch. */
 .furniture {
-  --arm:calc(19% + 2% * var(--push));
-  --base-y:calc(32% - 5% * var(--push));
-  --pot-y:calc(36% - 4% * var(--push));
-  --cup-y:calc(84% - 5% * var(--push));
-  --lens-y:calc(82% - 5% * var(--push));
+  --base-y:32%; --pot-y:36%; --cup-y:84%; --lens-y:82%;
+  --rise:calc(5cqh * var(--push));
+  --pot-rise:calc(4cqh * var(--push));
   --contact:calc(.8 + .18 * var(--sunshine) - .13 * var(--snow-light));
   --drift:calc(3.2% * var(--cast-x));
   --length:calc(1.4% + 3% * var(--rim-light));
@@ -36,8 +34,8 @@
   border-radius:3px; background:#fffbe6; box-shadow:0 .15cqw .32cqw .08cqw #ffbf50;
 }
 .lamplight {
-  position:absolute; pointer-events:none; left:27%; top:calc(var(--base-y) - (14.7cqw + 1.55cqw * var(--push)));
-  width:39%; height:30cqw; translate:-50% -10%; mix-blend-mode:screen;
+  position:absolute; pointer-events:none; left:27%; top:var(--base-y);
+  width:39%; height:30cqw; translate:-50% calc(-10% - var(--rise)); mix-blend-mode:screen;
   background:radial-gradient(ellipse 27% 5% at 50% 10%,#ffdf8b89,transparent),
     radial-gradient(ellipse 46% 56% at 50% 29%,#ffac4e32,transparent 92%);
 }
@@ -66,8 +64,8 @@
 .maple img:last-child {clip-path:inset(27% 0 0)}
 /* Match the cup sprite's base, size and rim, independent of touch targets. */
 .vapour {
-  position:absolute; left:16%; top:var(--cup-y); width:calc(9.6% + 1.6% * var(--push));
-  aspect-ratio:320/310; translate:-50% -100%;
+  position:absolute; left:16%; top:var(--cup-y); width:11.2%;
+  aspect-ratio:320/310;
 }
 .vapour i {display:none}
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {

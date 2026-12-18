@@ -12,7 +12,7 @@ export async function desk(browser,baseURL) {
   const el = selector => page.locator(selector);
   const escape = () => page.keyboard.press('Escape');
   const seated = () => el('.seated #desk:not([inert]) .table').waitFor();
-  const returned = () => el('.room:not([inert]) .floor #resident').waitFor({state:'attached'});
+  const returned = () => el('main[data-stage=room] .floor #resident:not(.at-desk)').waitFor({state:'attached'});
   try {
     await page.goto('/nest/?weather=clear&period=day');
     await el('.room.ready').waitFor();
@@ -37,7 +37,7 @@ export async function desk(browser,baseURL) {
     await el('#sit').click();
     await seated();
     assert.equal(resources.filter(url=>url.endsWith('.webp')).length,1);
-    assert.equal(await el('#desk #resident.at-desk').count(),1);
+    assert.equal(await el('.floor #resident.at-desk').count(),1);
     const checkLight = async () => {
       const offsets = await page.evaluate(() => {
         const box = selector => document.querySelector(selector).getBoundingClientRect();
@@ -52,7 +52,7 @@ export async function desk(browser,baseURL) {
     await checkLight();
     assert.equal(await el('#resident .paws').isVisible(),true);
     assert.equal(await el('#resident .paws .left').evaluate(e=>getComputedStyle(e).opacity),'1');
-    assert.equal(await el('#exit').getAttribute('aria-label'),'Back to room');
+    assert.equal(await el('.stand').getAttribute('aria-label'),'Back to room');
     const lamp = el('#desk .task-light');
     const initial = await lamp.getAttribute('aria-pressed');
     await lamp.click();
@@ -97,8 +97,8 @@ export async function desk(browser,baseURL) {
     await page.goto('/nest/?weather=snow&period=night#desk');
     await seated();
     assert.equal(await el('.floor #resident.resting').count(),1,'Snowy night preserves sleep');
-    assert.equal(await el('#desk #resident').count(),0);
-    await el('#exit').click();
+    assert.equal(await el('#resident.at-desk').count(),0);
+    await el('.stand').click();
     await returned();
     assert.equal(new URL(page.url()).hash,'');
     await page.setViewportSize({width:1280,height:800});

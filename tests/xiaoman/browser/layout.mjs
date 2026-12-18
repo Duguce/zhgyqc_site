@@ -84,7 +84,7 @@ export async function journey(openPage, width, sky, period) {
     await select(page.locator('.folder'));
     await page.locator('#papers[open]').waitFor();
     await select(page.locator('#papers form button'));
-    await select(page.locator('#exit'));
+    await select(page.locator('.outlook'));
     await page.waitForURL(url);
   }
   await page.close();

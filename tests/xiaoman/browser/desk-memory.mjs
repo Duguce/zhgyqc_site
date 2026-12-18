@@ -76,7 +76,7 @@ export async function deskMemory(browser,baseURL) {
     await el('#resident[data-spot=lamp] #messenger').waitFor();
     await page.keyboard.press('Escape');
     await el('.remote:not([inert]) #sit').waitFor();
-    await el('.floor #resident[data-spot=lamp] #messenger').waitFor();
+    await el('main[data-stage=room] .floor #resident[data-spot=lamp] #messenger').waitFor();
     assert.equal(await el('#resident').count(),1);
     assert.deepEqual(errors,[]);
     console.log('Desk book, camera, return focus, lamp and cross-tab clearing OK');

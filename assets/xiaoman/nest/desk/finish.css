@@ -58,7 +58,7 @@
   inset:6% 10%; border-radius:50%; box-shadow:.04cqw .12cqw .14cqw #371b0f82,inset .07cqw .1cqw .08cqw #180e25,0 .09cqw .07cqw #ffd398;
 }
 .snapshot {box-shadow:0 .11cqw .15cqw #150c0b9c,inset 0 calc(.07cqw * var(--push)) #fffbed}
-.workbench:has(.cover:not([hidden])) .binding {visibility:hidden}
+.room:has(.cover:not([hidden])) .workbench .binding {visibility:hidden}
 /* Fine tooling stays inside the painted pad, below the cast shadows. */
 .cast i {opacity:calc(.32 * var(--push) * var(--light)); mix-blend-mode:soft-light}
 .binding {
@@ -155,7 +155,7 @@
       radial-gradient(ellipse 23% 9% at 38% 35%,#392216,transparent),
       radial-gradient(ellipse 21% 15% at 74% 62%,#110d0b,transparent),
       radial-gradient(ellipse 34% 20% at 51% 60%,#170e0a,transparent);
-    translate:calc(24% * var(--incident)) -10%;
+    translate:calc(24% * var(--incident)) calc(-10% - var(--pot-rise));
     opacity:calc(var(--push) * (.54 * var(--sunshine) + .26 * var(--bounce,0)));
     transform-origin:40% 0;
     animation:maple-shadow var(--gust-period) ease-in-out infinite alternate;

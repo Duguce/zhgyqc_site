@@ -63,7 +63,7 @@ export async function nest(page) {
       const image = document.querySelector('.study');
       return image.complete && image.naturalWidth && image.currentSrc.includes('/'+art+'.');
     },art);
-    for (const selector of ['#messenger','.book','.letter','.print.first','.print.second','.lamp','.bell','.folder','.basket','#exit']) {
+    for (const selector of ['#messenger','.book','.letter','.print.first','.print.second','.lamp','.bell','.folder','.basket','.outlook']) {
       const box = await page.locator(selector).boundingBox();
       assert.ok(box.x+box.width/2 > 0 && box.x+box.width/2 < width &&
         box.y+box.height/2 > 0 && box.y+box.height/2 < height, selector+' cropped at '+width);

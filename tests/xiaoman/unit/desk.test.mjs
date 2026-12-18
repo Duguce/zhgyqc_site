@@ -52,3 +52,16 @@ test('A late paint is absorbed without a camera jump or replaying missed time', 
     assert.ok(step > 0 && step <= 32);
   }
 });
+
+test('Partial wheel targets slow down, then reverse from the current speed', () => {
+  for (const interval of [8,16,32]) {
+    let p = {position:0,speed:0};
+    for (let i=0;i<2100/interval;i++) {
+      p = advance(p.position,p.speed,true,interval,.42);
+      assert.ok(p.position <= .421);
+    }
+    assert.ok(Math.abs(p.position-.42)<.001);
+    for (let i=0;i<1200/interval;i++) p = advance(p.position,p.speed,false,interval,.22);
+    assert.ok(Math.abs(p.position-.22)<.001);
+  }
+});

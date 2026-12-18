@@ -69,12 +69,15 @@
   clip-path:polygon(0 35%,8% 21%,15% 27%,20% 14%,26% 18%,33% 4%,42% 9%,51% 0,64% 19%,73% 12%,87% 17%,97% 2%,100% 11%,100% 100%,0 100%);
   filter:brightness(var(--outside));
 }
-.study {
+canvas.plate {display:none}
+.plate {
   filter:var(--matte,) brightness(var(--light)) sepia(var(--warmth)) saturate(calc(1 - var(--blue)*.12))
     hue-rotate(calc(var(--blue)*-5deg));
 }
 @media (aspect-ratio > 3/2) {
   .study { --matte:url(#window-alpha) }
+  .matted .study {display:none}
+  .matted canvas.plate {display:block}
   .vista { left:26%; width:48%; top:1%; height:60%; scale:calc(1 - .16 * var(--background-push,0)) }
   .ridge { width:111%; left:-14%; height:calc(72% - 7% * var(--push)) }
   .sun,.moon { width:calc(6.8% - 2.2% * var(--push)) }
@@ -169,7 +172,7 @@
   .ready .glass { transition:opacity 5s; }
   .ready .vista, .ready .vista::before { transition:background-color 4s; }
   .ready .clouds, .ready::before { transition:opacity 3s; }
-  .ready :is(.surface,.prop,.study,.hills,.ridge,.sun,.moon,.mist,.sunlight,.dust,.stars) {
+  .ready :is(.surface,.prop,.plate,.hills,.ridge,.sun,.moon,.mist,.sunlight,.dust,.stars) {
     transition:opacity 1.2s, filter 1.2s;
   }
   .ready .mist { transition:opacity 3s,background-color 4s; }

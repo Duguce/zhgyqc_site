@@ -1,4 +1,4 @@
-import { materialFeedback } from './desk/materials.js';
+import { prepareMatte } from './environment/matte.js';
 import { pages } from './desk/pages.js';
 import { stage } from './stage.js';
 import { resident } from './resident.js';
@@ -9,6 +9,19 @@ export function prepare({hints, reduced, connect, progress, catalog, memory}) {
   const room = document.querySelector('.room');
   const bough = document.querySelector('.bough');
   const dust = document.querySelector('.dust');
+  prepareMatte(room);
+  // Both planes retain their backing size, including at either endpoint.
+  const pitch = room.querySelector('.pitch');
+  const bench = room.querySelector('.workbench');
+  function project() {
+    const near = parseFloat(getComputedStyle(bench).height);
+    const wide = parseFloat(getComputedStyle(pitch).height);
+    if (wide && near) room.style.setProperty('--pitch-ratio',wide/near);
+  }
+  const resize = new ResizeObserver(project);
+  resize.observe(pitch);
+  resize.observe(bench);
+  window.addEventListener('resize',project);
   const visit = {from:hints.from,
     offset: Math.abs(Number(hints.utcOffset)) <= 50400 ? Number(hints.utcOffset) : 28800};
   const pet = resident(document.getElementById('resident'),visit);
@@ -16,12 +29,13 @@ export function prepare({hints, reduced, connect, progress, catalog, memory}) {
   const prints = furnish(catalog,memory,(action, passive) => pet.respond(action,reduced.matches,passive),reduced);
   pet.button.addEventListener('click', () => pet.respond('pet', reduced.matches));
   document.querySelector('.basket').onclick = () => pet.respond('sleep', reduced.matches);
-  const chime = room.querySelector('.pendant .study');
   let swing;
   room.querySelector('.bell').onclick = () => {
     pet.respond('spread', reduced.matches);
     if (reduced.matches) return;
     swing?.cancel();
+    const chime = [...room.querySelectorAll('.pendant .plate')].find(el=>el.offsetWidth);
+    if (!chime) return;
     swing = chime.animate([0, -12, 9, -6, 4, -2, 1, 0].map(angle => ({
       transform: 'rotate(' + angle + 'deg)', easing:'ease-in-out'
     })), {duration: 2800});
@@ -31,12 +45,14 @@ export function prepare({hints, reduced, connect, progress, catalog, memory}) {
   if (!reduced.matches) pet.draw(0);
   progress(20);
   const rail = {};
+  const input = import(room.closest('main').dataset.input).catch(() => null);
   function start(animate) {
     const main = stage(room);
     room.classList.add('ready');
     room.dispatchEvent(new Event('ready'));
     pet.explore(reduced);
-    materialFeedback(room,pet,reduced);
+    // Click, keyboard and history navigation also work if this enhancement fails.
+    input.then(m => m?.controls(main,rail,pet,reduced));
     animateRoom(room, bough, dust, scene, pet, reduced, main, animate, rail);
   }
   return {catalog,prints,pet,start,rail};
@@ -62,7 +78,7 @@ function animateRoom(room, bough, dust, scene, pet, reduced, main, animateEntry,
     pet.gaze.fill(0);
   }
   window.addEventListener('pointermove', e => {
-    if (reduced.matches) return;
+    if (reduced.matches || rail.pan || e.pointerType !== 'mouse') return;
     targetX = 2*e.clientX/innerWidth-1;
     targetY = 2*e.clientY/innerHeight-1;
     pet.gaze[0] = 1.35*targetX;
@@ -72,11 +88,17 @@ function animateRoom(room, bough, dust, scene, pet, reduced, main, animateEntry,
   window.addEventListener('pointerup', e=>{ if (e.pointerType !== 'mouse') center(); });
   window.addEventListener('pointercancel', center);
   window.addEventListener('blur',center);
+  rail.look = (dx,dy) => {
+    targetX = dx;
+    targetY = dy;
+    pet.gaze[0] = dx;
+    pet.gaze[1] = dy;
+  };
   function camera(dt) {
     if (room.hasAttribute('data-moving')) {
       dt *= 2;
     }
-    const k = 1-Math.exp(-5*dt);
+    const k = 1-Math.exp(-(rail.pan ? 12 : 5)*dt);
     x += (targetX-x)*k;
     y += (targetY-y)*k;
     plane.setProperty('--view-x',x.toFixed(3));

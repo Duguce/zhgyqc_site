@@ -14,7 +14,7 @@ export function travelPose(t) {
     run, vault, occlude:ease(.10,.20),
     turn:pulse(0,.115,.49), stride:pulse(.075,.22,.358),
     press:pulse(.29,.361,.414), air:pulse(.36,.458,.53),
-    // The head stays behind the rail at the reparenting point (.52).
+    // The head stays behind the rail at the pose change (.52).
     peek:.96*(1-ease(.536,.82))-.037*pulse(.71,.815,.885)+.014*pulse(.821,.89,1),
     left:ease(.681,.819), right:ease(.729,.868),
     nod:37*contact-15*pulse(.885,.946,1),
@@ -34,8 +34,11 @@ export function cameraStep(previous, elapsed) {
 
 // Brake through zero on reversal. Integrate the ramp analytically so
 // 30 Hz and 120 Hz cover the same distance, including a second reversal.
-export function advance(position, speed, forward, ms) {
-  const target = forward ? 1/1580 : -1/1370;
+export function advance(position, speed, forward, ms, goal = +forward) {
+  const max = forward ? 1/1580 : -1/1370;
+  // Slow as a live gesture approaches its temporary destination. Once
+  // released, the endpoint easing in travelPose supplies the final brake.
+  const target = goal === +forward ? max : Math.min(1/1580,Math.max(-1/1370,(goal-position)/105));
   const duration = Math.abs(target-speed)*94000;
   const ramp = Math.min(duration,ms);
   const next = ramp < duration ? speed+(target-speed)*ramp/duration : target;

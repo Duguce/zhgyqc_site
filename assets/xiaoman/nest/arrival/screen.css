@@ -9,7 +9,6 @@ main[inert], main[inert] *, main[inert] *::before, main[inert] *::after {
 }
 main[inert] { position: fixed; inset: 0; overflow: hidden; }
 
-#arrival ~ #exit { visibility: hidden; }
 #arrival {
   position: fixed;
   inset: 0;

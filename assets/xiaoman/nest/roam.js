@@ -66,12 +66,12 @@ export function roam(host, behavior, visit, continuity) {
     host.style.setProperty('--near-lamp',Math.max(0,1-Math.abs(31-x)/22));
   }
   function layout() {
-    if (host.parentElement !== layer && plan) return;
+    if (host.classList.contains('at-desk') && plan) return;
     const style = getComputedStyle(room);
     const crop = style.getPropertyValue('--crop').trim();
     const pan = 100 * (parseFloat(style.left) - innerWidth/2) / room.clientWidth;
     aspect = room.clientWidth/room.clientHeight;
-    size = host.parentElement === layer ? host.offsetWidth/room.clientWidth : .1;
+    size = !host.classList.contains('at-desk') ? host.offsetWidth/room.clientWidth : .1;
     plan = floorPlan(crop,innerWidth/room.clientWidth,baskAt,size,pan);
     // Reconstruct the current step at the same point in the new composition.
     if (route) {
@@ -118,7 +118,7 @@ export function roam(host, behavior, visit, continuity) {
     else if (!route.path.jump && route.to!==to) route.brake = .18;
   }
   function input(name,passive) {
-    if (host.parentElement !== layer) return false;
+    if (host.classList.contains('at-desk')) return false;
     if (passive) return !!(route || place==='bed' || pending);
     habits.pause(state.time,true);
     watchStart = null;
@@ -147,7 +147,7 @@ export function roam(host, behavior, visit, continuity) {
     const look = seat.hasAttribute('aria-busy') && !layer.inert && !route && !pending &&
       state.action !== 'yawn' && state.action !== 'sleep' && place !== 'bed' && watchStart == null;
     waiting = Math.max(0, Math.min(.72, waiting + (look ? dt : -dt*3)));
-    if (host.parentElement !== layer) return;
+    if (host.classList.contains('at-desk')) return;
     // Finish an existing basket trip even while the desk owns focus.
     if (layer.inert && (!route || layer.classList.contains('crossing'))) return;
     if (state.action==='yawn' && !route && place!=='bed') go('bed','yawn');
@@ -185,7 +185,7 @@ export function roam(host, behavior, visit, continuity) {
     const dir = Math.sign(distance)*sample.facing;
     const steps = Math.max(1,Math.min(5,Math.round(bodies/.52)));
     return {...sample, dir, phase:Math.PI*steps*sample.run,
-      stride:sample.stride*Math.min(1,bodies/.45), run:1.24};
+      stride:sample.stride*Math.min(1,bodies/.45,Math.abs(sample.facing)*1.4), run:1.24};
   }
   function pose(p) {
     if (crossing) {
@@ -199,7 +199,7 @@ export function roam(host, behavior, visit, continuity) {
       p.lids = Math.max(p.lids,crossing.blink);
       return;
     }
-    if (host.parentElement !== layer) return;
+    if (host.classList.contains('at-desk')) return;
     if (frame) {
       const {dir,turn,stride,phase,air,press} = frame;
       p.aim = [dir*1.65,-.27-air,turn];
@@ -247,12 +247,12 @@ export function roam(host, behavior, visit, continuity) {
   button.addEventListener('pointerenter',e=>{hovered=e.pointerType==='mouse';});
   button.addEventListener('pointerleave',()=>{hovered=false;});
   new ResizeObserver(layout).observe(room);
-  new MutationObserver(layout).observe(layer,{childList:true});
+  room.addEventListener('settled',layout);
   window.addEventListener('resize',layout);
   host.dataset.spot = place;
   layout();
   function draw() {
-    if (host.parentElement !== layer) return;
+    if (host.classList.contains('at-desk')) return;
     if (crossing) step(crossing);
     else if (frame) step(frame);
   }

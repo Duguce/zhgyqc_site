@@ -47,14 +47,14 @@
 }
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
   @supports (clip-path:polygon(evenodd,0 0,100% 0,100% 100%)) {
-    .base .study {
+    .base .plate {
       clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,
         var(--cut-left) var(--pin-y),var(--cut-right) var(--pin-y),
         var(--cut-right) var(--cut-bottom),var(--cut-left) var(--cut-bottom),
         var(--cut-left) var(--pin-y));
     }
     .pendant { display:contents; }
-    .pendant .study {
+    .pendant .plate {
       clip-path:inset(var(--pin-y) calc(100% - var(--cut-right)) calc(100% - var(--cut-bottom)) var(--cut-left));
       transform-origin:var(--pin-x) var(--pin-y);
       animation:chime 3.65s ease-in-out infinite alternate;
@@ -63,7 +63,7 @@
   .bough { transform-origin:5% 9%; animation:bend var(--gust-period) ease-in-out infinite alternate; }
   .leaves::before { animation:dapple var(--gust-period) ease-in-out infinite alternate; }
   .leaves::before,.leaves::after { transition:opacity 1.2s, left 3s, transform 3s; }
-  [data-stage=reading] :is(.dust i,.pendant .study,.bough,.clouds,.vapour i),
+  [data-stage=reading] :is(.dust i,.pendant .plate,.bough,.clouds,.vapour i),
   [data-stage=reading] .leaves::before {animation-play-state:paused}
   [data-paused] main *, [data-paused] main *::before, [data-paused] main *::after { animation-play-state:paused !important; }
 }

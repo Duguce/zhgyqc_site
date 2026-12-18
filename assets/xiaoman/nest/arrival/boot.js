@@ -9,7 +9,8 @@ import { watchWeather } from 'js/weather/source.mjs';
 const root = document.documentElement;
 const main = document.querySelector('main');
 const veil = document.getElementById('arrival');
-const exit = document.getElementById('exit');
+const outside = main.querySelector('.outlook');
+let back = () => outside.click();
 const sit = document.getElementById('sit');
 const track = veil.querySelector('.arr-track');
 const label = veil.querySelector('.arr-phase');
@@ -20,15 +21,15 @@ const hints = history.state?.visit || (atDesk ? {} : Object.fromEntries(new URLS
 if (location.hash && !atDesk) history.replaceState({visit:hints}, '', location.pathname + location.search);
 const origin = document.referrer && new URL(document.referrer);
 if (origin?.origin === location.origin && origin.pathname !== location.pathname) {
-  exit.href = origin.href;
-  exit.addEventListener('click', e => {
+  outside.href = origin.href;
+  outside.addEventListener('click', e => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || history.length < 2) return;
     e.preventDefault();
     history.back();
   });
 }
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !e.repeat && !document.querySelector('dialog[open]')) exit.click();
+  if (e.key === 'Escape' && !e.repeat && !document.querySelector('dialog[open]')) back();
 });
 
 // A direct desk return can fetch its plate alongside the room. A normal
@@ -37,7 +38,9 @@ const loadDesk = prepareDesk(sit);
 if (atDesk) loadDesk().catch(() => {});
 function offerDesk(scene) {
   const caption = document.querySelector('.caption');
+  const rail = scene.rail;
   let pending, timer;
+  rail.position = rail.goal = 0;
   function cancel() {
     if (pending) {
       pending.abort();
@@ -48,41 +51,52 @@ function offerDesk(scene) {
     sit.removeAttribute('aria-busy');
   }
   async function enter(restore = false) {
-    if (pending || sit.getAttribute('aria-expanded')==='true') return;
+    if (pending) return;
     sit.setAttribute('aria-busy','true');
     timer = setTimeout(() => { caption.textContent = 'Opening the desk…'; }, 250);
     const attempt = pending = new AbortController();
     try {
       const [desk,,surface] = await loadDesk();
-      if (!attempt.signal.aborted) desk.enter(sit,scene,restore,surface);
+      if (!attempt.signal.aborted) {
+        await desk.prepare(scene,surface);
+        if (!attempt.signal.aborted) desk.travel(rail.goal,restore);
+      }
     } catch {
       if (!attempt.signal.aborted) {
         cancel();
+        rail.goal = 0;
         caption.textContent = 'Select the desk to retry';
       }
     } finally {
       if (pending === attempt) cancel();
     }
   }
-  sit.onclick = () => enter();
-  exit.addEventListener('click', e => {
-    if (pending) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      cancel();
-    }
-  }, true);
+  function move(goal,restore = false) {
+    if (document.querySelector('dialog[open]')) return;
+    rail.goal = goal;
+    if (pending && !goal) return cancel();
+    if (rail.travel && !pending) return rail.travel(goal,restore);
+    if (goal) return enter(restore);
+  }
+  rail.move = move;
+  sit.onclick = () => { rail.cancelInput?.(); move(1); };
+  back = () => {
+    rail.cancelInput?.();
+    if (pending || rail.tick || rail.goal) move(0);
+    else outside.click();
+  };
   window.addEventListener('popstate', () => {
-    if (location.hash === '#desk') enter();
-    else cancel();
+    rail.cancelInput?.();
+    document.querySelector('dialog[open]')?.close();
+    move(+(location.hash === '#desk'));
   });
-  window.addEventListener('pagehide',cancel);
-  return enter;
+  window.addEventListener('pagehide',() => { if (pending) move(0); });
+  return () => move(1,true);
 }
 actions.querySelector('button').onclick = () => location.reload();
 actions.querySelector('a').onclick = e => {
   e.preventDefault();
-  exit.click();
+  back();
 };
 
 // Start the existing site weather cache in parallel with the room, then
@@ -194,7 +208,7 @@ async function open() {
   if (history.state?.retryModule) history.replaceState({...history.state,retryModule:false}, '');
   const restore = rememberView();
   const enter = offerDesk(scene);
-  if (atDesk && location.hash === '#desk') await enter(true);
+  if (atDesk && location.hash === '#desk') await enter();
   // Prepaint under the still-opaque card. A late observation is queued
   // until the transition finishes, so it cannot relight a half-visible room.
   const animate = !resume && !reduced.matches;

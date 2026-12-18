@@ -1,0 +1,47 @@
+/* Paint the table at its largest size once. Only the projection changes
+   between views. Upright sprites preserve their aspect and pivot at the foot. */
+.room {
+  --sy:calc(var(--pitch-ratio) + (1 - var(--pitch-ratio)) * var(--push));
+}
+/* The book target and painted leaf must share a pitch during resize. */
+.room .remote {height:calc(var(--close) * var(--sy))}
+.room .workbench {
+  /* Keep the backing surface fixed during repeated dollies. A changing
+     layout top invalidates the masked light and grain on WebKit. */
+  top:var(--back); translate:-50% calc(-1cqh * var(--lift) * var(--push));
+  width:calc(1% * var(--zoom)); height:var(--close); container-type:size;
+  --sx:calc(var(--span) / var(--zoom));
+  transform-origin:50% 0;
+  transform:scale(var(--sx),var(--sy));
+  pointer-events:none;
+}
+.room :is(.prop,.vapour) {
+  --fit:1; translate:-50% calc(-100% - var(--rise));
+  transform-origin:50% 100%;
+  transform:scale(var(--fit),calc(var(--fit) * var(--sx) / var(--sy)));
+}
+/* Size each atlas crop once at full detail. Zoom about the base so the
+   painted contact point and the moving shadow never separate. */
+.room .maple {--rise:var(--pot-rise)}
+.room .brass { --fit:calc((19 + 2 * var(--push)) / 21)}
+.room :is(.cup,.vapour) {--fit:calc((9.6 + 1.6 * var(--push)) / 11.2)}
+.room .lens { --fit:calc((13 + var(--push)) / 14)}
+.room .ridge {
+  height:77%; transform-origin:50% 100%;
+  scale:1 calc(1 - 8 / 77 * var(--push));
+}
+@media (aspect-ratio > 3/2) {
+  .room .ridge {height:72%; scale:1 calc(1 - 7 / 72 * var(--push))}
+}
+@media (max-aspect-ratio:39/50) {
+  .room .ridge {height:65%; scale:none}
+}
+.room .lamplight {
+  transform-origin:50% 10%;
+  transform:scaleY(calc(var(--sx) / var(--sy))) translateY(calc(-14.7cqw - 1.55cqw * var(--push)));
+}
+/* Retain the paint boundaries when the playhead stops. */
+.room :is(.workbench,.scenery,.surface,.ridge,.prop,.legs,.vista,.plate,.cast span),
+.footprints::before,.footprints::after,.shadows::before,.furniture::after,.prop::before {
+  will-change:transform;
+}

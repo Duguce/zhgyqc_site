@@ -128,11 +128,16 @@ async function turnFrames(page) {
   const sweep = n=>page.evaluate(n=>{
     const rect = s=>document.querySelector(s).getBoundingClientRect();
     const root = document.querySelector('main');
+    // Moving layout boxes force WebKit to rasterize the masked desk again.
+    // Sample local offsets as well as the projected screen coordinates.
+    const anchors = [...document.querySelectorAll('.workbench,.prop,.lamplight,.vapour')];
+    const tops = anchors.map(el=>el.offsetTop);
     let previous = rect('.workbench').width;
     for (let i=0;i<n;i++) {
       window.step(1);
       const desk = rect('.workbench'), lamp = rect('.brass');
       assertFrame(desk.width >= previous-.1 && desk.width-previous < .03*innerWidth, 'zoom');
+      assertFrame(anchors.every((el,j)=>el.offsetTop===tops[j]), 'fixed paint bounds');
       assertFrame(Math.abs(lamp.width/lamp.height-420/360)<.01, 'upright');
       assertFrame(!root.scrollLeft && !root.scrollTop && !scrollY && !scrollX, 'scroll');
       assertFrame(document.querySelectorAll('#resident').length===1, 'resident');
@@ -202,7 +207,7 @@ async function turnFrames(page) {
   await step(22);
   await check();
   assert.ok(await pupil()<-1,'The eyes follow the paper across the spine');
-  await click('#exit');
+  await click('.stand');
   await step(14);
   assert.equal(await stage(),'leaving');
   await page.emulateMedia({reducedMotion:'reduce'});
