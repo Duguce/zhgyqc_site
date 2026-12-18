@@ -7,6 +7,7 @@ export function furnish(respond) {
   const catalog = JSON.parse(document.getElementById('catalog').textContent);
   const book = document.querySelector('.book');
   const letter = document.querySelector('.letter');
+  const camera = document.querySelector('.desk-camera');
   const frames = [...document.querySelectorAll('.print')];
   const item = (section, id) => {
     const items = catalog[section]?.items;
@@ -55,6 +56,10 @@ export function furnish(respond) {
         frame.hidden = !photo;
         frame.href = catalog.photos.path + (photo ? '#' + encodeURIComponent(ids[i]) : '');
         label(frame, photo ? 'View photo · ' + photo.alt : 'Explore the photo wall');
+        if (i === 0) {
+          camera.href = frame.href;
+          label(camera, frame.getAttribute('aria-label'));
+        }
         if (!photo) {
           img.hidden = true;
           img.removeAttribute('src');
@@ -99,7 +104,7 @@ export function furnish(respond) {
   }
   // One transient caption, outside the moving scene. No permanent hotspots.
   const caption = document.querySelector('.caption');
-  for (const object of document.querySelectorAll('.room a, .room button')) {
+  for (const object of document.querySelectorAll('.scenery a,.scenery button,.remote a,.remote button')) {
     const show = () => {
       caption.textContent = object.dataset.hint || object.getAttribute('aria-label');
     };

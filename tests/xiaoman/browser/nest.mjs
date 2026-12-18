@@ -149,11 +149,11 @@ async function checkKeepsakes(page) {
 
   await page.goto('/moments/');
   const note = await page.locator('.entry-card h2 a').first().getAttribute('href');
-  await page.goto(note);
+  await page.goto(note,{waitUntil:"domcontentloaded"});
   await visit();
   assert.match(await page.locator('.letter time').textContent(), /^\d{4}\.\d{2}\.\d{2}$/);
   await page.locator('.letter').click();
-  await page.waitForURL(note);
+  await page.waitForURL(note,{waitUntil:"domcontentloaded"});
 
   await page.goto('/photos/');
   await page.locator('.photo-wall__tile').nth(3).click();

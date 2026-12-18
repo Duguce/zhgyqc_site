@@ -94,7 +94,7 @@ export function precipitation(canvas) {
         ctx.stroke();
       } else {
         ctx.globalAlpha = strength*(.16+.79*z);
-        ctx.arc(x,y,scale*(.45+z*z*(temperature > -2 ? 2.6 : 1.85)),0,Math.PI*2);
+        ctx.arc(x,y,scale*(.29+z*z*(temperature > -2 ? 1.75 : 1.16)),0,Math.PI*2);
         ctx.fill();
       }
     }

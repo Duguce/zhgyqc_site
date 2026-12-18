@@ -19,59 +19,94 @@
   {{ .arrival | safeHTML }}
   <main aria-labelledby="nest-title" inert aria-busy="true">
     <h1 id="nest-title">Xiaoman’s Nest</h1>
+    <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+      <defs>
+        {{/* The wide plate has a translucent matte in the window opening. */}}
+        <filter id="window-alpha" x="0" y="0" width="100%" height="100%">
+          <feComponentTransfer><feFuncA type="linear" slope="3.5" intercept="-2.26"/></feComponentTransfer>
+        </filter>
+      </defs>
+    </svg>
     <div class="room">
-      <div class="vista" aria-hidden="true">
-        <div class="stars"></div>
-        <div class="sun"></div>
-        <svg class="moon" viewBox="-16 -16 32 32"><path fill="#fff8d8"/></svg>
-        <div class="clouds"></div>
-        <div class="ridge">
-          <img fetchpriority="high" class="hills" src="{{ if .wall }}{{ .art.ridge }}{{ else }}{{ .art.mountains }}{{ end }}" alt="">
-          {{ if .wall }}<img fetchpriority="high" class="snowcap" data-src="{{ .art.snow }}" alt="">{{ end }}
+      <div class="scenery">
+        <div class="vista" aria-hidden="true">
+          <div class="stars"></div>
+          <div class="sun"></div>
+          <svg class="moon" viewBox="-16 -16 32 32"><path fill="#fff8d8"/></svg>
+          <div class="clouds"></div>
+          <div class="ridge">
+            <img fetchpriority="high" class="hills" src="{{ if .wall }}{{ .art.ridge }}{{ else }}{{ .art.mountains }}{{ end }}" alt="">
+            {{ if .wall }}<img fetchpriority="high" class="snowcap" data-src="{{ .art.snow }}" alt="">{{ end }}
+          </div>
+          <div class="mist"></div>
+          <canvas hidden></canvas>
+          <div class="glass"></div>
         </div>
-        <div class="mist"></div>
-        <canvas hidden></canvas>
-        <div class="glass"></div>
+        {{/* Use the same crop for the moving feather. */}}
+        {{ range $layer := slice "base" "pendant" }}
+        {{ if eq $layer "pendant" }}
+        <div class="projection"></div>
+        <div class="sunlight"></div>
+        <div class="leaves" aria-hidden="true"></div>
+        {{ end }}
+        <picture class="{{ $layer }}"{{ if ne $layer "base" }} aria-hidden="true"{{ end }}>
+          <source media="(max-aspect-ratio: 39/50)" srcset="{{ $.art.loft }}">
+          <source media="(max-aspect-ratio: 3/2)" srcset="{{ $.art.square }}">
+          <img class="study" srcset="{{ $.art.study }}" alt="{{ if eq $layer "base" }}A warm study with a round window overlooking {{ if $.wall }}the Great Wall{{ else }}the mountains{{ end }}.{{ end }}" fetchpriority="high">
+        </picture>
+        {{ end }}
+        <a class="print first" hidden><img alt="" hidden></a>
+        <a class="print second" hidden><img alt="" hidden></a>
+        <button class="basket" aria-label="Put Xiaoman to bed" aria-pressed="false"></button>
+        <button class="bell" aria-label="Call Xiaoman"></button>
       </div>
-      {{/* Identical responsive sources reuse one decoded plate for the lamp and pendant. */}}
-      {{ range $layer := slice "base" "pendant" "pool" }}
-      {{ if eq $layer "pool" }}
-      <div class="projection"></div>
-      <div class="sunlight"></div>
-      <div class="leaves" aria-hidden="true"></div>
-      {{ end }}
-      <picture class="{{ $layer }}"{{ if ne $layer "base" }} aria-hidden="true"{{ end }}>
-        <source media="(max-aspect-ratio: 39/50)" srcset="{{ $.art.loft }}">
-        <source media="(max-aspect-ratio: 4/3)" srcset="{{ $.art.square }}">
-        <img class="study" srcset="{{ $.art.study }}" alt="{{ if eq $layer "base" }}A warm study with a round window overlooking {{ if $.wall }}the Great Wall{{ else }}the mountains{{ end }}.{{ end }}" fetchpriority="high">
-      </picture>
-      {{ end }}
-      <div class="lamplight"></div>
-      <div class="dust" aria-hidden="true"></div>
-      <a class="book" role="button" tabindex="0" aria-label="Read with Xiaoman">
-        <span class="page-turn" aria-hidden="true"></span>
-        <img class="bookmark" hidden data-src="{{ .art.feather }}" alt="">
-        <img class="cover" hidden data-src="{{ .art.cover }}" alt="">
-      </a>
-      <a class="letter" hidden>
-        <img src="{{ .art.letter }}" alt="">
-        <time></time>
-      </a>
-      <button class="lamp" aria-label="Desk lamp" aria-pressed="false"></button>
-      <a class="print first" hidden><img alt="" hidden></a>
-      <a class="print second" hidden><img alt="" hidden></a>
-      {{ if .papers }}
-      <button class="folder" aria-label="Research papers" aria-haspopup="dialog" aria-controls="papers">
-        <span class="folio" aria-hidden="true"><i></i></span>
-      </button>
-      {{ end }}
-      <button class="basket" aria-label="Put Xiaoman to bed" aria-pressed="false"></button>
-      <button class="bell" aria-label="Call Xiaoman"></button>
+      <div class="workbench">
+        <div class="furniture" aria-hidden="true">
+          <div class="legs"><img src="{{ .art.fixtures }}" alt=""></div>
+          <img class="surface" src="{{ .art.worktop }}" alt="">
+          <div class="reflection glass-panel"></div>
+          <div class="reflection page-corner"></div>
+          <div class="reflection wax"></div>
+          <div class="pool"><img class="surface" src="{{ .art.worktop }}" alt=""></div>
+          {{ range slice "brass" "maple" "cup" "lens" }}
+          <div class="prop {{ . }}"><img src="{{ $.art.fixtures }}" alt=""></div>
+          {{ end }}
+          <div class="lamplight"></div>
+        </div>
+        <div class="remote">
+          <button id="sit" aria-label="Sit at the desk" aria-controls="desk" aria-expanded="false"
+            data-module="{{ .desk }}" data-style="{{ .deskCSS }}" data-surface="{{ .art.surface }}"></button>
+          {{ with .catalog.photos }}<a class="desk-camera" href="{{ .path }}" aria-label="Photo wall"></a>{{ end }}
+          <a class="book" role="button" tabindex="0" aria-label="Read with Xiaoman">
+            <span class="page-turn" aria-hidden="true"></span>
+            <img class="bookmark" hidden data-src="{{ .art.feather }}" alt="">
+            <img class="cover" hidden data-src="{{ .art.cover }}" alt="">
+          </a>
+          <a class="letter" hidden>
+            <time></time>
+          </a>
+          <button class="lamp" aria-label="Desk lamp" aria-pressed="false"></button>
+          {{ if .papers }}
+          <button class="folder" aria-label="Research papers" aria-haspopup="dialog" aria-controls="papers"></button>
+          {{ end }}
+        </div>
+      </div>
       <div class="floor"><div id="resident" data-roam="{{ .roam }}"></div></div>
+      {{ partial "xiaoman/desk.html" . }}
+      <div class="dust" aria-hidden="true"></div>
     </div>
     <img class="bough" data-winter="{{ .art.branch }}" data-bloom="{{ .art.blossoms }}" alt="">
     <div class="caption" aria-hidden="true"></div>
   </main>
+  {{ with .catalog.blogs }}
+<dialog id="journal" aria-labelledby="journal-title">
+  <form method="dialog"><button aria-label="Close journal">×</button></form>
+  <h2 id="journal-title">Reading journal</h2>
+  <a class="resume" hidden></a>
+  <ul></ul>
+  <a class="archive" href="{{ .path }}">All posts</a>
+</dialog>
+{{ end }}
   {{ .papers | safeHTML }}
   <a id="exit" href="{{ .home }}" aria-label="Back to site" title="Back to site (Esc)">
     <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">

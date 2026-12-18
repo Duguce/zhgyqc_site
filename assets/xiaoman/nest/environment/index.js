@@ -42,9 +42,11 @@ export function environment(room, hints, reduced, pet, connect) {
   const ridge = room.querySelector('.ridge');
   const cap = room.querySelector('.snowcap');
   const bough = document.querySelector('.bough');
-  const portrait = matchMedia('(max-aspect-ratio: 39/50)');
+  // The wide view already has painted foliage. Only the square crop
+  // needs a separate seasonal foreground.
+  const needsBranch = matchMedia('(39/50 < aspect-ratio <= 3/2)');
   function branches() {
-    if (portrait.matches) {
+    if (!needsBranch.matches) {
       bough.removeAttribute('src');
       return;
     }
@@ -54,7 +56,7 @@ export function environment(room, hints, reduced, pet, connect) {
       bough.src = path;
     }
   }
-  portrait.addEventListener('change', branches);
+  needsBranch.addEventListener('change', branches);
   const glass = precipitation(room.querySelector('canvas'));
   const moon = room.querySelector('.moon path');
   const stars = room.querySelector('.stars');
@@ -82,8 +84,10 @@ export function environment(room, hints, reduced, pet, connect) {
   }
 
   let period = preview('period');
+  room.addEventListener('settled', () => paint(data));
   function paint(observation) {
     data = observation;
+    if (room.hasAttribute('data-moving')) return;
     const dark = root.dataset.theme === 'dark';
     const now = Date.now();
     const current = observation || fallback(hints,dark);

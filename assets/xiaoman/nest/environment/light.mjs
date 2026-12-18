@@ -35,13 +35,13 @@ export function lighting(data, solar, weights, dark, phase = .5) {
     : sky === 'fog' ? .96 : sky === 'overcast' ? .83 : .75+.22*intensity;
   const fog = sky === 'fog' ? .72 : (sky === 'snow' ? .47 : .3)*veil;
   const direct = rays*(1-veil)**2;
-  const light = level*(1-.23*veil)*(dark ? .85 : 1);
+  const light = level*(1-.23*veil)*(dark ? .85 : 1) + .25*afterDark;
   const gold = clamp((1-Math.sin(progress*Math.PI))*(solar.day ? 1 : edge));
   const warmth = .32*gold+.09*warm+.05*autumn;
   const blue = .14*cold+.7*afterDark+.17*veil;
   const haze = (sky === 'rain' ? [144,163,181] : [201,217,228]).map(v => v*level);
-  const zenith = mix(top,haze,veil);
-  const horizon = mix(bottom,haze,veil*.78);
+  const zenith = mix(top,haze,veil*(1-.83*afterDark));
+  const horizon = mix(bottom,haze,veil*(.78-.4*afterDark));
   const arc = solar.day ? progress : 1-progress;
   const altitude = Math.sin(progress*Math.PI);
   const breeze = clamp(Math.abs(data.wind));
@@ -50,7 +50,8 @@ export function lighting(data, solar, weights, dark, phase = .5) {
   const lamp = light < .76;
   const snow = sky === 'snow' ? (.35+.65*intensity)*clamp((4-temperature)/7) : 0;
   return { lamp, snow, afterDark, vars:{
-    zenith:rgb(zenith), horizon:rgb(horizon), haze:rgb(haze), fog,
+    zenith:rgb(zenith), horizon:rgb(horizon), haze:rgb(haze), fog:fog*(1-.46*afterDark),
+    night:afterDark,
     'sun-pos':(37+26*arc)+'%', 'sun-top':(47-13*altitude)+'%',
     'moon-pos':(37+26*progress)+'%', 'moon-top':(47-13*altitude)+'%',
     'pendulum':(1.3+5.6*breeze)+'deg', 'gust-period':(10.5-4.5*breeze)+'s',
@@ -60,7 +61,7 @@ export function lighting(data, solar, weights, dark, phase = .5) {
     sunshine:direct, moonlight, 'star-light':afterDark*(1-veil)**3,
     'cloud-light':(.28+.65*veil)*(1-afterDark*.82),
     'cloud-speed':(110-82*Math.abs(data.wind))+'s',
-    light, warmth, blue, gold, 'pet-light':.7+.3*light, 'outside':level*(1-.21*veil),
+    light, warmth, blue, gold, 'pet-light':.7+.3*light, 'outside':level*(1-.21*veil)+.28*afterDark,
     'leaf-hue':(-37*autumn-18*winter+9*spring+18*summer)+'deg',
     'leaf-chroma':1+.17*summer-.79*winter-.38*veil,
     'branch-hue':(-28*autumn+42*summer)+'deg',

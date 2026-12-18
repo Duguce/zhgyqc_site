@@ -4,9 +4,10 @@ import { floorPlan, path } from '../../../assets/xiaoman/nest/floor.mjs';
 import { routine } from '../../../assets/xiaoman/nest/routine.mjs';
 import { lighting } from '../../../assets/xiaoman/nest/environment/light.mjs';
 
-for (const [crop,ratio,width] of [['wide',1672/941,.187],['square',1,.26],['tall',934/1684,.41]]) {
+for (const [crop,ratio,width] of [['wide',1672/941,.093],['square',1,.14],['tall',941/1672,.22]]) {
   test(crop+' walks stay on the floor, with depth and a reversible basket jump', () => {
     const {points} = floorPlan(crop,.79,.25,width);
+    assert.ok(points.rug[0] < 26, "The greeting should be beside the stool");
     for (const [name,point] of Object.entries(points)) {
       assert.ok(point[0]>10.5 && point[0]<89.5);
       if (name==='bed') continue;
@@ -15,7 +16,7 @@ for (const [crop,ratio,width] of [['wide',1672/941,.187],['square',1,.26],['tall
       for (let frame=0;frame<=60;frame++) {
         const pose = route.sample(frame/60*route.duration);
         const [x,y,k] = pose.point;
-        assert.ok(x>=30 && x<=70 && y>=67 && y<=82);
+        assert.ok(x>=23 && x<=75 && y>=83 && y<=93);
         assert.ok(k<=last[2] && y<=last[1]);
         assert.equal(pose.air,0);
         assert.equal(pose.behind,false);

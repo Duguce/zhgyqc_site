@@ -12,7 +12,7 @@ export function approach(feather) {
       window.removeEventListener('xiaoman:approach', prepare);
       const files = JSON.parse(feather.dataset.room);
       const plate = matchMedia('(max-aspect-ratio: 39/50)').matches ? files.tall :
-        matchMedia('(max-aspect-ratio: 4/3)').matches ? files.square : files.wide;
+        matchMedia('(max-aspect-ratio: 3/2)').matches ? files.square : files.wide;
       function warm(href, next) {
         const link = document.createElement('link');
         link.rel = 'prefetch';

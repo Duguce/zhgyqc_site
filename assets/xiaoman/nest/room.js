@@ -1,9 +1,8 @@
 import { resident } from './resident.js';
 import { furnish } from './objects.js';
 import { environment } from './environment/index.js';
-import { firstFrame } from './arrival/frames.js';
 
-export async function prepare({hints, reduced, connect, progress, styled}) {
+export function prepare({hints, reduced, connect, progress}) {
   const room = document.querySelector('.room');
   const bough = document.querySelector('.bough');
   const dust = document.querySelector('.dust');
@@ -13,6 +12,7 @@ export async function prepare({hints, reduced, connect, progress, styled}) {
   const scene = environment(room, hints, reduced, pet, connect);
   furnish((action, passive) => pet.respond(action, reduced.matches, passive));
   pet.button.addEventListener('click', () => pet.respond('pet', reduced.matches));
+  document.getElementById('desk').addEventListener('tea', () => pet.respond('breath',reduced.matches,true));
   document.querySelector('.basket').onclick = () => pet.respond('sleep', reduced.matches);
   const chime = room.querySelector('.pendant .study');
   let swing;
@@ -28,7 +28,6 @@ export async function prepare({hints, reduced, connect, progress, styled}) {
   pet.greet(reduced.matches);
   if (!reduced.matches) pet.draw(0);
   progress(20);
-  await firstFrame(room, progress, styled);
   return () => {
     room.classList.add('ready');
     pet.explore(reduced);
@@ -65,6 +64,9 @@ function animateRoom(room, bough, dust, scene, pet, reduced) {
   window.addEventListener('pointercancel', center);
   window.addEventListener('blur',center);
   function camera(dt) {
+    if (room.hasAttribute('data-moving')) {
+      dt *= 6;
+    }
     const k = 1-Math.exp(-5*dt);
     x += (targetX-x)*k;
     y += (targetY-y)*k;
@@ -76,6 +78,7 @@ function animateRoom(room, bough, dust, scene, pet, reduced) {
   }
   let last, lastPose, frame;
   function animate(now) {
+    if (room.hasAttribute('data-moving')) center();
     if (Math.abs(x-targetX) + Math.abs(y-targetY) > .0005) {
       camera(Math.min(.08,(now-last)/1000));
     }

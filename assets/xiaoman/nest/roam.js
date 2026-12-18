@@ -36,8 +36,8 @@ function gait(root) {
 
 export function roam(host, behavior, visit, continuity) {
   const state = behavior.state;
-  const room = host.closest('.room');
-  const layer = host.parentElement;
+  const room = document.querySelector('.room');
+  const layer = room.querySelector('.floor');
   const root = host.shadowRoot;
   const step = gait(root);
   const habits = routine();
@@ -52,15 +52,18 @@ export function roam(host, behavior, visit, continuity) {
     host.style.top = y+'%';
     // Resize the SVG viewport rather than magnifying a rasterized pet.
     host.style.setProperty('--depth',k);
-    const clip = behind ? plan.bed : x < 45 ? plan.desk : '';
+    const clip = behind ? plan.bed : '';
     if (lastClip !== clip) layer.style.clipPath = lastClip = clip;
-    host.style.setProperty('--near-lamp',Math.max(0,(50-x)/16));
+    host.style.setProperty('--near-lamp',Math.max(0,1-Math.abs(31-x)/22));
   }
   function layout() {
-    const crop = getComputedStyle(room).getPropertyValue('--crop').trim();
+    if (host.parentElement !== layer) return;
+    const style = getComputedStyle(room);
+    const crop = style.getPropertyValue('--crop').trim();
+    const pan = 100 * (parseFloat(style.left) - innerWidth/2) / room.clientWidth;
     aspect = room.clientWidth/room.clientHeight;
     size = host.offsetWidth/room.clientWidth;
-    plan = floorPlan(crop,innerWidth/room.clientWidth,baskAt,size);
+    plan = floorPlan(crop,innerWidth/room.clientWidth,baskAt,size,pan);
     // Reconstruct the current step at the same point in the new composition.
     if (route) {
       const progress = route.elapsed/route.path.duration;
@@ -106,6 +109,7 @@ export function roam(host, behavior, visit, continuity) {
     else if (!route.path.jump && route.to!==to) route.brake = .18;
   }
   function input(name,passive) {
+    if (host.parentElement !== layer) return false;
     if (passive) return !!(route || place==='bed' || pending);
     habits.pause(state.time,true);
     watchStart = null;
@@ -129,6 +133,7 @@ export function roam(host, behavior, visit, continuity) {
     return true;
   }
   function tick(dt) {
+    if (host.parentElement !== layer || layer.inert) return;
     if (state.action==='yawn' && !route && place!=='bed') go('bed','yawn');
     if (pending && state.time>=pending[0]) {
       const action = pending[1];
@@ -157,6 +162,7 @@ export function roam(host, behavior, visit, continuity) {
     }
   }
   function pose(p) {
+    if (host.parentElement !== layer) return;
     if (frame) {
       const {dir,turn,stride,phase,air,press} = frame;
       p.aim = [dir*1.65,-.27-air,turn];
@@ -187,7 +193,7 @@ export function roam(host, behavior, visit, continuity) {
     delete host.dataset.walk;
     host.dataset.spot = place;
     habits.pause(state.time,true);
-    stand(plan.points[place],place==='bed');
+    if (plan) stand(plan.points[place],place==='bed');
   }
   function climate(weather,progress) {
     sky = weather;
@@ -196,8 +202,9 @@ export function roam(host, behavior, visit, continuity) {
   button.addEventListener('pointerenter',e=>{hovered=e.pointerType==='mouse';});
   button.addEventListener('pointerleave',()=>{hovered=false;});
   new ResizeObserver(layout).observe(room);
+  new MutationObserver(layout).observe(layer,{childList:true});
   window.addEventListener('resize',layout);
   host.dataset.spot = place;
   layout();
-  return {input, tick, reset, climate, pose, draw(){if(frame) step(frame);}};
+  return {input, tick, reset, climate, pose, draw(){if(frame && host.parentElement===layer) step(frame);}};
 }

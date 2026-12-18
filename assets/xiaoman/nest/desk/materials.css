@@ -1,0 +1,42 @@
+/* Flat details use coordinates on the leather pad. Upright props carry
+   their highlights in sprite space so the light tracks any camera pitch. */
+.reflection, .prop::after { position:absolute; pointer-events:none; opacity:0 }
+.prop::after { content:"" }
+.glass-panel {
+  left:23.8%; top:31%; width:13.5%; height:42%;
+  clip-path:polygon(13% 0,100% 0,100% 100%,0 100%);
+  background:linear-gradient(114deg,transparent 40%,#c1ecff3b 48%,#ebfbff70 50%,transparent 54%) 100% 0 / 340% 100%;
+}
+.page-corner {
+  left:65.5%; top:65.6%; width:2.8%; height:9.4%; transform-origin:right bottom;
+  clip-path:polygon(0 98%,29% 56%,24% 42%,51% 40%,77% 31%,82% 3%,93% 68%,100% 94%);
+  background:linear-gradient(139deg,#895327 17%,#ffefcc 48%,#fffcde 61%,#744521 68%,#a76d34);
+}
+.wax {
+  left:63.95%; top:20%; width:3.13%; height:6.25%; border-radius:50%;
+  border-top:max(1px,.13cqw) solid #ffe2a2; rotate:-13deg;
+}
+.lens::after {
+  left:45%; top:47%; width:27%; aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(ellipse 16% 11% at 35% 26%,#fff,#cde7ff7a 48%,transparent),
+    radial-gradient(circle at 65% 66%,transparent 60%,#97dfff94 64%,#effcffb2 66%,transparent 68%);
+}
+.cup::after {
+  left:21%; top:21%; width:42%; height:8%; border-radius:50%;
+  border:max(.6px,.07cqw) solid #ffeeba; box-shadow:inset 0 0 .15cqw #ffedc6;
+}
+.brass::after {
+  left:32%; top:4%; width:63%; height:5%; border-radius:.2cqw;
+  background:linear-gradient(112deg,transparent 43%,#fffce3 50%,transparent 54%) 100% 0 / 280% 100%;
+}
+.catchlight.reflection,.catchlight.prop::after {animation:glint .48s ease both}
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  .catchlight.glass-panel,.catchlight.brass::after {animation:sheen .8s ease-in-out both}
+  .catchlight.lens::after {animation:glint .76s ease both}
+  .catchlight.cup::after {animation:ripple .94s ease-out both}
+  .catchlight.page-corner {animation:lift-corner .78s ease-in-out both}
+}
+@keyframes glint {0%,100%{opacity:0} 40%{opacity:.92}}
+@keyframes sheen {0%{opacity:0;background-position:100% 0} 43%{opacity:.85} 100%{opacity:0;background-position:0 0}}
+@keyframes ripple {0%{opacity:0;scale:.12} 24%{opacity:.92} 100%{opacity:0;scale:1}}
+@keyframes lift-corner {0%,100%{opacity:0;scale:.08} 45%,56%{opacity:1;scale:1}}

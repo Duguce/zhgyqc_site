@@ -22,6 +22,7 @@ export function resident(host, visit) {
     #pet {filter:drop-shadow(0 3px 2px #5222084a) sepia(calc(var(--warmth) + .17 * var(--glow,0))) brightness(calc(var(--pet-light) + .13 * var(--glow,0)))}
     #shade {translate:calc(23% * var(--glow,0)) 0}
     .perch::before {content:'';position:absolute;inset:88% 2% -5%;background:radial-gradient(ellipse closest-side,#4820128a,transparent)}
+    #letter {display:none}
   </style><dialog open aria-label="Xiaoman"><div class="perch">
     <span id="shade"></span>
     <button id="messenger" aria-label="Pet Xiaoman"><span id="pet">${ART}</span></button>
@@ -82,6 +83,11 @@ export function resident(host, visit) {
   function draw(dt) {
     if (!reduced?.matches) walks?.tick(dt);
     behavior.tick(dt);
+    // A drowsy peek should not start a trip to the basket behind the rail.
+    if (host.classList.contains('at-desk') && state.action === 'yawn') {
+      behavior.interact('move');
+      behavior.act('breath','idle');
+    }
     for (let i=0; i<2; i++) state.look[i] += (state.gaze[i]-state.look[i]) * (1-Math.exp(-10*dt));
     renderFrame(state,pose,null,life);
     walks?.draw();
@@ -133,6 +139,14 @@ export function resident(host, visit) {
   });
   function greet(still) {
     if (resume(still)) return;
+    // A quiet arrival on a snowy night. Explicit invitations and recent
+    // interactions take precedence, and this never writes a sleep record.
+    if (!visit.from && sky === 'snow' && state.weather.night) {
+      behavior.act('sleep','idle');
+      state.rest = state.curl = 1;
+      draw(0);
+      return;
+    }
     draw(0);
     respond(welcome.get(visit.from) || 'wag',still);
   }

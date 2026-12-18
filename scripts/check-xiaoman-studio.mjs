@@ -9,6 +9,7 @@ import { continuity } from '../tests/xiaoman/browser/continuity.mjs';
 import { arrival } from '../tests/xiaoman/browser/arrival.mjs';
 import { nest } from '../tests/xiaoman/browser/nest.mjs';
 import { roaming } from '../tests/xiaoman/browser/roam.mjs';
+import { desk } from '../tests/xiaoman/browser/desk.mjs';
 import { frames, interrupt, soak, workbench, layouts, homepage } from '../tests/xiaoman/browser/studio.mjs';
 
 const build = process.argv[2] || 'public';
@@ -37,12 +38,14 @@ for (const file of await readdir(nestDir)) {
   const size = /\.(js|css|html)$/.test(file) ? gzipSync(source).length : source.length;
   bytes[file.split('.')[0] + (file.endsWith('.css') ? 'CSS' : '')] = size;
 }
-const background = Math.max(bytes.loft,bytes.square,bytes.study) + (bytes.ridge ?? bytes.mountains);
-const winter = background + (bytes.snow ?? 0) + bytes.branch;
+const background = branch => Math.max(bytes.loft,bytes.square + branch,bytes.study) + (bytes.ridge ?? bytes.mountains);
+const winter = background(bytes.branch) + (bytes.snow ?? 0);
 assert.ok(winter <= 2600*1024, 'Winter plate budget '+winter);
-assert.ok(background + bytes.blossoms <= 2060*1024, 'Bloom plate budget');
+assert.ok(background(bytes.blossoms) <= 2060*1024, 'Bloom plate budget');
 assert.ok(bytes.index < 20*1024 && bytes.room + bytes.roomCSS < 50*1024, 'Room markup and code budgets');
 assert.ok(bytes.roam <= 5*1024, 'Post-arrival movement budget');
+assert.ok(bytes.worktop + bytes.fixtures < 800*1024, 'Shared desk layers budget');
+assert.ok(bytes.surface < 600*1024, 'On-demand desk plate budget');
 const files = await readdir(join(build,'xiaoman'));
 assert.ok(!files.some(name => name.includes('studio')));
 const sizes = {};
@@ -76,6 +79,7 @@ try {
   await arrival(browser,baseURL);
   await continuity(browser,baseURL);
   await roaming(browser,baseURL);
+  await desk(browser,baseURL);
   await nest(page);
   assert.deepEqual(errors,[]);
   console.log('Studio keyframes, controls, device/sky matrix and homepage OK');

@@ -1,3 +1,5 @@
+import { materialFeedback } from '../desk/materials.js';
+import { firstFrame } from './frames.js';
 import { watchWeather } from 'js/weather/source.mjs';
 
 // Runs inline so even a failed room bundle leaves a usable way out.
@@ -5,12 +7,14 @@ const root = document.documentElement;
 const main = document.querySelector('main');
 const veil = document.getElementById('arrival');
 const exit = document.getElementById('exit');
+const sit = document.getElementById('sit');
 const track = veil.querySelector('.arr-track');
 const label = veil.querySelector('.arr-phase');
 const actions = veil.querySelector('.arr-actions');
 const reduced = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
-const hints = history.state?.visit || Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
-if (location.hash) history.replaceState({visit:hints}, '', location.pathname + location.search);
+const atDesk = location.hash === '#desk';
+const hints = history.state?.visit || (atDesk ? {} : Object.fromEntries(new URLSearchParams(location.hash.slice(1))));
+if (location.hash && !atDesk) history.replaceState({visit:hints}, '', location.pathname + location.search);
 const origin = document.referrer && new URL(document.referrer);
 if (origin?.origin === location.origin && origin.pathname !== location.pathname) {
   exit.href = origin.href;
@@ -23,6 +27,57 @@ if (origin?.origin === location.origin && origin.pathname !== location.pathname)
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !e.repeat && !document.querySelector('dialog[open]')) exit.click();
 });
+
+// Keep full-resolution artwork and all close-up interaction off the arrival path.
+function offerDesk() {
+  const caption = document.querySelector('.caption');
+  let pending, retry, timer;
+  function cancel() {
+    if (pending) {
+      pending.abort();
+      clearTimeout(timer);
+      caption.textContent = '';
+    }
+    pending = null;
+    sit.removeAttribute('aria-busy');
+  }
+  async function enter() {
+    if (pending) return;
+    sit.setAttribute('aria-busy','true');
+    timer = setTimeout(() => { caption.textContent = 'Opening the desk…'; }, 250);
+    const attempt = pending = new AbortController();
+    try {
+      const url = new URL(sit.dataset.module,location.href);
+      if (retry) url.searchParams.set('retry', retry);
+      const desk = await import(url.href).catch(error => {
+        retry = Date.now();
+        throw error;
+      });
+      if (!attempt.signal.aborted) await desk.enter(sit,attempt.signal);
+    } catch {
+      if (!attempt.signal.aborted) {
+        cancel();
+        caption.textContent = 'Select the desk to retry';
+      }
+    } finally {
+      if (pending === attempt) cancel();
+    }
+  }
+  sit.onclick = enter;
+  exit.addEventListener('click', e => {
+    if (pending) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      cancel();
+    }
+  }, true);
+  window.addEventListener('popstate', () => {
+    if (location.hash === '#desk') enter();
+    else cancel();
+  });
+  window.addEventListener('pagehide',cancel);
+  if (atDesk) enter();
+}
 actions.querySelector('button').onclick = () => location.reload();
 actions.querySelector('a').onclick = e => {
   e.preventDefault();
@@ -107,9 +162,11 @@ async function open() {
   // The stylesheet must be applied before reveal, but it needn't delay
   // the photo requests, weather layers, rig setup or image decoding.
   const [start] = await Promise.all([
-    bundle.then(room => {
+    bundle.then(async room => {
       progress(5);
-      return room.prepare({hints, reduced, connect, progress, styled});
+      const start = room.prepare({hints, reduced, connect, progress});
+      await firstFrame(main.querySelector('.room'), progress, styled);
+      return start;
     }),
     styled.then(() => progress(5))
   ]);
@@ -125,6 +182,8 @@ async function open() {
   main.inert = false;
   main.removeAttribute('aria-busy');
   start();
+  materialFeedback(main.querySelector('.room'));
+  offerDesk();
   performance.mark('nest:ready');
 }
 open().catch(fail);

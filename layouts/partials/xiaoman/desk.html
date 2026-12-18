@@ -1,0 +1,46 @@
+<section id="desk" aria-label="Writing desk" hidden inert>
+  <div class="perch-at-desk"></div>
+  {{/* Installed inside the resident's shadow tree on first approach. */}}
+  <template id="desk-paws">
+    <style>
+    .paws {display:none}
+    :host(.at-desk) #shade, :host(.at-desk) .perch::before, :host(.at-desk) #post {display:none}
+    :host(.at-desk) #messenger {clip-path:inset(-30% -40% 35%)}
+    :host(.at-desk) #pet {translate:0 calc(var(--peek) * 100%)}
+    :host(.at-desk) .paws {display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:brightness(var(--pet-light))}
+    .paws > g {transform-origin:50% 65%;opacity:var(--land);translate:0 calc((var(--land) - 1)*3.5%)}
+    .paws .left {--land:var(--left-paw)}
+    .paws .right {--land:var(--right-paw)}
+    </style>
+    <svg class="paws" viewBox="0 0 1000 1000" aria-hidden="true">
+      <defs>
+        <radialGradient id="contact"><stop stop-color="#321707"/><stop offset="1" stop-color="#2a1107" stop-opacity="0"/></radialGradient>
+        <g id="grip" stroke="#4b302c" stroke-width="6" stroke-linejoin="round">
+          <ellipse cy="38" rx="108" ry="25" fill="url(#contact)" stroke="none"/>
+          <path d="M-62 0Q-67-26-45-43L-49-54Q3-89 48-45L43-44Q72-30 61 4Z" fill="url(#fur)"/>
+          <path d="M-56 4Q-53-31-3-31Q47-29 54 4Q60 35 37 37Q17 50-9 42Q-57 45-56 4Z" fill="url(#paw)"/>
+          <path d="M-18 41Q-26 22-20 12M19 42Q26 25 17 9" stroke="#291e23" stroke-width="4" fill="none"/>
+        </g>
+      </defs>
+      <g class="left"><use href="#grip" x="339" y="650"/></g>
+      <g class="right"><use href="#grip" x="651" y="650"/></g>
+    </svg>
+  </template>
+  <div class="table">
+    <button class="task-light" aria-label="Desk lamp" aria-pressed="false"></button>
+    <button class="tea" aria-label="Take a tea break"><i></i><i></i><i></i></button>
+    {{ if .catalog.photos }}
+      <a class="camera" href="{{ .catalog.photos.path }}" aria-label="Photo wall"></a>
+    {{ end }}
+    {{ if .catalog.moments }}
+      <a class="mail" href="{{ .catalog.moments.path }}" aria-label="Moments"></a>
+    {{ end }}
+    {{ if .papers }}
+      <button class="binder" aria-label="Research papers" aria-haspopup="dialog" aria-controls="papers"></button>
+    {{ end }}
+    {{ if .catalog.blogs }}
+      <button class="journal" aria-label="Reading journal" aria-haspopup="dialog" aria-controls="journal"></button>
+    {{ end }}
+  </div>
+  <div class="desk-caption" role="status"></div>
+</section>

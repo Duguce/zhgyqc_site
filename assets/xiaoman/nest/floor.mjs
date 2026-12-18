@@ -1,21 +1,18 @@
 // Coordinates on the uncropped room plate. The gate is the last step on
 // wood before a jump, never a standing position on the wicker itself.
 const plans = {
-  wide: { rug:[50,82,1], window:[58,69,.72], desk:[34,73,.82], lamp:[36,76,.88],
-    gate:[69,75,.84], bed:[86,69,.66], sun:[8,80,.97],
-    deskEdge:'28% 45%,28% 71%,26% 72%,26% 80%',
-    rim:'75.8% 61%,77% 63.5%,80% 65.3%,84% 66.4%,87% 68.8%,91% 69.6%,94% 67%,100% 64%' },
-  square: { rug:[50,82,1], window:[57,68,.68], desk:[35.5,71,.76], lamp:[38,75,.84],
-    gate:[64,75,.84], bed:[84,68,.58], sun:[10,80,.96],
-    deskEdge:'27.8% 47%,27.8% 68%,26% 68%,26% 74%',
-    rim:'71% 61%,72.8% 63.7%,76% 65%,81% 65.8%,85% 67.5%,91% 69.8%,94% 64.5%,100% 61%' },
-  tall: { rug:[50,81,1], window:[55,67,.68], desk:[42,70,.73], lamp:[44,74,.82],
-    gate:[61,74,.81], bed:[82,65,.46], sun:[11,79,.96],
-    deskEdge:'31.2% 50%,31.2% 66%,29% 66%,29% 71%',
-    rim:'68% 60.6%,70.4% 62.3%,74% 63.3%,81% 63.8%,86% 65%,93% 66.1%,96% 62%,100% 61%' }
+  wide: { rug:[23,89,1], window:[34,87,.91], desk:[40,88,.95], lamp:[30,88,.93],
+    gate:[75,88,.93], bed:[92.8,64,.82], sun:[27,89,.97],
+    rim:'85% 74%,87% 60%,90% 63%,94% 65%,100% 65%' },
+  square: { rug:[24,92,1], window:[62,90,.8], desk:[36,88,.85], lamp:[31,89,.87],
+    gate:[69,89,.82], bed:[90,68,.57], sun:[14,91,.96],
+    rim:'76% 80%,79% 66%,86% 68%,95% 70%,100% 70%' },
+  tall: { rug:[23,92,1], window:[49,84,.76], desk:[38,83,.8], lamp:[30,85,.84],
+    gate:[54,92,.85], bed:[80,90,.58], sun:[12,92,.96],
+    rim:'54% 95%,57% 84%,66% 89%,75% 90%,95% 96%,100% 95%' }
 };
 
-export function floorPlan(crop, visible, sun, size) {
+export function floorPlan(crop, visible, sun, size, pan = 0) {
   const plan = plans[crop];
   // Keep the silhouette inside the viewport on narrow and panoramic crops.
   const margin = Math.max(0,50 * visible - 43 * size);
@@ -25,12 +22,10 @@ export function floorPlan(crop, visible, sun, size) {
     const [x,y,k] = point;
     const span = name === 'bed' ? Math.max(0,50 * visible - 44 * size * k) : margin;
     const desired = name === 'sun' ? 50 + x * (1-2*sun) : x;
-    points[name] = [Math.max(50-span, Math.min(50+span,desired)),y,k];
+    points[name] = [Math.max(50-pan-span, Math.min(50-pan+span,desired)),y,k];
   }
-  const desk = 'polygon(0 0,100% 0,100% 100%,26% 100%,' +
-    plan.deskEdge.split(',').reverse().join(',') + ',0 45%)';
   const bed = 'polygon(0 0,100% 0,' + plan.rim.split(',').reverse().join(',') + ',66% 100%,0 100%)';
-  return {points,desk,bed};
+  return {points,bed};
 }
 
 export function smooth(t) {
@@ -44,7 +39,7 @@ const mix = (a,b,t) => a + (b-a)*t;
 export function path(a, b, aspect, size, jump, hurry) {
   const dx = b[0]-a[0], dy = (b[1]-a[1])/aspect;
   const distance = Math.hypot(dx,dy) / (100 * size * (a[2]+b[2]) / 2);
-  const steps = Math.max(1,Math.round(distance / (hurry ? .33 : .25)));
+  const steps = Math.max(1,Math.round(distance / (hurry ? .39 : .31)));
   const duration = jump ? .88 : .36 + steps / (hurry ? 5.5 : 3.9);
   const lead = jump ? .16 : .11;
   const dir = dx / (Math.hypot(dx,dy) || 1);

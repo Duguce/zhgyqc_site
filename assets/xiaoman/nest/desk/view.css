@@ -1,0 +1,78 @@
+#desk {position:absolute; inset:0; pointer-events:none}
+#desk .table > :is(button,a) {
+  position:absolute; padding:0; min-width:44px; min-height:44px;
+  transform:translate(-50%,-50%); background:none; border:0; border-radius:8%;
+  cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+}
+#desk:not([inert]) .table > :is(button,a) {pointer-events:auto}
+#desk .tea {left:16%; top:65%; width:11%; height:34%}
+#desk .desk-caption {z-index:2}
+.seated :is(.bough,.caption) {visibility:hidden}
+.floor {
+  transform-origin:50% var(--back);
+  transform:translateY(calc(var(--rim) - var(--back))) scale(calc(1 + (var(--scale) - 1)*var(--push)));
+}
+.floor:not(:has(.resting,[data-spot=bed],[data-walk=gate],[data-walk=bed])) {
+  translate:0 calc(var(--drop,38%) * var(--push) * var(--push) * 1.75);
+}
+.perch-at-desk {position:absolute; inset:0; pointer-events:none}
+.perch-at-desk #resident {
+  left:47%!important; top:calc(var(--rim) + var(--size)*.366)!important;
+  --size:min(calc(var(--paw-factor,.16) * var(--span) * 1cqw),34dvh);
+  --depth:1!important;
+}
+.room[data-moving] {pointer-events:none}
+.room[data-moving] #resident {pointer-events:none}
+#desk .tea i {
+  position:absolute; bottom:84%; left:51%; width:12%; height:76%;
+  border-left:2px solid #fff8e9; border-radius:48%; opacity:0;
+  filter:blur(2px); pointer-events:none;
+}
+#desk .tea i:nth-child(2) {left:40%; animation-delay:-1s}
+#desk .tea i:nth-child(3) {left:63%; animation-delay:-2s}
+#desk .desk-caption:not(:empty) {
+  position:absolute; left:50%; bottom:max(4%,env(safe-area-inset-bottom)); translate:-50% 0;
+  background:#111c28df; color:#f6f1e7; border:1px solid #f3f6ff36; border-radius:2rem;
+  font:13px/1.45 system-ui,sans-serif; padding:.4rem .9rem;
+  width:max-content; max-width:85vw; pointer-events:none;
+}
+.seated #papers {
+  --ink:#f2efe8; --page:#172533; --muted:#b2bfca; --accent:#99d8df;
+  --line:#aedce22e; --highlight:#2a414f;
+  border:1px solid #829099;
+  box-shadow:0 0 0 4px #1c1e22,0 0 0 5px #a99781,0 16px 56px #10151d80;
+}
+#journal {
+  width:min(94vw,34rem); max-width:none; max-height:82dvh; padding:clamp(1rem,5vw,2rem);
+  border:1px solid #ede4d3; border-radius:.75rem; color:#342f29;
+  background:linear-gradient(93deg,#e9dcc5,#fff8e9 5%,#f7efde);
+  box-shadow:-6px 1px #29374b,0 3px #cbb697,0 6px #303b49,0 16px 44px #1a0c0780;
+  font:1rem/1.5 Georgia,serif; overscroll-behavior:contain;
+}
+#journal::backdrop,.seated #papers::backdrop {background:#10172377;backdrop-filter:blur(5px)}
+#journal h2 {font-size:1.6rem;margin:0 0 1rem}
+#journal form {float:right}
+#journal button {background:none;border:none;font:24px Georgia;color:inherit;cursor:pointer;width:44px;height:44px}
+#journal a {color:#234457;text-decoration:none}
+#journal a:hover {text-decoration:underline}
+#journal :focus-visible {outline-color:#31514a}
+#journal .resume:not([hidden]) {display:block;padding:.75rem;background:#e9e5d6;border-radius:.4rem}
+#journal ul {list-style:none;padding:0}
+#journal li {display:grid;padding:.65rem 0;border-bottom:1px solid #855c342b}
+#journal time,#journal .archive {font:13px/1.65 system-ui,sans-serif;color:#785435}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  #desk .tea i {animation:steam 3s ease-in-out infinite}
+  #desk .steeping i {animation:steam 1.6s ease-in-out 3}
+  #desk[inert] .tea i,[data-paused] #desk .tea i {animation-play-state:paused}
+  .seated :is(#journal,#papers)[open] {transform-origin:35% 80%;animation:unfold .38s ease-out}
+  .seated #journal[open] {transform-origin:63% 80%}
+}
+@keyframes steam {
+  0%{transform:translateY(0);opacity:0}
+  42%{opacity:.53}
+  100%{transform:translate(65%,-55%) rotate(15deg);opacity:0}
+}
+@keyframes unfold {
+  from{opacity:0;transform:perspective(1200px) translateY(18%) rotateX(24deg) scale(.64)}
+  to{opacity:1;transform:none}
+}

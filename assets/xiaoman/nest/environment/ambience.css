@@ -2,29 +2,24 @@
    The four edges sit in transparent sky except at the pivot. */
 .pendant { display:none; }
 .room {
-  --pin-x:69.65%; --pin-y:16.1%;
-  --cut-left:66.6%; --cut-right:71.6%; --cut-bottom:30%;
+  --pin-x:60.5%; --pin-y:26.3%;
+  --cut-left:58.9%; --cut-right:62%; --cut-bottom:34.8%;
 }
-@media (max-aspect-ratio:4/3) {
+@media (max-aspect-ratio:3/2) {
   .room {
-    --pin-x:68.3%; --pin-y:29.8%;
-    --cut-left:64.8%; --cut-right:71%; --cut-bottom:40.1%;
+    --pin-x:67.9%; --pin-y:19%;
+    --cut-left:65.2%; --cut-right:70.2%; --cut-bottom:27.4%;
   }
 }
 @media (max-aspect-ratio:39/50) {
   .room {
-    --pin-x:72.1%; --pin-y:31.2%;
-    --cut-left:67%; --cut-right:75.2%; --cut-bottom:38.6%;
+    --pin-x:69.2%; --pin-y:22.4%;
+    --cut-left:66%; --cut-right:72.6%; --cut-bottom:29.6%;
   }
 }
 
 .dust .far { filter:blur(.7px); }
 .dust .near { filter:blur(1.2px); background:#ffedc0; }
-.lamplight::after {
-  content:''; position:absolute; inset:0; opacity:0;
-  background:radial-gradient(ellipse 21cqw 11cqw at var(--lamp-x) calc(var(--lamp-y) + 11cqw),#ffba584d,transparent);
-}
-.lit .lamplight::after { opacity:1; }
 .room .leaves {
   pointer-events:none; position:absolute; inset:0; overflow:hidden;
 }
@@ -68,8 +63,6 @@
   .bough { transform-origin:5% 9%; animation:bend var(--gust-period) ease-in-out infinite alternate; }
   .leaves::before { animation:dapple var(--gust-period) ease-in-out infinite alternate; }
   .leaves::before,.leaves::after { transition:opacity 1.2s, left 3s, transform 3s; }
-  .ready .lamplight::after { transition:opacity .7s ease; }
-  .ready.lit .lamplight::after { transition-delay:.12s; }
   .book:not(:has(.cover:not([hidden]))) .page-turn {
     position:absolute; left:48%; top:5%; height:78%; width:38%;
     transform-origin:0 52%; opacity:0;

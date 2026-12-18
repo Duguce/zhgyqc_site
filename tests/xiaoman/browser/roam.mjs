@@ -57,6 +57,15 @@ export async function roaming(browser,baseURL) {
     await press('.basket');
     await advance(10);
     await page.setViewportSize({width:390,height:790});
+    // Let the resize observer reproject the longer walk before stepping
+    // the simulated clock across the gate and final leap.
+    await page.evaluate(() => new Promise(resolve => {
+      const observer = new ResizeObserver(() => {
+        observer.disconnect();
+        resolve();
+      });
+      observer.observe(document.querySelector('.room'));
+    }));
     await advance(65);
     assert.equal(await spot(),'bed');
     assert.equal(await action(),'sleep');
@@ -83,7 +92,9 @@ export async function roaming(browser,baseURL) {
     assert.equal(await page.getAttribute('html','data-period'),'night');
     assert.equal(await actor.evaluate(el=>el.style.left),x,'No skating at sunset');
     await page.goto('/nest/?weather=snow&temp=-9&period=night&to=clear&endTemp=10');
-    await page.locator('#resident[data-spot=rug]').waitFor({state:'attached'});
+    await page.locator('#resident[data-spot=bed]').waitFor({state:'attached'});
+    assert.equal(await action(),'sleep');
+    await press('.bell');
     await advance(330);
     const snow = ()=>page.evaluate(()=>Number(document.querySelector('.room').style.getPropertyValue('--snow')));
     const first = await snow();
