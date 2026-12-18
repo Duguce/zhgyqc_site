@@ -1,4 +1,30 @@
 #desk {position:absolute; inset:0; pointer-events:none}
+/* Paint the table at its largest size once. Only the projection changes
+   between views. Upright sprites preserve their aspect and pivot at the foot. */
+.room[data-moving] .workbench {
+  width:calc(1% * var(--zoom)); height:var(--close);
+  --sx:calc(var(--span) / var(--zoom));
+  --sy:calc(var(--pitch-ratio) + (1 - var(--pitch-ratio)) * var(--push));
+  transform-origin:50% 0;
+  transform:scale(var(--sx),var(--sy));
+  will-change:transform;
+}
+.room[data-moving] .table {width:calc(1% * var(--width)); height:var(--pitch)}
+.room[data-moving] :is(.prop,.vapour) {
+  transform-origin:50% 100%; transform:scaleY(calc(var(--sx) / var(--sy)));
+}
+.room[data-moving] .lamplight {
+  top:var(--base-y); transform-origin:50% 10%;
+  transform:scaleY(calc(var(--sx) / var(--sy))) translateY(calc(-14.7cqw - 1.55cqw * var(--push)));
+}
+.room[data-moving] :is(.scenery,.surface,.ridge,.cast,.prop,.vista) {will-change:transform}
+.room[data-moving] :is(.dust i,.pendant .study,.clouds) {animation-play-state:paused}
+.room[data-moving] .remote {pointer-events:none}
+@media (max-aspect-ratio:39/50) {
+  .room[data-moving] .legs {
+    height:max(130%,calc((35dvh + 22dvh * var(--push)) / var(--sy) - 87%));
+  }
+}
 #desk .table > :is(button,a) {
   position:absolute; padding:0; min-width:44px; min-height:44px;
   transform:translate(-50%,-50%); background:none; border:0; border-radius:8%;
@@ -16,7 +42,7 @@
    actual rug position, including a walk interrupted by a desk visit. */
 .floor.crossing {
   transform:none;
-  clip-path:inset(calc((var(--rim) + 1.17 * var(--depth-y)) * var(--occlude)) -30% -30%);
+  clip-path:inset(calc((var(--rim) + 1.17 * var(--depth-y)) * var(--occlude)) -30% -30%) !important;
 }
 .floor.crossing #resident {
   --x:var(--from-x,var(--home));

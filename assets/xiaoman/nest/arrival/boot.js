@@ -45,7 +45,7 @@ function offerDesk(scene) {
     sit.removeAttribute('aria-busy');
   }
   async function enter(restore = false) {
-    if (pending) return;
+    if (pending || sit.getAttribute('aria-expanded')==='true') return;
     sit.setAttribute('aria-busy','true');
     timer = setTimeout(() => { caption.textContent = 'Opening the desk…'; }, 250);
     const attempt = pending = new AbortController();
@@ -103,7 +103,12 @@ function connect(update) {
   paint(observation);
 }
 
-let value = 0, failed = false;
+let value = 0, shown = 0, counter, failed = false;
+function count() {
+  shown += Math.ceil((value-shown)*.22);
+  veil.querySelector('.arr-count').textContent = shown + '%';
+  counter = shown < value ? requestAnimationFrame(count) : null;
+}
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const demo = PREVIEW && new URLSearchParams(location.search).get('arrival') === 'slow';
 let queue = Promise.resolve();
@@ -113,7 +118,11 @@ function progress(points, final = false) {
     value += points;
     track.setAttribute('aria-valuenow', value);
     track.firstElementChild.style.width = value + '%';
-    veil.querySelector('.arr-count').textContent = value + '%';
+    if (final || reduced.matches) {
+      cancelAnimationFrame(counter);
+      shown = value;
+      count();
+    } else if (!counter) count();
     const text = value === 100 ? 'Welcome home' : value >= 85 ? 'Almost home'
       : value >= 10 ? 'Preparing the room' : 'Opening the window';
     if (label.textContent !== text) label.textContent = text;
@@ -135,6 +144,10 @@ function fail() {
   clearTimeout(slow);
   label.textContent = 'The room couldn’t load.';
   actions.hidden = false;
+  if (!navigator.onLine) {
+    label.textContent = 'Offline · waiting for connection';
+    window.addEventListener('online', () => location.reload(), {once:true});
+  }
 }
 async function open() {
   const styled = new Promise((resolve, reject) => {
@@ -149,6 +162,9 @@ async function open() {
   // WebKit may retain a failed module preload even across reloads. On a
   // retry only, give the failed import a fresh URL without changing the page.
   const url = new URL(document.querySelector('link[rel=modulepreload]').href);
+  const key = 'nest:visit';
+  let known = false;
+  try { known = sessionStorage.getItem(key) === url.pathname; } catch {}
   if (history.state?.retryModule) url.searchParams.set('retry', Date.now());
   const bundle = import(url.href).catch(error => {
     history.replaceState({...history.state,visit:hints, retryModule:true}, '');
@@ -169,19 +185,21 @@ async function open() {
   if (history.state?.retryModule) history.replaceState({...history.state,retryModule:false}, '');
   const restore = rememberView();
   const enter = offerDesk(scene);
-  if (resume && atDesk) await enter(true);
+  if (atDesk && location.hash === '#desk') await enter(true);
   // Prepaint under the still-opaque card. A late observation is queued
   // until the transition finishes, so it cannot relight a half-visible room.
   const animate = !resume && !reduced.matches;
-  if (animate) await wait(Math.max(0,800 - (performance.now()-started)));
+  const warm = known && !demo && performance.now()-started < 600;
+  if (animate) await wait(Math.max(0,(warm ? 240 : 800) - (performance.now()-started)));
   revealing = true;
   const initial = observation;
   main.dataset.stage = 'arriving';
-  await firstFrame(main.querySelector('.room'),null,styled,animate ? 220 : 0);
+  await firstFrame(main.querySelector('.room'),null,styled,animate ? (warm ? 96 : 220) : 0);
   performance.mark('nest:prepared');
   clearTimeout(slow);
   progress(5, true);
   if (animate && !reduced.matches) {
+    if (warm) veil.style.transitionDuration = '.42s';
     veil.classList.add('leaving');
     // Wait on the actual compositor transition (including cancellation).
     await Promise.allSettled(veil.getAnimations().map(animation => animation.finished));
@@ -194,7 +212,7 @@ async function open() {
   revealing = false;
   if (initial !== observation) paint(observation);
   materialFeedback(main.querySelector('.room'),scene.pet,reduced);
-  if (atDesk && !resume) enter();
+  try { sessionStorage.setItem(key,url.pathname); } catch {}
   restore();
   performance.mark('nest:ready');
 }

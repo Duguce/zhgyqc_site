@@ -104,11 +104,11 @@
 @keyframes steam {
   0% {transform:translateY(10%)}
   42% {opacity:calc(.04 + .49 * var(--steam))}
-  100% {transform:translate(65%,-55%) rotate(15deg)}
+  100% {transform:translate(calc((26% + 115% * var(--breeze)) * var(--wind,1)),-55%) rotate(calc(14deg * var(--wind,1)))}
 }
 @keyframes steep {
   30% {opacity:calc(.21 + .41 * var(--steam))}
-  100% {transform:translate(88%,-70%) rotate(18deg)}
+  100% {transform:translate(calc((44% + 120% * var(--breeze)) * var(--wind,1)),-70%) rotate(calc(18deg * var(--wind,1)))}
 }
 
 /* A single pass of reflected skylight below the upright cutouts. Only

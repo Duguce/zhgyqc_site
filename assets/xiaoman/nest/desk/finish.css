@@ -15,9 +15,11 @@
 .lens::before {
   z-index:1; left:44.5%; top:37%; width:30%; aspect-ratio:1; border-radius:50%;
   background:
-    radial-gradient(ellipse 13% 8% at calc(35% - 14% * var(--eye)) calc(25% - 9% * var(--incline)),#fffbea,transparent),
-    radial-gradient(ellipse 30% 26% at calc(43% - 6% * var(--eye)) 27%,#8de6ffb0,transparent),
-    radial-gradient(circle at calc(40% + 7% * var(--eye)) calc(44% + 6% * var(--incline)),transparent 51%,#99efff85 56%,transparent 60%);
+    radial-gradient(ellipse 12% 6% at calc(35% - 14% * var(--eye)) calc(25% - 9% * var(--incline)),#fffbea,transparent),
+    radial-gradient(ellipse 23% 22% at calc(43% - 6% * var(--eye)) 27%,#8de6ffb0,transparent),
+    radial-gradient(circle at calc(40% + 7% * var(--eye)) calc(44% + 6% * var(--incline)),transparent 51%,#99efff85 56%,transparent 60%),
+    radial-gradient(ellipse at calc(67% + 9% * var(--eye)) 71%,#ae80ff86,transparent 24%),
+    conic-gradient(from 150deg,transparent,#4c9da156 20%,transparent 36% 68%,#a488d94a,transparent);
   box-shadow:inset .1cqw .1cqw .21cqw #ffe5bf73;
   opacity:calc(var(--push) * (var(--shine) + .23 * var(--bounce,0)));
 }
@@ -45,8 +47,10 @@
 .cup::before {
   z-index:1; top:15.4%; left:35%; width:44%; height:10.6%; border-radius:50%;
   box-shadow:inset .16cqw -.06cqw .18cqw #ffda92ba,inset -.08cqw .1cqw .14cqw #4326159e;
-  background:linear-gradient(102deg,transparent 35%,#ffe8a7b0 47%,transparent 55%)
-    calc(50% + 19% * var(--eye)) 0 / 160% 100%;
+  background:
+    radial-gradient(ellipse 30% 17% at calc(52% - 9% * var(--eye)) 24%,#fff2bc82,transparent),
+    linear-gradient(102deg,transparent 35%,#ffe8a7b0 47%,transparent 55%)
+      calc(50% + 19% * var(--eye)) 0 / 160% 100%;
   opacity:calc(var(--push) * (var(--shine) + .57 * var(--bounce,0)));
 }
 .wax:not(.catchlight) {opacity:calc(var(--push) * (var(--shine) + .28 * var(--bounce,0)))}
@@ -97,4 +101,74 @@
     calc(50% + 34% * var(--eye)) 0 / 160% 100%,
     repeating-linear-gradient(#fff3c74d 0 .04cqw,#55321d45 .06cqw .09cqw);
   opacity:calc(var(--push) * (var(--shine) + .29 * var(--bounce,0)));
+}
+
+/* The paper and the blue seal sit above the leather. Use the same
+   direction as the ink shadow when the lamp takes over from daylight. */
+.furniture {
+  --incident:calc(var(--cast-x) + .56 * var(--bounce,0));
+  --paper-edge:calc(.36 * var(--light) + .32 * var(--bounce,0));
+}
+.wax {
+  box-shadow:inset 0 .09cqw .14cqw #f9ca6866,
+    calc(.16cqw * var(--incident)) .1cqw .16cqw #3c1d16a8;
+}
+.wax::after {
+  content:''; position:absolute; inset:3%; border-radius:50%;
+  background:radial-gradient(ellipse 34% 17% at calc(37% - 12% * var(--eye)) 17%,#fff3c6aa,transparent),
+    radial-gradient(ellipse 42% 17% at 73% 86%,#81c8ec93,transparent);
+}
+.crease::before {
+  content:''; position:absolute; inset:0;
+  background:linear-gradient(160deg,#ffecc3 0%,#f2c78e 41%,#552e14 46%,transparent 56%);
+  opacity:var(--paper-edge);
+}
+.cast .binding {opacity:calc(var(--paper-edge) * var(--push))}
+.cast .crease {opacity:calc(.74 * var(--paper-edge) * var(--push))}
+.furniture .pool::after {
+  background:radial-gradient(ellipse 23% 51% at 27% 32%,#ffeac842,transparent 84%),
+    radial-gradient(ellipse 46% 80% at 31% 40%,#ffb35c46,transparent 82%);
+}
+/* A second, narrow umbra under the lamp. Keep the pool off the upright
+   objects and let the warmer light graze the left side of each housing. */
+.lit .cast::before {
+  background:
+    radial-gradient(ellipse 7% 7% at 13.5% 82%,#1e0f0bcc,transparent),
+    radial-gradient(ellipse 10% 6% at 87% 79%,#190f0ed9,transparent),
+    radial-gradient(ellipse 7% 4% at 86% 34%,#1d100fce,transparent);
+  opacity:calc(.44 + .42 * var(--lamp-weight));
+}
+.vapour {--wind:1}
+[data-wind=west] .vapour {--wind:-1}
+.vapour i {transform-origin:50% 100%}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  .vapour:not(.steeping) i {animation-duration:calc(4.7s - 1.5s * var(--steam) - .8s * var(--breeze))}
+  .maple img:first-child {
+    transform-origin:60.4% 27%;
+    animation:maple-breeze var(--gust-period) ease-in-out infinite alternate;
+  }
+  .room[data-moving] .maple img:first-child,
+  [data-stage=reading] .maple img:first-child {animation-play-state:paused}
+  .cast .canopy {
+    left:77%; top:var(--pot-y); width:16%; height:14%;
+    background:
+      radial-gradient(ellipse 23% 9% at 38% 35%,#392216,transparent),
+      radial-gradient(ellipse 21% 15% at 74% 62%,#110d0b,transparent),
+      radial-gradient(ellipse 34% 20% at 51% 60%,#170e0a,transparent);
+    translate:calc(24% * var(--incident)) -10%;
+    opacity:calc(var(--push) * (.54 * var(--sunshine) + .26 * var(--bounce,0)));
+    transform-origin:40% 0;
+    animation:maple-shadow var(--gust-period) ease-in-out infinite alternate;
+  }
+  .room[data-moving] .canopy,[data-stage=reading] .canopy {animation-play-state:paused}
+}
+@keyframes maple-breeze {
+  0% {rotate:calc(-.12deg - .44deg * var(--breeze))}
+  60% {rotate:calc(.2deg + .55deg * var(--breeze))}
+  100% {rotate:calc(-.06deg - .1deg * var(--breeze))}
+}
+@keyframes maple-shadow {
+  0% {rotate:calc(1deg + 4deg * var(--breeze))}
+  60% {rotate:calc(-1deg - 5deg * var(--breeze))}
+  100% {rotate:1deg}
 }

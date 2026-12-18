@@ -7,11 +7,11 @@
   clip-path:polygon(13% 0,100% 0,100% 100%,0 100%);
   background:linear-gradient(114deg,transparent 40%,#c1ecff3b 48%,#ebfbff70 50%,transparent 54%) 100% 0 / 340% 100%;
 }
-.page-turn {
+.page-turn,.spread {
   position:absolute; left:39.5%; top:-8.5%; width:29%; height:86%; pointer-events:none;
   filter:brightness(var(--level)) sepia(var(--warmth));
 }
-.lit .page-turn {filter:brightness(calc(.52 + .62 * var(--level))) sepia(calc(.12 + var(--warmth)))}
+.lit :is(.page-turn,.spread) {filter:brightness(calc(.52 + .62 * var(--level))) sepia(calc(.12 + var(--warmth)))}
 .wax {
   left:63.95%; top:20%; width:3.13%; height:6.25%; border-radius:50%;
   border-top:max(1px,.13cqw) solid #ffe2a2; rotate:-13deg;

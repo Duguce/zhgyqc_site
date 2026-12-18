@@ -15,13 +15,15 @@ async function decode(image, required) {
 }
 
 export async function firstFrame(room, progress, styled, buffer = 0) {
-  const plates = [...room.querySelectorAll('.study,.furniture img:not(.snapshot)')];
+  const images = selector => [...room.querySelectorAll(selector)];
   const hills = room.querySelector('.hills');
   const bough = document.querySelector('.bough');
   const cap = room.querySelector('.snowcap');
   const objects = [...room.querySelectorAll('.book img,.print img,.snapshot')];
   const groups = [
-    {points:30, required:true, images:plates},
+    {points:15, required:true, images:images('.study')},
+    {points:9, required:true, images:images('.legs img,.prop img')},
+    {points:6, required:true, images:images('.surface')},
     {points:20, required:true, images:[hills]},
     {points:5, images:[bough, cap]},
     {points:10, images:objects}

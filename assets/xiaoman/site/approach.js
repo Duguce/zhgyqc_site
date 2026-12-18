@@ -13,24 +13,21 @@ export function approach(feather) {
       const files = JSON.parse(feather.dataset.room);
       const plate = matchMedia('(max-aspect-ratio: 39/50)').matches ? files.tall :
         matchMedia('(max-aspect-ratio: 3/2)').matches ? files.square : files.wide;
-      function warm(href, next) {
+      function warm(href) {
         const link = document.createElement('link');
         link.rel = 'prefetch';
         link.fetchPriority = 'low';
         link.href = href;
-        if (next) link.onload = next;
         document.head.append(link);
       }
       warm(files.style);
       warm(files.module);
-      // Give one full-resolution plate a chance to reach the HTTP cache
-      // before navigation cancels speculative requests.
-      warm(plate, () => {
-        if (!document.hidden && button.isConnected && button.parentElement.classList.contains('active')) {
-          warm(files.ridge);
-        }
-      });
-    }, 180);
+      // Avoid serialising the two largest transfers on fast connections.
+      if (connection?.effectiveType !== '3g') {
+        warm(plate);
+        warm(files.ridge);
+      }
+    }, 140);
   }
   window.addEventListener('xiaoman:approach', prepare);
 }

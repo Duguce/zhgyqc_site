@@ -10,6 +10,18 @@ const floor = room.querySelector('.floor');
 const remote = room.querySelector('.remote');
 const scenery = room.querySelector('.scenery');
 const branch = document.querySelector('.bough');
+const bench = room.querySelector('.workbench');
+const table = desk.querySelector('.table');
+// The two planes are laid out at the endpoints during travel. Measure
+// their responsive pitch only at entry and when the viewport changes.
+function project() {
+  if (!room.hasAttribute('data-moving')) return;
+  const near = parseFloat(getComputedStyle(bench).height);
+  const wide = parseFloat(getComputedStyle(table).height);
+  if (wide && near) bench.style.setProperty('--pitch-ratio',wide/near);
+}
+const resize = new ResizeObserver(project);
+resize.observe(room);
 const reduced = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
 let wired, seated = false;
 let frame, position = 0, speed = 0, stay;
@@ -22,7 +34,9 @@ function travel(forward, restore = false) {
   cancelAnimationFrame(frame);
   seated = forward;
   desk.hidden = false;
+  const reversing = room.hasAttribute('data-moving');
   room.dataset.moving = forward ? 'approaching' : 'leaving';
+  if (!reversing && !restore && !reduced.matches) project();
   for (const layer of [desk,remote,scenery,floor]) layer.inert = true;
   const perch = desk.querySelector('.perch-at-desk');
   // Lock the decision for a round trip, even if the camera reverses.
@@ -32,14 +46,18 @@ function travel(forward, restore = false) {
     floor.classList.toggle('crossing',!stay);
   }
   function tick(now) {
-    const dt = document.hidden ? 0 : Math.min(64, Math.max(0,now-(lastTick ?? now)));
+    // A slow paint must never fast-forward the camera through the rail.
+    const dt = document.hidden || lastTick == null ? 0 : Math.min(32, Math.max(0,now-lastTick));
     lastTick = now;
     if (restore || reduced.matches) position = +forward;
     else ({position,speed} = advance(position,speed,forward,dt));
     const pose = travelPose(position);
-    room.style.setProperty('--push',pose.push);
-    room.style.setProperty('--background-push',pose.background);
-    branch.style.setProperty('--push',pose.push);
+    const push = String(pose.push);
+    if (room.style.getPropertyValue('--push') !== push) {
+      room.style.setProperty('--push',push);
+      room.style.setProperty('--background-push',pose.background);
+      branch.style.setProperty('--push',push);
+    }
     if (!stay) {
       const parent = position >= .52 ? perch : floor;
       if (pet.parentElement !== parent) {
@@ -74,8 +92,10 @@ function travel(forward, restore = false) {
     }
     room.dispatchEvent(new Event('settled'));
   }
+  // Apply the current pose synchronously, then start the clock at the
+  // first paint. Decode and initial compositing time are not travel time.
   lastTick = undefined;
-  tick(performance.now());
+  tick();
 }
 
 function connectObjects({catalog,pet:resident}) {

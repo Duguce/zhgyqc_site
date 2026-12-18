@@ -2,6 +2,7 @@
 {{- $options := dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/room.js"
     "defines" (dict "ART" .defines.ART "WEATHER_PROPS" .weather "STYLES" .defines.STYLES) -}}
 {{- $js := resources.Get "xiaoman/nest/room.js" | js.Build $options | fingerprint -}}
+{{- $folio := resources.Get "xiaoman/nest/desk/folio.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/folio.js") | fingerprint -}}
 {{- $roam := resources.Get "xiaoman/nest/roam.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/roam.js") | fingerprint -}}
 {{- $desk := resources.Get "xiaoman/nest/desk/index.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/table.js" "defines" (dict "PAWS" (jsonify (resources.Get "xiaoman/nest/desk/paws.html").Content))) | fingerprint -}}
 {{- $deskCSS := slice (resources.Get "xiaoman/nest/desk/view.css") (resources.Get "xiaoman/nest/desk/finish.css") | resources.Concat "nest/table.css" | minify | fingerprint -}}
@@ -26,7 +27,7 @@
   {{- $vector := resources.Get (printf "xiaoman/nest/art/%s.svg" $file) | resources.Copy (printf "nest/%s.svg" $file) | fingerprint -}}
   {{- $art = merge $art (dict $file $vector.RelPermalink) -}}
 {{- end -}}
-{{- $view := dict "js" $js.RelPermalink "css" $style.RelPermalink "home" site.Home.RelPermalink "art" $art "wall" $wall
+{{- $view := dict "js" $js.RelPermalink "folio" $folio.RelPermalink "css" $style.RelPermalink "home" site.Home.RelPermalink "art" $art "wall" $wall
     "arrival" (partial "xiaoman/arrival.html" site.Home) "critical" $critical.Content "boot" $boot.Content "palette" $palette.Content
     "papers" (partial "xiaoman/papers.html" site.Home) "preview" hugo.IsServer "weather" $weather "source" (partial "site/weather-url.html" site.Home)
     "defaultTheme" (site.Params.appearance.theme | default "auto") "theme" (partial "site/theme-bootstrap.html" site.Home) "catalog" (partial "xiaoman/catalog.html" .) -}}

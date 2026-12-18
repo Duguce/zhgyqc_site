@@ -77,6 +77,10 @@ async function turnFrames(page) {
   });
   await page.goto('/nest/?weather=clear&period=day&turn=demo');
   await page.locator('main[data-stage=room]').waitFor({state:'attached'});
+  // Allow the optional module to resolve before advancing two synthetic
+  // seconds in a single task. The paper itself still comes from the room.
+  const spread = page.locator('canvas.spread');
+  await spread.evaluate(async el=>{ await import(new URL(el.dataset.ink,location.href).href); });
   const step = n=>page.evaluate(n=>window.step(n),n);
   const click = selector=>page.locator(selector).evaluate(el=>el.click());
   const stage = ()=>page.getAttribute('main','data-stage');
@@ -102,7 +106,27 @@ async function turnFrames(page) {
   await check();
   await click('#sit');
   await page.waitForFunction(()=>document.querySelector('main').dataset.stage==='approaching',null,{polling:30});
-  await step(10);
+  // A late frame should lengthen the dolly, never teleport the desk.
+  const sweep = n=>page.evaluate(n=>{
+    const rect = s=>document.querySelector(s).getBoundingClientRect();
+    const root = document.querySelector('main');
+    let previous = rect('.workbench').width;
+    for (let i=0;i<n;i++) {
+      window.step(1);
+      const desk = rect('.workbench'), lamp = rect('.brass');
+      assertFrame(desk.width >= previous-.1 && desk.width-previous < .03*innerWidth, 'zoom');
+      assertFrame(Math.abs(lamp.width/lamp.height-420/360)<.01, 'upright');
+      assertFrame(!root.scrollLeft && !root.scrollTop && !scrollY && !scrollX, 'scroll');
+      assertFrame(document.querySelectorAll('#resident').length===1, 'resident');
+      previous = desk.width;
+    }
+    function assertFrame(ok,label) {
+      if (!ok) throw new Error('Unstable desk transition: '+label);
+    }
+  },n);
+  const first = await leaf.evaluate(el=>el.width);
+  await sweep(10);
+  assert.equal(await leaf.evaluate(el=>el.width),first,'Zoom reuses the moving leaf raster');
   await check();
   const visibility = hidden=>page.evaluate(value=>{
     Object.defineProperty(document,'hidden',{value,configurable:true});
@@ -120,9 +144,14 @@ async function turnFrames(page) {
   await page.setViewportSize({width:390,height:844});
   await step(10);
   await check();
-  await step(17);
+  await sweep(37);
   assert.equal(await stage(),'desk');
   assert.ok(await leaf.isHidden());
+  assert.ok(await spread.evaluate(el=>{
+    if (el.hidden) return false;
+    const ctx = el.getContext('2d');
+    return [.3,.7].every(x=>ctx.getImageData(el.width*x,el.height*.7,1,1).data[3]>240);
+  }),'The new left and right pages remain visible after landing');
   await step(129);
   await check();
   await click('.journal');
@@ -136,6 +165,8 @@ async function turnFrames(page) {
   await check();
   await page.emulateMedia({reducedMotion:'reduce'});
   await leaf.waitFor({state:'hidden'});
+  await page.evaluate(()=>window.step(1));
+  assert.ok(await leaf.isHidden());
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.goto('/nest/?weather=snow&period=night&turn=demo');
   await page.locator('main[data-stage=room]').waitFor({state:'attached'});

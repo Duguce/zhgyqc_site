@@ -2,7 +2,7 @@
 body { margin: 0; background: #38201c; }
 #nest-title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 main {
-  position: fixed; inset: 0; isolation: isolate; overflow: hidden;
+  position: fixed; inset: 0; isolation: isolate; overflow: clip; overflow-anchor:none;
   user-select: none; -webkit-user-select: none; touch-action: pinch-zoom;
 }
 /* The rear rail is the camera pivot. Only the tabletop changes pitch.
