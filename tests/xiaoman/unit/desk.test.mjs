@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { travelPose, advance } from '../../../assets/xiaoman/nest/desk/travel.mjs';
+import { travelPose, advance, cameraStep } from '../../../assets/xiaoman/nest/desk/travel.mjs';
 
 test('The run, occlusion, peek and staggered grip stay in camera order', () => {
   let last = travelPose(0);
@@ -37,4 +37,18 @@ test('Reversals brake smoothly and are independent of frame rate', () => {
     return pos;
   };
   assert.ok(Math.abs(simulate(40)-simulate(8))<1e-9);
+});
+
+test('A late paint is absorbed without a camera jump or replaying missed time', () => {
+  const first = cameraStep(0,230);
+  assert.ok(first <= 17);
+  const late = cameraStep(16,170);
+  assert.ok(late > 16 && late < 23);
+  let step = late;
+  for (let i=0;i<16;i++) step = cameraStep(step,16);
+  assert.ok(Math.abs(step-16)<.01);
+  for (const dt of [8,16,32,80,200,700]) {
+    step = cameraStep(step,dt);
+    assert.ok(step > 0 && step <= 32);
+  }
 });

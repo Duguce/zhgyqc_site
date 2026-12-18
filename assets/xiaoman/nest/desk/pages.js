@@ -130,6 +130,10 @@ function draw(canvas,faces,seconds,flutter,lit,cast,flat=false) {
   ctx.fillStyle = spine;
   ctx.fill(sheet);
   ctx.restore();
+  // Sample the same projected tip that was painted, including a small
+  // flutter on damp days. No second clock or layout query for the eyes.
+  const tip = bottom[bottom.length-1];
+  return {x:tip.x, lift:tip.z, phase:seconds/duration, flutter};
 }
 
 export function pages(room,reduced) {
@@ -196,6 +200,6 @@ export function pages(room,reduced) {
       if (!flutter) alternate = !alternate;
       return reset();
     }
-    draw(canvas,faces,elapsed,flutter,room.classList.contains('lit'),+root.style.getPropertyValue('--cast-x'));
+    return draw(canvas,faces,elapsed,flutter,room.classList.contains('lit'),+root.style.getPropertyValue('--cast-x'));
   };
 }

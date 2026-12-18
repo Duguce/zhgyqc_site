@@ -172,6 +172,26 @@ async function turnFrames(page) {
   await page.evaluate(()=>window.step(1));
   assert.ok(await leaf.isHidden());
   await page.emulateMedia({reducedMotion:'no-preference'});
+  // A different query forces a fresh greeting even if the prior dolly
+  // already put #desk on this history entry.
+  await page.goto('/nest/?weather=clear&period=day&temp=20&turn=demo#desk');
+  await page.locator('main[data-stage=desk]').waitFor({state:'attached'});
+  await spread.evaluate(async el=>{ await import(new URL(el.dataset.ink,location.href).href); });
+  const pupil = () => page.locator('#resident').evaluate(el =>
+    el.shadowRoot.getElementById('pupil_R').transform.baseVal.getItem(0).matrix.e);
+  await step(49);
+  await check();
+  assert.ok(await pupil()>3,'The greeting can continue while the eyes find the lifted corner');
+  await step(22);
+  await check();
+  assert.ok(await pupil()<-1,'The eyes follow the paper across the spine');
+  await click('#exit');
+  await step(14);
+  assert.equal(await stage(),'leaving');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.locator('main[data-stage=room] .floor #resident').waitFor({state:'attached'});
+  assert.ok(await leaf.isHidden(),'A motion preference change settles the desk and the page');
+  await page.emulateMedia({reducedMotion:'no-preference'});
   await page.goto('/nest/?weather=snow&period=night&turn=demo');
   await page.locator('main[data-stage=room]').waitFor({state:'attached'});
   await step(55);

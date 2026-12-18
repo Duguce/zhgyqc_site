@@ -25,7 +25,9 @@
 .paws use {
   transform-box:fill-box; transform-origin:50% 96%;
   translate:calc(var(--side)*var(--lift)*-8%) calc(var(--lift)*-19%);
-  scale:1 calc(.83 + .17 * var(--land) + .07 * var(--lift) - .055 * var(--grip-rest,0));
+  /* Briefly compress each pad as that wrist takes weight. */
+  --press:calc(4 * var(--land) * (1 - var(--land)));
+  scale:calc(1 + .045 * var(--press)) calc(.83 + .17 * var(--land) - .055 * var(--press) + .07 * var(--lift) - .055 * var(--grip-rest,0));
   rotate:calc(var(--side)*var(--lift)*-8deg);
 }
 .paws ellipse {fill:url(#contact); opacity:calc((1 - .76 * var(--lift)) * (.88 + .12 * var(--grip-rest,0)))}

@@ -81,6 +81,7 @@ export function environment(room, hints, reduced, pet, connect) {
   lamp.onclick = () => {
     manual = manual === undefined ? !auto : undefined;
     lightLamp();
+    if (room.classList.contains('lit')) pet.lampOn();
   };
   function cover(value) {
     depth = value;

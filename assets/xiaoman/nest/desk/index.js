@@ -1,5 +1,5 @@
 import { deskReactions } from './reactions.mjs';
-import { advance, travelPose } from './travel.mjs';
+import { advance, travelPose, cameraStep } from './travel.mjs';
 
 // Loaded on the first approach. All controls use the live room's records.
 const room = document.querySelector('.room');
@@ -24,19 +24,22 @@ const resize = new ResizeObserver(project);
 resize.observe(room);
 const reduced = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
 let wired, seated = false;
-let frame, position = 0, speed = 0, stay;
-let lastTick;
-document.addEventListener('visibilitychange', () => { lastTick = undefined; });
+let rail, position = 0, speed = 0, stay, cadence = 0;
+reduced.addEventListener('change', () => {
+  if (reduced.matches) rail?.tick?.(0);
+});
 
 // One reversible timeline drives every depth plane. Interruptions change
 // direction without restarting the easing curve or duplicating Xiaoman.
 function travel(forward, restore = false) {
-  cancelAnimationFrame(frame);
   seated = forward;
   desk.hidden = false;
   const reversing = room.hasAttribute('data-moving');
   room.dataset.moving = forward ? 'approaching' : 'leaving';
-  if (!reversing && !restore && !reduced.matches) project();
+  if (!reversing) {
+    cadence = 0;
+    if (!restore && !reduced.matches) project();
+  }
   for (const layer of [desk,remote,scenery,floor]) layer.inert = true;
   const perch = desk.querySelector('.perch-at-desk');
   // Lock the decision for a round trip, even if the camera reverses.
@@ -45,12 +48,12 @@ function travel(forward, restore = false) {
       ['gate','bed'].includes(pet.dataset.walk) || pet.dataset.spot === 'gate';
     floor.classList.toggle('crossing',!stay);
   }
-  function tick(now) {
-    // A slow paint must never fast-forward the camera through the rail.
-    const dt = document.hidden || lastTick == null ? 0 : Math.min(32, Math.max(0,now-lastTick));
-    lastTick = now;
+  function tick(ms) {
     if (restore || reduced.matches) position = +forward;
-    else ({position,speed} = advance(position,speed,forward,dt));
+    else if (ms > 0) {
+      cadence = cameraStep(cadence,ms);
+      ({position,speed} = advance(position,speed,forward,cadence));
+    }
     const pose = travelPose(position);
     const push = String(pose.push);
     if (room.style.getPropertyValue('--push') !== push) {
@@ -76,10 +79,8 @@ function travel(forward, restore = false) {
       pet.dispatchEvent(new CustomEvent('crossing',{detail:
         position > 0 && position < 1 ? {...pose,facing:Math.max(-1,Math.min(1,speed*1580))} : null}));
     }
-    if (position !== +forward) {
-      frame = requestAnimationFrame(tick);
-      return;
-    }
+    if (position !== +forward) return;
+    rail.tick = null;
     speed = 0;
     room.removeAttribute('data-moving');
     document.documentElement.classList.toggle('seated',forward);
@@ -94,8 +95,8 @@ function travel(forward, restore = false) {
   }
   // Apply the current pose synchronously, then start the clock at the
   // first paint. Decode and initial compositing time are not travel time.
-  lastTick = undefined;
-  tick();
+  rail.tick = tick;
+  tick(0);
 }
 
 function connectObjects({catalog,pet:resident}) {
@@ -164,6 +165,7 @@ function connectObjects({catalog,pet:resident}) {
 }
 
 function wire(sit,scene) {
+  rail = scene.rail;
   const title = exit.title;
   const original = exit.getAttribute('aria-label');
   function leave() {

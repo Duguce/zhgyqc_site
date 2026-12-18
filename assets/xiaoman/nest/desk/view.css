@@ -11,13 +11,39 @@
 }
 .room[data-moving] .table {width:calc(1% * var(--width)); height:var(--pitch)}
 .room[data-moving] :is(.prop,.vapour) {
-  transform-origin:50% 100%; transform:scaleY(calc(var(--sx) / var(--sy)));
+  --fit:1;
+  transform-origin:50% 100%;
+  transform:scale(var(--fit),calc(var(--fit) * var(--sx) / var(--sy)));
+}
+/* Size each atlas crop once at full detail. Zoom about the base so the
+   painted contact point and the moving shadow never separate. */
+.room[data-moving] .brass {width:21%; --fit:calc((19 + 2 * var(--push)) / 21)}
+.room[data-moving] :is(.cup,.vapour) {width:11.2%; --fit:calc((9.6 + 1.6 * var(--push)) / 11.2)}
+.room[data-moving] .lens {width:14%; --fit:calc((13 + var(--push)) / 14)}
+.room[data-moving] .ridge {
+  height:77%; transform-origin:50% 100%;
+  scale:1 calc(1 - 8 / 77 * var(--push));
+}
+@media (aspect-ratio > 3/2) {
+  .room[data-moving] .ridge {height:72%; scale:1 calc(1 - 7 / 72 * var(--push))}
+}
+@media (max-aspect-ratio:39/50) {
+  .room[data-moving] .ridge {height:65%; scale:none}
 }
 .room[data-moving] .lamplight {
   top:var(--base-y); transform-origin:50% 10%;
   transform:scaleY(calc(var(--sx) / var(--sy))) translateY(calc(-14.7cqw - 1.55cqw * var(--push)));
 }
-.room[data-moving] :is(.scenery,.surface,.ridge,.cast,.prop,.vista) {will-change:transform}
+/* Prepare during the initial hold. Keep static artwork separate from
+   the moving window and small highlights, and release on landing. */
+.room[data-moving] :is(.scenery,.study,.sunlight,.projection,.leaves,.surface,.ridge,
+  .footprints,.shadows,.legs,.prop,.vista) {will-change:transform}
+.room[data-moving] .footprints::before,
+.room[data-moving] .shadows::before,
+.room[data-moving] .furniture::after,
+.room[data-moving] .prop::before {will-change:transform}
+.room[data-moving] .furniture::after,
+.room[data-moving] .leaves::before {animation-play-state:paused}
 .room[data-moving] :is(.dust i,.pendant .study,.clouds) {animation-play-state:paused}
 .room[data-moving] .remote {pointer-events:none}
 @media (max-aspect-ratio:39/50) {
@@ -33,7 +59,7 @@
 #desk:not([inert]) .table > :is(button,a) {pointer-events:auto}
 #desk .tea {left:16%; top:65%; width:11%; height:34%}
 #desk .desk-caption {z-index:2}
-.seated :is(.bough,.caption) {visibility:hidden}
+.seated main:not([data-stage=leaving]) :is(.bough,.caption) {visibility:hidden}
 .floor {
   transform-origin:50% var(--back);
   transform:translateY(calc(var(--rim) - var(--back))) scale(calc(1 + (var(--scale) - 1)*var(--background-push,0)));

@@ -18,16 +18,25 @@ export function travelPose(t) {
     peek:.96*(1-ease(.536,.82))-.037*pulse(.71,.815,.885)+.014*pulse(.821,.89,1),
     left:ease(.681,.819), right:ease(.729,.868),
     nod:37*contact-15*pulse(.885,.946,1),
+    blink:.47*pulse(.79,.834,.906),
     tilt:5*pulse(.56,.736,.889)-2*pulse(.79,.87,1),
     ears:-8*pulse(.6,.765,.87)+6*pulse(.77,.895,1)
   };
+}
+
+// Smooth irregular frame delivery without accumulating missed time. A
+// reversal shares the same cadence, including on a high refresh display.
+export function cameraStep(previous, elapsed) {
+  const sample = Math.max(0,Math.min(32,elapsed));
+  if (!previous) return Math.min(17,sample);
+  return previous + (sample - previous) * .38;
 }
 
 // Brake through zero on reversal. Integrate the ramp analytically so
 // 30 Hz and 120 Hz cover the same distance, including a second reversal.
 export function advance(position, speed, forward, ms) {
   const target = forward ? 1/1580 : -1/1370;
-  const duration = Math.abs(target-speed)*68000;
+  const duration = Math.abs(target-speed)*94000;
   const ramp = Math.min(duration,ms);
   const next = ramp < duration ? speed+(target-speed)*ramp/duration : target;
   const t = position + ramp*(speed+next)/2 + (ms-ramp)*target;

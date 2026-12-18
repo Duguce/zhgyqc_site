@@ -196,6 +196,7 @@ export function roam(host, behavior, visit, continuity) {
       p.nodY += nod + 44*press - 24*air;
       p.flutter += .52*air;
       p.flick += ears;
+      p.lids = Math.max(p.lids,crossing.blink);
       return;
     }
     if (host.parentElement !== layer) return;

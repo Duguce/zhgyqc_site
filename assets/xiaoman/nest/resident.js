@@ -40,7 +40,7 @@ export function resident(host, visit) {
   const continuity = tabState();
   const behavior = createBehavior();
   const state = behavior.state;
-  let walks, reduced, sky, sun, deskPose;
+  let walks, reduced, sky, sun, deskPose, leaf, lampAt = -Infinity;
   function explore(media) {
     reduced = media;
     let loading;
@@ -85,13 +85,21 @@ export function resident(host, visit) {
     pose(s,p,rig) {
       companion.pose(s,p,rig,'',0);
       walks?.pose(p);
-      if (host.classList.contains('at-desk')) deskPose?.(s,p);
+      if (host.classList.contains('at-desk')) deskPose?.(s,p,leaf);
+      else if (!reduced?.matches && s.action !== 'sleep' && s.action !== 'yawn') {
+        const t = s.time-lampAt;
+        if (t < .78) {
+          const close = Math.min(1,t/.09)*Math.exp(-5*Math.max(0,t-.13));
+          p.lids = Math.max(p.lids,.78*close);
+        }
+      }
     },
     draw: companion.draw, note() {},
     pick: (pool,random,feeling,w) => host.classList.contains('at-desk') ? 'breath' : choose(pool,random,scores,feeling,w)
   };
   const welcome = new Map([['blogs','study'],['moments','inspect'],['photos','scan']]);
-  function draw(dt) {
+  function draw(dt, page) {
+    leaf = page;
     if (!reduced?.matches) walks?.tick(dt);
     behavior.tick(dt);
     // A drowsy peek should not start a trip to the basket behind the rail.
@@ -164,5 +172,9 @@ export function resident(host, visit) {
     draw(0);
     respond(welcome.get(visit.from) || 'wag',still);
   }
-  return {button,climate,draw,respond,greet,explore,gaze:state.gaze,onDeskPose(fn) { deskPose = fn; }};
+  return {
+    button,climate,draw,respond,greet,explore,gaze:state.gaze,
+    lampOn() { lampAt = state.time; },
+    onDeskPose(fn) { deskPose = fn; }
+  };
 }

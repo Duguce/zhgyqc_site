@@ -131,7 +131,9 @@
 }
 /* A second, narrow umbra under the lamp. Keep the pool off the upright
    objects and let the warmer light graze the left side of each housing. */
-.lit .cast::before {
+.lit .shadows::before {content:none}
+.lit .shadows {
+  transform:none;
   background:
     radial-gradient(ellipse 7% 7% at 13.5% 82%,#1e0f0bcc,transparent),
     radial-gradient(ellipse 10% 6% at 87% 79%,#190f0ed9,transparent),

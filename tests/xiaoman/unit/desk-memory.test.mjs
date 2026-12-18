@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { sceneMemory } from '../../../assets/xiaoman/nest/memory/state.mjs';
-import { expression, perchPose } from '../../../assets/xiaoman/nest/desk/reactions.mjs';
+import { expression, perchPose, followPage } from '../../../assets/xiaoman/nest/desk/reactions.mjs';
+import { mesh, duration } from '../../../assets/xiaoman/nest/desk/leaf.mjs';
+import { routine } from '../../../assets/xiaoman/nest/routine.mjs';
 import { lighting } from '../../../assets/xiaoman/nest/environment/light.mjs';
 
 const catalog = {
@@ -73,4 +75,38 @@ test('The perch always has a supporting paw and settles earlier at night', () =>
   }
   assert.equal(perchPose(23,true).rest,1);
   assert.equal(perchPose(23,false).rest,0);
+});
+
+test('Eyes lead the nod and follow the actual edge across the book', () => {
+  const at = (phase, flutter=false) => {
+    const tip = mesh(phase*duration,flutter).at(-1).at(-1);
+    const p = {nodY:0,roll:0,flick:0,lids:0};
+    followPage(p,{phase,x:tip.x,lift:tip.z,flutter});
+    return p;
+  };
+  assert.ok(at(.08).aim[2]>.9 && at(.08).nodY===0);
+  assert.ok(at(.25).aim[0]>.7 && at(.75).aim[0]<0);
+  assert.ok(at(.5).aim[1]<at(.24).aim[1]);
+  assert.ok(at(.25).flick>4 && at(.88).lids>.4);
+  assert.ok(at(.75,true).aim[0]>0 && at(.75,true).aim[2]<.5);
+  const {aim,...rest} = at(1);
+  assert.equal(aim[2],0);
+  assert.deepEqual(rest,{nodY:0,roll:0,flick:0,lids:0});
+});
+
+test('Rain draws an earlier glance and snow brings forward the resting cycle', () => {
+  for (const variation of [0,.37,1]) {
+    assert.ok(perchPose(9,false,'rain',variation).glance>.8);
+    assert.equal(perchPose(9,false,'clear',variation).glance,0);
+    assert.equal(perchPose(31,false,'snow',variation).rest,1);
+    for (const sky of ['rain','snow','clear']) {
+      for (let i=0;i<850;i++) {
+        const p=perchPose(i/10,true,sky,variation);
+        assert.equal(p.rest*(p.glance+p.left+p.right),0);
+      }
+    }
+  }
+  const state = {time:60,weather:{night:false}};
+  assert.deepEqual(routine(()=>.5).choose(state,'rug','snow'),['bed','yawn']);
+  assert.notEqual(routine(()=>.5).choose(state,'rug','clear')[0],'bed');
 });

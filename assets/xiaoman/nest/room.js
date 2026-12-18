@@ -29,16 +29,17 @@ export function prepare({hints, reduced, connect, progress}) {
   pet.greet(reduced.matches);
   if (!reduced.matches) pet.draw(0);
   progress(20);
+  const rail = {};
   function start(animate) {
     const main = stage(room);
     room.classList.add('ready');
     pet.explore(reduced);
-    animateRoom(room, bough, dust, scene, pet, reduced, main, animate);
+    animateRoom(room, bough, dust, scene, pet, reduced, main, animate, rail);
   }
-  return {catalog,pet,start};
+  return {catalog,pet,start,rail};
 }
 
-function animateRoom(room, bough, dust, scene, pet, reduced, main, animateEntry) {
+function animateRoom(room, bough, dust, scene, pet, reduced, main, animateEntry, rail) {
   for (let i=0;i<26;i++) {
     const speck = document.createElement('i');
     const depth = i % 3;
@@ -88,18 +89,22 @@ function animateRoom(room, bough, dust, scene, pet, reduced, main, animateEntry)
   for (const type of ['pointerdown','keydown']) main.addEventListener(type,engage,{once:true});
 
   function animate(now) {
+    // Project the room before drawing the paws and the head. A second
+    // animation callback would leave the rig one camera sample behind.
+    const elapsed = Math.max(0,now-last);
+    rail.tick?.(elapsed);
     const mode = main.dataset.stage;
     const moving = mode === 'approaching' || mode === 'leaving';
     if (moving || mode === 'reading') center();
     if (Math.abs(x-targetX) + Math.abs(y-targetY) > .0005) {
-      camera(Math.min(.08,(now-last)/1000));
+      camera(Math.min(moving ? .032 : .08,elapsed/1000));
     }
     last = now;
     if (moving || now-lastPose >= 1000/32) {
-      const dt = Math.min(.08,(now-lastPose)/1000);
+      const dt = Math.min(moving ? .05 : .08,Math.max(0,now-lastPose)/1000);
       settle = moving ? 0 : Math.max(0,settle-dt);
-      if (!settle && mode !== 'reading') pet.draw(dt);
-      turn(dt,mode);
+      const leaf = turn(dt,mode);
+      if (!settle && mode !== 'reading') pet.draw(dt,leaf);
       scene.draw(mode === 'reading' ? dt*.3 : dt);
       lastPose = now;
     }

@@ -14,24 +14,6 @@
   position:absolute; inset:0; pointer-events:none;
   clip-path:polygon(6% 0,94% 0,99% 87%,98% 92%,2% 92%,1% 87%);
 }
-.cast {
-  background:
-    radial-gradient(ellipse 4.8% 2.3% at 16.7% calc(var(--cup-y) - .57cqw),rgb(19 12 8 / var(--contact)),transparent),
-    radial-gradient(ellipse 6.2% 2.3% at 83% calc(var(--lens-y) - .88cqw),rgb(13 10 13 / var(--contact)),transparent),
-    radial-gradient(ellipse 3.8% 2% at 83.3% calc(var(--pot-y) - .73cqw),#1d1714bd,transparent),
-    radial-gradient(ellipse 5% 2.1% at 18.6% calc(var(--base-y) - .85cqw),#391606be,transparent),
-    radial-gradient(ellipse 6% 6% at 19% calc(var(--base-y) - .85cqw),#160e09ac,transparent),
-    radial-gradient(ellipse 5.5% 6% at 83.3% calc(var(--pot-y) - 1cqw),#130f11c2,transparent),
-    radial-gradient(ellipse 7% 5% at 16.5% calc(var(--cup-y) - .57cqw),#130f11d3,transparent),
-    radial-gradient(ellipse 8% 6% at 83% calc(var(--lens-y) - .8cqw),#120e13d4,transparent);
-}
-.cast::before {
-  content:''; position:absolute; inset:0; opacity:calc(.32 + .6 * var(--sunshine));
-  background:
-    radial-gradient(ellipse 8% 10% at calc(83% + var(--drift)) calc(var(--pot-y) + var(--length)),#0f141c99,transparent),
-    radial-gradient(ellipse 7% 9% at calc(16% + var(--drift)) calc(var(--cup-y) + var(--length)),#15121c89,transparent),
-    radial-gradient(ellipse 9% 8% at calc(83% + var(--drift)) var(--lens-y),#121620aa,transparent);
-}
 .furniture::after {
   content:''; mix-blend-mode:soft-light;
   background:linear-gradient(var(--sun-angle),transparent 8%,var(--ray-color) 18%,transparent 20% 22%,

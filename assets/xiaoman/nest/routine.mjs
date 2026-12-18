@@ -12,7 +12,8 @@ export function routine(random = Math.random) {
     const {time, feeling = {}, weather} = state;
     if (time < next || state.action) return;
     const night = weather.night;
-    if (time - touched > (night ? 39 : 78) - 12*(feeling.tired || 0)) return ['bed','yawn'];
+    const bedtime = (night ? 39 : 78) * (sky === 'snow' ? .74 : 1);
+    if (time - touched > bedtime - 12*(feeling.tired || 0)) return ['bed','yawn'];
     const choices = [];
     function offer(spot, action, weight) {
       if (spot !== place && time >= (until.get(spot) || 0) && weight>0) {
