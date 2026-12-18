@@ -7,11 +7,11 @@ export function library(memory, respond) {
   const entries = [...dialog.querySelectorAll('article')];
   const known = new Set(entries.map(row => row.dataset.paper));
   const empty = dialog.querySelector('p');
-  let saved, temporary = false, onlySaved = false;
+  let saved, recent, temporary = false, onlySaved = false;
   function paint() {
-    const last = memory.lastPaper();
+    recent = memory.lastPaper();
     folder.classList.toggle('filled', saved.size > 0);
-    folder.classList.toggle('recent',known.has(last));
+    folder.classList.toggle('recent',known.has(recent));
     document.querySelector('.binder').classList.toggle('saved',saved.size > 0);
     filter.setAttribute('aria-pressed', String(onlySaved));
     filter.querySelector('span').textContent = saved.size;
@@ -20,12 +20,15 @@ export function library(memory, respond) {
       const key = row.dataset.paper;
       const marked = saved.has(key);
       row.querySelector('button').setAttribute('aria-pressed', String(marked));
-      row.querySelector('em').hidden = last !== key;
+      row.querySelector('em').hidden = recent !== key;
       row.hidden = onlySaved && !marked;
     }
   }
   function sync() {
-    if (!temporary) saved = new Set(memory.papers().filter(id => known.has(id)));
+    const next = temporary ? saved : new Set(memory.papers().filter(id => known.has(id)));
+    if (saved?.size === next.size && recent === memory.lastPaper() &&
+        [...next].every(key=>saved.has(key))) return;
+    saved = next;
     paint();
   }
   folder.onclick = () => {
@@ -46,7 +49,11 @@ export function library(memory, respond) {
   for (const row of entries) {
     const key = row.dataset.paper;
     row.querySelector('button').onclick = () => {
-      if (!saved.delete(key)) saved.add(key);
+      // Another tab may have edited the list while this dialog was open.
+      const remove = saved.has(key);
+      if (!temporary) saved = new Set(memory.papers().filter(id=>known.has(id)));
+      if (remove) saved.delete(key);
+      else saved.add(key);
       temporary = !memory.savePapers([...saved]);
       status.textContent = temporary ? 'Storage unavailable · this visit only' : 'Saved on this device';
       paint();

@@ -38,6 +38,7 @@ function travel(forward, restore = false) {
   room.dataset.moving = forward ? 'approaching' : 'leaving';
   if (!reversing) {
     cadence = 0;
+    pet.classList.toggle('travelling',!restore && !reduced.matches);
     if (!restore && !reduced.matches) project();
   }
   for (const layer of [desk,remote,scenery,floor]) layer.inert = true;
@@ -82,6 +83,7 @@ function travel(forward, restore = false) {
     if (position !== +forward) return;
     rail.tick = null;
     speed = 0;
+    pet.classList.remove('travelling');
     room.removeAttribute('data-moving');
     document.documentElement.classList.toggle('seated',forward);
     desk.inert = !forward;

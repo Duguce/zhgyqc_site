@@ -1,4 +1,8 @@
 <style>
+/* Composite the live vector separately from its two lighting filters.
+   Resize the SVG at native resolution throughout the camera move. */
+:host(.travelling) #xiaoman {will-change:transform; transform:translateZ(0)}
+:host(.travelling) .left #xiaoman {transform:translateZ(0) scaleX(-1)}
 .paws {display:none}
 :host(.at-desk) #shade, :host(.at-desk) .perch::before, :host(.at-desk) #post {display:none}
 :host(.at-desk) #pet {

@@ -26,6 +26,8 @@ export function approach(feather) {
       if (connection?.effectiveType !== '3g') {
         warm(plate);
         warm(files.ridge);
+        warm(files.fixtures);
+        warm(files.worktop);
       }
     }, 140);
   }

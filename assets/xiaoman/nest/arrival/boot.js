@@ -1,6 +1,7 @@
 import { prepareDesk } from './desk.js';
 import { rememberView } from './return.js';
-import { materialFeedback } from '../desk/materials.js';
+import { localKeepsakes } from '../../core/keepsakes.mjs';
+import { photoSelection } from '../memory/state.mjs';
 import { firstFrame } from './frames.js';
 import { watchWeather } from 'js/weather/source.mjs';
 
@@ -30,10 +31,12 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !e.repeat && !document.querySelector('dialog[open]')) exit.click();
 });
 
-// Keep full-resolution artwork and all close-up interaction off the arrival path.
+// A direct desk return can fetch its plate alongside the room. A normal
+// visit still waits for intent, and both paths share the same request.
+const loadDesk = prepareDesk(sit);
+if (atDesk) loadDesk().catch(() => {});
 function offerDesk(scene) {
   const caption = document.querySelector('.caption');
-  const load = prepareDesk(sit);
   let pending, timer;
   function cancel() {
     if (pending) {
@@ -50,7 +53,7 @@ function offerDesk(scene) {
     timer = setTimeout(() => { caption.textContent = 'Opening the desk…'; }, 250);
     const attempt = pending = new AbortController();
     try {
-      const [desk,,surface] = await load();
+      const [desk,,surface] = await loadDesk();
       if (!attempt.signal.aborted) desk.enter(sit,scene,restore,surface);
     } catch {
       if (!attempt.signal.aborted) {
@@ -172,12 +175,18 @@ async function open() {
   });
   // The stylesheet must be applied before reveal, but it needn't delay
   // the photo requests, weather layers, rig setup or image decoding.
+  const memory = localKeepsakes();
+  const catalog = JSON.parse(document.getElementById('catalog').textContent);
+  const frames = main.querySelectorAll('.print img');
+  photoSelection(catalog.photos,memory).prints.forEach((print,i)=>{ frames[i].src = print.src; });
   const resume = !!history.state?.returnTo;
   const [scene] = await Promise.all([
     bundle.then(async room => {
+      performance.mark('nest:module');
       progress(5);
-      const scene = room.prepare({hints, reduced, connect, progress});
-      await firstFrame(main.querySelector('.room'),progress,styled);
+      const scene = room.prepare({hints, reduced, connect, progress, catalog, memory});
+      await firstFrame(main.querySelector('.room'),progress,styled,0,scene.prints);
+      performance.mark('nest:decoded');
       return scene;
     }),
     styled.then(() => progress(5))
@@ -190,11 +199,13 @@ async function open() {
   // until the transition finishes, so it cannot relight a half-visible room.
   const animate = !resume && !reduced.matches;
   const warm = known && !demo && performance.now()-started < 600;
-  if (animate) await wait(Math.max(0,(warm ? 240 : 800) - (performance.now()-started)));
   revealing = true;
   const initial = observation;
   main.dataset.stage = 'arriving';
-  await firstFrame(main.querySelector('.room'),null,styled,animate ? (warm ? 96 : 220) : 0);
+  // Count the opaque prepaint toward the loading card's minimum dwell.
+  // Revalidate the crop until both the time and frame gates have passed.
+  const dwell = (warm ? 180 : 430) - (performance.now()-started);
+  await firstFrame(main.querySelector('.room'),null,styled,animate ? Math.max(warm ? 80 : 120,dwell) : 0);
   performance.mark('nest:prepared');
   clearTimeout(slow);
   progress(5, true);
@@ -211,7 +222,6 @@ async function open() {
   scene.start(animate);
   revealing = false;
   if (initial !== observation) paint(observation);
-  materialFeedback(main.querySelector('.room'),scene.pet,reduced);
   try { sessionStorage.setItem(key,url.pathname); } catch {}
   restore();
   performance.mark('nest:ready');

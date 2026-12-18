@@ -1,11 +1,14 @@
+const decoded = new WeakMap();
 const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
 
 // Decode the browser's actual picture selection. A resize may invalidate
 // decode() while the browser is still choosing a replacement source.
 async function decode(image, required) {
   const src = image.currentSrc || image.src || image.srcset;
+  if (image.complete && image.naturalWidth && decoded.get(image) === src) return;
   try {
     await image.decode();
+    decoded.set(image,src);
   } catch (error) {
     await frame();
     if (src !== (image.currentSrc || image.src || image.srcset) || !image.complete) return;
@@ -14,23 +17,21 @@ async function decode(image, required) {
   }
 }
 
-export async function firstFrame(room, progress, styled, buffer = 0) {
+export async function firstFrame(room, progress, styled, buffer = 0, prints) {
   const images = selector => [...room.querySelectorAll(selector)];
   const hills = room.querySelector('.hills');
   const bough = document.querySelector('.bough');
   const cap = room.querySelector('.snowcap');
-  const objects = [...room.querySelectorAll('.book img,.print img,.snapshot')];
+  // Gallery images are decoded offscreen by their owner before mounting.
   const groups = [
     {points:15, required:true, images:images('.study')},
     {points:9, required:true, images:images('.legs img,.prop img')},
     {points:6, required:true, images:images('.surface')},
     {points:20, required:true, images:[hills]},
     {points:5, images:[bough, cap]},
-    {points:10, images:objects}
+    {points:10, images:images('.book img'), pending:prints}
   ];
-  // Prints stay hidden until their onload handler mounts the frame.
-  const selected = img => (img?.src || img?.srcset) && !img.parentElement.hidden &&
-    (!img.hidden || img.parentElement.classList.contains('print'));
+  const selected = img => (img?.src || img?.srcset) && !img.hidden;
   const sources = () => [room.clientWidth,room.clientHeight, ...groups.flatMap(group => group.images.map(img =>
     selected(img) ? img.currentSrc || img.src || img.srcset : ''))];
   // A late weather observation, a newly framed print or a change of crop
@@ -39,6 +40,7 @@ export async function firstFrame(room, progress, styled, buffer = 0) {
     const before = sources();
     await Promise.all(groups.map(async group => {
       await Promise.all(group.images.filter(selected).map(img => decode(img, group.required)));
+      if (group.pending) await group.pending;
       if (progress && group.points) await progress(group.points);
       group.points = 0;
     }));

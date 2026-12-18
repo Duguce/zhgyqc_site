@@ -37,8 +37,9 @@
 /* Prepare during the initial hold. Keep static artwork separate from
    the moving window and small highlights, and release on landing. */
 .room[data-moving] :is(.scenery,.study,.sunlight,.projection,.leaves,.surface,.ridge,
-  .footprints,.shadows,.legs,.prop,.vista) {will-change:transform}
+  .cast span,.legs,.prop,.vista) {will-change:transform}
 .room[data-moving] .footprints::before,
+.room[data-moving] .footprints::after,
 .room[data-moving] .shadows::before,
 .room[data-moving] .furniture::after,
 .room[data-moving] .prop::before {will-change:transform}

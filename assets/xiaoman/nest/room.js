@@ -1,10 +1,11 @@
+import { materialFeedback } from './desk/materials.js';
 import { pages } from './desk/pages.js';
 import { stage } from './stage.js';
 import { resident } from './resident.js';
 import { furnish } from './objects.js';
 import { environment } from './environment/index.js';
 
-export function prepare({hints, reduced, connect, progress}) {
+export function prepare({hints, reduced, connect, progress, catalog, memory}) {
   const room = document.querySelector('.room');
   const bough = document.querySelector('.bough');
   const dust = document.querySelector('.dust');
@@ -12,7 +13,7 @@ export function prepare({hints, reduced, connect, progress}) {
     offset: Math.abs(Number(hints.utcOffset)) <= 50400 ? Number(hints.utcOffset) : 28800};
   const pet = resident(document.getElementById('resident'),visit);
   const scene = environment(room, hints, reduced, pet, connect);
-  const catalog = furnish((action, passive) => pet.respond(action, reduced.matches, passive));
+  const prints = furnish(catalog,memory,(action, passive) => pet.respond(action,reduced.matches,passive),reduced);
   pet.button.addEventListener('click', () => pet.respond('pet', reduced.matches));
   document.querySelector('.basket').onclick = () => pet.respond('sleep', reduced.matches);
   const chime = room.querySelector('.pendant .study');
@@ -33,10 +34,12 @@ export function prepare({hints, reduced, connect, progress}) {
   function start(animate) {
     const main = stage(room);
     room.classList.add('ready');
+    room.dispatchEvent(new Event('ready'));
     pet.explore(reduced);
+    materialFeedback(room,pet,reduced);
     animateRoom(room, bough, dust, scene, pet, reduced, main, animate, rail);
   }
-  return {catalog,pet,start,rail};
+  return {catalog,prints,pet,start,rail};
 }
 
 function animateRoom(room, bough, dust, scene, pet, reduced, main, animateEntry, rail) {

@@ -131,15 +131,13 @@
 }
 /* A second, narrow umbra under the lamp. Keep the pool off the upright
    objects and let the warmer light graze the left side of each housing. */
-.lit .shadows::before {content:none}
-.lit .shadows {
+.lit .shadows > span,.lit .shadows::before {
   transform:none;
-  background:
-    radial-gradient(ellipse 7% 7% at 13.5% 82%,#1e0f0bcc,transparent),
-    radial-gradient(ellipse 10% 6% at 87% 79%,#190f0ed9,transparent),
-    radial-gradient(ellipse 7% 4% at 86% 34%,#1d100fce,transparent);
   opacity:calc(.44 + .42 * var(--lamp-weight));
 }
+.lit .shadows > span:first-child {background-image:radial-gradient(ellipse 7% 7% at 13.5% 82%,#1e0f0bcc,transparent)}
+.lit .shadows > span + span {background-image:radial-gradient(ellipse 10% 6% at 87% 79%,#190f0ed9,transparent)}
+.lit .shadows::before {background-image:radial-gradient(ellipse 7% 4% at 86% 34%,#1d100fce,transparent)}
 .vapour {--wind:1}
 [data-wind=west] .vapour {--wind:-1}
 .vapour i {transform-origin:50% 100%}

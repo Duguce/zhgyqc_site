@@ -108,8 +108,22 @@ async function turnFrames(page) {
   };
   await step(49);
   await check();
+  const save = (key,value) => page.evaluate(({key,value})=>{
+    key = 'xiaoman.nest.v1.'+key;
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key,JSON.stringify(value));
+    window.dispatchEvent(new StorageEvent('storage',{key}));
+  },{key,value});
+  const catalog = await page.locator('#catalog').evaluate(el=>JSON.parse(el.textContent));
+  const id = Object.keys(catalog.blogs.items)[0];
+  const note = Object.keys(catalog.moments.items)[0];
+  await save('blogs',{id,progress:.42});
+  assert.equal(await page.locator('.book').getAttribute('href'),null,'Finish turning before adding the bookmark');
   await click('#sit');
   await page.waitForFunction(()=>document.querySelector('main').dataset.stage==='approaching',null,{polling:30});
+  await save('moments',note);
+  assert.equal(await page.locator('.letter time').textContent(),'');
+  await save('blogs',null);
   // A late frame should lengthen the dolly, never teleport the desk.
   const sweep = n=>page.evaluate(n=>{
     const rect = s=>document.querySelector(s).getBoundingClientRect();
@@ -150,6 +164,9 @@ async function turnFrames(page) {
   await check();
   await sweep(37);
   assert.equal(await stage(),'desk');
+  assert.equal(await page.locator('.letter time').textContent(),catalog.moments.items[note].date);
+  assert.equal(await page.locator('.book').getAttribute('href'),null);
+  assert.equal(await page.locator('#resident.travelling').count(),0);
   assert.ok(await leaf.isHidden());
   assert.ok(await spread.evaluate(el=>{
     if (el.hidden) return false;

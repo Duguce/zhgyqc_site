@@ -1,41 +1,44 @@
 import { sceneMemory } from './memory/state.mjs';
+import { gallery } from './memory/prints.js';
 import { library } from './papers.js';
-import { localKeepsakes } from '../core/keepsakes.mjs';
 
-export function furnish(respond) {
-  const memory = localKeepsakes();
+export function furnish(catalog, memory, respond, reduced) {
   const refreshPapers = library(memory, respond);
-  const catalog = JSON.parse(document.getElementById('catalog').textContent);
   const book = document.querySelector('.book');
   const letter = document.querySelector('.letter');
-  const camera = document.querySelector('.desk-camera');
-  const frames = [...document.querySelectorAll('.print')];
   const room = document.querySelector('.room');
   const resume = document.querySelector('#journal .resume');
-  const snapshot = room.querySelector('.snapshot');
+  const showPhotos = gallery(room,catalog.photos,link,reduced,deferUpdate);
+  const leaf = room.querySelector('.page-turn');
+  let lastReading, lastNote;
   function link(el, path, label) {
-    el.href = path;
-    el.setAttribute('aria-label',label);
+    if (el.getAttribute('href') !== path) el.href = path;
+    if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label',label);
   }
 
-  function update() {
-    if (room.hasAttribute('data-moving')) {
-      room.addEventListener('settled',update,{once:true});
-      return;
-    }
-    refreshPapers();
-    const {reading, note, prints, snapshot:photo} = sceneMemory(catalog,memory);
+  function markBook(reading) {
     const feather = book.querySelector('.bookmark');
     const cover = book.querySelector('.cover');
-    feather.hidden = !reading || reading.finished;
-    cover.hidden = !reading?.finished;
+    const insert = reading && (reading.finished ? cover : feather);
+    if (insert && !insert.src) {
+      insert.src = insert.dataset.src;
+      // Arrival has its own decode gate. Later changes retain the old
+      // insert until the new artwork can be painted, even on a slow link.
+      if (room.classList.contains('ready')) {
+        insert.decode().then(update,update);
+        return;
+      }
+    }
+    if (insert && !insert.complete && room.classList.contains('ready')) return;
+    lastReading = reading;
+    const missing = insert?.complete && !insert.naturalWidth;
+    feather.hidden = insert !== feather || missing;
+    cover.hidden = insert !== cover || missing;
     if (resume) {
       resume.hidden = !reading;
       room.querySelector('.journal').classList.toggle('marked',!!reading);
     }
     if (reading) {
-      const insert = reading.finished ? cover : feather;
-      if (!insert.src) insert.src = insert.dataset.src;
       feather.style.left = (8 + 51*reading.progress) + '%';
       link(book,reading.path,reading.label);
       book.removeAttribute('role');
@@ -47,8 +50,34 @@ export function furnish(respond) {
       book.setAttribute('role','button');
       book.setAttribute('aria-label','Read with Xiaoman');
     }
+  }
 
-    if (catalog.moments) {
+  // Read the latest state once the camera, open dialog and page have
+  // settled. Repeated storage events collapse into one pending refresh.
+  function deferUpdate() {
+    if (room.hasAttribute('data-moving')) {
+      room.addEventListener('settled',update,{once:true});
+      return true;
+    }
+    const dialog = document.querySelector('dialog[open]');
+    if (dialog) {
+      dialog.addEventListener('close',update,{once:true});
+      return true;
+    }
+    return false;
+  }
+
+  function update() {
+    if (deferUpdate()) return;
+    const state = sceneMemory(catalog,memory);
+    const {reading,note} = state;
+    refreshPapers();
+    if (reading?.path !== lastReading?.path || reading?.progress !== lastReading?.progress) {
+      if (leaf.hidden) markBook(reading);
+      else room.addEventListener('landed',update,{once:true});
+    }
+    if (catalog.moments && note !== lastNote) {
+      lastNote = note;
       letter.hidden = false;
       for (const el of [letter,room.querySelector('.mail')]) {
         link(el,note?.path || catalog.moments.path,
@@ -56,44 +85,7 @@ export function furnish(respond) {
       }
       letter.querySelector('time').textContent = note?.date || '';
     }
-    if (catalog.photos) {
-      const first = prints[0];
-      for (const el of [camera,room.querySelector('.camera')]) {
-        link(el,new URL(first?.path || catalog.photos.path,location.href).href,first ? 'View photo · '+first.alt : 'Explore the photo wall');
-      }
-      if (!photo) snapshot.hidden = true;
-      frames.forEach((frame,i) => {
-        const print = prints[i];
-        const img = frame.querySelector('img');
-        frame.hidden = !print;
-        if (!print) {
-          frame.removeAttribute('href');
-          img.removeAttribute('src');
-          return;
-        }
-        link(frame,print.path,'View photo · '+print.alt);
-        function mount() {
-          frame.classList.add('mounted');
-          img.hidden = false;
-          if (!i && photo) {
-            if (snapshot.src !== img.src) snapshot.src = img.src;
-            snapshot.style.objectPosition = img.style.objectPosition;
-            snapshot.hidden = false;
-          }
-        }
-        img.onload = mount;
-        if (img.getAttribute('src') === print.src && img.naturalWidth) {
-          mount();
-          return;
-        }
-        if (!i) snapshot.hidden = true;
-        img.hidden = true;
-        frame.classList.remove('mounted');
-        img.style.objectPosition = print.focus || 'center';
-        img.onerror = () => { frame.hidden = true; };
-        img.src = print.src;
-      });
-    }
+    return showPhotos(state);
   }
 
   book.addEventListener('click', () => { if (!book.hasAttribute('href')) respond('study'); });
@@ -103,8 +95,11 @@ export function furnish(respond) {
       book.click();
     }
   });
-  window.addEventListener('storage', e => { if (memory.changed(e.key)) update(); });
+  window.addEventListener('storage', e => {
+    if (!memory.changed(e.key)) return;
+    if (room.classList.contains('ready')) update();
+    else room.addEventListener('ready',update,{once:true});
+  });
   window.addEventListener('pageshow', e => { if (e.persisted) update(); });
-  update();
-  return catalog;
+  return update();
 }

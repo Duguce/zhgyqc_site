@@ -1,3 +1,5 @@
+export { draw } from './paper.js';
+
 // A second spread drawn on demand. All geometry is in paper coordinates,
 // before the camera projection. Cache the ink and paper, never a video frame.
 export function journal() {

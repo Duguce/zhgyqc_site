@@ -27,7 +27,9 @@ export async function continuity(browser,baseURL) {
     await pick('Nest').focus();
     await hints.first().waitFor({state:'attached'});
     const urls = await hints.evaluateAll(links => links.map(link => link.href));
-    assert.ok(urls.length === 3 || urls.length === 4);
+    assert.equal(urls.length,6);
+    for (const asset of ['fixtures','worktop']) assert.ok(urls.some(url=>url.includes('/'+asset+'.')));
+    assert.ok(!urls.some(url=>/\/(table|surface|folio)\./.test(url)));
     assert.ok(urls.some(url => url.includes('/loft.')));
     assert.ok(!urls.some(url => /\/(study|square|snow)\./.test(url)));
     await pick('Feed').press('Enter');
