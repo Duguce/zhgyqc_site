@@ -1,0 +1,164 @@
+// The enamel lettering is a local, transparent decal. No web font or image
+// fetch is required, including when the renderer starts completely offline.
+export function lettering() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 1024;
+  const pen = c.getContext('2d');
+  pen.translate(512,512);
+  pen.fillStyle = '#fff';
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  pen.font = '500 35px sans-serif';
+  for (const [label,angle] of [['N E S T    •    3 5 m m    1 : 2',0],['Q Y     —     0 1',Math.PI]]) {
+    for (let i=0;i<label.length;i++) {
+      pen.save();
+      pen.rotate(angle + (i-(label.length-1)/2)*.058);
+      pen.fillText(label[i],0,-454);
+      pen.restore();
+    }
+  }
+  for (const x of [-454,454]) {
+    pen.beginPath();
+    pen.arc(x,0,9,0,7);
+    pen.fill();
+  }
+  return c;
+}
+
+export const finishes = ['gunmetal','enamel','leather','brass','edge','engraving','rubber',
+  'knurl','dial','glass','finder','display','marks','steel'];
+
+export const vertexShader = `
+varying vec3 local, face, eye, lensAxis;
+void main(){
+  local = position;
+  face = normal;
+  eye = normalMatrix * normal;
+  lensAxis = normalMatrix * vec3(0.,0.,1.);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+}`;
+
+// Analytic studio lights keep the wood, sky and lamp reflections in room
+// space. The barrel and the coating use object coordinates in millimetres.
+export const fragmentShader = `
+varying vec3 local, face, eye, lensAxis;
+uniform int finish;
+uniform vec4 sky;
+uniform vec3 light;
+uniform bool clay;
+uniform sampler2D label;
+float hash(vec2 p){
+  vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));
+  a+=dot(a,a.yzx+33.33);
+  return fract((a.x+a.y)*a.z);
+}
+float spot(vec3 n,vec3 l,float power){
+  return pow(max(dot(n,normalize(l)),0.),power);
+}
+float band(float d,float width){return 1.-smoothstep(0.,width,abs(d));}
+float pebble(vec2 st){
+  vec2 cell=floor(st);
+  float d=1.,d2=1.;
+  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+    vec2 p=cell+vec2(float(i),float(j));
+    vec2 v=p+.12+.76*vec2(hash(p),hash(p.yx+43.))-st;
+    float q=dot(v,v);
+    d2=min(d2,max(q,d));
+    d=min(d,q);
+  }
+  return smoothstep(.0,.20,d2-d)*(1.-.6*d);
+}
+vec3 element(vec2 xy,vec3 axis,float lamp){
+  // Recessed black iris, inner baffles and two offset coating reflections.
+  float r=length(xy);
+  vec2 q=xy+.30*axis.xy;
+  float depth=length(q);
+  float theta=atan(q.y,q.x);
+  float iris=depth*(.95+.05*cos(8.*theta));
+  vec3 rgb=mix(vec3(.022,.026,.045),vec3(.055,.135,.208),smoothstep(.17,.40,iris));
+  rgb+=vec3(.09,.21,.26)*band(depth-.48,.13);
+  rgb+=vec3(.06,.09,.19)*band(r-.82,.13);
+  rgb+=vec3(.09,.095,.12)*band(sin(depth*46.),.38)*smoothstep(.42,.91,r);
+  rgb*=.66+.34*smoothstep(.18,.84,iris);
+  vec2 h=xy+.74*axis.xy;
+  vec2 g=h+vec2(.34,-.38);
+  rgb+=vec3(.13,.62,.81)*exp(-dot(g,g)*6.);
+  rgb+=vec3(.40,.19,.60)*band(length(h)-.81,.17)*smoothstep(.03,.84,h.y-h.x);
+  rgb+=vec3(.06,.55,.62)*band(length(h)-.74,.105)*smoothstep(.08,.98,h.x-h.y);
+  rgb+=vec3(.46,.49,.68)*exp(-dot(g,g)*158.);
+  rgb+=vec3(.64,.4,.15)*lamp*exp(-dot(g+vec2(.16,.05),g+vec2(.16,.05))*96.);
+  rgb+=vec3(.16,.25,.34)*band(length(h+vec2(.12,-.20))-.23,.035)*smoothstep(.05,.55,h.y);
+  return rgb*(1.-.84*smoothstep(.82,1.,r)) + .09*band(r-.98,.02);
+}
+void main(){
+  vec3 n=normalize(eye);
+  vec3 p=local;
+  vec2 axis=p.xy-vec2(10.,-6.);
+  float lamp=sky.x, cold=sky.y, cloud=sky.z, day=sky.w;
+  vec3 windowColor=mix(vec3(.63,.77,1.),vec3(1.,.96,.87),day);
+  windowColor=mix(windowColor,vec3(.75,.9,1.),cold*.52);
+  vec3 gold=vec3(1.,.69,.37);
+  vec3 key=normalize(vec3(-.6+.16*light.y,.86,.46));
+  float diffuse=.37+.48*max(0.,dot(n,key))+.14*n.z+.10*n.y;
+  if(clay){gl_FragColor=vec4(vec3(.85,.81,.75)*diffuse,1.);return;}
+  float grain=hash(floor(p.xy*29.+p.z*13.))-.5;
+  float fresnel=pow(1.-abs(n.z),3.);
+  vec3 glow=lamp*gold;
+  vec3 rim=windowColor*spot(n,vec3(.44,.8,.28),8.);
+  vec3 color;
+  if(finish==9){
+    color=element(axis/20.,lensAxis,lamp)*(.64+.10*day-.07*cloud);
+  }else if(finish==10 || finish==11){
+    vec2 uv=finish==10 ? (p.xy-vec2(p.z>0.?46.:43.,26.7))/vec2(6.,4.6) :
+        (p.xy-vec2(12.,-9.5))/vec2(35.,20.);
+    vec2 q=uv+n.xy*1.45;
+    color=vec3(.032,.044,.065)+vec3(.07,.092,.13)*smoothstep(-1.,1.,q.y+.28*q.x);
+    color+=windowColor*(.057*band(q.x+.44*q.y-.2,.85)+.08*fresnel);
+    color+=glow*.13*band(q.x+.25*q.y+.9,.64);
+    if(finish==10)color+=vec3(.10,.20,.09)*band(length(q)-.4,.39)+.31*band(length(q-vec2(.27,.36)),.22);
+  }else if(finish==2){
+    vec2 st=vec2(p.x*abs(face.z)+p.z*abs(face.x),p.y)*vec2(.96,1.36);
+    float h=pebble(st);
+    float grainLight=(dFdy(h)-dFdx(h))/max(.5,length(fwidth(st)));
+    float ao=smoothstep(0.,3.,min(14.85-p.y,p.y+34.));
+    if(p.z>0.)ao*=.3+.7*smoothstep(31.,35.,length(axis));
+    color=(vec3(.102,.091,.087)+h*.047+grain*.025)*diffuse;
+    color+=windowColor*(.094*clamp(grainLight,0.,1.)+.11*fresnel+.035*spot(n,key,8.));
+    color+=glow*.11*spot(n,vec3(-.95,.38,.26),4.);
+    color*=.52+.48*ao;
+  }else{
+    vec3 metal=vec3(.52,.46,.405);
+    if(finish==1 || finish==12)metal=vec3(.135,.124,.127);
+    if(finish==3)metal=vec3(.72,.49,.245);
+    if(finish==4 || finish==8)metal=vec3(.31,.272,.246);
+    if(finish==5)metal=vec3(.07,.059,.066);
+    if(finish==6)metal=vec3(.175,.152,.14);
+    if(finish==13)metal=vec3(.79,.76,.71);
+    float radial=atan(axis.y,axis.x);
+    float groove=1.;
+    if(finish==6 && p.z>19.){
+      groove=cos(radial*160.);
+    }else if(finish==7 || finish==8){
+      vec2 q=p.y>32. ? p.xz-vec2(p.x < -27.?-40.:-14.,-2.) : p.xy-vec2(-40.,-9.);
+      float a=atan(q.y,q.x);
+      groove=cos(a*64.);
+      if(finish==8 && length(q)>6.2 && length(q)<8.7)
+        metal+=.43*smoothstep(.92,.985,cos(a*28.));
+    }
+    float lines=hash(vec2(floor(32.*p.y),floor(10.*p.z)))-.5;
+    float brush=band(p.x/64.+.3*n.x+.46,.28)+.32*band(p.x/64.-.72,.1);
+    float spec=finish==5 ? .12 : (finish==1 || finish==6 || finish==12 ? .42 : 1.);
+    vec3 r=reflect(vec3(0.,0.,-1.),n);
+    float pane=band(r.x+.17*r.y+.42,.21+.32*cloud);
+    float highlight=spot(n,vec3(-.51,.65,.58),34.-cloud*20.);
+    color=metal*(diffuse+.058*lines+.042*grain+.14*r.y+.16*brush);
+    color+=spec*(.34*rim+.28*windowColor*pane+.53*windowColor*highlight+
+      .13*fresnel+(.10+.22*lamp)*gold*spot(n,vec3(-.85,.2,.4),6.));
+    color+=glow*spec*(.48*spot(n,vec3(-.57,.61,.51),12.)+.055);
+    color*=.69+.31*groove;
+    if(finish==12 && p.z>44. && face.z>.8)
+      color=mix(color,vec3(.94,.79,.56),texture2D(label,axis/58.+.5).a);
+    if(finish==0 && p.z>16.9)color*=.68+.32*smoothstep(31.,34.,length(axis));
+  }
+  gl_FragColor=vec4(color*light.x*(windowColor*.34+.66)+light.z*vec3(.10,.035,.0),1.);
+}`;

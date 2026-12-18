@@ -108,6 +108,13 @@
     <img class="bough" data-winter="{{ .art.branch }}" data-bloom="{{ .art.blossoms }}" alt="">
     <div class="caption" aria-hidden="true"></div>
   </main>
+  {{ with .catalog.photos }}
+  <dialog id="inspect" aria-label="Inspect the camera">
+    <canvas tabindex="0" aria-label="Rotate with arrow keys. Zoom with plus or minus. Home resets the view."></canvas>
+    <div class="guide"><span>Drag to rotate</span><a class="view-photo">Photo wall</a></div>
+    <button type="button" aria-label="Put camera down">×</button>
+  </dialog>
+  {{ end }}
   {{ with .catalog.blogs }}
 <dialog id="journal" aria-labelledby="journal-title">
   <form method="dialog"><button aria-label="Close journal">×</button></form>

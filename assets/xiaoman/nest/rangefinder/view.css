@@ -1,0 +1,38 @@
+.lens canvas {position:absolute;z-index:0;inset:0;width:100%;height:100%;pointer-events:none}
+.lens.rendered > img {z-index:1;visibility:hidden}
+.lens.rendered::before {visibility:hidden}
+.lens.rendered::after {left:43%;top:42%;width:28%}
+#desk .camera[aria-haspopup] {cursor:grab}
+#desk .table .print-link {left:74%;top:52%;width:5%;height:23%;min-width:0;rotate:-9deg}
+#inspect {
+  margin:0; padding:0; border:0; inset:0; width:100%; max-width:none; max-height:none; height:100%;
+  background:transparent; color:#fff2dd; overflow:hidden; user-select:none; -webkit-user-select:none;
+  --edge:min(96vw,82dvh,880px); --lift:0;
+}
+#inspect::backdrop {background:rgb(13 19 27 / calc(.55 * var(--lift)));-webkit-backdrop-filter:blur(calc(4px * var(--lift)));backdrop-filter:blur(calc(4px * var(--lift)))}
+#inspect canvas {
+  position:absolute;left:50%;top:49%;width:var(--edge);height:var(--edge);translate:-50% -50%;
+  touch-action:none;cursor:grab;outline:none;
+}
+#inspect canvas:active {cursor:grabbing}
+#inspect .guide,#inspect button {opacity:var(--lift);position:absolute}
+#inspect button {
+  right:max(18px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));
+  color:inherit;cursor:pointer;border:none;background:none;width:46px;height:46px;
+  font:300 32px/1 system-ui;text-shadow:0 2px 6px #161313;
+}
+#inspect .guide {
+  left:50%;bottom:max(4%,env(safe-area-inset-bottom));translate:-50% 0;
+  display:flex;align-items:center;gap:1.4em;white-space:nowrap;
+  font:500 13px/1.5 system-ui;letter-spacing:.025em;text-shadow:0 1px 4px #000;
+}
+#inspect .guide a {color:inherit;text-underline-offset:.32em;text-decoration-color:#efd2a9aa;padding:12px 0}
+#inspect .guide a:hover {text-decoration-color:currentColor}
+#inspect .guide span {opacity:.86}
+#inspect .guide span::after {content:"";display:inline-block;height:1em;border-right:1px solid #fff7;margin-left:1.4em;vertical-align:middle}
+#inspect canvas:focus-visible ~ .guide span {text-decoration:underline;text-underline-offset:.35em}
+.room.holding .lens {opacity:0;visibility:hidden}
+@media (prefers-reduced-motion:no-preference) {
+  .room:not([data-moving]) .cast :is(.footprints,.shadows) > span + span {transition:opacity .14s ease-out}
+}
+.room.holding :is(.shadows,.footprints) > span + span {opacity:0}

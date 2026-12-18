@@ -179,6 +179,8 @@ function wire(scene) {
   paws.innerHTML = PAWS;
   pet.shadowRoot.querySelector('.perch').append(paws.content);
   connectObjects(scene);
+  const camera = desk.querySelector('.camera');
+  if (camera) offerInspection(camera);
   wired = true;
 }
 
@@ -192,4 +194,29 @@ export async function prepare(scene, surface) {
     return layer.decode();
   }));
   rail.travel = travel;
+}
+
+// Keep the original photo link until the model is usable. No 3D request
+// during arrival, speculative prefetch, travel or a cancelled approach.
+function offerInspection(link) {
+  if (navigator.connection?.saveData || matchMedia('(forced-colors: active)').matches) return;
+  const scope = new AbortController();
+  const { signal } = scope;
+  let timer;
+  function schedule() {
+    clearTimeout(timer);
+    if (document.hidden || desk.inert || !room.classList.contains('ready')) return;
+    timer = setTimeout(async () => {
+      if (document.hidden || desk.inert || document.querySelector('dialog[open]')) return;
+      scope.abort();
+      try {
+        const { mount } = await import(new URL(INSPECT,location.href).href);
+        await mount(room,link,reduced);
+      } catch { /* Keep the original illustration and photo link. */ }
+    },400);
+  }
+  room.addEventListener('settled',schedule,{signal});
+  room.addEventListener('ready',schedule,{signal});
+  document.addEventListener('visibilitychange',schedule,{signal});
+  document.addEventListener('close',schedule,{capture:true,signal});
 }
