@@ -1,3 +1,4 @@
+import { workstation } from '../workstation/index.js';
 import { deskReactions } from './reactions.mjs';
 import { advance, travelPose, cameraStep } from './travel.mjs';
 
@@ -179,6 +180,7 @@ function wire(scene) {
   paws.innerHTML = PAWS;
   pet.shadowRoot.querySelector('.perch').append(paws.content);
   connectObjects(scene);
+  workstation(room,rail,reduced,scene.catalog);
   const camera = desk.querySelector('.camera');
   if (camera) offerInspection(camera);
   wired = true;

@@ -64,6 +64,7 @@ function offerDesk(scene) {
     } catch {
       if (!attempt.signal.aborted) {
         cancel();
+        rail.wake = false;
         rail.goal = 0;
         caption.textContent = 'Select the desk to retry';
       }
@@ -73,13 +74,20 @@ function offerDesk(scene) {
   }
   function move(goal,restore = false) {
     if (document.querySelector('dialog[open]')) return;
+    if (goal !== 1) rail.wake = false;
     rail.goal = goal;
     if (pending && !goal) return cancel();
     if (rail.travel && !pending) return rail.travel(goal,restore);
     if (goal) return enter(restore);
   }
   rail.move = move;
-  sit.onclick = () => { rail.cancelInput?.(); move(1); };
+  function approach(wake) {
+    rail.cancelInput?.();
+    rail.wake = wake;
+    move(1);
+  }
+  sit.onclick = () => approach(false);
+  main.querySelector('.remote .computer').onclick = () => approach(true);
   back = () => {
     rail.cancelInput?.();
     if (pending || rail.tick || rail.goal) move(0);

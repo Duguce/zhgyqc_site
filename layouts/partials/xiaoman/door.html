@@ -1,4 +1,16 @@
 {{- if .Site.Params.companion.enabled -}}
+  <script>
+    // The surrounding room already owns the weather animation.
+    if (window.frameElement?.hasAttribute('data-projected')) {
+      document.querySelector('meta[name="site-weather"]')?.remove();
+      document.documentElement.dataset.projected = '';
+      // Async comments and below-the-fold media must not block the reader.
+      document.addEventListener('DOMContentLoaded', () => {
+        window.frameElement?.dispatchEvent(new Event('reader-ready'));
+      }, {once:true});
+    }
+  </script>
+  <style>html[data-projected] :is(.weather-layer,[data-theme-toggle],#xm){display:none!important}</style>
   {{/* Strip unrelated trackers from each page at build time. */}}
   {{- $mode := "door" -}}
   {{- if .IsHome }}{{ $mode = "home" }}

@@ -2,7 +2,7 @@
 // stationary pointer never leaves a glowing target behind.
 export function materialFeedback(room,pet,reduced) {
   const materials = [
-    ['.lamp,.task-light','.brass'], ['.desk-camera,.camera','.lens'],
+    ['.lamp,.task-light','.brass'], ['.computer','.mini'], ['.desk-camera,.camera','.lens'],
     ['.folder,.binder','.glass-panel'],
     ['.letter,.mail','.wax'], ['.tea','.cup']
   ];

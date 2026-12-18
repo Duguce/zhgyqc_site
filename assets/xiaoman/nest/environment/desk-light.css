@@ -1,5 +1,5 @@
 /* Coordinates belong to the leather pad. Keep cast shadows under the
-   atlas cutouts and place the emitter on the brass arm at either pitch. */
+   cutouts and place the emitter on the articulated arm at either pitch. */
 .furniture {
   --base-y:32%; --pot-y:36%; --cup-y:84%; --lens-y:82%;
   --rise:calc(5cqh * var(--push));
@@ -29,20 +29,14 @@
   background:radial-gradient(ellipse 19% 42% at 26% 32%,#ffe3a633,transparent),
     radial-gradient(ellipse 33% 65% at 28% 28%,#ffbf6557,transparent);
 }
-.brass::before {
-  content:''; position:absolute; z-index:1; top:9%; left:35%; width:56%; height:1.5%;
-  border-radius:3px; background:#fffbe6; box-shadow:0 .15cqw .32cqw .08cqw #ffbf50;
-}
 .lamplight {
-  position:absolute; pointer-events:none; left:27%; top:var(--base-y);
+  position:absolute; pointer-events:none; left:26.308%; top:var(--base-y);
   width:39%; height:30cqw; translate:-50% calc(-10% - var(--rise)); mix-blend-mode:screen;
   background:radial-gradient(ellipse 27% 5% at 50% 10%,#ffdf8b89,transparent),
     radial-gradient(ellipse 46% 56% at 50% 29%,#ffac4e32,transparent 92%);
 }
-.pool,.lamplight,.brass::before {opacity:0}
+.pool,.lamplight {opacity:0}
 .lit :is(.pool,.lamplight) {opacity:var(--lamp-weight)}
-.lit .brass::before {opacity:1}
-.lit .brass {--level:1}
 .lit .cup {--level:calc(.76 + .25 * var(--light))}
 /* The camera stands on the lower corner of the print. Both cast and
    contact shadows fall over the paper, even halfway through a dolly. */
@@ -111,4 +105,14 @@
   to {background-position:100% 0}
   32%,68% {opacity:calc(.38 * var(--sunshine) + .36 * var(--rim-light))}
   46%,53% {opacity:calc(.09 * var(--sunshine) + .14 * var(--rim-light))}
+}
+
+/* Contact shadows below the arm and the computer. */
+:is(.mini,.brass)::before {
+  content:''; position:absolute; left:0; bottom:-2%; width:50%; height:13%;
+  background:radial-gradient(ellipse closest-side,#110b07 46%,#180f09de 61%,transparent);
+}
+.mini::before {
+  bottom:-7%; left:-6%; width:112%; height:39%;
+  background:radial-gradient(ellipse closest-side,#0c0b0be8 36%,#1b1111a8 60%,transparent);
 }

@@ -5,7 +5,7 @@ import { smooth } from '../floor.mjs';
 const targets = {
   journal:[.28,1.35,22,-4], binder:[-.92,1,9,-1],
   camera:[1.23,.82,6,1.7], mail:[.78,.72,10,1],
-  tea:[-1,.64,-14,-1], on:[-.88,-.32,4,-2], off:[-.76,-.21,0,0]
+  computer:[-.79,.46,5,-2], tea:[-1,.64,-14,-1], on:[-.88,-.32,4,-2], off:[-.76,-.21,0,0]
 };
 export function expression(p, name, t) {
   const [x,y,nod,roll] = targets[name];
@@ -99,7 +99,7 @@ export function deskReactions(desk, resident, reduced, host) {
     cue = {name, start:now};
     hoverAfter = now + 2.6;
   }
-  for (const name of ['journal','binder','camera','mail']) {
+  for (const name of ['journal','binder','camera','mail','computer']) {
     const el = desk.querySelector('.'+name);
     if (!el) continue;
     el.addEventListener('pointerenter', e => {
@@ -130,6 +130,13 @@ export function deskReactions(desk, resident, reduced, host) {
         (s.source === 'direct' && s.action !== 'wag')) {
       // A pat takes priority, but both wrists return to their contacts
       // over several frames rather than jumping out of a deep rest.
+      if (host.classList.contains('beside-screen')) {
+        // A small glance along the bottom of the display. Keep the idle
+        // breath and blink, without following the pointer over the text.
+        const attention = .6 + .21*Math.sin(now*.83);
+        p.aim = [-1.1,-.76,attention];
+        p.roll -= 3*attention;
+      }
       cue = null;
       for (const key in pose) pose[key] *= Math.exp(-12*dt);
       grip();

@@ -33,6 +33,7 @@ window.addEventListener('pageshow', () => {
 });
 
 function visit() {
+  if (window.frameElement?.hasAttribute('data-projected')) return;
   flush?.();
   if (history.state === null || history.state?.constructor === Object) {
     history.replaceState({...history.state,nestScroll:scrollY},'');

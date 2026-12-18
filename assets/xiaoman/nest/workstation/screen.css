@@ -1,0 +1,106 @@
+#resident.at-desk.beside-screen {
+  left:81%!important; --size:min(14cqw,25dvh);
+}
+@media (max-aspect-ratio:4/3), (max-width:900px) {
+  #resident.at-desk.beside-screen {left:70%!important; --size:min(19cqw,17dvh)}
+}
+#projector {
+  position:fixed; inset:0; margin:0; padding:0; border:0; max-width:none; max-height:none;
+  width:100%; height:100%; overflow:hidden; background:none; color:#e9faff;
+  font:14px/1.45 system-ui,sans-serif; overscroll-behavior:contain;
+  --w:min(66vw,116dvh); --h:min(61dvh,42vw); --center:41vw;
+}
+#projector::backdrop {background:transparent}
+#projector .spill {
+  position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(ellipse 25vw 14vh at var(--x) var(--y),#73eaff38,transparent),
+    linear-gradient(110deg,#06162962,transparent 84%,#0d1a223a);
+}
+#projector .beam {
+  position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(ellipse 35vw 21vh at var(--x) var(--y),#a5f8ff98,#65cfff35 53%,#5adfff13);
+}
+#projector .emitter {
+  position:absolute; left:var(--x); top:var(--y); width:var(--diameter); aspect-ratio:2.6;
+  translate:-50% -50%; border-radius:50%; pointer-events:none;
+  background:radial-gradient(ellipse closest-side,white 1%,#bcfbffcf 11%,#59e6f973 36%,transparent);
+}
+#projector .emitter::after {
+  content:''; position:absolute; inset:32% 24%; border:1px solid #baffffad;
+  border-radius:50%; box-shadow:0 0 14px #21d7ff;
+}
+#projector .monitor {
+  position:absolute; left:calc(var(--center) - var(--w) / 2); bottom:35%; width:var(--w); height:var(--h);
+  display:grid; grid-template:48px minmax(0,1fr) / minmax(0,1fr);
+  border:1px solid #d9fcffd6; padding:0 7px 7px; border-radius:21px;
+  background:linear-gradient(130deg,#416378d9,#0d2437f2);
+  box-shadow:inset 0 1px 15px #b7fdff35,0 0 15px #75dfff54,0 0 48px #53bdfb36,0 4px 42px #02132455;
+  transform-origin:0 100%; overflow:hidden;
+}
+#projector.large .monitor {inset:2%; width:96%; height:96%}
+#projector.large :is(.beam,.emitter) {opacity:0!important}
+#projector header,#projector form {display:flex; align-items:center; gap:3px; min-width:0}
+#projector form {
+  flex:0 1 58%; margin:auto; padding:0 2px 0 10px; border-radius:10px;
+  background:#091d328a; color:#b6e8f5; border:1px solid #d0fcff40;
+}
+#projector form:focus-within {border-color:#99edff}
+#projector input {
+  background:none; border:0; outline:none; flex:1; min-width:0; text-align:center;
+  color:#ebfaff; font:500 14px system-ui; user-select:text;
+}
+#projector input:focus {text-align:left; padding-left:5px}
+#projector input::placeholder {color:#cfdfeb}
+#projector button {
+  color:inherit; cursor:pointer; background:none; border:none; padding:0; flex:none;
+  width:36px; height:36px; border-radius:9px;
+}
+#projector form button {height:30px}
+#projector button:hover:not(:disabled),#projector button[aria-pressed=true] {background:#c0e9ff30}
+#projector button:focus-visible {outline:2px solid #aaf2ff}
+#projector button:disabled {opacity:.38; cursor:default}
+#projector svg {
+  height:18px; width:18px; fill:none; stroke:currentColor; stroke-width:1.6;
+  stroke-linecap:round; stroke-linejoin:round; vertical-align:middle;
+}
+#projector .display {
+  position:relative; background:radial-gradient(ellipse at 34% 0%,#224056,#142534 68%);
+  border-radius:14px; overflow:hidden; box-shadow:0 0 0 1px #defaff55;
+}
+#projector iframe {position:absolute; inset:0; border:0; width:100%; height:100%; background:var(--site-bg,#142534)}
+#projector iframe[inert] {opacity:0; pointer-events:none}
+#projector .notice:not(:empty),#projector .retry {
+  position:absolute; z-index:1; top:50%; left:50%; translate:-50% -50%; text-align:center;
+  width:max-content; max-width:90%; background:#12293ef2; padding:8px 16px; border-radius:24px;
+}
+#projector .retry {top:calc(50% + 50px); border:1px solid #aee6f580}
+#projector .display[aria-busy=true]::after {
+  content:''; position:absolute; top:0; left:0; width:100%; height:2px;
+  background:linear-gradient(90deg,transparent,#9aedff,transparent);
+}
+@media (max-aspect-ratio: 4/3), (max-width: 900px) {
+  #projector {--w:95vw; --h:61dvh; --center:50vw}
+}
+@media (max-width: 600px), (max-height:500px) {
+  #projector header {gap:0}
+  #projector form {flex:1; padding:0}
+  #projector form > svg {display:none}
+  #projector button {width:31px}
+  #projector input {font-size:16px}
+  #projector .monitor {padding:0 4px 4px; grid-template-rows:43px minmax(0,1fr)}
+  #projector.large .monitor {
+    inset:max(2%,env(safe-area-inset-top)) max(2%,env(safe-area-inset-right))
+      max(2%,env(safe-area-inset-bottom)) max(2%,env(safe-area-inset-left));
+    width:auto; height:auto;
+  }
+}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  #projector .display[aria-busy=true]::after {animation:loading-site 1.4s ease-in-out infinite}
+  #projector[data-phase=open] :is(.beam,.emitter) {transition:opacity .23s}
+  #projector button {transition:background-color .18s}
+}
+@keyframes loading-site {from {translate:-100%} to {translate:100%}}
+@media (forced-colors:active) {
+  #projector .monitor {border:2px solid CanvasText; background:Canvas}
+  #projector :is(.spill,.beam,.emitter) {display:none}
+}

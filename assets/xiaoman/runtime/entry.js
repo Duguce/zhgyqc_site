@@ -5,8 +5,10 @@ const feather = document.querySelector('#xm > button');
 // Move the drawing before the deferred weather script mounts the scene.
 const scene = document.querySelector('#weather-landscape')?.content;
 scene?.querySelector('use[href="#ridge-wall"]')?.parentNode.append(feather.querySelector('#xm-plume'));
-feather.hidden = false;
-approach(feather);
+if (!window.frameElement?.hasAttribute('data-projected')) {
+  feather.hidden = false;
+  approach(feather);
+}
 let retry = 0;
 feather.onclick = async () => {
   if (feather.hasAttribute('aria-busy')) return;

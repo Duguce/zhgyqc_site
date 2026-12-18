@@ -78,8 +78,15 @@
             <div class="shadows"><span></span><span></span></div>
             <i class="binding"></i><i class="crease"></i><i class="stitch"></i><i class="canopy"></i>
           </div>
-          {{ range slice "brass" "maple" "cup" "lens" }}
-          <div class="prop {{ . }}">{{ if eq . "brass" }}<i></i>{{ end }}<img src="{{ $.art.fixtures }}" alt="">{{ if eq . "maple" }}<img src="{{ $.art.fixtures }}" alt="">{{ end }}</div>
+          {{ range $model, $class := dict "arm" "brass" "mini" "mini" }}
+          <div class="prop {{ $class }}">
+            <img src="{{ index $.art $model }}" alt="">
+            <img src="{{ index $.art (printf "%s-lit" $model) }}" alt="">
+            <i></i>
+          </div>
+          {{ end }}
+          {{ range slice "maple" "cup" "lens" }}
+          <div class="prop {{ . }}"><img src="{{ $.art.fixtures }}" alt="">{{ if eq . "maple" }}<img src="{{ $.art.fixtures }}" alt="">{{ end }}</div>
           {{ end }}
           <div class="vapour"><i></i><i></i><i></i></div>
           <div class="lamplight"></div>
@@ -96,6 +103,7 @@
         <a class="letter" hidden>
           <time></time>
         </a>
+        <button class="computer" aria-label="Wake Mac mini" aria-haspopup="dialog" aria-controls="projector"></button>
         <button class="lamp" aria-label="Desk lamp" aria-pressed="false"></button>
         {{ if .papers }}
         <button class="folder" aria-label="Research papers" aria-haspopup="dialog" aria-controls="papers"></button>
@@ -124,6 +132,7 @@
   <a class="archive" href="{{ .path }}">All posts</a>
 </dialog>
 {{ end }}
+  <dialog id="projector" aria-label="Mac mini" data-home="{{ .home }}"></dialog>
   {{ .papers | safeHTML }}
   <script type="application/json" id="catalog">{{ .catalog | jsonify | safeJS }}</script>
   <script>{{ .boot | safeJS }}</script>

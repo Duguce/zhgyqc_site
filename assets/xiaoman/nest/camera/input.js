@@ -8,6 +8,19 @@ export function controls(main, rail, pet, reduced) {
   materialFeedback(room,pet,reduced);
   let drag, blockClick = false, pending = 0, direction, timer;
   const busy = () => main.inert || document.hidden || document.querySelector('dialog[open]');
+  const center = () => rail.look(0,0);
+  window.addEventListener('pointermove', e => {
+    if (reduced.matches || rail.pan || rail.projecting || e.pointerType !== 'mouse') return;
+    const targetX = 2*e.clientX/innerWidth-1;
+    const targetY = 2*e.clientY/innerHeight-1;
+    rail.look(targetX,targetY);
+    pet.gaze[0] = 1.35*targetX;
+    pet.gaze[1] = targetY-.22;
+  }, {passive:true});
+  document.documentElement.addEventListener('pointerleave', center);
+  window.addEventListener('pointerup', e=>{ if (e.pointerType !== 'mouse') center(); });
+  window.addEventListener('pointercancel', center);
+  window.addEventListener('blur',center);
   function clear() {
     clearTimeout(timer);
     pending = direction = 0;

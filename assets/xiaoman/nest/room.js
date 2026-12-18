@@ -77,17 +77,6 @@ function animateRoom(room, bough, dust, scene, pet, reduced, main, animateEntry,
     targetX = targetY = 0;
     pet.gaze.fill(0);
   }
-  window.addEventListener('pointermove', e => {
-    if (reduced.matches || rail.pan || e.pointerType !== 'mouse') return;
-    targetX = 2*e.clientX/innerWidth-1;
-    targetY = 2*e.clientY/innerHeight-1;
-    pet.gaze[0] = 1.35*targetX;
-    pet.gaze[1] = targetY-.22;
-  }, {passive:true});
-  document.documentElement.addEventListener('pointerleave', center);
-  window.addEventListener('pointerup', e=>{ if (e.pointerType !== 'mouse') center(); });
-  window.addEventListener('pointercancel', center);
-  window.addEventListener('blur',center);
   rail.look = (dx,dy) => {
     targetX = dx;
     targetY = dy;
@@ -121,7 +110,7 @@ function animateRoom(room, bough, dust, scene, pet, reduced, main, animateEntry,
     const mode = main.dataset.stage;
     const moving = mode === 'approaching' || mode === 'leaving';
     if (moving || mode === 'reading') center();
-    if (Math.abs(x-targetX) + Math.abs(y-targetY) > .0005) {
+    if (!rail.projecting && Math.abs(x-targetX) + Math.abs(y-targetY) > .0005) {
       camera(Math.min(moving ? .032 : .08,elapsed/1000));
     }
     last = now;
@@ -129,7 +118,7 @@ function animateRoom(room, bough, dust, scene, pet, reduced, main, animateEntry,
       const dt = Math.min(moving ? .05 : .08,Math.max(0,now-lastPose)/1000);
       settle = moving ? 0 : Math.max(0,settle-dt);
       const leaf = turn(dt,mode);
-      if (!settle && mode !== 'reading') pet.draw(dt,leaf);
+      if (!settle && (mode !== 'reading' || rail.projecting)) pet.draw(dt,leaf);
       scene.draw(mode === 'reading' ? dt*.3 : dt);
       lastPose = now;
     }

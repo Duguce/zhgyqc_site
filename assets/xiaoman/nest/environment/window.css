@@ -133,10 +133,10 @@ canvas.plate {display:none}
 }
 .dust { opacity:var(--air); }
 .lamp, #desk .task-light {
-  left:17.3%; top:calc(32% - 5% * var(--push) - 8cqw); width:7%; height:16cqw;
+  left:17.3%; top:calc(32% - 5% * var(--push) - 8.6cqw); width:9%; height:17.8cqw;
 }
 .lamp::before,#desk .task-light::before {
-  content:''; position:absolute; top:0; left:40%; width:16cqw; height:max(4cqw,40px); translate:0 -35%;
+  content:''; position:absolute; top:0; left:70%; width:15cqw; height:max(4cqw,40px); translate:0 -35%;
 }
 .print, .letter, .book { filter:brightness(calc(.45 + .55 * var(--light))) drop-shadow(.17cqw .25cqw .13cqw #57240c77); }
 .lit .book { filter:none; }
@@ -167,7 +167,7 @@ canvas.plate {display:none}
   .clouds { animation:sail var(--cloud-speed) linear infinite alternate; }
   [data-wind="west"] .clouds { animation-direction:alternate-reverse; }
   .ready .pool, .ready .cast, .ready .furniture::after { transition:opacity .74s ease; }
-  .ready .lamplight, .ready .brass::before { transition:opacity .34s ease; }
+  .ready .lamplight, .ready .brass img + img, .ready .mini img + img { transition:opacity .34s ease; }
   .ready .projection { transition:opacity 1.2s, left 3s, transform 3s; }
   .ready .glass { transition:opacity 5s; }
   .ready .vista, .ready .vista::before { transition:background-color 4s; }

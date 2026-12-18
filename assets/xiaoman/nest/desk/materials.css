@@ -22,19 +22,14 @@
   background:radial-gradient(ellipse 16% 11% at 35% 26%,#fff,#cde7ff7a 48%,transparent),
     radial-gradient(circle at 65% 66%,transparent 60%,#97dfff94 64%,#effcffb2 66%,transparent 68%);
 }
-.cup::after {
-  left:35%; top:15.4%; width:44%; height:10.6%; border-radius:50%;
-  border:max(.6px,.07cqw) solid #ffeeba; box-shadow:inset 0 0 .15cqw #ffedc6;
-}
 .brass::after {
-  left:32%; top:4%; width:63%; height:5%; border-radius:.2cqw;
+  left:40%; top:5%; width:48%; height:4%; rotate:4deg; border-radius:1cqw;
   background:linear-gradient(112deg,transparent 43%,#fffce3 50%,transparent 54%) 100% 0 / 280% 100%;
 }
 .catchlight.reflection,.catchlight.prop::after {animation:glint .48s ease both}
 @media(prefers-reduced-motion:no-preference) and (forced-colors:none) {
   .catchlight.glass-panel,.catchlight.brass::after {animation:sheen .8s ease-in-out both}
   .catchlight.lens::after {animation:focus-ring .76s ease both}
-  .catchlight.cup::after {animation:ripple .94s ease-out both}
 }
 @keyframes focus-ring {
   0% {opacity:0;transform:translateX(-8%) rotate(-22deg)}
@@ -43,4 +38,3 @@
 }
 @keyframes glint {0%,100%{opacity:0} 40%{opacity:.92}}
 @keyframes sheen {0%{opacity:0;background-position:100% 0} 43%{opacity:.85} 100%{opacity:0;background-position:0 0}}
-@keyframes ripple {0%{opacity:0;scale:.12} 24%{opacity:.92} 100%{opacity:0;scale:1}}

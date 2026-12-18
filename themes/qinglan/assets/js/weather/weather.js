@@ -4,6 +4,7 @@ import { colorLandscape, lightLandscape, observeLandscape } from './landscape.js
 
 (() => {
   const config = document.querySelector('meta[name="site-weather"]');
+  if (!config) return;
   const { scope, motion } = config.dataset;
   const reduced = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
   const credit = document.querySelector('.weather-credit');

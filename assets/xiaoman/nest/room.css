@@ -6,7 +6,7 @@ main {
   user-select: none; -webkit-user-select: none; touch-action: pinch-zoom;
 }
 /* The rear rail is the camera pivot. Only the tabletop changes pitch.
-   The four upright sprites follow their contact points on that plane. */
+   The upright sprites follow their contact points on that plane. */
 .room {
   position:absolute; width:103vw; height:max(103dvh,45vw);
   top:50%; left:50%; translate:-50% -50%; container-type:size;
@@ -107,7 +107,7 @@ main {
 .surface,.legs,.prop {position:absolute; filter:brightness(var(--level)) sepia(var(--warmth))}
 .surface {left:0; top:-21%; width:100%; height:130%}
 .legs,.prop {overflow:hidden}
-/* Crop the shared 1672 × 941 atlas to the legs and four upright props. */
+/* Crop the shared 1672 × 941 atlas to the legs and upright props. */
 .legs {
   width:104%; left:-2%; top:87%; height:calc(100% * var(--legs-factor,1.52));
   filter:brightness(calc(.82 * var(--level))) drop-shadow(0 .6cqw .6cqw #280f09b3);
@@ -115,7 +115,7 @@ main {
 /* Crop shadows to the four corners of the pad. Each tile has the same
    full-size gradient coordinates as the leather underneath. Translating
    by 10% of a half-height tile moves the contact by 5% of the pad. */
-:is(.footprints,.shadows) > span, .footprints::before, .footprints::after, .shadows::before {
+:is(.footprints,.shadows) > span, .footprints::before, .shadows::before {
   content:''; position:absolute; width:28%; height:50%; left:0; top:0;
   background-size:calc(100% / .28) 200%; background-repeat:no-repeat;
   transform:translateY(calc(-10% * var(--push)));
@@ -131,11 +131,6 @@ main {
   background-image:
     radial-gradient(ellipse 6.2% 2.3% at 83% calc(82% - .88cqw),rgb(13 10 13 / var(--contact)),transparent),
     radial-gradient(ellipse 8% 6% at 83% calc(82% - .8cqw),#120e13d4,transparent);
-}
-.footprints::after {
-  background-image:
-    radial-gradient(ellipse 5% 2.1% at 18.6% calc(32% - .85cqw),#391606be,transparent),
-    radial-gradient(ellipse 6% 6% at 19% calc(32% - .85cqw),#160e09ac,transparent);
 }
 .footprints::before,.shadows::before {
   left:72%; background-position:right top;
@@ -167,8 +162,6 @@ main {
 }
 .prop {filter:brightness(var(--level)) drop-shadow(.1cqw .19cqw .18cqw #160d0c69)}
 .prop img { position:absolute; height:auto; }
-.brass {left:24%; top:var(--base-y); width:21%; aspect-ratio:420/360}
-.brass img {width:398.1%; left:-13%; top:-11%}
 .maple {left:83%; top:var(--pot-y); width:17%; aspect-ratio:430/415}
 .maple img {width:388.84%; left:-185%; top:0}
 .cup {left:16%; top:var(--cup-y); width:11.2%; aspect-ratio:320/310}
