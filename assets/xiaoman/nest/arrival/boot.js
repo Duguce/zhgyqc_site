@@ -1,3 +1,4 @@
+import { rememberView } from './return.js';
 import { materialFeedback } from '../desk/materials.js';
 import { firstFrame } from './frames.js';
 import { watchWeather } from 'js/weather/source.mjs';
@@ -29,7 +30,7 @@ document.addEventListener('keydown', e => {
 });
 
 // Keep full-resolution artwork and all close-up interaction off the arrival path.
-function offerDesk() {
+function offerDesk(scene) {
   const caption = document.querySelector('.caption');
   let pending, retry, timer;
   function cancel() {
@@ -41,7 +42,7 @@ function offerDesk() {
     pending = null;
     sit.removeAttribute('aria-busy');
   }
-  async function enter() {
+  async function enter(restore = false) {
     if (pending) return;
     sit.setAttribute('aria-busy','true');
     timer = setTimeout(() => { caption.textContent = 'Opening the desk…'; }, 250);
@@ -53,7 +54,7 @@ function offerDesk() {
         retry = Date.now();
         throw error;
       });
-      if (!attempt.signal.aborted) await desk.enter(sit,attempt.signal);
+      if (!attempt.signal.aborted) await desk.enter(sit,attempt.signal,scene,restore);
     } catch {
       if (!attempt.signal.aborted) {
         cancel();
@@ -63,7 +64,7 @@ function offerDesk() {
       if (pending === attempt) cancel();
     }
   }
-  sit.onclick = enter;
+  sit.onclick = () => enter();
   exit.addEventListener('click', e => {
     if (pending) {
       e.preventDefault();
@@ -76,7 +77,7 @@ function offerDesk() {
     else cancel();
   });
   window.addEventListener('pagehide',cancel);
-  if (atDesk) enter();
+  return enter;
 }
 actions.querySelector('button').onclick = () => location.reload();
 actions.querySelector('a').onclick = e => {
@@ -156,34 +157,39 @@ async function open() {
   const url = new URL(document.querySelector('link[rel=modulepreload]').href);
   if (history.state?.retryModule) url.searchParams.set('retry', Date.now());
   const bundle = import(url.href).catch(error => {
-    history.replaceState({visit:hints, retryModule:true}, '');
+    history.replaceState({...history.state,visit:hints, retryModule:true}, '');
     throw error;
   });
   // The stylesheet must be applied before reveal, but it needn't delay
   // the photo requests, weather layers, rig setup or image decoding.
-  const [start] = await Promise.all([
+  const [scene] = await Promise.all([
     bundle.then(async room => {
       progress(5);
-      const start = room.prepare({hints, reduced, connect, progress});
+      const scene = room.prepare({hints, reduced, connect, progress});
       await firstFrame(main.querySelector('.room'), progress, styled);
-      return start;
+      return scene;
     }),
     styled.then(() => progress(5))
   ]);
-  if (history.state?.retryModule) history.replaceState({visit:hints}, '');
+  if (history.state?.retryModule) history.replaceState({...history.state,retryModule:false}, '');
+  const restore = rememberView();
+  const enter = offerDesk(scene);
+  const resume = !!history.state?.returnTo;
+  if (resume && atDesk) await enter(true);
   performance.mark('nest:prepared');
   clearTimeout(slow);
   progress(5, true);
-  if (!reduced.matches && performance.now() - started > 220) {
+  if (!resume && !reduced.matches && performance.now() - started > 220) {
     veil.classList.add('leaving');
     await wait(400);
   }
   veil.remove();
   main.inert = false;
   main.removeAttribute('aria-busy');
-  start();
-  materialFeedback(main.querySelector('.room'));
-  offerDesk();
+  scene.start();
+  materialFeedback(main.querySelector('.room'),scene.pet,reduced);
+  if (atDesk && !resume) enter();
+  restore();
   performance.mark('nest:ready');
 }
 open().catch(fail);

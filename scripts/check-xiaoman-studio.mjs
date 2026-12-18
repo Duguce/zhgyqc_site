@@ -10,6 +10,7 @@ import { arrival } from '../tests/xiaoman/browser/arrival.mjs';
 import { nest } from '../tests/xiaoman/browser/nest.mjs';
 import { roaming } from '../tests/xiaoman/browser/roam.mjs';
 import { desk } from '../tests/xiaoman/browser/desk.mjs';
+import { deskMemory } from '../tests/xiaoman/browser/desk-memory.mjs';
 import { frames, interrupt, soak, workbench, layouts, homepage } from '../tests/xiaoman/browser/studio.mjs';
 
 const build = process.argv[2] || 'public';
@@ -80,6 +81,7 @@ try {
   await continuity(browser,baseURL);
   await roaming(browser,baseURL);
   await desk(browser,baseURL);
+  await deskMemory(browser,baseURL);
   await nest(page);
   assert.deepEqual(errors,[]);
   console.log('Studio keyframes, controls, device/sky matrix and homepage OK');

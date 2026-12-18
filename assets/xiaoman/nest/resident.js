@@ -1,3 +1,4 @@
+import { duration } from '../core/actions.mjs';
 import { tabState } from '../core/continuity.mjs';
 import { createBehavior, conditions } from '../core/behavior.mjs';
 import { createPose } from '../animation/motion.js';
@@ -39,7 +40,7 @@ export function resident(host, visit) {
   const continuity = tabState();
   const behavior = createBehavior();
   const state = behavior.state;
-  let walks, reduced, sky, sun;
+  let walks, reduced, sky, sun, deskPose;
   function explore(media) {
     reduced = media;
     let loading;
@@ -81,7 +82,11 @@ export function resident(host, visit) {
     });
   }
   state.days = {
-    pose(s,p,rig) { companion.pose(s,p,rig,'',0); walks?.pose(p); },
+    pose(s,p,rig) {
+      companion.pose(s,p,rig,'',0);
+      walks?.pose(p);
+      if (host.classList.contains('at-desk')) deskPose?.(s,p);
+    },
     draw: companion.draw, note() {},
     pick: (pool,random,feeling,w) => choose(pool,random,scores,feeling,w)
   };
@@ -90,7 +95,8 @@ export function resident(host, visit) {
     if (!reduced?.matches) walks?.tick(dt);
     behavior.tick(dt);
     // A drowsy peek should not start a trip to the basket behind the rail.
-    if (state.action === 'yawn' && (host.classList.contains('at-desk') || host.closest('.crossing'))) {
+    if (state.action === 'yawn' && (host.closest('.crossing') ||
+        (host.classList.contains('at-desk') && state.time-state.start >= duration.yawn-.1))) {
       behavior.interact('move');
       behavior.act('breath','idle');
     }
@@ -144,7 +150,9 @@ export function resident(host, visit) {
     resume(matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches);
   });
   function greet(still) {
+    visit.perch = history.state?.perch;
     if (resume(still)) return;
+    if (history.state?.returnTo && visit.perch !== 'bed') return draw(0);
     // A quiet arrival on a snowy night. Explicit invitations and recent
     // interactions take precedence, and this never writes a sleep record.
     if (!visit.from && sky === 'snow' && state.weather.night) {
@@ -156,5 +164,5 @@ export function resident(host, visit) {
     draw(0);
     respond(welcome.get(visit.from) || 'wag',still);
   }
-  return {button,climate,draw,respond,greet,explore,gaze:state.gaze};
+  return {button,climate,draw,respond,greet,explore,gaze:state.gaze,onDeskPose(fn) { deskPose = fn; }};
 }

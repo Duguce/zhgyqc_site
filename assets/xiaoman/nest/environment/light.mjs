@@ -52,6 +52,7 @@ export function lighting(data, solar, weights, dark, phase = .5) {
   return { lamp, snow, afterDark, vars:{
     zenith:rgb(zenith), horizon:rgb(horizon), haze:rgb(haze), fog:fog*(1-.46*afterDark),
     night:afterDark,
+    steam:clamp((32-temperature)/35),
     'sun-pos':(37+26*arc)+'%', 'sun-top':(47-13*altitude)+'%',
     'moon-pos':(37+26*progress)+'%', 'moon-top':(47-13*altitude)+'%',
     'pendulum':(1.3+5.6*breeze)+'deg', 'gust-period':(10.5-4.5*breeze)+'s',

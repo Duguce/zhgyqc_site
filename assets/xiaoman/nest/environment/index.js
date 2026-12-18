@@ -66,13 +66,18 @@ export function environment(room, hints, reduced, pet, connect) {
     stars.append(star);
   }
 
-  let manual, auto, data, depth, target;
+  const task = room.querySelector('.task-light');
+  let manual = history.state?.lamp, auto, data, depth, target;
   function lightLamp() {
     const lit = manual ?? auto;
     lamp.dataset.hint = lit ? 'Turn off the lamp' : 'Turn on the lamp';
     lamp.setAttribute('aria-pressed',String(lit));
+    task.setAttribute('aria-label',lamp.dataset.hint);
+    task.setAttribute('aria-pressed',String(lit));
     room.classList.toggle('lit',lit);
+    if (history.state?.lamp !== manual) history.replaceState({...history.state,lamp:manual},'');
   }
+  window.addEventListener('popstate',lightLamp);
   lamp.onclick = () => {
     manual = manual === undefined ? !auto : undefined;
     lightLamp();

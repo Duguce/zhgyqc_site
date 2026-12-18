@@ -68,10 +68,12 @@
           <div class="reflection glass-panel"></div>
           <div class="reflection page-corner"></div>
           <div class="reflection wax"></div>
+          {{ with .catalog.photos }}<img class="snapshot" hidden alt="">{{ end }}
           <div class="cast"></div>
           {{ range slice "brass" "maple" "cup" "lens" }}
-          <div class="prop {{ . }}"><img src="{{ $.art.fixtures }}" alt=""></div>
+          <div class="prop {{ . }}"><img src="{{ $.art.fixtures }}" alt="">{{ if eq . "maple" }}<img src="{{ $.art.fixtures }}" alt="">{{ end }}</div>
           {{ end }}
+          <div class="vapour"><i></i><i></i><i></i></div>
           <div class="lamplight"></div>
         </div>
         <div class="remote">

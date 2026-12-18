@@ -24,6 +24,10 @@ export function trackReading(memory, entry) {
     clearTimeout(timer);
     const total = distance();
     const progress = total <= 1 || scrollY >= total - 2 ? 1 : clamp(scrollY / total);
+    // A stray visit or a small scroll near the title should not erase
+    // an unfinished bookmark. Once reading starts, track backtracking too.
+    if (!started && scrollY < Math.min(96, Math.max(1, total))) return;
+    started = true;
     const position = {progress};
     if (progress > 0 && progress < 1) {
       let block = blocks.length - 1;
@@ -47,6 +51,7 @@ export function trackReading(memory, entry) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
   const saved = memory.book();
+  let started = false;
   if (location.hash === '#xiaoman-resume') {
     history.replaceState(history.state, '', location.pathname + location.search);
     if (saved?.id === entry && saved.progress > 0 && saved.progress < 1) {
@@ -76,9 +81,13 @@ export function trackReading(memory, entry) {
       setTimeout(finish, 1800);
     }
   }
-  if (!restoring) {
-    dirty = true;
-    save();
-  }
+  // A short post may already fit on screen. Give the reader time to
+  // leave before treating a visible, full article as complete.
+  if (distance() <= 1) setTimeout(() => {
+    if (!document.hidden && distance() <= 1) {
+      started = dirty = true;
+      save();
+    }
+  }, 8000);
   return save;
 }

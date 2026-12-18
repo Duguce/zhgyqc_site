@@ -1,3 +1,4 @@
+import { deskReactions } from './reactions.mjs';
 import { advance, travelPose } from './travel.mjs';
 
 // Loaded on the first approach. All controls use the live room's records.
@@ -43,7 +44,7 @@ async function compose(sit, signal) {
 
 // One reversible timeline drives every depth plane. Interruptions change
 // direction without restarting the easing curve or duplicating Xiaoman.
-function travel(forward) {
+function travel(forward, restore = false) {
   cancelAnimationFrame(frame);
   seated = forward;
   desk.hidden = false;
@@ -60,7 +61,7 @@ function travel(forward) {
   function tick(now) {
     const dt = Math.min(64, Math.max(0,now-last));
     last = now;
-    if (reduced.matches) position = +forward;
+    if (restore || reduced.matches) position = +forward;
     else ({position,speed} = advance(position,speed,forward,dt));
     const pose = travelPose(position);
     room.style.setProperty('--push',pose.push);
@@ -103,47 +104,25 @@ function travel(forward) {
   tick(last);
 }
 
-function connectObjects() {
-  const catalog = JSON.parse(document.getElementById('catalog').textContent);
+function connectObjects({catalog,pet:resident}) {
   const lamp = room.querySelector('.lamp');
   const folder = room.querySelector('.folder');
-  const book = room.querySelector('.book');
   const journal = document.getElementById('journal');
   const binder = desk.querySelector('.binder');
   const taskLight = desk.querySelector('.task-light');
-  const mail = desk.querySelector('.mail');
-  const camera = desk.querySelector('.camera');
   const hint = desk.querySelector('.desk-caption');
   const tea = desk.querySelector('.tea');
+  const react = deskReactions(desk,resident,reduced);
   let clearHint;
+  const vapour = room.querySelector('.vapour');
+  const cool = () => vapour.classList.remove('steeping');
+  vapour.firstElementChild.addEventListener('animationend',cool);
+  reduced.addEventListener('change',cool);
   function announce(text) {
     clearTimeout(clearHint);
     hint.textContent = text;
     clearHint = setTimeout(() => { hint.textContent = ''; }, 1800);
   }
-  const label = (el,text) => el.setAttribute('aria-label',text);
-  const sync = () => {
-    taskLight.setAttribute('aria-pressed',lamp.getAttribute('aria-pressed'));
-    label(taskLight,lamp.dataset.hint);
-    binder?.classList.toggle('saved',folder.classList.contains('filled'));
-    if (mail) {
-      const letter = room.querySelector('.letter');
-      mail.href = letter.href;
-      label(mail,letter.getAttribute('aria-label'));
-    }
-    if (camera) {
-      const print = room.querySelector('.desk-camera');
-      camera.href = print.getAttribute('href') || catalog.photos.path;
-      label(camera,print.getAttribute('aria-label') || 'Photo wall');
-    }
-    if (journal) {
-      const resume = journal.querySelector('.resume');
-      resume.hidden = !book.hasAttribute('href');
-      resume.textContent = book.getAttribute('aria-label');
-      if (!resume.hidden) resume.href = book.href;
-      desk.querySelector('.journal').classList.toggle('marked',!resume.hidden);
-    }
-  };
   if (journal) {
     const list = journal.querySelector('ul');
     const posts = Object.values(catalog.blogs.items).sort((a,b)=>b.date.localeCompare(a.date));
@@ -158,7 +137,6 @@ function connectObjects() {
       list.append(li);
     }
     desk.querySelector('.journal').onclick = () => {
-      sync();
       journal.showModal();
       journal.scrollTop = 0;
     };
@@ -171,15 +149,14 @@ function connectObjects() {
   if (binder) binder.onclick = () => folder.click();
   taskLight.onclick = () => {
     lamp.click();
-    sync();
-    announce(lamp.getAttribute('aria-pressed') === 'true' ? 'Lamp on' : 'Lamp off');
+    const lit = lamp.getAttribute('aria-pressed') === 'true';
+    announce(lit ? 'Lamp on' : 'Lamp off');
+    react(lit ? 'on' : 'off');
   };
   tea.onclick = () => {
-    tea.classList.remove('steeping');
-    void tea.offsetWidth;
-    tea.classList.add('steeping');
+    if (!reduced.matches) vapour.classList.add('steeping');
     announce('A quiet moment');
-    desk.dispatchEvent(new Event('tea'));
+    react('tea');
   };
   for (const el of desk.querySelectorAll('a,button')) {
     const show = () => { clearTimeout(clearHint); hint.textContent = el.getAttribute('aria-label'); };
@@ -190,14 +167,9 @@ function connectObjects() {
     el.onpointerleave = e => { if (e.pointerType === 'mouse') hide(); };
     el.addEventListener('click',hide,true);
   }
-  const observer = new MutationObserver(sync);
-  for (const el of room.querySelectorAll('.book,.lamp,.letter,.folder,.desk-camera')) {
-    observer.observe(el,{attributes:true});
-  }
-  sync();
 }
 
-function wire(sit) {
+function wire(sit,scene) {
   const title = exit.title;
   const original = exit.getAttribute('aria-label');
   function leave() {
@@ -222,17 +194,17 @@ function wire(sit) {
   });
   const paws = document.getElementById('desk-paws');
   pet.shadowRoot.querySelector('.perch').append(paws.content);
-  connectObjects();
+  connectObjects(scene);
   wired = true;
 }
 
-export async function enter(sit, signal) {
+export async function enter(sit, signal, scene, restore) {
   await Promise.all([stylesheet(sit.dataset.style), compose(sit,signal)]);
   if (signal.aborted || seated || document.querySelector('dialog[open]')) return;
-  if (!wired) wire(sit);
+  if (!wired) wire(sit,scene);
   if (location.hash !== '#desk') history.pushState({...history.state,desk:true},'','#desk');
   sit.setAttribute('aria-expanded','true');
-  travel(true);
+  travel(true,restore);
   exit.setAttribute('aria-label','Back to room');
   exit.title = 'Back to room (Esc)';
   exit.focus({preventScroll:true});

@@ -36,13 +36,6 @@
 .room[data-moving] {pointer-events:none}
 .room[data-moving] ~ .caption {visibility:hidden}
 .room[data-moving] #resident {pointer-events:none}
-#desk .tea i {
-  position:absolute; bottom:84%; left:51%; width:12%; height:76%;
-  border-left:2px solid #fff8e9; border-radius:48%; opacity:0;
-  filter:blur(2px); pointer-events:none;
-}
-#desk .tea i:nth-child(2) {left:40%; animation-delay:-1s}
-#desk .tea i:nth-child(3) {left:63%; animation-delay:-2s}
 #desk .desk-caption:not(:empty) {
   position:absolute; left:50%; bottom:max(4%,env(safe-area-inset-bottom)); translate:-50% 0;
   background:#111c28df; color:#f6f1e7; border:1px solid #f3f6ff36; border-radius:2rem;
@@ -74,18 +67,38 @@
 #journal li {display:grid;padding:.65rem 0;border-bottom:1px solid #855c342b}
 #journal time,#journal .archive {font:13px/1.65 system-ui,sans-serif;color:#785435}
 @media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
-  #desk .tea i {animation:steam 3s ease-in-out infinite}
-  #desk .steeping i {animation:steam 1.6s ease-in-out 3}
-  #desk[inert] .tea i,[data-paused] #desk .tea i {animation-play-state:paused}
   .seated :is(#journal,#papers)[open] {transform-origin:35% 80%;animation:unfold .38s ease-out}
   .seated #journal[open] {transform-origin:63% 80%}
-}
-@keyframes steam {
-  0%{transform:translateY(0);opacity:0}
-  42%{opacity:.53}
-  100%{transform:translate(65%,-55%) rotate(15deg);opacity:0}
 }
 @keyframes unfold {
   from{opacity:0;transform:perspective(1200px) translateY(18%) rotateX(24deg) scale(.64)}
   to{opacity:1;transform:none}
+}
+
+/* Local reflections, drawn on the prop rather than the whole scene. */
+.glass-panel::before,.lens::before,.cup::before {
+  content:''; position:absolute; pointer-events:none;
+}
+.glass-panel:not(.catchlight) {
+  opacity:calc(var(--push) * (.07 + .12 * var(--night)));
+  background:linear-gradient(142deg,#aff8ff70,transparent 44%,#56c8e05e);
+}
+.glass-panel::before {
+  inset:0; background:radial-gradient(ellipse at 45% 85%,#49deeb82,transparent 68%);
+}
+.lens::before {
+  z-index:1; left:47%; top:50%; width:27%; height:32%; border-radius:50%;
+  background:radial-gradient(ellipse at 28% 28%,#fffbda66,transparent 24%);
+  opacity:calc(var(--push) * (.14 + .4 * var(--rim-light) + var(--bounce,0)));
+}
+.lit {--bounce:calc(.52 * var(--lamp-weight))}
+.cup::before {
+  z-index:1; top:18%; left:36%; width:43%; height:9%; border-radius:50%;
+  background:linear-gradient(98deg,transparent 28%,#ffdb9e7d 50%, transparent 67%);
+  opacity:calc(var(--push) * (.16 + .28 * var(--sunshine) + var(--bounce,0)));
+}
+.wax:not(.catchlight) {opacity:calc(var(--push) * (.12 + .32 * var(--rim-light) + var(--bounce,0)))}
+.snapshot {box-shadow:0 .11cqw .15cqw #150c0b9c, inset 0 .07cqw #fffbed}
+@media (prefers-reduced-motion:no-preference) {
+  .cup::before,.lens::before,.wax {transition:opacity .32s ease}
 }

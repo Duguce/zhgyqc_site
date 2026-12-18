@@ -1,3 +1,4 @@
+import { sceneMemory } from './memory/state.mjs';
 import { library } from './papers.js';
 import { localKeepsakes } from '../core/keepsakes.mjs';
 
@@ -9,76 +10,88 @@ export function furnish(respond) {
   const letter = document.querySelector('.letter');
   const camera = document.querySelector('.desk-camera');
   const frames = [...document.querySelectorAll('.print')];
-  const item = (section, id) => {
-    const items = catalog[section]?.items;
-    return items && Object.hasOwn(items, id) ? items[id] : null;
-  };
-  function label(el, text) {
-    el.setAttribute('aria-label', text);
+  const room = document.querySelector('.room');
+  const resume = document.querySelector('#journal .resume');
+  const snapshot = room.querySelector('.snapshot');
+  function link(el, path, label) {
+    el.href = path;
+    el.setAttribute('aria-label',label);
   }
 
   function update() {
+    if (room.hasAttribute('data-moving')) {
+      room.addEventListener('settled',update,{once:true});
+      return;
+    }
     refreshPapers();
-    const mark = memory.book();
-    const post = item('blogs', mark?.id);
-    const finished = post && mark.progress === 1;
-    book.querySelector('.bookmark').hidden = !post || finished;
-    book.querySelector('.cover').hidden = !finished;
-    if (post) {
-      const insert = book.querySelector(finished ? '.cover' : '.bookmark');
+    const {reading, note, prints, snapshot:photo} = sceneMemory(catalog,memory);
+    const feather = book.querySelector('.bookmark');
+    const cover = book.querySelector('.cover');
+    feather.hidden = !reading || reading.finished;
+    cover.hidden = !reading?.finished;
+    if (resume) {
+      resume.hidden = !reading;
+      room.querySelector('.journal').classList.toggle('marked',!!reading);
+    }
+    if (reading) {
+      const insert = reading.finished ? cover : feather;
       if (!insert.src) insert.src = insert.dataset.src;
-      book.href = post.path + (finished ? '' : '#xiaoman-resume');
+      feather.style.left = (8 + 51*reading.progress) + '%';
+      link(book,reading.path,reading.label);
       book.removeAttribute('role');
-      const percent = Math.min(99,Math.round(mark.progress * 100));
-      book.querySelector('.bookmark').style.left = (14 + 32*mark.progress) + '%';
-      label(book, (finished ? 'Read again' : 'Continue reading · ' + percent + '%') + ' · ' + post.title);
+      resume.href = reading.path;
+      resume.textContent = reading.label;
     } else {
+      resume?.removeAttribute('href');
       book.removeAttribute('href');
-      book.setAttribute('role', 'button');
-      label(book, 'Read with Xiaoman');
+      book.setAttribute('role','button');
+      book.setAttribute('aria-label','Read with Xiaoman');
     }
 
     if (catalog.moments) {
-      const note = item('moments', memory.moment());
       letter.hidden = false;
-      letter.href = note?.path || catalog.moments.path;
+      for (const el of [letter,room.querySelector('.mail')]) {
+        link(el,note?.path || catalog.moments.path,
+          note ? 'Revisit · '+note.date+' · '+note.title : 'Explore Moments');
+      }
       letter.querySelector('time').textContent = note?.date || '';
-      letter.classList.toggle('sealed', !!note);
-      label(letter, note ? 'Revisit · ' + note.date + ' · ' + note.title : 'Explore Moments');
     }
     if (catalog.photos) {
-      // With empty history keep a pair of gallery prints on the wall.
-      const ids = [...new Set([...memory.photos(), ...catalog.photos.featured])]
-        .filter(id => item('photos', id));
-      frames.forEach((frame, i) => {
-        const photo = item('photos', ids[i]);
+      const first = prints[0];
+      for (const el of [camera,room.querySelector('.camera')]) {
+        link(el,new URL(first?.path || catalog.photos.path,location.href).href,first ? 'View photo · '+first.alt : 'Explore the photo wall');
+      }
+      if (!photo) snapshot.hidden = true;
+      frames.forEach((frame,i) => {
+        const print = prints[i];
         const img = frame.querySelector('img');
-        frame.hidden = !photo;
-        frame.href = catalog.photos.path + (photo ? '#' + encodeURIComponent(ids[i]) : '');
-        label(frame, photo ? 'View photo · ' + photo.alt : 'Explore the photo wall');
-        if (i === 0) {
-          camera.href = frame.href;
-          label(camera, frame.getAttribute('aria-label'));
-        }
-        if (!photo) {
-          img.hidden = true;
+        frame.hidden = !print;
+        if (!print) {
+          frame.removeAttribute('href');
           img.removeAttribute('src');
-          frame.classList.remove('mounted');
-        } else if (img.getAttribute('src') !== photo.src) {
-          img.hidden = true;
-          frame.classList.remove('mounted');
-          img.style.objectPosition = photo.focus || 'center';
-          img.onload = () => {
-            img.hidden = false;
-            frame.classList.add('mounted');
-          };
-          img.onerror = () => {
-            img.hidden = true;
-            frame.hidden = true;
-            frame.classList.remove('mounted');
-          };
-          img.src = photo.src;
+          return;
         }
+        link(frame,print.path,'View photo · '+print.alt);
+        function mount() {
+          frame.classList.add('mounted');
+          img.hidden = false;
+          if (!i && photo) {
+            if (snapshot.src !== img.src) snapshot.src = img.src;
+            snapshot.style.objectPosition = img.style.objectPosition;
+            snapshot.hidden = false;
+          }
+        }
+        img.onload = mount;
+        if (img.getAttribute('src') === print.src && img.naturalWidth) {
+          mount();
+          return;
+        }
+        if (!i) snapshot.hidden = true;
+        img.hidden = true;
+        frame.classList.remove('mounted');
+        img.style.objectPosition = print.focus || 'center';
+        img.onerror = () => { frame.hidden = true; };
+        img.src = print.src;
       });
     }
   }
@@ -90,32 +103,8 @@ export function furnish(respond) {
       book.click();
     }
   });
-  // A quiet glance before a visitor opens a memento. Never delay navigation.
-  for (const [object, action] of [[book,'study'],[letter,'inspect'],...frames.map(f => [f,'scan'])]) {
-    let timer;
-    object.addEventListener('pointerenter', e => {
-      if (e.pointerType === 'mouse' && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-        timer = setTimeout(() => {
-          if (!document.querySelector('dialog[open]')) respond(action, true);
-        }, 450);
-      }
-    });
-    object.addEventListener('pointerleave', () => clearTimeout(timer));
-  }
-  // One transient caption, outside the moving scene. No permanent hotspots.
-  const caption = document.querySelector('.caption');
-  for (const object of document.querySelectorAll('.scenery a,.scenery button,.remote a,.remote button')) {
-    const show = () => {
-      caption.textContent = object.dataset.hint || object.getAttribute('aria-label');
-    };
-    const hide = () => { caption.textContent = ''; };
-    object.addEventListener('focus', () => { if (object.matches(':focus-visible')) show(); });
-    object.addEventListener('blur', hide);
-    object.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(); });
-    object.addEventListener('pointerleave', hide);
-    object.addEventListener('click', hide);
-  }
   window.addEventListener('storage', e => { if (memory.changed(e.key)) update(); });
   window.addEventListener('pageshow', e => { if (e.persisted) update(); });
   update();
+  return catalog;
 }

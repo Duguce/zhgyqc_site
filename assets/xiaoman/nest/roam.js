@@ -46,7 +46,9 @@ export function roam(host, behavior, visit, continuity) {
     crossing = e.detail && crossingStep(e.detail);
     if (!crossing) habits.pause(state.time,true);
   });
-  let place = state.action === 'sleep' ? 'bed' : 'rug';
+  // A discarded document can restore a floor anchor, never a half-step.
+  const anchor = ['window','lamp','desk','sun'].includes(visit.perch) ? visit.perch : 'rug';
+  let place = state.action === 'sleep' ? 'bed' : anchor;
   let plan, aspect, size, route, frame, intent, pending, watchStart, lastClip;
   let sky, sun, baskAt = .5, hovered = false;
   const modal = document.getElementById('papers');
@@ -64,12 +66,12 @@ export function roam(host, behavior, visit, continuity) {
     host.style.setProperty('--near-lamp',Math.max(0,1-Math.abs(31-x)/22));
   }
   function layout() {
-    if (host.parentElement !== layer) return;
+    if (host.parentElement !== layer && plan) return;
     const style = getComputedStyle(room);
     const crop = style.getPropertyValue('--crop').trim();
     const pan = 100 * (parseFloat(style.left) - innerWidth/2) / room.clientWidth;
     aspect = room.clientWidth/room.clientHeight;
-    size = host.offsetWidth/room.clientWidth;
+    size = host.parentElement === layer ? host.offsetWidth/room.clientWidth : .1;
     plan = floorPlan(crop,innerWidth/room.clientWidth,baskAt,size,pan);
     // Reconstruct the current step at the same point in the new composition.
     if (route) {
@@ -225,6 +227,10 @@ export function roam(host, behavior, visit, continuity) {
     if (plan) stand(plan.points[place],place==='bed');
   }
   function climate(weather,progress) {
+    if (place === 'sun' && sky == null) {
+      baskAt = progress;
+      layout();
+    }
     sky = weather;
     sun = progress;
   }

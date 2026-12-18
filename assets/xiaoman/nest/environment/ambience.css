@@ -63,7 +63,7 @@
   .bough { transform-origin:5% 9%; animation:bend var(--gust-period) ease-in-out infinite alternate; }
   .leaves::before { animation:dapple var(--gust-period) ease-in-out infinite alternate; }
   .leaves::before,.leaves::after { transition:opacity 1.2s, left 3s, transform 3s; }
-  .book:not(:has(.cover:not([hidden]))) .page-turn {
+  .book:has(.cover[hidden]):has(.bookmark[hidden]) .page-turn {
     position:absolute; left:48%; top:5%; height:78%; width:38%;
     transform-origin:0 52%; opacity:0;
     background:linear-gradient(98deg,#b78047,#f5e0b7 19%,#ffefd2 90%,#bd9a6c);

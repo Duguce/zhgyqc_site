@@ -138,8 +138,8 @@ main {
 .desk-camera, #desk .camera {left:83%; top:62%; width:13%; height:39%}
 .folder, #desk .binder {left:31%; top:53%; width:14%; height:47%; border-radius:9%}
 .folder.filled::after {
-  content:''; position:absolute; left:60%; top:3%; width:8%; height:20%;
-  background:#82d7df; transform:skewX(27deg);
+  content:''; position:absolute; left:43%; top:9%; width:4.8%; height:12%;
+  background:linear-gradient(110deg,#c0e5d9,#53b8bd);
   clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%);
 }
 /* The book is painted in perspective. Its inserts use the same local
@@ -152,23 +152,15 @@ main {
 }
 .book img, .print img { pointer-events: none; }
 .bookmark {
-  position: absolute; left: 14%; top: 29%; width: 42%; height: 78%;
-  filter: drop-shadow(0 1px 1px #6f3219a8);
+  position:absolute; top:35%; width:32%; height:49%; transform:skewX(-9deg);
+  filter:drop-shadow(0 .12cqw .09cqw #55250899);
 }
-.cover { position: absolute; inset: -2% -1%; width: 102%; height: 104%; filter: drop-shadow(0 3px 1px #46220bb0); }
-.letter, .print {
-  position: absolute; touch-action: manipulation;
-}
+.cover {position:absolute; left:-2.7%; top:-19%; width:108%; height:122%; filter:drop-shadow(0 .2cqw .1cqw #341709b3)}
+.letter, .print {position:absolute; touch-action:manipulation}
 .letter, #desk .mail {left:65.5%; top:21%; width:16%; height:20%; transform:translate(-50%,-50%)}
-.letter time {
-  position:absolute; bottom:7%; left:8%; color:#5c351d;
-  font:italic bold .85cqw Georgia,serif;
-}
-.letter.sealed::after {
-  content: ''; position: absolute; right: -4%; bottom: 0; width: 32%; height: 44%;
-  background: linear-gradient(145deg,#ffcb58,#cd3a0d 57%,#7e250f);
-  clip-path: polygon(0 99%,35% 62%,0 43%,16% 35%,11% 12%,39% 31%,51% 1%,62% 32%,92% 16%,79% 44%,100% 58%,64% 68%,68% 89%,39% 68%,5% 100%);
-  transform: rotate(18deg);
+.letter time:not(:empty) {
+  position:absolute; left:10%; top:55%; rotate:-7deg; color:#593d2d99;
+  font:italic bold .62cqw Georgia,serif; border-block:1px solid; padding:.06cqw .18cqw;
 }
 .print {
   width: max(7%,48px); aspect-ratio: 1.33;
@@ -204,5 +196,4 @@ main {
   .print {width:max(15%,52px)}
   .print.first {right:4%; top:26%}
   .print.second {right:3%; top:max(34%,26% + 46px)}
-  .letter time {font-size:1.45cqw}
 }

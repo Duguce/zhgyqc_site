@@ -10,9 +10,8 @@ export function prepare({hints, reduced, connect, progress}) {
     offset: Math.abs(Number(hints.utcOffset)) <= 50400 ? Number(hints.utcOffset) : 28800};
   const pet = resident(document.getElementById('resident'),visit);
   const scene = environment(room, hints, reduced, pet, connect);
-  furnish((action, passive) => pet.respond(action, reduced.matches, passive));
+  const catalog = furnish((action, passive) => pet.respond(action, reduced.matches, passive));
   pet.button.addEventListener('click', () => pet.respond('pet', reduced.matches));
-  document.getElementById('desk').addEventListener('tea', () => pet.respond('breath',reduced.matches,true));
   document.querySelector('.basket').onclick = () => pet.respond('sleep', reduced.matches);
   const chime = room.querySelector('.pendant .study');
   let swing;
@@ -28,11 +27,12 @@ export function prepare({hints, reduced, connect, progress}) {
   pet.greet(reduced.matches);
   if (!reduced.matches) pet.draw(0);
   progress(20);
-  return () => {
+  function start() {
     room.classList.add('ready');
     pet.explore(reduced);
     animateRoom(room, bough, dust, scene, pet, reduced);
-  };
+  }
+  return {catalog,pet,start};
 }
 
 function animateRoom(room, bough, dust, scene, pet, reduced) {

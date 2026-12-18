@@ -67,6 +67,8 @@ export async function journey(openPage, width, sky, period) {
   await feather.waitFor();
   assert.equal(await feather.evaluate(el => el.matches(':focus')), true);
   await press(feather);
+  await pet.waitFor();
+  await page.locator('#dismiss').waitFor();
   await page.locator('#dismiss').click();
   await feather.waitFor();
   assert.equal(await dialog.count(), 0);
@@ -75,7 +77,11 @@ export async function journey(openPage, width, sky, period) {
     await press(pet);
     const select = el => mobile ? el.tap() : el.click();
     await select(wheel.locator('[data-pick=Nest]'));
-    await select(page.locator('.room.ready .folder'));
+    // Keep asset decode and the first WebKit paint out of the click
+    // deadline. Still require a real, unobstructed mouse/touch target.
+    await page.locator('main:not([inert]) .room.ready').waitFor({timeout:15000});
+    await page.locator('#arrival').waitFor({state:'detached'});
+    await select(page.locator('.folder'));
     await page.locator('#papers[open]').waitFor();
     await select(page.locator('#papers form button'));
     await select(page.locator('#exit'));

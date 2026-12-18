@@ -11,6 +11,8 @@ export function library(memory, respond) {
   function paint() {
     const last = memory.lastPaper();
     folder.classList.toggle('filled', saved.size > 0);
+    folder.classList.toggle('recent',known.has(last));
+    document.querySelector('.binder').classList.toggle('saved',saved.size > 0);
     filter.setAttribute('aria-pressed', String(onlySaved));
     filter.querySelector('span').textContent = saved.size;
     empty.hidden = !onlySaved || saved.size > 0;
