@@ -65,6 +65,39 @@ export async function workstation(browser,baseURL) {
     await el('#projector[data-phase=opening]').waitFor({state:'attached'});
     await dismiss();
     await page.emulateMedia({reducedMotion:'reduce'});
+    // A gallery inside the glass owns its own navigation. Changing photos
+    // must leave the room's #desk return point intact.
+    await el('#desk .computer').click();
+    await path('/');
+    const historyLength = await page.evaluate(()=>history.length);
+    await control('input').fill('/photos/');
+    await control('input').press('Enter');
+    await path('/photos/');
+    await frame.locator('.photo-wall__tile').first().click();
+    const viewer = frame.locator('.photo-wall__viewer[open]');
+    await viewer.waitFor();
+    const hash = () => control('iframe:not([inert])').evaluate(f=>f.contentWindow.location.hash);
+    const first = await hash();
+    await viewer.locator('[data-step="1"]').click();
+    const second = await hash();
+    assert.ok(second && first && second !== first);
+    assert.equal(await control('input').inputValue(),'zhgyqc.site/photos/');
+    await control('input').focus();
+    assert.equal(await control('input').inputValue(),'zhgyqc.site/photos/'+second);
+    await control('.home').click();
+    await path('/');
+    await control('.back').click();
+    await path('/photos/');
+    await viewer.waitFor();
+    assert.equal(await hash(),second);
+    await viewer.locator('[data-close]').click();
+    await viewer.waitFor({state:'hidden'});
+    assert.equal(await page.evaluate(()=>history.length),historyLength);
+    await control('.close').click();
+    await panel.waitFor({state:'hidden'});
+    await page.waitForFunction(hash=>document.querySelector('.camera').hash===hash,second);
+    await el('.snapshot:not([hidden])').waitFor();
+    assert.equal(await el('.snapshot').evaluate(img=>img.src),await el('.print.first img').evaluate(img=>img.src));
     for (const [width,height] of [[390,844],[320,568],[820,1024],[844,390],[1280,800]]) {
       await page.setViewportSize({width,height});
       await el('#desk .computer').click();

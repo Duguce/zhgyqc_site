@@ -119,7 +119,7 @@
   {{ with .catalog.photos }}
   <dialog id="inspect" aria-label="Inspect the camera">
     <canvas tabindex="0" aria-label="Rotate with arrow keys. Zoom with plus or minus. Home resets the view."></canvas>
-    <div class="guide"><span>Drag to rotate</span><a class="view-photo">Photo wall</a></div>
+    <div class="guide"><span>Drag to rotate</span><button class="playback" hidden>View back</button><a class="view-photo">Photo wall</a></div>
     <button type="button" aria-label="Put camera down">×</button>
   </dialog>
   {{ end }}

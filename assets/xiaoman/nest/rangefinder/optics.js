@@ -47,6 +47,8 @@ uniform vec4 sky;
 uniform vec3 light;
 uniform bool clay;
 uniform sampler2D label;
+uniform sampler2D playback;
+uniform float aspect;
 float hash(vec2 p){
   vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));
   a+=dot(a,a.yzx+33.33);
@@ -116,6 +118,17 @@ void main(){
     color+=windowColor*(.057*band(q.x+.44*q.y-.2,.85)+.08*fresnel);
     color+=glow*.13*band(q.x+.25*q.y+.9,.64);
     if(finish==10)color+=vec3(.10,.20,.09)*band(length(q)-.4,.39)+.31*band(length(q-vec2(.27,.36)),.22);
+    if(finish==11 && aspect>0. && face.z<-.99){
+      // Looking from -Z reverses X. Fit the entire print to the LCD,
+      // retaining a faint grazing reflection over the emissive pixels.
+      vec2 st=uv*vec2(-max(1.,1.75/aspect),max(1.,aspect/1.75));
+      vec3 photo=texture2D(playback,st*.52+.5).rgb;
+      float edge=max(abs(st.x),abs(st.y));
+      float visible=(1.-smoothstep(.952,.962,edge))*smoothstep(.04,.6,n.z);
+      color*=.48;
+      gl_FragColor=vec4(color+photo*visible*(.90+.06*day),1.);
+      return;
+    }
   }else if(finish==2){
     vec2 st=vec2(p.x*abs(face.z)+p.z*abs(face.x),p.y)*vec2(.96,1.36);
     float h=pebble(st);

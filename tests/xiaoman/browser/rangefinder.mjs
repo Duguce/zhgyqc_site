@@ -54,8 +54,36 @@ export async function rangefinder(browser,baseURL) {
       await el('#inspect').waitFor({state:'hidden'});
       await el('.lens.rendered canvas').waitFor();
       assert.equal(new URL(page.url()).hash,'#desk');
+      const rear = async () => {
+        await open();
+        await el('#inspect .playback').click();
+        await el('#inspect .playback[data-ready]').waitFor();
+      };
+      // Neither turning the model nor cancelling its return projects a photo.
+      await rear();
+      assert.equal(await el('#projector iframe').count(),0);
+      await el('#inspect .playback').click();
+      await page.keyboard.press('Escape');
+      await el('#inspect').waitFor({state:'hidden'});
+      assert.equal(await el('#projector[open]').count(),0);
       await page.setViewportSize({width:390,height:844});
       await page.emulateMedia({reducedMotion:'reduce'});
+      await rear();
+      const photo = await el('.view-photo').evaluate(a=>a.href);
+      // A drag starting on the LCD must not be treated as a tap.
+      await page.mouse.move(170,425);
+      await page.mouse.down();
+      await page.mouse.move(180,426,{steps:3});
+      await page.mouse.up();
+      await page.mouse.click(170,425);
+      const projected = el('#projector[data-phase=open] iframe:not([inert])');
+      await projected.waitFor();
+      assert.equal(await projected.evaluate(frame=>frame.contentDocument.URL),photo);
+      assert.equal(await el('#inspect[open]').count(),0);
+      await el('#projector .close').click();
+      await el('#projector').waitFor({state:'hidden'});
+      assert.ok(await el('.camera').evaluate(link=>link===document.activeElement));
+      assert.equal(new URL(page.url()).hash,'#desk');
       await open();
       await page.mouse.click(195,410);
       assert.ok(await el('#inspect').isVisible(),'A tap on the model keeps it in hand');

@@ -10,8 +10,15 @@ export function browser(panel,catalog,dismiss) {
   const home = new URL(panel.dataset.home,location.href);
   const book = addressBook(home,catalog);
   const history = [];
+  const wall = catalog.photos && new URL(catalog.photos.path,home).pathname;
+  let address = '', compact = '';
   let index = -1, active, pending, timeout;
 
+  function showAddress(entry) {
+    address = entry?.label || '';
+    compact = entry?.local.pathname === wall ? address.split('#')[0] : address;
+    field.value = document.activeElement === field ? address : compact;
+  }
   function cancel() {
     clearTimeout(timeout);
     pending?.remove();
@@ -28,10 +35,24 @@ export function browser(panel,catalog,dismiss) {
     history.length = 0;
     index = -1;
     field.setCustomValidity('');
-    field.value = '';
+    showAddress();
     back.disabled = forward.disabled = true;
   }
-  function bind(doc) {
+  function bind(doc,entry) {
+    // Swipes and arrow keys replace the wall's hash without navigating.
+    // Keep this entry current, including when returning from another page.
+    const viewer = doc.querySelector('.photo-wall__viewer');
+    if (viewer) {
+      const sync = () => {
+        if (doc !== active?.contentDocument) return;
+        const next = book.resolve(new URL(doc.URL));
+        if (!next?.local) return;
+        Object.assign(entry,next);
+        if (!pending && document.activeElement !== field) showAddress(entry);
+      };
+      const observer = new MutationObserver(sync);
+      observer.observe(viewer,{attributeFilter:['open'],childList:true,subtree:true});
+    }
     doc.addEventListener('keydown',e=>{
       if (e.key === 'Escape' && !e.defaultPrevented && !doc.querySelector('dialog[open]')) {
         e.preventDefault();
@@ -56,12 +77,12 @@ export function browser(panel,catalog,dismiss) {
     }
     if (entry.external) {
       window.open(entry.external,'_blank','noopener,noreferrer');
-      field.value = history[index]?.label || '';
+      showAddress(history[index]);
       return;
     }
     cancel();
     field.setCustomValidity('');
-    field.value = entry.label;
+    showAddress(entry);
     // A fresh browsing context avoids writing iframe navigations into
     // the room's #desk history. Keep the last good page while loading.
     const frame = pending = document.createElement('iframe');
@@ -69,7 +90,7 @@ export function browser(panel,catalog,dismiss) {
     frame.dataset.projected = '';
     frame.inert = true;
     display.setAttribute('aria-busy','true');
-    if (!active) notice.textContent = 'Opening '+entry.label+'…';
+    if (!active) notice.textContent = 'Opening '+compact+'…';
     function fail() {
       if (pending !== frame) return;
       cancel();
@@ -83,7 +104,7 @@ export function browser(panel,catalog,dismiss) {
       if (pending !== frame) return;
       const doc = frame.contentDocument;
       if (!doc?.querySelector('script[data-nest]')) return fail();
-      bind(doc);
+      bind(doc,entry);
       doc.documentElement.dataset.theme = document.documentElement.dataset.theme;
       frame.title = doc.title;
       if (active) history[index].scroll = active.contentWindow.scrollY;
@@ -103,9 +124,15 @@ export function browser(panel,catalog,dismiss) {
     frame.src = entry.local.href;
     display.append(frame);
   }
-  field.onfocus = () => field.select();
+  field.onfocus = () => {
+    if (field.value === compact) field.value = address;
+    field.select();
+  };
   field.oninput = () => field.setCustomValidity('');
-  field.onblur = () => field.setCustomValidity('');
+  field.onblur = () => {
+    if (field.value === address) field.value = compact;
+    field.setCustomValidity('');
+  };
   find('form').onsubmit = event => {
     event.preventDefault();
     visit(book.input(field.value));
@@ -113,5 +140,5 @@ export function browser(panel,catalog,dismiss) {
   back.onclick = () => visit(history[index-1],index-1,false);
   forward.onclick = () => visit(history[index+1],index+1,false);
   find('.home').onclick = () => visit(book.resolve(home));
-  return {start:()=>visit(book.resolve(home)),reset};
+  return {start:(url = home)=>visit(book.resolve(url)),reset};
 }

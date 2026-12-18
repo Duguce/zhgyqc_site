@@ -15,8 +15,8 @@
   touch-action:none;cursor:grab;outline:none;
 }
 #inspect canvas:active {cursor:grabbing}
-#inspect .guide,#inspect button {opacity:var(--lift);position:absolute}
-#inspect button {
+#inspect .guide,#inspect > button {opacity:var(--lift);position:absolute}
+#inspect > button {
   right:max(18px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));
   color:inherit;cursor:pointer;border:none;background:none;width:46px;height:46px;
   font:300 32px/1 system-ui;text-shadow:0 2px 6px #161313;
@@ -28,6 +28,17 @@
 }
 #inspect .guide a {color:inherit;text-underline-offset:.32em;text-decoration-color:#efd2a9aa;padding:12px 0}
 #inspect .guide a:hover {text-decoration-color:currentColor}
+#inspect .playback {
+  color:inherit;cursor:pointer;font:inherit;letter-spacing:inherit;
+  min-width:10em;padding:10px 14px;border-radius:24px;
+  background:#181d26ab;border:1px solid #e6cfab69;box-shadow:inset 0 1px 4px #ffead218;
+}
+#inspect .playback:hover,#inspect .playback:focus-visible {border-color:currentColor}
+#inspect .playback[data-ready] {color:#d4faff;border-color:#bafaff88;background:#133148db}
+#inspect .playback[data-turning] {pointer-events:none}
+@media (max-width:430px) {
+  #inspect .guide span {display:none}
+}
 #inspect .guide span {opacity:.86}
 #inspect .guide span::after {content:"";display:inline-block;height:1em;border-right:1px solid #fff7;margin-left:1.4em;vertical-align:middle}
 #inspect canvas:focus-visible ~ .guide span {text-decoration:underline;text-underline-offset:.35em}

@@ -16,20 +16,31 @@ export async function rig(canvas,room) {
   camera.position.z=300;
   const renderer=new T.WebGLRenderer({context:gl,canvas,alpha:true,antialias:true});
   const probe=new T.Raycaster();
-  function hits(u,v) {
+  function pick(u,v) {
     probe.setFromCamera({x:2*u-1,y:1-2*v},camera);
-    return probe.intersectObject(body,true).length > 0;
+    return probe.intersectObject(body,true)[0]?.object.name;
   }
   const sky=new T.Vector4(), light=new T.Vector3();
   const label=new T.CanvasTexture(lettering());
   label.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);
+  // Share the room's decoded print. The full photo is requested only
+  // when the visitor chooses to project it or opens the photo wall.
+  const playback={value:null}, aspect={value:0};
+  function preview(image) {
+    if (playback.value?.image === image) return;
+    playback.value?.dispose();
+    playback.value = image ? new T.CanvasTexture(image) : null;
+    if (image) playback.value.anisotropy=label.anisotropy;
+    aspect.value = image ? image.naturalWidth/image.naturalHeight : 0;
+  }
   const clay=PREVIEW && new URLSearchParams(location.search).get('camera')==='clay';
   body.traverse(mesh=>{
     if (!mesh.isMesh) return;
     const finish=finishes.indexOf(mesh.material.name);
     mesh.material.dispose();
     mesh.material=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{
-      finish:{value:finish},sky:{value:sky},light:{value:light},label:{value:label},clay:{value:clay}
+      finish:{value:finish},sky:{value:sky},light:{value:light},label:{value:label},clay:{value:clay},
+      playback,aspect
     }});
   });
   await renderer.compileAsync(scene,camera);
@@ -78,9 +89,10 @@ export async function rig(canvas,room) {
       throw new Error('No rendered frame');
     cached=key;
   }
-  return {draw,hits,size,snapshot,illuminate,dispose(){
+  return {draw,pick,preview,size,snapshot,illuminate,dispose(){
     body.traverse(mesh=>{ if(mesh.isMesh){mesh.geometry.dispose();mesh.material.dispose();} });
     label.dispose();
+    playback.value?.dispose();
     renderer.dispose();
   }};
 }

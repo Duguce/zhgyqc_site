@@ -16,7 +16,7 @@ export function workstation(room,rail,reduced,catalog) {
   const pet = document.getElementById('resident');
   const trigger = room.querySelector('#desk .computer');
   const site = browser(panel,catalog,dismiss);
-  let sizing;
+  let sizing, opener;
   let time = 0, target = 0, last = 0, frame = 0, geometry, offset = 0;
 
   // Measure the actual lid after travel and on resize only. The room
@@ -113,11 +113,12 @@ export function workstation(room,rail,reduced,catalog) {
     panel.classList.remove('large');
     delete panel.dataset.phase;
     if (panel.open) panel.close();
-    if (!trigger.closest('[inert]')) trigger.focus({preventScroll:true});
+    if (!opener.closest('[inert]')) opener.focus({preventScroll:true});
   }
-  function open() {
+  function open(url,source = trigger) {
     if (rail.projecting || trigger.closest('[inert]') || document.querySelector('dialog[open]')) return;
     rail.cancelInput?.();
+    opener = source;
     rail.projecting = true;
     target = 1;
     panel.dataset.phase = 'opening';
@@ -125,7 +126,7 @@ export function workstation(room,rail,reduced,catalog) {
     panel.focus({preventScroll:true});
     enlarge(false);
     tick(performance.now());
-    site.start();
+    site.start(url);
   }
   expand.onclick = () => {
     if (time === 1 && target) enlarge(!panel.classList.contains('large'));
@@ -141,7 +142,7 @@ export function workstation(room,rail,reduced,catalog) {
     measure();
     draw();
   });
-  trigger.onclick = open;
+  trigger.onclick = () => open();
   if (document.querySelector('meta[data-preview]') && new URLSearchParams(location.search).get('projector') === 'open') {
     room.addEventListener('ready',()=>{ if (!trigger.closest('[inert]')) open(); },{once:true});
   }
@@ -151,4 +152,5 @@ export function workstation(room,rail,reduced,catalog) {
       open();
     }
   });
+  return open;
 }

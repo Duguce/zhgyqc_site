@@ -375,7 +375,13 @@
     tile.addEventListener('click', event => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      history.pushState({ ...history.state, photoWallOpener: tile.id }, '', photoURL(tile));
+      // The projected gallery shares its host's Back stack. Keep changes
+      // local to the current frame just like opening a photo by deep link.
+      if (document.documentElement.hasAttribute('data-projected')) {
+        history.replaceState(history.state, '', photoURL(tile));
+      } else {
+        history.pushState({ ...history.state, photoWallOpener: tile.id }, '', photoURL(tile));
+      }
       syncLocation();
     });
   });

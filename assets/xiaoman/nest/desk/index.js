@@ -180,9 +180,9 @@ function wire(scene) {
   paws.innerHTML = PAWS;
   pet.shadowRoot.querySelector('.perch').append(paws.content);
   connectObjects(scene);
-  workstation(room,rail,reduced,scene.catalog);
+  const project = workstation(room,rail,reduced,scene.catalog);
   const camera = desk.querySelector('.camera');
-  if (camera) offerInspection(camera);
+  if (camera) offerInspection(camera,project);
   wired = true;
 }
 
@@ -200,7 +200,7 @@ export async function prepare(scene, surface) {
 
 // Keep the original photo link until the model is usable. No 3D request
 // during arrival, speculative prefetch, travel or a cancelled approach.
-function offerInspection(link) {
+function offerInspection(link,project) {
   if (navigator.connection?.saveData || matchMedia('(forced-colors: active)').matches) return;
   const scope = new AbortController();
   const { signal } = scope;
@@ -213,7 +213,7 @@ function offerInspection(link) {
       scope.abort();
       try {
         const { mount } = await import(new URL(INSPECT,location.href).href);
-        await mount(room,link,reduced);
+        await mount(room,link,reduced,project);
       } catch { /* Keep the original illustration and photo link. */ }
     },400);
   }
