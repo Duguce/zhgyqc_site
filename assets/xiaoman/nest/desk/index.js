@@ -213,7 +213,7 @@ function offerInspection(link,project,photos) {
       scope.abort();
       try {
         const { mount } = await import(new URL(INSPECT,location.href).href);
-        await mount(room,link,reduced,project,photos,JSON.parse(FILM));
+        await mount(room,link,reduced,project,photos);
       } catch { /* Keep the original illustration and photo link. */ }
     },400);
   }

@@ -10,7 +10,21 @@
       {{- $frames := slice -}}
       {{- range partial "media/wall-photos.html" . -}}
         {{- $key := strings.TrimSuffix (path.Ext .resource.Name) (path.Base .resource.Name) -}}
-        {{- $frames = $frames | append (dict "id" .id "key" $key) -}}
+        {{- $frame := dict "id" .id "key" $key "date" (.entry.Date.Format "2006.01.02") -}}
+        {{- with .entry -}}
+          {{- if eq .Section "moments" -}}
+            {{- $frame = merge $frame (dict "moment" .RelPermalink) -}}
+          {{- end -}}
+          {{- $cities := intersect (.Params.tags | default slice) (slice "Beijing" "Xi'an") -}}
+          {{- with .Params.location | default (delimit $cities ", ") }}{{ $frame = merge $frame (dict "place" .) }}{{ end -}}
+        {{- end -}}
+        {{/* Opt-in shooting details only. Never expose private EXIF or GPS tags. */}}
+        {{- with .settings -}}
+          {{- with .taken }}{{ $frame = merge $frame (dict "taken" .) }}{{ end -}}
+          {{- with .camera }}{{ $frame = merge $frame (dict "camera" .) }}{{ end -}}
+          {{- with .iso }}{{ $frame = merge $frame (dict "iso" .) }}{{ end -}}
+        {{- end -}}
+        {{- $frames = $frames | append $frame -}}
         {{- if lt (len $featured) 2 }}{{ $featured = $featured | append .id }}{{ end -}}
         {{- $preview := .resource.Resize (printf "%dx webp q82" (int (math.Min 480 .resource.Width))) -}}
         {{- $items = merge $items (dict .id (dict "alt" .alt "src" $preview.RelPermalink "focus" .focus)) -}}

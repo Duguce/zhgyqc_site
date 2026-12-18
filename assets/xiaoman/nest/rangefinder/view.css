@@ -7,7 +7,7 @@
 #inspect {
   margin:0; padding:0; border:0; inset:0; width:100%; max-width:none; max-height:none; height:100%;
   background:transparent; color:#fff2dd; overflow:hidden; user-select:none; -webkit-user-select:none;
-  --edge:min(96vw,82dvh,880px); --lift:0;
+  --edge:min(101vw,94dvh,1000px); --lift:0;
 }
 #inspect::backdrop {background:rgb(13 19 27 / calc(.55 * var(--lift)));-webkit-backdrop-filter:blur(calc(4px * var(--lift)));backdrop-filter:blur(calc(4px * var(--lift)))}
 #inspect canvas {
@@ -15,61 +15,10 @@
   touch-action:none;cursor:grab;outline:none;
 }
 #inspect canvas:active {cursor:grabbing}
-#inspect .guide,#inspect > button {opacity:var(--lift);position:absolute}
-#inspect > button {
-  right:max(18px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));
-  color:inherit;cursor:pointer;border:none;background:none;width:46px;height:46px;
-  font:300 32px/1 system-ui;text-shadow:0 2px 6px #161313;
-}
-#inspect .guide {
-  left:50%;bottom:max(4%,env(safe-area-inset-bottom));translate:-50% 0;
-  display:flex;align-items:center;gap:1.4em;white-space:nowrap;
-  font:500 13px/1.5 system-ui;letter-spacing:.025em;text-shadow:0 1px 4px #000;
-}
-#inspect .guide a {color:inherit;text-underline-offset:.32em;text-decoration-color:#efd2a9aa;padding:12px 0}
-#inspect .guide a:hover {text-decoration-color:currentColor}
-#inspect .playback {
-  color:inherit;cursor:pointer;font:inherit;letter-spacing:inherit;
-  min-width:10em;padding:10px 14px;border-radius:24px;
-  background:#181d26ab;border:1px solid #e6cfab69;box-shadow:inset 0 1px 4px #ffead218;
-}
-#inspect .playback:hover,#inspect .playback:focus-visible {border-color:currentColor}
-#inspect .playback[data-ready] {color:#d4faff;border-color:#bafaff88;background:#133148db}
-#inspect .playback[data-turning] {pointer-events:none}
-@media (max-width:430px) {
-  #inspect .guide span {display:none}
-}
-#inspect .guide span {opacity:.86}
-#inspect .guide span::after {content:"";display:inline-block;height:1em;border-right:1px solid #fff7;margin-left:1.4em;vertical-align:middle}
-#inspect canvas:focus-visible ~ .guide span {text-decoration:underline;text-underline-offset:.35em}
+#inspect output {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#inspect canvas:focus-visible {outline:1px solid #ffe4ac77;outline-offset:-2px;border-radius:12px}
 .room.holding .lens {opacity:0;visibility:hidden}
 @media (prefers-reduced-motion:no-preference) {
   .room:not([data-moving]) .cast :is(.footprints,.shadows) > span + span {transition:opacity .14s ease-out}
 }
 .room.holding :is(.shadows,.footprints) > span + span {opacity:0}
-#inspect .roll:not([hidden]) {
-  position:relative;display:flex;align-items:center;justify-content:center;gap:2px;
-  background:linear-gradient(#171e27a3,#10171fc2);border:1px solid #e6cfab46;
-  border-radius:24px;box-shadow:inset 0 1px 4px #ffead211;
-}
-#inspect .guide:has(.roll:not([hidden])) span {display:none}
-#inspect .guide span {min-width:140px;text-align:center}
-#inspect .roll button {
-  font:300 24px/1 system-ui;color:inherit;cursor:pointer;
-  width:40px;height:40px;padding:0 0 4px;border:0;border-radius:50%;background:none;
-}
-#inspect .roll button:is(:hover,:focus-visible) {color:#fff;background:#fff2}
-#inspect .roll output {font:500 12px/1.2 ui-monospace,monospace;letter-spacing:.05em}
-#inspect .roll[aria-busy] output {color:#a0d6eb}
-#inspect .roll[aria-busy]::before,
-#inspect .roll[data-failed]::before {
-  content:"Photo unavailable";position:absolute;bottom:100%;padding-bottom:8px;
-}
-#inspect .roll[aria-busy]::before {content:"Loading…";animation:roll-wait .35s step-end}
-@keyframes roll-wait {from {opacity:0} to {opacity:1}}
-@media(max-width:430px) {
-  #inspect .roll:not([hidden]) {position:absolute;bottom:calc(100% + 12px);left:50%;translate:-50% 0}
-}
-@media(max-height:450px) {
-  #inspect .guide {bottom:1%;column-gap:6px}
-}

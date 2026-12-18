@@ -5,10 +5,14 @@ import { finishes, vertexShader, fragmentShader, lettering } from './optics.js';
 export async function rig(canvas,room) {
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});
   if (!gl) throw new Error('WebGL 2 unavailable');
-  const [T,file]=await Promise.all([import(new URL(ENGINE,location.href).href),fetch(MODEL).then(response=>{
-    if (!response.ok) throw new Error('Model unavailable');
-    return response.arrayBuffer();
-  })]);
+  const [T,controls,file]=await Promise.all([
+    import(new URL(ENGINE,location.href).href),
+    import(new URL(CONTROLS,location.href).href),
+    fetch(MODEL).then(response=>{
+      if (!response.ok) throw new Error('Model unavailable');
+      return response.arrayBuffer();
+    })
+  ]);
   const {scene:body}=await new T.GLTFLoader().parseAsync(file,'');
   const scene=new T.Scene();
   scene.add(body);
@@ -16,13 +20,24 @@ export async function rig(canvas,room) {
   camera.position.z=300;
   const renderer=new T.WebGLRenderer({context:gl,canvas,alpha:true,antialias:true});
   const probe=new T.Raycaster();
-  function pick(u,v) {
+  const caps = new Map();
+  function pick(u,v,touch) {
     probe.setFromCamera({x:2*u-1,y:1-2*v},camera);
     const hit = probe.intersectObject(body,true)[0];
     if (!hit) return;
     const p = body.worldToLocal(hit.point);
-    if (p.z < -17 && Math.hypot(p.x+40,p.y+9) <= 10.3) return 'wheel';
-    return hit.object.name;
+    if (p.z < -16.8) {
+      const x = -p.x-40, y = p.y+9;
+      const r = Math.hypot(x,y);
+      if (r <= 5) return {part:'ok'};
+      if (r <= 10.5) return {part:'wheel',x};
+      for (const [part,mesh] of caps) {
+        const c = mesh.material.uniforms.cap.value;
+        if (Math.hypot(p.x-c.x,p.y-c.y) < (touch ? 7 : 5.6)) return {part};
+      }
+      if (hit.object.name === 'display') return {part:'display',u:.5-(p.x-12)/70,v:.5-(p.y+9.5)/40};
+    }
+    return {part:'body'};
   }
   // Project into the wheel's own plane, even after the pointer slips
   // outside its metal rim. Positive angles advance clockwise from twelve.
@@ -37,22 +52,30 @@ export async function rig(canvas,room) {
   label.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);
   // Share the room's decoded print. The full photo is requested only
   // when the visitor chooses to project it or opens the photo wall.
-  const playback={value:null}, aspect={value:0}, wheel={value:0};
+  const playback={value:null}, powered={value:false}, wheel={value:0};
   function preview(image) {
-    if (playback.value?.image === image) return;
+    if (image && playback.value?.image === image) { playback.value.needsUpdate=true; return; }
     playback.value?.dispose();
     playback.value = image ? new T.CanvasTexture(image) : null;
     if (image) playback.value.anisotropy=label.anisotropy;
-    aspect.value = image ? image.naturalWidth/image.naturalHeight : 0;
+    powered.value = !!image;
   }
   const clay=PREVIEW && new URLSearchParams(location.search).get('camera')==='clay';
   body.traverse(mesh=>{
     if (!mesh.isMesh) return;
     const finish=finishes.indexOf(mesh.material.name);
+    const cap = new T.Vector3();
+    const i = ['album','project','back','info','ok'].indexOf(mesh.name);
+    if (i >= 0) {
+      mesh.geometry.computeBoundingBox();
+      mesh.geometry.boundingBox.getCenter(cap);
+      cap.z = i+1;
+      caps.set(mesh.name,mesh);
+    }
     mesh.material.dispose();
     mesh.material=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{
       finish:{value:finish},sky:{value:sky},light:{value:light},label:{value:label},clay:{value:clay},
-      playback,aspect,wheel
+      playback,powered,wheel,cap:{value:cap},shine:{value:0}
     }});
   });
   await renderer.compileAsync(scene,camera);
@@ -102,7 +125,7 @@ export async function rig(canvas,room) {
       throw new Error('No rendered frame');
     cached=key;
   }
-  return {draw,pick,dial,preview,size,snapshot,illuminate,dispose(){
+  return {controls,caps,draw,pick,dial,preview,size,snapshot,illuminate,dispose(){
     body.traverse(mesh=>{ if(mesh.isMesh){mesh.geometry.dispose();mesh.material.dispose();} });
     label.dispose();
     playback.value?.dispose();

@@ -60,10 +60,18 @@ export async function deskMemory(browser,baseURL) {
     assert.match(await el('#journal .resume').textContent(),/61%/);
     await press('.camera');
     await el('#inspect[open], .photo-wall__viewer[open]').waitFor();
-    if (await el('#inspect[open]').count()) await press('.view-photo');
-    await el('.photo-wall__viewer[open]').waitFor();
-    assert.equal(decodeURIComponent(new URL(page.url()).hash.slice(1)),photo);
-    await page.goBack();
+    if (await el('#inspect[open]').count()) {
+      await page.keyboard.press('p');
+      const frame = el('#projector[data-phase=open] iframe:not([inert])');
+      await frame.waitFor();
+      assert.equal(await frame.evaluate(f=>decodeURIComponent(f.contentDocument.location.hash.slice(1))),photo);
+      await press('#projector .close');
+      await el('#projector').waitFor({state:'hidden'});
+    } else {
+      await el('.photo-wall__viewer[open]').waitFor();
+      assert.equal(decodeURIComponent(new URL(page.url()).hash.slice(1)),photo);
+      await page.goBack();
+    }
     await seated();
     await other.evaluate(()=>localStorage.clear());
     await el('.snapshot').waitFor({state:'hidden'});

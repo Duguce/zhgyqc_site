@@ -138,18 +138,23 @@ export function camera() {
   disc('enamel',-40,-9,-17.6,10.3,2.2);
   disc('knurl',-40,-9,-19,9.5,2.8);
   disc('edge',-40,-9,-20.5,5.8,1.6);
-  disc('enamel',-40,-9,-21.4,4.6,1.5);
+  // The five movable caps retain the same millimetre coordinates as
+  // the body. Each cap travels independently towards +Z on press.
+  disc('ok',-40,-9,-21.4,4.9,1.5);
   for(const x of [-47,-33]) for(const y of [-26,8]) {
-    disc('gunmetal',x,y,-17.4,3.6,1);
-    disc('enamel',x,y,-18.4,3,2);
+    disc('gunmetal',x,y,-17.4,5.05,1);
+    disc('rubber',x,y,-18,4.65,.8);
+    const key = y>0 ? (x>-40?'album':'project') : (x>-40?'back':'info');
+    disc(key,x,y,-18.95,4.22,2.1,'z',.42);
   }
   box('edge',-29,-38.55,0,39,.55,23,3,.1);
   disc('brass',10,-38.65,0,4.7,.8,'y');
   disc('engraving',10,-39.1,0,3.3,.35,'y',.1);
   const model = new Group();
   for (const [kind,geometries] of parts) {
-    const material = new MeshStandardMaterial({color:palette[kind]});
-    material.name = kind;
+    const finish = Object.hasOwn(palette,kind) ? kind : 'enamel';
+    const material = new MeshStandardMaterial({color:palette[finish]});
+    material.name = finish;
     const mesh = new Mesh(mergeGeometries(geometries),material);
     mesh.name = kind;
     model.add(mesh);

@@ -30,7 +30,7 @@
           {{ $photoPath := strings.TrimSuffix (path.Ext $image.Name) $image.Name }}
           {{ $id = anchorize (printf "moment-%s-%s" $id (replace $photoPath "/" "-")) }}
         {{ end }}
-        {{ $item := dict "id" $id "resource" $image "alt" (default $entry.Title $photo.alt) "focus" $photo.focus "rank" (int ($photo.rank | default 0)) }}
+        {{ $item := dict "id" $id "entry" $entry "settings" ($photo.settings | default $entry.Params.settings) "resource" $image "alt" (default $entry.Title $photo.alt) "focus" $photo.focus "rank" (int ($photo.rank | default 0)) }}
         {{ if gt $item.rank 0 }}
           {{ $featured = $featured | append $item }}
         {{ else }}

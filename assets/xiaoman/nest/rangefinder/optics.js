@@ -22,6 +22,25 @@ export function lettering() {
     pen.arc(x,0,9,0,7);
     pen.fill();
   }
+  // Five enamel marks share the unused centre of the lens decal.
+  pen.lineWidth = 7;
+  pen.lineJoin = pen.lineCap = 'round';
+  pen.strokeStyle = '#fff';
+  for (const x of [-270,-236]) for (const y of [-30,4]) pen.fillRect(x,y,26,26);
+  pen.stroke(new Path2D('M-151 -3V-24H-89V19H-117'));
+  for (const r of [5,16,27]) {
+    pen.beginPath();
+    pen.arc(-151,22,r,-Math.PI/2,0);
+    pen.stroke();
+  }
+  pen.stroke(new Path2D('M-30 -8H8A16 16 0 0 1 8 24H-10 M-12 -26L-30 -8L-12 10'));
+  pen.beginPath();
+  pen.arc(120,0,32,0,7);
+  pen.stroke();
+  pen.font = 'bold 55px sans-serif';
+  pen.fillText('i',120,3);
+  pen.font = 'bold 56px sans-serif';
+  pen.fillText('OK',240,3);
   return c;
 }
 
@@ -48,7 +67,9 @@ uniform vec3 light;
 uniform bool clay;
 uniform sampler2D label;
 uniform sampler2D playback;
-uniform float aspect;
+uniform bool powered;
+uniform vec3 cap;
+uniform float shine;
 uniform float wheel;
 float hash(vec2 p){
   vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -119,13 +140,13 @@ void main(){
     color+=windowColor*(.057*band(q.x+.44*q.y-.2,.85)+.08*fresnel);
     color+=glow*.13*band(q.x+.25*q.y+.9,.64);
     if(finish==10)color+=vec3(.10,.20,.09)*band(length(q)-.4,.39)+.31*band(length(q-vec2(.27,.36)),.22);
-    if(finish==11 && aspect>0. && face.z<-.99){
+    if(finish==11 && powered && face.z<-.99){
       // Looking from -Z reverses X. Fit the entire print to the LCD,
       // retaining a faint grazing reflection over the emissive pixels.
-      vec2 st=uv*vec2(-max(1.,1.75/aspect),max(1.,aspect/1.75));
-      vec3 photo=texture2D(playback,st*.52+.5).rgb;
+      vec2 st=uv*vec2(-1.,1.);
+      vec3 photo=texture2D(playback,st*.50+.5).rgb;
       float edge=max(abs(st.x),abs(st.y));
-      float visible=(1.-smoothstep(.952,.962,edge))*smoothstep(.04,.6,n.z);
+      float visible=(1.-smoothstep(.991,1.,edge))*smoothstep(.04,.6,n.z);
       color*=.48;
       gl_FragColor=vec4(color+photo*visible*(.90+.06*day),1.);
       return;
@@ -175,10 +196,12 @@ void main(){
       vec2 q=p.xy-vec2(-40.,-9.);
       float tick=length(q-vec2(-sin(wheel),cos(wheel))*7.7);
       color+=vec3(1.,.79,.43)*band(tick,1.08);
-      if(length(q)<4.6){
-        float arrow=abs(q.x)-2.55+.84*abs(q.y);
-        color+=vec3(.86,.78,.65)*band(arrow,.51)*band(q.y,2.45);
-      }
+    }
+    if(cap.z>0.){
+      vec3 tint=cap.z==2. ? vec3(.31,.94,1.) : vec3(1.,.83,.55);
+      color+=shine*tint*(.16+.42*fresnel);
+      vec2 mark=(p.xy-cap.xy)*vec2(-14.,14.)+vec2((cap.z-3.)*120.,0.);
+      if(face.z<-.9)color+=texture2D(label,mark/1024.+.5).a*mix(vec3(.92,.88,.79),tint*1.3,shine);
     }
     if(finish==12 && p.z>44. && face.z>.8)
       color=mix(color,vec3(.94,.79,.56),texture2D(label,axis/58.+.5).a);

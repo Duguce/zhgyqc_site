@@ -6,7 +6,7 @@ export function rememberView() {
   document.addEventListener('click', e => {
     const link = e.target.closest('a[href]');
     if (!link || link.target || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const from = link.matches('.view-photo,.print-link') ? '.camera'
+    const from = link.matches('.print-link') ? '.camera'
       : link.closest('#journal') ? '.journal'
       : link.closest('#papers') ? (location.hash === '#desk' ? '.binder' : '.folder')
       : selectors.find(selector => link.matches(selector));
