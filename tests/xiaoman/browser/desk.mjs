@@ -37,6 +37,18 @@ export async function desk(browser,baseURL) {
     await seated();
     assert.equal(resources.filter(url=>url.endsWith('.webp')).length,1);
     assert.equal(await el('#desk #resident.at-desk').count(),1);
+    const checkLight = async () => {
+      const offsets = await page.evaluate(() => {
+        const box = selector => document.querySelector(selector).getBoundingClientRect();
+        const lamp = box('.brass'), glow = box('.lamplight');
+        return [
+          Math.abs(lamp.x+.63*lamp.width-glow.x-.5*glow.width),
+          Math.abs(lamp.y+.10*lamp.height-glow.y-.1*glow.height)
+        ];
+      });
+      assert.ok(offsets.every(px=>px<6),'Lamp and glow aligned '+offsets);
+    };
+    await checkLight();
     assert.equal(await el('#resident .paws').isVisible(),true);
     assert.equal(await el('#resident .paws .left').evaluate(e=>getComputedStyle(e).opacity),'1');
     assert.equal(await el('#exit').getAttribute('aria-label'),'Back to room');
@@ -53,6 +65,11 @@ export async function desk(browser,baseURL) {
 
     await page.setViewportSize({width:390,height:844});
     await el('.surface[src*="surface."]').first().waitFor();
+    await checkLight();
+    const table = await el('.table').boundingBox();
+    assert.ok(table.width/table.height>2.6,'Avoid stretching portrait pages');
+    const legs = await el('.legs').boundingBox();
+    assert.ok(legs.y+.83*legs.height>844*.91,'Rear legs reach the floor');
     assert.equal(resources.filter(url=>url.endsWith('.webp')).length,1,'Rotation must reuse the surface');
     for (const [object,source] of [['.camera','.print.first'],['.mail','.letter']]) {
       const link = el('#desk '+object);
@@ -115,6 +132,8 @@ async function checkTravel(page) {
     await page.waitForFunction(t => Number(document.querySelector('.room').style.getPropertyValue('--push')) >= t,at);
     const before = await surface.boundingBox();
     assert.ok(before.width > initial.width);
+    assert.equal(await page.locator('#resident').count(),1);
+    assert.equal(await page.locator('.floor.crossing').count(),1);
     await page.keyboard.press('Escape');
     await back();
     const restored = await surface.boundingBox();

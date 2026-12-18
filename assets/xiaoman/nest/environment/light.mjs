@@ -58,6 +58,12 @@ export function lighting(data, solar, weights, dark, phase = .5) {
     'sway':(.3+1.5*breeze)+'deg', 'shade':direct*(.28*summer+.11*spring+.07*autumn),
     'sun-angle':(115+(arc-.5)*67)+'deg', 'moon-cast':moonlight*.29*illuminated,
     'beam-x':(50+(.5-arc)*24)+'%', 'page-period':(48-21*breeze)+'s',
+    // The low sun throws a longer shadow away from the window. Diffuse
+    // snow light survives a clouded sky even when direct rays disappear.
+    'cast-x':(1-2*arc)*direct,
+    'rim-light':direct*(.28+.64*gold),
+    'snow-light':snow*(.38+.62*level),
+    'lamp-weight':clamp(1.52-light),
     sunshine:direct, moonlight, 'star-light':afterDark*(1-veil)**3,
     'cloud-light':(.28+.65*veil)*(1-afterDark*.82),
     'cloud-speed':(110-82*Math.abs(data.wind))+'s',

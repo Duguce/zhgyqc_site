@@ -1,4 +1,4 @@
-import { smooth } from '../floor.mjs';
+import { advance, travelPose } from './travel.mjs';
 
 // Loaded on the first approach. All controls use the live room's records.
 const room = document.querySelector('.room');
@@ -11,7 +11,7 @@ const scenery = room.querySelector('.scenery');
 const branch = document.querySelector('.bough');
 const reduced = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
 let styled, wired, seated = false;
-let frame, position = 0, stay;
+let frame, position = 0, speed = 0, stay;
 
 function stylesheet(url) {
   if (!styled) styled = new Promise((resolve,reject) => {
@@ -51,44 +51,51 @@ function travel(forward) {
   for (const layer of [desk,remote,scenery,floor]) layer.inert = true;
   const perch = desk.querySelector('.perch-at-desk');
   // Lock the decision for a round trip, even if the camera reverses.
-  if (position === 0) {
+  if (position === 0 && forward) {
     stay = pet.classList.contains('resting') || pet.dataset.spot === 'bed' ||
-      ['gate','bed'].includes(pet.dataset.walk);
+      ['gate','bed'].includes(pet.dataset.walk) || pet.dataset.spot === 'gate';
+    floor.classList.toggle('crossing',!stay);
   }
   let last = performance.now();
   function tick(now) {
     const dt = Math.min(64, Math.max(0,now-last));
     last = now;
-    position = reduced.matches ? +forward :
-      Math.max(0,Math.min(1,position + dt/(forward ? 1130 : -940)));
-    // Ease the camera to rest before the paws settle. Drive the peek by
-    // time, not magnification, so the last centimetres are never rushed.
-    const push = smooth(position/.93);
-    room.style.setProperty('--push',push);
-    branch.style.setProperty('--push',push);
+    if (reduced.matches) position = +forward;
+    else ({position,speed} = advance(position,speed,forward,dt));
+    const pose = travelPose(position);
+    room.style.setProperty('--push',pose.push);
+    room.style.setProperty('--background-push',pose.background);
+    branch.style.setProperty('--push',pose.push);
     if (!stay) {
-      const parent = position >= .5 ? perch : floor;
+      const parent = position >= .52 ? perch : floor;
       if (pet.parentElement !== parent) {
         parent.append(pet);
         pet.classList.toggle('at-desk',parent === perch);
       }
-      const lift = smooth((position-.53)/.39);
-      const settle = smooth((position-.92)/.08);
-      perch.style.setProperty('--peek',.88*(1-lift) - .022*(lift-settle));
-      perch.style.setProperty('--left-paw',smooth((position-.73)/.18));
-      perch.style.setProperty('--right-paw',smooth((position-.78)/.18));
+      if (parent === floor) {
+        floor.style.setProperty('--run',pose.run);
+        floor.style.setProperty('--vault',pose.vault);
+        floor.style.setProperty('--occlude',pose.occlude);
+      } else {
+        perch.style.setProperty('--peek',pose.peek);
+        perch.style.setProperty('--left-paw',pose.left);
+        perch.style.setProperty('--right-paw',pose.right);
+      }
+      pet.dispatchEvent(new CustomEvent('crossing',{detail:
+        position > 0 && position < 1 ? {...pose,facing:Math.max(-1,Math.min(1,speed*1580))} : null}));
     }
     if (position !== +forward) {
       frame = requestAnimationFrame(tick);
       return;
     }
+    speed = 0;
     room.removeAttribute('data-moving');
     document.documentElement.classList.toggle('seated',forward);
     desk.inert = !forward;
     desk.hidden = !forward;
     for (const layer of [remote,scenery,floor]) layer.inert = forward;
     if (!forward) {
-      if (desk.contains(pet)) floor.append(pet);
+      floor.classList.remove('crossing');
       document.getElementById('sit').focus({preventScroll:true});
     }
     room.dispatchEvent(new Event('settled'));

@@ -10,10 +10,21 @@
 .seated :is(.bough,.caption) {visibility:hidden}
 .floor {
   transform-origin:50% var(--back);
-  transform:translateY(calc(var(--rim) - var(--back))) scale(calc(1 + (var(--scale) - 1)*var(--push)));
+  transform:translateY(calc(var(--rim) - var(--back))) scale(calc(1 + (var(--scale) - 1)*var(--background-push,0)));
 }
-.floor:not(:has(.resting,[data-spot=bed],[data-walk=gate],[data-walk=bed])) {
-  translate:0 calc(var(--drop,38%) * var(--push) * var(--push) * 1.75);
+/* The apron occludes the last part of the leap. Project from the
+   actual rug position, including a walk interrupted by a desk visit. */
+.floor.crossing {
+  transform:none;
+  clip-path:inset(calc((var(--rim) + 1.17 * var(--depth-y)) * var(--occlude)) -30% -30%);
+}
+.floor.crossing #resident {
+  --x:var(--from-x,var(--home));
+  --y:var(--from-y,var(--feet));
+  left:calc(var(--x) + (43% - var(--x))*var(--run) + 4%*var(--vault))!important;
+  --ground:calc(var(--y) + (94% - var(--y))*var(--run));
+  top:calc(var(--ground) + (var(--rim) + .94 * var(--depth-y) - var(--ground))*var(--vault))!important;
+  --body-size:calc(var(--size) * (1 + .24 * var(--push)));
 }
 .perch-at-desk {position:absolute; inset:0; pointer-events:none}
 .perch-at-desk #resident {
@@ -21,7 +32,9 @@
   --size:min(calc(var(--paw-factor,.16) * var(--span) * 1cqw),34dvh);
   --depth:1!important;
 }
+.lit .perch-at-desk #resident {--glow:calc(.69 * var(--lamp-weight))}
 .room[data-moving] {pointer-events:none}
+.room[data-moving] ~ .caption {visibility:hidden}
 .room[data-moving] #resident {pointer-events:none}
 #desk .tea i {
   position:absolute; bottom:84%; left:51%; width:12%; height:76%;

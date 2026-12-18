@@ -64,10 +64,11 @@
         <div class="furniture" aria-hidden="true">
           <div class="legs"><img src="{{ .art.fixtures }}" alt=""></div>
           <img class="surface" src="{{ .art.worktop }}" alt="">
+          <div class="pool"><img class="surface" src="{{ .art.worktop }}" alt=""></div>
           <div class="reflection glass-panel"></div>
           <div class="reflection page-corner"></div>
           <div class="reflection wax"></div>
-          <div class="pool"><img class="surface" src="{{ .art.worktop }}" alt=""></div>
+          <div class="cast"></div>
           {{ range slice "brass" "maple" "cup" "lens" }}
           <div class="prop {{ . }}"><img src="{{ $.art.fixtures }}" alt=""></div>
           {{ end }}

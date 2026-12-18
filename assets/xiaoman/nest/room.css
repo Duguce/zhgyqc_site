@@ -17,14 +17,13 @@ main {
   --rim:calc(var(--back) + (var(--near) - var(--back)) * var(--push));
   --span:calc(var(--width) + (var(--zoom) - var(--width)) * var(--push));
   --depth-y:calc(var(--pitch) + (var(--close) - var(--pitch)) * var(--push));
-  --lamp-x:28%; --lamp-y:34%;
 }
 .scenery, .furniture, .remote { position:absolute; inset:0; }
 .scenery {
   transform-origin:50% var(--back);
-  transform:translateY(calc(var(--rim) - var(--back))) scale(calc(1 + (var(--scale) - 1)*var(--push)));
+  transform:translateY(calc(var(--rim) - var(--back))) scale(calc(1 + (var(--scale) - 1)*var(--background-push,0)));
 }
-.study, .dust, .sunlight, .lamplight {
+.study, .dust, .sunlight {
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
 }
 .dust i {
@@ -82,15 +81,15 @@ main {
 }
 @media (max-aspect-ratio: 3/2) {
   .room {
-    --crop:square; --drop:60%; --home:24%; --feet:92%; --scale:1.9; --width:67; --zoom:118; --back:44%; --near:41%; --pitch:22%; --close:49%;
+    --crop:square; --home:24%; --feet:92%; --scale:1.9; --width:67; --zoom:118; --back:44%; --near:41%; --pitch:min(22%,23vw); --close:min(49%,43vw);
     --paw-factor:.21; --legs-factor:1.34; --size:14cqw; --bed-x:90%; --bed-y:68%; --rest-size:.57;
   }
   .bell {left:68%; top:18%; width:7%; height:17%}
 }
 @media (max-aspect-ratio: 39/50) {
   .room {
-    --crop:tall; --drop:65%; --home:23%; --width:90; --zoom:122; --back:44%; --near:41%; --pitch:15%; --close:28%;
-    --paw-factor:.25; --legs-factor:1.18; --size:22cqw; --bed-x:80%; --bed-y:90%; --rest-size:.58;
+    --crop:tall; --home:23%; --width:90; --zoom:122; --back:44%; --near:44%; --pitch:min(16%,31vw); --close:min(33%,45vw);
+    --paw-factor:.25; --size:22cqw; --bed-x:80%; --bed-y:90%; --rest-size:.58;
     --scale:1.58; --feet:92%;
   }
   .bell {left:69%; top:21%; width:10%; height:15%}
@@ -109,37 +108,29 @@ main {
 .surface {left:0; top:-21%; width:100%; height:130%}
 .legs,.prop {overflow:hidden}
 /* Crop the shared 1672 × 941 atlas to the legs and four upright props. */
-.furniture::after {
-  content:''; position:absolute; inset:0; pointer-events:none;
-  background:repeating-linear-gradient(123deg,transparent 0 3%,#ffe7abbb 4% 10%,transparent 11% 13%);
-  mask-image:radial-gradient(ellipse 37% 76% at 13% 47%,black,transparent);
-  opacity:calc(.53 * var(--sunshine)); mix-blend-mode:soft-light;
-  clip-path:polygon(6% 0,94% 0,99% 88%,1% 88%);
-}
 .legs {
   width:104%; left:-2%; top:87%; height:calc(100% * var(--legs-factor,1.52));
   filter:brightness(calc(.82 * var(--level))) drop-shadow(0 .6cqw .6cqw #280f09b3);
+}
+/* The legs meet the floor even when the portrait tabletop is width-limited. */
+@media (max-aspect-ratio:39/50) {
+  .legs {height:max(130%,calc(35dvh + 22dvh * var(--push) - 87%))}
 }
 .legs img {position:absolute; width:100%; height:188%; bottom:0}
 .furniture::before {
   content:''; position:absolute; left:2%; top:170%; width:96%; height:85%;
   background:radial-gradient(closest-side,#190a05ae,transparent);
 }
-.prop {translate:-50% -100%; filter:brightness(var(--level)) drop-shadow(.28cqw .44cqw .34cqw #160d0cb3)}
+.prop {translate:-50% -100%; filter:brightness(var(--level)) drop-shadow(.1cqw .19cqw .18cqw #160d0c69)}
 .prop img { position:absolute; height:auto; }
-.brass {left:24%; top:calc(32% - 5% * var(--push)); width:calc(19% + 2% * var(--push)); aspect-ratio:420/360}
+.brass {left:24%; top:var(--base-y); width:var(--arm); aspect-ratio:420/360}
 .brass img {width:398.1%; left:-13%; top:-11%}
-.maple {left:83%; top:calc(36% - 4% * var(--push)); width:17%; aspect-ratio:430/415}
+.maple {left:83%; top:var(--pot-y); width:17%; aspect-ratio:430/415}
 .maple img {width:388.84%; left:-185%; top:0}
-.cup {left:16%; top:calc(84% - 5% * var(--push)); width:calc(9.6% + 1.6% * var(--push)); aspect-ratio:320/310}
+.cup {left:16%; top:var(--cup-y); width:calc(9.6% + 1.6% * var(--push)); aspect-ratio:320/310}
 .cup img {width:522.5%; left:-148%; top:-31%}
-.lens {left:83%; top:calc(82% - 5% * var(--push)); width:calc(13% + 1% * var(--push)); aspect-ratio:390/280}
+.lens {left:83%; top:var(--lens-y); width:calc(13% + 1% * var(--push)); aspect-ratio:390/280}
 .lens img {width:428.72%; left:-317%; top:-33%}
-.lit :is(.cup,.brass) {--level:1}
-.lit .brass::before {
-  content:''; position:absolute; top:9%; left:30%; width:66%; height:2%; border-radius:3px;
-  background:#fff8b7; box-shadow:0 0 .42cqw .17cqw #ffb648;
-}
 #sit {left:50%; top:111%; width:39%; height:24%; min-height:0; border-radius:10%; --sit-depth:460%}
 #sit::before {content:''; position:absolute; left:-66%; width:232%; bottom:50%; height:var(--sit-depth)}
 #sit::after {content:''; position:absolute; inset:50% 0 auto; height:max(44px,100%); translate:0 -50%}

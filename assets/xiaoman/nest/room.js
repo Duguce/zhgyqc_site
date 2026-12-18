@@ -65,7 +65,7 @@ function animateRoom(room, bough, dust, scene, pet, reduced) {
   window.addEventListener('blur',center);
   function camera(dt) {
     if (room.hasAttribute('data-moving')) {
-      dt *= 6;
+      dt *= 2;
     }
     const k = 1-Math.exp(-5*dt);
     x += (targetX-x)*k;
@@ -83,7 +83,7 @@ function animateRoom(room, bough, dust, scene, pet, reduced) {
       camera(Math.min(.08,(now-last)/1000));
     }
     last = now;
-    if (now-lastPose >= 1000/32) {
+    if (room.hasAttribute('data-moving') || now-lastPose >= 1000/32) {
       const dt = Math.min(.08,(now-lastPose)/1000);
       pet.draw(dt);
       scene.draw(dt);

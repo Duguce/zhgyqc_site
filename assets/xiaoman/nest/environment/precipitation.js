@@ -100,6 +100,7 @@ export function precipitation(canvas) {
     }
     // Slow beads on the glass. Most cling to the pane, others join a run.
     const wet = drying ? (14-drying)/13 : 1-fading;
+    const glint = ctx.strokeStyle;
     for (const p of drops) {
       if (p.y>1.05 && drying) continue;
       const roll = Math.max(0,Math.sin(time*.74+p.phase))**6;
@@ -132,7 +133,15 @@ export function precipitation(canvas) {
         ctx.bezierCurveTo(x-bow,y-length*.65,x+bow*.45,y-length*.34,x,y);
         ctx.stroke();
       }
-      ctx.globalAlpha = wet*.33;
+      // A darker lower meniscus keeps small drops readable over pale skies.
+      ctx.globalAlpha = wet*.31;
+      ctx.strokeStyle = '#233e63';
+      ctx.lineWidth = Math.max(.45,r*.32);
+      ctx.beginPath();
+      ctx.arc(x,y,r,.12,2.95);
+      ctx.stroke();
+      ctx.strokeStyle = glint;
+      ctx.globalAlpha = wet*.27;
       ctx.beginPath();
       ctx.arc(x,y,r,0,Math.PI*2);
       ctx.fill();

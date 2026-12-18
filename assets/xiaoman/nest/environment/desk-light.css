@@ -1,0 +1,59 @@
+/* Coordinates belong to the leather pad. Keep cast shadows under the
+   atlas cutouts and place the emitter on the brass arm at either pitch. */
+.furniture {
+  --arm:calc(19% + 2% * var(--push));
+  --base-y:calc(32% - 5% * var(--push));
+  --pot-y:calc(36% - 4% * var(--push));
+  --cup-y:calc(84% - 5% * var(--push));
+  --lens-y:calc(82% - 5% * var(--push));
+  --drift:calc(3.2% * var(--cast-x));
+  --length:calc(1.4% + 3% * var(--rim-light));
+}
+.cast, .pool, .furniture::after {
+  position:absolute; inset:0; pointer-events:none;
+  clip-path:polygon(6% 0,94% 0,99% 87%,98% 92%,2% 92%,1% 87%);
+}
+.cast {
+  background:
+    radial-gradient(ellipse 6% 6% at 19% calc(var(--base-y) - .85cqw),#160e09ac,transparent),
+    radial-gradient(ellipse 5.5% 6% at 83.3% calc(var(--pot-y) - 1cqw),#130f11c2,transparent),
+    radial-gradient(ellipse 7% 5% at 16.5% calc(var(--cup-y) - .57cqw),#130f11d3,transparent),
+    radial-gradient(ellipse 8% 6% at 83% calc(var(--lens-y) - .8cqw),#120e13d4,transparent);
+}
+.cast::before {
+  content:''; position:absolute; inset:0; opacity:calc(.32 + .6 * var(--sunshine));
+  background:
+    radial-gradient(ellipse 8% 10% at calc(83% + var(--drift)) calc(var(--pot-y) + var(--length)),#0f141c99,transparent),
+    radial-gradient(ellipse 7% 9% at calc(16% + var(--drift)) calc(var(--cup-y) + var(--length)),#15121c89,transparent),
+    radial-gradient(ellipse 9% 8% at calc(83% + var(--drift)) var(--lens-y),#121620aa,transparent);
+}
+.furniture::after {
+  content:''; mix-blend-mode:soft-light;
+  background:linear-gradient(var(--sun-angle),transparent 8%,var(--ray-color) 18%,transparent 20% 22%,
+    var(--ray-color) 25%,var(--ray-color) 36%,transparent 39% 40%,var(--ray-color) 44%,transparent 64%);
+  mask-image:radial-gradient(ellipse 56% 110% at calc(36% - var(--cast-x)*35%) 0,black,transparent);
+  opacity:calc(.38 * var(--sunshine) + .36 * var(--rim-light));
+}
+.pool {
+  mask-image:radial-gradient(ellipse 48% 83% at 30% 43%,black 7%,transparent);
+}
+.pool .surface {filter:brightness(1.12) sepia(.29) saturate(1.24)}
+.pool::after {
+  content:''; position:absolute; inset:0; mix-blend-mode:screen;
+  background:radial-gradient(ellipse 33% 65% at 28% 28%,#ffbf6557,transparent);
+}
+.brass::before {
+  content:''; position:absolute; z-index:1; top:9%; left:35%; width:56%; height:1.5%;
+  border-radius:3px; background:#fffbe6; box-shadow:0 .15cqw .32cqw .08cqw #ffbf50;
+}
+.lamplight {
+  position:absolute; pointer-events:none; left:27%; top:calc(var(--base-y) - (14.7cqw + 1.55cqw * var(--push)));
+  width:39%; height:30cqw; translate:-50% -10%; mix-blend-mode:screen;
+  background:radial-gradient(ellipse 27% 5% at 50% 10%,#ffdf8b89,transparent),
+    radial-gradient(ellipse 46% 56% at 50% 29%,#ffac4e32,transparent 92%);
+}
+.pool,.lamplight,.brass::before {opacity:0}
+.lit :is(.pool,.lamplight) {opacity:var(--lamp-weight)}
+.lit .brass::before {opacity:1}
+.lit .brass {--level:1}
+.lit .cup {--level:calc(.76 + .25 * var(--light))}

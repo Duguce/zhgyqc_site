@@ -41,6 +41,11 @@ export function roam(host, behavior, visit, continuity) {
   const root = host.shadowRoot;
   const step = gait(root);
   const habits = routine();
+  let crossing;
+  host.addEventListener('crossing', e => {
+    crossing = e.detail && crossingStep(e.detail);
+    if (!crossing) habits.pause(state.time,true);
+  });
   let place = state.action === 'sleep' ? 'bed' : 'rug';
   let plan, aspect, size, route, frame, intent, pending, watchStart, lastClip;
   let sky, sun, baskAt = .5, hovered = false;
@@ -50,6 +55,8 @@ export function roam(host, behavior, visit, continuity) {
     const [x,y,k] = at;
     host.style.left = x+'%';
     host.style.top = y+'%';
+    host.style.setProperty('--from-x',host.style.left);
+    host.style.setProperty('--from-y',host.style.top);
     // Resize the SVG viewport rather than magnifying a rasterized pet.
     host.style.setProperty('--depth',k);
     const clip = behind ? plan.bed : '';
@@ -133,7 +140,9 @@ export function roam(host, behavior, visit, continuity) {
     return true;
   }
   function tick(dt) {
-    if (host.parentElement !== layer || layer.inert) return;
+    if (host.parentElement !== layer) return;
+    // Finish an existing basket trip even while the desk owns focus.
+    if (layer.inert && (!route || layer.classList.contains('crossing'))) return;
     if (state.action==='yawn' && !route && place!=='bed') go('bed','yawn');
     if (pending && state.time>=pending[0]) {
       const action = pending[1];
@@ -161,7 +170,27 @@ export function roam(host, behavior, visit, continuity) {
       if (choice) go(...choice);
     }
   }
+  // A desk visit borrows the gait without advancing or replacing the
+  // paused route. Short approaches take fewer steps than a full rug run.
+  function crossingStep(sample) {
+    const distance = 43 - parseFloat(host.style.left || 43);
+    const bodies = Math.abs(distance)/(100*(size || .1));
+    const dir = Math.sign(distance)*sample.facing;
+    const steps = Math.max(1,Math.min(5,Math.round(bodies/.52)));
+    return {...sample, dir, phase:Math.PI*steps*sample.run,
+      stride:sample.stride*Math.min(1,bodies/.45), run:1.24};
+  }
   function pose(p) {
+    if (crossing) {
+      const {turn,press,air,dir,tilt,nod,ears} = crossing;
+      p.aim = [dir*1.45,-1.3,turn];
+      p.roll += tilt + dir*turn*5;
+      p.detail.squash = .84*press;
+      p.nodY += nod + 44*press - 24*air;
+      p.flutter += .52*air;
+      p.flick += ears;
+      return;
+    }
     if (host.parentElement !== layer) return;
     if (frame) {
       const {dir,turn,stride,phase,air,press} = frame;
@@ -206,5 +235,10 @@ export function roam(host, behavior, visit, continuity) {
   window.addEventListener('resize',layout);
   host.dataset.spot = place;
   layout();
-  return {input, tick, reset, climate, pose, draw(){if(frame && host.parentElement===layer) step(frame);}};
+  function draw() {
+    if (host.parentElement !== layer) return;
+    if (crossing) step(crossing);
+    else if (frame) step(frame);
+  }
+  return {input, tick, reset, climate, pose, draw};
 }

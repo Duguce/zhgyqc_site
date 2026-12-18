@@ -19,7 +19,13 @@ export function resident(host, visit) {
     :host {--body-size:var(--size)}
     #messenger {cursor:pointer;touch-action:manipulation}
     #shade {background:radial-gradient(ellipse closest-side,#3d170c 40%,transparent)}
-    #pet {filter:drop-shadow(0 3px 2px #5222084a) sepia(calc(var(--warmth) + .17 * var(--glow,0))) brightness(calc(var(--pet-light) + .13 * var(--glow,0)))}
+    #pet {
+      filter:sepia(calc(var(--warmth) * .64 + .13 * var(--glow,0)))
+        brightness(calc(var(--pet-light) + .09 * var(--glow,0)))
+        drop-shadow(calc(-.011 * var(--size) * var(--cast-x)) calc(-.007 * var(--size))
+          calc(.008 * var(--size)) rgb(255 186 94 / var(--rim-light)))
+        drop-shadow(0 3px 2px #5222084a)
+    }
     #shade {translate:calc(23% * var(--glow,0)) 0}
     .perch::before {content:'';position:absolute;inset:88% 2% -5%;background:radial-gradient(ellipse closest-side,#4820128a,transparent)}
     #letter {display:none}
@@ -84,7 +90,7 @@ export function resident(host, visit) {
     if (!reduced?.matches) walks?.tick(dt);
     behavior.tick(dt);
     // A drowsy peek should not start a trip to the basket behind the rail.
-    if (host.classList.contains('at-desk') && state.action === 'yawn') {
+    if (state.action === 'yawn' && (host.classList.contains('at-desk') || host.closest('.crossing'))) {
       behavior.interact('move');
       behavior.act('breath','idle');
     }

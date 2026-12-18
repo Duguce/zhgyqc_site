@@ -60,3 +60,13 @@ test('The sun moves across the floor, moonlight softens in rain and wind affects
   assert.ok(light('clear','day').shade > light('clear','day','winter').shade);
   assert.ok(parseFloat(light('clear','day','summer',-1).pendulum) > parseFloat(light('clear','day').pendulum));
 });
+
+test('Desk shadows follow the sun and reflected light follows weather and time', () => {
+  const light = (sky,period,temp) => sample(sky,period,temp).vars;
+  assert.ok(light('clear','morning')['cast-x']>0);
+  assert.ok(light('clear','afternoon')['cast-x']<0);
+  assert.ok(light('clear','dusk')['rim-light']>light('rain','dusk')['rim-light']);
+  assert.ok(light('snow','day',-6)['snow-light']>light('snow','day',2)['snow-light']);
+  assert.equal(light('rain','day')['snow-light'],0);
+  assert.ok(light('clear','night')['lamp-weight']>light('clear','day')['lamp-weight']);
+});
