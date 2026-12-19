@@ -109,7 +109,20 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     } catch { if (session && token===sampling) fallback(); }
     finally { busy=false; }
   }
+  let subject;
+  function dismiss() {
+    subject?.stop();
+    subject=null;
+  }
   function enter() {
+    dismiss();
+    subject=lab.sitting({
+      get framed(){ return frame?.framed; },
+      get finder(){ return eye.open; },
+      get hold(){ return state.down || !!finishExposure; },
+      get review(){ return state.review || state.choosing; }
+    });
+    room.dispatchEvent(new CustomEvent('camera-session',{detail:subject}));
     roll = 'live';
     panel.dataset.mode = 'live';
     panel.dataset.roll = 'live';
@@ -123,10 +136,11 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     enter();
     sample();
   }
-  function abort() {
+  function abort(interrupt=true) {
     eye.clear();
     stopPan();
-    finishExposure?.();
+    finishExposure?.(true);
+    if (interrupt) subject?.clear();
     studio.lock(null);
     clearTimeout(focusTimer);
     clearTimeout(pressTimer);
@@ -148,6 +162,7 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
   }
   function cancel() {
     session = false;
+    dismiss();
     eye.dispose();
     delete panel.dataset.choosing;
     sound.close();
@@ -165,7 +180,7 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     clearTimeout(focusTimer);
     state.focus = panel.dataset.focus = 'seek';
     state.seeking=performance.now();
-    if (studio.focus(manual)===1) room.dispatchEvent(new Event('focus-subject'));
+    studio.focus(manual);
     draw();
     focusTimer = setTimeout(()=>{
       state.focus = panel.dataset.focus = 'locked';
@@ -206,7 +221,7 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     clearTimeout(pressTimer);
     if (pending) return;
     if (tap && input!=='f' && performance.now()-started<260) fire();
-    else abort();
+    else abort(false);
   }
   function expose() {
     stopPan();
@@ -238,9 +253,10 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     show();
     sound.play('shutter',1/exposure.denominator);
     let raf;
-    function finish() {
+    function finish(cancelled=false) {
       if (finishExposure!==finish) return;
       finishExposure=null;
+      if (!cancelled && !document.hidden) subject?.shot();
       cancelAnimationFrame(raf);
       studio.lock(null);
       if (slow) {
@@ -324,6 +340,7 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     if (session) { photos=items; sheet=null; }
   }
   function leave() {
+    dismiss();
     abort();
     sampling++;
     cancelAnimationFrame(sampleTimer);
@@ -412,13 +429,17 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
   }
   function adjust(part,n) {
     if (!live() || state.down || state.review) return;
-    sound.play('dial');
-    if (part==='ev') view.ev=clamp(view.ev+n,-6,6);
+    if (part==='ev') {
+      const next=clamp(view.ev+n,-6,6);
+      if (next===view.ev) return;
+      view.ev=next;
+    }
     else {
       const total = (part==='speed'?speeds:stops).length+1;
       view[part]=((view[part]+n)%total+total)%total;
     }
     draw();
+    sound.play(part);
     hint(part==='ev' ? (view.ev/3).toFixed(1)+' EV' : frame.exposure.label,950);
   }
   function point(u,v) {
@@ -519,12 +540,6 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
       if (!panFrame) { panTime=now-8; panFrame=requestAnimationFrame(glide); }
       return true;
     }
-    if (['speed','ev','aperture'].includes(part)) {
-      distance+=dx-dy;
-      const n = Math.trunc(distance/16);
-      if (n) { adjust(part,n); distance-=16*n; }
-      return true;
-    }
   }
   function endDrag(part,tap){
     clearTimeout(thumbTimer);
@@ -536,14 +551,14 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     return switched;
   }
   return {
-    start(){ sample(); },cancel,abort,press,step,
+    start(){ sample(); },cancel,abort,press,step,adjust,
     get travel(){ return full ? .83 : state.down ? .35+(source==='pointer'?distance*.035:0) : 0; },
     get settings(){ return view; },
     escape(){
       if (state.choosing) { choose(true); return true; }
       if (eye.open && !state.down) { eye.toggle(); return true; }
       if (eye.visible && !eye.open) return true;
-      if (finishExposure) { finishExposure(); return true; }
+      if (finishExposure) { finishExposure(true); subject?.clear(); return true; }
       if (state.down || state.focus) { abort(); return true; }
       if (state.review) { endReview(); return true; }
       if (roll==='nest' || roll==='site' && panel.dataset.mode!=='single') { press('back'); return true; }

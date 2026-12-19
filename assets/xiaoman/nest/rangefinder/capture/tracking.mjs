@@ -1,11 +1,29 @@
 import {clamp} from './optics.mjs';
 
+// Derive every crop from the unmodified framing. Internal focus changes
+// magnification around the optical axis, never the user's zoom setting.
+export function crop({x,y,zoom=1,depth=0}) {
+  const z=zoom*(1+.0038*depth+.003*Math.max(0,depth-2));
+  const delta=1/zoom-1/z;
+  return {x:x+750*delta,y:y+500*delta,z};
+}
+
+export function framed(view,eyes) {
+  if (view.plane!==1 || eyes.length!==2) return false;
+  const {x,y,z}=crop(view);
+  const u=((eyes[0].x+eyes[1].x)/2-x)*z;
+  const v=((eyes[0].y+eyes[1].y)/2-y)*z;
+  const size=Math.hypot(eyes[0].x-eyes[1].x,eyes[0].y-eyes[1].y)*z;
+  return size>49 && Math.hypot((u-750)/495,(v-500)/373)<1 &&
+    (view.target!=='point' || Math.hypot(u-view.fx*1500,v-view.fy*1000)<size*1.85);
+}
+
 // Coordinates in the common 2600 px world. Keep a small dead band near the
 // middle so an idle breath cannot switch between the two eyes every frame.
 export function track(view,eyes,dt,immediate=false) {
   if (view.target==='point') return;
-  const z=view.zoom ?? 1;
-  const visible = eyes.map(p=>({...p,x:(p.x-view.x)*z,y:(p.y-view.y)*z}))
+  const box=crop(view), z=box.z;
+  const visible = eyes.map(p=>({...p,x:(p.x-box.x)*z,y:(p.y-box.y)*z}))
     .filter(p=>p.x>74 && p.x<1426 && p.y>68 && p.y<876);
   const score = p=>Math.hypot(p.x-750,p.y-500)-(view.target===p.id?36:0);
   const best = visible.filter(p=>p.open).sort((a,b)=>score(a)-score(b))[0];
@@ -19,7 +37,7 @@ export function track(view,eyes,dt,immediate=false) {
   view.fx = (view.fx ?? x)*(1-k)+x*k;
   view.fy = (view.fy ?? y)*(1-k)+y*k;
   view.target = aim?.id || 'center';
-  view.plane = aim ? 1 : view.y+1000*y/z<760 ? 0 : 2;
+  view.plane = aim ? 1 : box.y+1000*y/z<760 ? 0 : 2;
 }
 
 // Follow the pointer with bounded momentum. No overshoot at the plate edge.

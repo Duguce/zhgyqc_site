@@ -108,7 +108,7 @@ export function createDetails(rig, random) {
     d.squash += arc('happy', 0, .12, .02, .12) * .64 + arc('happy', .62, .12, 0, .24) * .54
       + arc('play', 0, .1, .02, .17) * .7 + arc('play', .56, .12, .02, .17) * .73
       + arc('play', 1.2, .11, 0, .26) * .56;
-    d.wink = d.wink || arc('wake', 0, .05, .33, .26);
+    d.wink = d.portraitWink || d.wink || arc('wake', 0, .05, .33, .26);
     d.rub = arc('wake', .29, .45, .32, .39);
     p.lids = max(p.lids, .64 * d.rub);
     p.nodY += 28 * d.rub;

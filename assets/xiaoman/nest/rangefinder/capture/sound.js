@@ -10,10 +10,17 @@ export function shutterSound() {
       if (audio.state==='suspended') audio.resume().catch(()=>{});
     } catch { /* Sound is optional. */ }
   };
+  const clicks={speed:[[0,790,.022],[.014,530,.01]],ev:[[0,1580,.014]],
+    aperture:[[0,1020,.014],[.009,820,.006]],dial:[[0,1920,.009]]};
+  let last=0;
   function play(kind,duration) {
     if (muted || audio?.state!=='running') return;
-    const tones=kind==='dial' ? [[0,1270,.014]] : kind==='focus' ?
-      [[0,1740,.01],[.022,2190,.008]] : [[0,830,.045],[Math.max(.042,duration),535,.032]];
+    if (clicks[kind]) {
+      if (audio.currentTime-last<.022 && last) return;
+      last=audio.currentTime;
+    }
+    const tones=clicks[kind] || (kind==='focus' ?
+      [[0,1740,.01],[.022,2190,.008]] : [[0,830,.045],[Math.max(.042,duration),535,.032]]);
     for (const [delay,hz,level] of tones) {
       const at = audio.currentTime+delay;
       const osc = audio.createOscillator(), gain = audio.createGain();
@@ -27,7 +34,7 @@ export function shutterSound() {
       osc.stop(at+.04);
     }
   }
-  const close = ()=>{ audio?.close().catch(()=>{}); audio=null; };
+  const close = ()=>{ audio?.close().catch(()=>{}); audio=null; last=0; };
   return {arm,play,close,toggle(){
     muted = !muted;
     if (muted) close();

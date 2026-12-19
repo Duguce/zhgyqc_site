@@ -1,3 +1,4 @@
+import {detent} from './detent.mjs';
 export {elementShader} from './element.js';
 import {gallery} from './gallery.js';
 import {cell,display} from './display.js';
@@ -40,6 +41,7 @@ export function camera(room,panel,catalog,reduced,on,queue,update,putDown) {
     key:e=>current.key?.(e),escape:()=>current.escape?.(),
     down:part=>current.down?.(part),move:(...args)=>current.move?.(...args),
     release:(...args)=>current.release?.(...args),
+    adjust:(...args)=>current.adjust?.(...args),
     press(...args){ generation += +(current===site); current.press(...args); },
     step(n){ generation += +(current===site); current.step(n); }
   };
@@ -88,12 +90,15 @@ export function controls({model,canvas,on,queue,photos,ready,advance,putDown,rot
     const remaining=radius-pupil.value;
     pupil.value+=reduced || Math.abs(remaining)<.0004 ? remaining : remaining*(1-Math.exp(-dt/42));
     moving ||= pupil.value!==radius;
+    model.travel.value=(settings?.depth || 0)*.72;
     const rings=model.rings;
     for (const [axis,part,cycle] of [['x','ev',0],['y','speed',13],['z','aperture',8]]) {
-      let d=(settings?.[part] || 0)-rings[axis];
+      const held=drag?.hit?.part===part;
+      let d=(settings?.[part] || 0)+(held?drag.travel:0)-rings[axis];
       if (cycle) d-=cycle*Math.round(d/cycle);
       const snap=reduced || Math.abs(d)<.002;
-      rings[axis]+=snap?d:d*(1-Math.exp(-dt/38));
+      const damping=part==='speed'?53:part==='ev'?24:36;
+      rings[axis]+=snap?d:d*(1-Math.exp(-dt/(held?damping*.58:damping)));
       moving ||= !snap;
     }
     const button=model.shutter;
@@ -121,12 +126,23 @@ export function controls({model,canvas,on,queue,photos,ready,advance,putDown,rot
     velocity=0;
     model.rings.set(0,0,0);
     model.pupil.value=.4375;
+    model.travel.value=0;
     model.shutter.position.y = model.shutter.material.uniforms.shine.value = 0;
     pressed = null;
     until = 0;
     for (const mesh of model.caps.values()) {
       mesh.position.z = mesh.material.uniforms.shine.value = 0;
     }
+  }
+  function turn(delta,end=false) {
+    const part=drag.hit.part;
+    const {steps,rest}=detent(drag.travel,delta,part==='ev'?photos.settings.ev:null,end);
+    drag.travel=rest;
+    if (steps) {
+      if (part==='wheel') advance(steps);
+      else photos.adjust(part,steps);
+    }
+    queue();
   }
   on(canvas,'pointerdown',e=>{
     if (e.button || !e.isPrimary || !interrupt()) return;
@@ -154,12 +170,11 @@ export function controls({model,canvas,on,queue,photos,ready,advance,putDown,rot
       const angle = probe(e,model.dial);
       const d = angle-drag.angle;
       drag.angle = angle;
-      drag.travel += Math.atan2(Math.sin(d),Math.cos(d));
-      const steps = Math.trunc(drag.travel/notch);
-      if (steps) {
-        drag.travel -= steps*notch;
-        advance(steps);
-      }
+      turn(Math.atan2(Math.sin(d),Math.cos(d))/notch);
+    } else if (photos.settings && ['speed','ev','aperture'].includes(drag.hit?.part)) {
+      turn((dx-dy)/16);
+      drag.x=e.clientX;
+      drag.y=e.clientY;
     } else if (drag.hit) {
       light('body');
       rotate(dx*5/canvas.clientWidth,dy*5/canvas.clientWidth);
@@ -170,6 +185,7 @@ export function controls({model,canvas,on,queue,photos,ready,advance,putDown,rot
   on(canvas,'pointerup',e=>{
     if (drag?.id!==e.pointerId) return;
     const {hit,moved,x,y} = drag;
+    if (drag.travel) turn(0,true);
     drag = null;
     queue();
     const tap = !moved && Math.hypot(e.clientX-x,e.clientY-y)<5 && hit?.part===probe(e)?.part;
@@ -198,5 +214,5 @@ export function controls({model,canvas,on,queue,photos,ready,advance,putDown,rot
     }
     e.preventDefault();
   }
-  return {feedback,reset,release,shortcut};
+  return {feedback,reset,release,shortcut,get wheel(){ return drag?.angle!=null ? drag.travel : 0; }};
 }

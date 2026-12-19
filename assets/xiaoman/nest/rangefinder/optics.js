@@ -126,7 +126,8 @@ void main(){
   vec3 key=normalize(vec3(-.6+.16*light.y,.86,.46));
   float diffuse=.37+.48*max(0.,dot(n,key))+.14*n.z+.10*n.y;
   if(clay){gl_FragColor=vec4(vec3(.85,.81,.75)*diffuse,1.);return;}
-  float grain=hash(floor(p.xy*29.+p.z*13.))-.5;
+  float footprint=length(fwidth(p));
+  float grain=(hash(floor(p.xy*29.+p.z*13.))-.5)*(1.-smoothstep(.04,.23,footprint));
   float fresnel=pow(1.-abs(n.z),3.);
   vec3 glow=lamp*gold;
   vec3 rim=windowColor*spot(n,vec3(.44,.8,.28),8.);
@@ -154,7 +155,7 @@ void main(){
     }
   }else if(finish==2){
     vec2 st=vec2(p.x*abs(face.z)+p.z*abs(face.x),p.y)*vec2(.96,1.36);
-    float h=pebble(st);
+    float h=mix(pebble(st),.45,smoothstep(.42,1.35,footprint));
     float grainLight=(dFdy(h)-dFdx(h))/max(.5,length(fwidth(st)));
     float ao=smoothstep(0.,3.,min(14.85-p.y,p.y+34.));
     if(p.z>0.)ao*=.3+.7*smoothstep(31.,35.,length(axis));
@@ -162,6 +163,8 @@ void main(){
     color+=windowColor*(.094*clamp(grainLight,0.,1.)+.11*fresnel+.035*spot(n,key,8.));
     color+=glow*.11*spot(n,vec3(-.95,.38,.26),4.);
     color*=.52+.48*ao;
+    color*=1.+.23*clamp(grainLight,-.6,.4);
+    color+=glow*.044*max(0.,-grainLight);
   }else{
     vec3 metal=vec3(.52,.46,.405);
     if(finish==1 || finish==12)metal=vec3(.135,.124,.127);
@@ -173,24 +176,33 @@ void main(){
     float radial=atan(axis.y,axis.x);
     float groove=1.;
     if(finish==6 && p.z>19.){
-      groove=cos((radial)*160.);
+      groove=cos(radial*160.)*(1.-smoothstep(1.8,4.1,fwidth(radial)*160.));
+      if(p.z<29.)metal+=gold*.64*band(radial-1.57,.016)*band(p.z-26.,1.86);
     }else if(finish==7 || finish==8){
       vec2 q=p.y>32. ? p.xz-vec2(p.x < -27.?-40.:-14.,-2.) : p.xy-vec2(-40.,-9.);
       float a=atan(q.y,q.x);
       if(p.y<32.)a-=wheel;
-      groove=finish==7?cos(a*64.):1.;
+      groove=finish==7?cos(a*64.)*(1.-smoothstep(1.8,4.1,fwidth(a)*64.)):1.;
       if(finish==8 && p.y>44.4){
         vec2 mark=q*vec2(-13.5,13.5)+vec2(p.x< -27.?-146.:146.,204.);
         metal+=vec3(.83,.77,.62)*texture2D(label,mark/1024.+.5).a;
       }
     }
-    float lines=hash(vec2(floor(32.*p.y),floor(10.*p.z)))-.5;
+    float lines=(hash(vec2(floor(8.*(p.y+.04*p.x)+p.z),floor(p.x*.32)))-.5)
+      *(1.-smoothstep(.08,.46,footprint));
     float brush=band(p.x/64.+.3*n.x+.46,.28)+.32*band(p.x/64.-.72,.1);
     float spec=finish==5 ? .12 : (finish==1 || finish==6 || finish==12 ? .42 : 1.);
     vec3 r=reflect(vec3(0.,0.,-1.),n);
     float pane=band(r.x+.17*r.y+.42,.21+.32*cloud);
     float highlight=spot(n,vec3(-.51,.65,.58),34.-cloud*20.);
-    color=metal*(diffuse+.058*lines+.042*grain+.14*r.y+.16*brush);
+    float streak=band(r.y-.53,.16+.18*cloud)*band(r.x+.3,.75);
+    float bevel=1.-max(max(abs(face.x),abs(face.y)),abs(face.z));
+    color=metal*(diffuse+.117*lines+.042*grain+.14*r.y+.16*brush);
+    if(finish==0 || finish==3 || finish==4){
+      color+=mix(windowColor,gold,.55*lamp+.25*light.z)*(.13*streak+.29*bevel*(1.+lines));
+      if(p.y>37. && face.y>.92 && p.y<38.6)
+        color*=.74+.26*smoothstep(9.,13.,length(vec2(min(abs(p.x+40.),abs(p.x+14.)),p.z+2.)));
+    }
     color+=spec*(.34*rim+.28*windowColor*pane+.53*windowColor*highlight+
       .13*fresnel+(.10+.22*lamp)*gold*spot(n,vec3(-.85,.2,.4),6.));
     color+=glow*spec*(.48*spot(n,vec3(-.57,.61,.51),12.)+.055);

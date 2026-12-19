@@ -118,7 +118,7 @@ function animateRoom(room, bough, dust, scene, pet, reduced, main, animateEntry,
       const dt = Math.min(moving ? .05 : .08,Math.max(0,now-lastPose)/1000);
       settle = moving ? 0 : Math.max(0,settle-dt);
       const leaf = turn(dt,mode);
-      if (!settle && (mode !== 'reading' || rail.projecting)) pet.draw(dt,leaf);
+      if (!settle && (mode !== 'reading' || rail.projecting || room.hasAttribute('data-posing'))) pet.draw(dt,leaf);
       scene.draw(mode === 'reading' ? dt*.3 : dt);
       lastPose = now;
     }

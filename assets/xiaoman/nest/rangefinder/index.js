@@ -181,9 +181,9 @@ export async function mount(room,link,reduced,project,catalog) {
       targetZoom = zoom = .8+.14*u;
     } else if (goal && lastLift<1) home();
     const feedback = keys.feedback(now,dt,reduced.matches);
-    const target = detent*notch;
+    const target = (detent+keys.wheel)*notch;
     if (reduced.matches || Math.abs(target-wheel)<.002) wheel = target;
-    else wheel += (target-wheel)*(1-Math.exp(-dt/45));
+    else wheel += (target-wheel)*(1-Math.exp(-dt/21));
     const arc = Math.sin(t*Math.PI)*panel.clientHeight*.064;
     panel.style.setProperty('--lift',smooth(lift));
     canvas.style.transform = 'translate3d('+dx*(1-t)+'px,'+(dy*(1-t)-arc)+'px,0) scale('+(scale+(1-scale)*t)+')';

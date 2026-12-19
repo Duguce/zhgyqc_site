@@ -126,7 +126,7 @@ export function camera() {
   // Concentric lens steps with an inset front element and a rolled rim.
   for (const [kind,r,z,h] of [
     ['edge',32.1,18.1,3.8],['brass',31.6,20.3,1.2],['enamel',31.4,22,3],
-    ['rubber',30.9,26,6],['gunmetal',30.3,29.3,1],['enamel',30,31,3],
+    ['focus_rubber',30.9,26,6],['gunmetal',30.3,29.3,1],['enamel',30,31,3],
     ['aperture_rubber',29.6,36.3,8],['edge',29.5,40.7,1.2],['enamel',29.2,42.1,2.2],
     ['marks',28.5,43.5,1.5],['engraving',23.5,44.1,1.1]
   ]) disc(kind,10,-6,z,r,h,'z',.35);

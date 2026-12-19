@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { workstation } from '../tests/xiaoman/browser/workstation.mjs';
 import { viewfinder } from '../tests/xiaoman/browser/viewfinder.mjs';
+import { photography } from '../tests/xiaoman/browser/photography.mjs';
 import { shutter } from '../tests/xiaoman/browser/shutter.mjs';
 import { rangefinder } from '../tests/xiaoman/browser/rangefinder.mjs';
 import { camera } from '../tests/xiaoman/browser/camera.mjs';
@@ -29,6 +30,7 @@ async function check() {
   await camera(browser,baseURL);
   await rangefinder(browser,baseURL);
   await shutter(browser,baseURL);
+  await photography(browser,baseURL);
   await viewfinder(browser,baseURL);
   await scene(browser,baseURL);
   await workstation(browser,baseURL);

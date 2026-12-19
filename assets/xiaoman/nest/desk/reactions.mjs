@@ -72,9 +72,53 @@ export function deskReactions(desk, resident, reduced, host) {
   const pose = perchPose(0,false);
   const keys = ['left','right','rest','lean'];
   const room = desk.closest('.room');
-  let snap = -10, look = -10;
-  room.addEventListener('focus-subject',()=>{ if (now-look>1.8) look=now; });
-  room.addEventListener('shutter',()=>{ if (now-snap>1.8) snap=now; });
+  let subject,hand,arm,lift=0;
+  room.addEventListener('camera-session',e=>{ subject=e.detail; });
+  function wave(amount) {
+    const next=Math.round(amount*100);
+    if (lift===next) return;
+    lift=next;
+    hand ??= host.shadowRoot.querySelector('.paws .wave');
+    const k=lift/100;
+    const shadow=hand.parentNode.querySelector('ellipse');
+    if (!arm) {
+      arm=document.createElementNS(hand.namespaceURI,'path');
+      arm.setAttribute('fill','url(#fur)');
+      arm.setAttribute('stroke','#4b302c');
+      arm.setAttribute('stroke-width','5');
+      hand.before(arm);
+    }
+    if (lift) {
+      const y=-71*k;
+      arm.setAttribute('d',`M-39 0 Q-60 ${y*.5} ${-39-23*k} ${y} H${40-23*k} Q42 ${y*.55} 48 0`);
+      hand.setAttribute('transform','translate('+(-24*k)+' '+(-71*k)+') rotate('+(-29*k)+')');
+      shadow.style.opacity=.88-.8*k;
+    } else {
+      arm.removeAttribute('d');
+      hand.removeAttribute('transform');
+      shadow.style.removeProperty('opacity');
+    }
+  }
+  function sit(s,p,dt,awake) {
+    if (!subject) return;
+    const v=subject.tick(dt,s.weather.night,awake);
+    const name=subject.name;
+    if (name && host.dataset.sitting!==name) host.dataset.sitting=name;
+    if (!name && host.dataset.sitting) delete host.dataset.sitting;
+    // Let the shared clock finish lowering the wrist behind the album.
+    room.toggleAttribute('data-posing',v.eyes>.001 || v.paw>.001);
+    wave(v.paw);
+    if (awake && v.eyes>.001) {
+      p.aim=[v.x,v.y,v.eyes];
+      p.nodY+=v.nod;
+      p.roll+=v.roll;
+      p.flick+=v.ear;
+      p.joy+=v.joy;
+      p.lids=Math.max(p.lids,v.lids);
+      if (v.wink>.001) (p.detail??={}).portraitWink=v.wink;
+    }
+    if (subject.done) subject=null;
+  }
   function grip() {
     for (const key of keys) {
       const value = pose[key].toFixed(3);
@@ -83,6 +127,10 @@ export function deskReactions(desk, resident, reduced, host) {
   }
   const cancel = () => {
     clearTimeout(timer);
+    subject?.clear();
+    wave(0);
+    room.removeAttribute('data-posing');
+    delete host.dataset.sitting;
     cue = null;
     variation = Math.random();
     nextSteam = now + 16 + 4*variation;
@@ -120,7 +168,10 @@ export function deskReactions(desk, resident, reduced, host) {
   resident.onDeskPose((s,p,leaf) => {
     const dt = Math.min(.08,s.time-now);
     now = s.time;
-    if (desk.inert || reduced.matches) {
+    const active=!desk.inert && !reduced.matches;
+    sit(s,p,Math.max(0,dt),active && s.action!=='sleep' && s.action!=='yawn' &&
+      !document.hidden && (s.source!=='direct' || s.action==='wag'));
+    if (!active) {
       // Lift out of the resting pose before the paws leave the rail.
       if (pose.rest || pose.left || pose.right || pose.lean) {
         for (const key in pose) pose[key] *= Math.exp(-16*dt);
@@ -133,16 +184,6 @@ export function deskReactions(desk, resident, reduced, host) {
         (s.source === 'direct' && s.action !== 'wag')) {
       // A pat takes priority, but both wrists return to their contacts
       // over several frames rather than jumping out of a deep rest.
-      if (s.action !== 'sleep' && s.action !== 'yawn' && !reduced.matches &&
-          document.querySelector('#inspect[open][data-mode=live]')) {
-        const t = now-snap;
-        if (t<1.78) expression(p,'camera',t);
-        const a = now-look;
-        if (a<1.9) {
-          p.aim = [0,-.1,smooth(a/.14)-smooth((a-1.3)/.6)];
-          p.nodY -= 10*(smooth((a-.12)/.42)-smooth((a-1.2)/.7));
-        }
-      }
       if (host.classList.contains('beside-screen')) {
         // A small glance along the bottom of the display. Keep the idle
         // breath and blink, without following the pointer over the text.

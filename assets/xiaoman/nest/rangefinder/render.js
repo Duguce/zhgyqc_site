@@ -75,7 +75,7 @@ export async function rig(canvas,room) {
     powered.value = !!image;
   }
   const clay=PREVIEW && new URLSearchParams(location.search).get('camera')==='clay';
-  const pupil={value:.4375};
+  const pupil={value:.4375}, travel={value:0};
   const shader=fragmentShader.replace('/* element */',controls.elementShader);
   const rotors=[];
   body.traverse(mesh=>{
@@ -85,10 +85,10 @@ export async function rig(canvas,room) {
     // rotation so the knurl, cap, decal and hit surface turn as one.
     const [part,finishName]=mesh.name.split('_');
     if (finishName) {
-      const lens=part==='aperture', ev=part==='ev';
+      const lens=part==='aperture' || part==='focus', ev=part==='ev';
       const pivot=new T.Vector3(lens?10:ev?-40:-14,lens?-6:0,lens?0:-2);
       rotors.push(()=>{
-        if (lens) mesh.rotation.z=rings.z*Math.PI/4;
+        if (lens) mesh.rotation.z=part==='focus' ? -.76*travel.value : rings.z*Math.PI/4;
         else mesh.rotation.y=(ev?rings.x:rings.y)*Math.PI*2/13;
         mesh.position.copy(pivot).applyQuaternion(mesh.quaternion).negate().add(pivot);
       });
@@ -103,7 +103,7 @@ export async function rig(canvas,room) {
       caps.set(mesh.name,mesh);
     }
     mesh.material.dispose();
-    mesh.material=new T.ShaderMaterial({vertexShader,fragmentShader:shader,uniforms:{pupil,
+    mesh.material=new T.ShaderMaterial({vertexShader,fragmentShader:shader,uniforms:{pupil,travel,
       finish:{value:finish},sky:{value:sky},light:{value:light},label:{value:label},clay:{value:clay},
       playback,powered,wheel,rings:{value:rings},cap:{value:cap},shine:{value:0}
     }});
@@ -156,7 +156,7 @@ export async function rig(canvas,room) {
       throw new Error('No rendered frame');
     cached=key;
   }
-  return {controls,caps,shutter,rings,pupil,draw,pick,dial,preview,size,snapshot,illuminate,dispose(){
+  return {controls,caps,shutter,rings,pupil,travel,draw,pick,dial,preview,size,snapshot,illuminate,dispose(){
     body.traverse(mesh=>{ if(mesh.isMesh){mesh.geometry.dispose();mesh.material.dispose();} });
     label.dispose();
     playback.value?.dispose();

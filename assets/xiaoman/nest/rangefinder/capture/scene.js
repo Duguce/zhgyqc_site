@@ -1,5 +1,5 @@
 import {portrait} from './portrait.js';
-import {track} from './tracking.mjs';
+import {track,crop,framed} from './tracking.mjs';
 import {rack,focusPlane,meter} from './optics.mjs';
 
 const pad = 42;
@@ -273,20 +273,23 @@ export function scene(room,light,reduced) {
   function focus(manual=false) {
     if (manual) view.target='point';
     if (view.target==='point') {
-      const x=view.x+width*view.fx/view.zoom,y=view.y+height*view.fy/view.zoom;
+      const box=crop(view);
+      const x=box.x+width*view.fx/box.z,y=box.y+height*view.fy/box.z;
       view.plane=cup.hit(x,y) ?? objects.hit(x,y) ?? focusPlane(x,y,!!pose.img);
     } else follow();
     return view.plane;
   }
   function lock(exposure) { locked=exposure; }
   function paint(seconds,settle=false) {
-    const {x,y,plane}=view;
+    const {plane}=view;
     const {period,sky:weatherName}=document.documentElement.dataset;
     const night=period==='night',lit=room.classList.contains('lit');
     if (!locked) light.advance(performance.now());
     const exposure=locked || meter(view,night,lit,light.reading);
     view.f=exposure.f;
     const lens=pull(plane,exposure.f,performance.now(),settle || reduced.matches);
+    view.depth=reduced.matches ? 0 : lens.depth;
+    const {x,y,z}=crop(view);
     const blur=z=>Math.abs(z-lens.depth)*(z===2?7:11)*lens.aperture;
     if (seconds===undefined || !climate) {
       const style=document.documentElement.style;
@@ -302,15 +305,15 @@ export function scene(room,light,reduced) {
     ctx.fillStyle=climate.night?'#203b61':'#a3bfce';
     ctx.fillRect(0,0,width,height);
     ctx.save();
-    if (view.zoom!==1) ctx.imageSmoothingQuality='high';
-    ctx.scale(view.zoom,view.zoom);
+    if (z!==1) ctx.imageSmoothingQuality='high';
+    ctx.scale(z,z);
     sky.draw(ctx,x,y);
     precipitation(ctx,weather,x,y,seconds ?? 1/exposure.denominator);
     desk.draw(ctx,x,y);
     if (pose.img) {
       ctx.save();
-      const radius=blur(1)*view.zoom;
-      const px=1220-x-467.4,py=rim-y-370.5;
+      const radius=blur(1)*z;
+      const px=1220-x-467.4,py=rim-y-811*.57;
       if (filters && (radius>.48 || climate.night)) ctx.filter=(radius>.48?'blur('+radius+'px) ':'')+
         'brightness('+(climate.night ? climate.lit ? .94 : .8 : 1)+')';
       if (!filters && radius>1) {
@@ -326,7 +329,7 @@ export function scene(room,light,reduced) {
     cup.draw(ctx,x,y);
     steam(ctx,x,y,climate.steam,performance.now(),blur(2.35));
     ctx.restore();
-    return {frame,exposure,sensor:exposure,meter:locked?null:light,moving:lens.moving,view:{...view},period,weather:weatherName,lit};
+    return {frame,framed:framed(view,pose.eyes),exposure,sensor:exposure,meter:locked?null:light,moving:lens.moving,view:{...view},period,weather:weatherName,lit};
   }
   return {view,focus,resetFocus,paint,lock,async sample(){
     const id=++generation;

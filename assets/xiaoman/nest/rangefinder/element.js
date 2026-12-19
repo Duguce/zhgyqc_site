@@ -3,6 +3,7 @@
 // Solve their edges in lens space to retain subpixel coverage at desk size.
 export const elementShader=`
 uniform float pupil;
+uniform float travel;
 vec3 diaphragm(vec2 p,float aa){
   float a=(.44-pupil)*1.28;
   vec2 v=vec2(cos(a),sin(a));
@@ -33,7 +34,9 @@ vec3 element(vec2 xy,vec3 axis,float lamp){
   float r=length(xy);
   float aa=max(.002,fwidth(r)*.7);
   vec2 slope=axis.xy/(.66+.34*abs(axis.z));
-  vec2 q=xy-.38*slope;
+  // Internal focusing group, in mm relative to the 20 mm glass radius.
+  float dz=travel/20.;
+  vec2 q=(xy-(.38-dz)*slope)/(1.+.45*dz);
   float depth=length(q);
   vec3 rgb=diaphragm(q,aa);
   float bevel=band(depth-.55,.027)+.44*band(depth-.585,.014);
@@ -43,7 +46,7 @@ vec3 element(vec2 xy,vec3 axis,float lamp){
   // Two convex interfaces move in opposite directions with the viewing
   // angle. Thin-film optical path varies with the refracted angle.
   vec2 h=xy+.68*slope;
-  vec2 inner=xy-.24*slope;
+  vec2 inner=(xy-(.24-dz)*slope)*(1.+.58*dz);
   vec3 ray=normalize(vec3(xy*.39,1.));
   float incidence=clamp(dot(ray,axis),0.,1.);
   float path=sqrt(.46+.54*incidence*incidence);
