@@ -41,6 +41,27 @@ export function lettering() {
   pen.fillText('i',120,3);
   pen.font = 'bold 56px sans-serif';
   pen.fillText('OK',240,3);
+  // Two 256 px annuli above the five buttons, aperture strip below.
+  for (const side of [-1,1]) {
+    const labels=side<0 ? ['0','','','+1','','','+2','−2','','','−1','',''] :
+      ['A','1″','2','4','8','15','30','60','125','250','500','1k','2k'];
+    pen.font='bold 21px sans-serif';
+    labels.forEach((value,i)=>{
+      pen.save();
+      pen.translate(side*146,-204);
+      pen.rotate(Math.PI+i*2*Math.PI/13);
+      pen.fillRect(-2,-121,4,value?9:18);
+      pen.translate(0,-91);
+      pen.rotate(Math.PI);
+      pen.fillText(value,0,0);
+      pen.restore();
+    });
+  }
+  pen.font='bold 31px sans-serif';
+  ['A','2','2.8','4','5.6','8','11','16'].forEach((value,i)=>{
+    pen.fillText(value,(3.5-i)*70,180);
+    pen.fillRect((i-3.5)*70-2,201,4,11);
+  });
   return c;
 }
 
@@ -99,7 +120,8 @@ vec3 element(vec2 xy,vec3 axis,float lamp){
   vec2 q=xy+.30*axis.xy;
   float depth=length(q);
   float theta=atan(q.y,q.x);
-  float iris=depth*(.95+.05*cos(8.*theta));
+  float stop=mod(rings.z,8.);
+  float iris=depth*(.95+.05*cos(8.*theta))*(1.+.36*max(0.,stop-1.)*min(1.,8.-stop));
   vec3 rgb=mix(vec3(.022,.026,.045),vec3(.055,.135,.208),smoothstep(.17,.40,iris));
   rgb+=vec3(.09,.21,.26)*band(depth-.48,.13);
   rgb+=vec3(.06,.09,.19)*band(r-.82,.13);
@@ -107,6 +129,9 @@ vec3 element(vec2 xy,vec3 axis,float lamp){
   rgb*=.66+.34*smoothstep(.18,.84,iris);
   vec2 h=xy+.74*axis.xy;
   vec2 g=h+vec2(.34,-.38);
+  vec2 pane=abs(g+vec2(.05*g.y,-.04));
+  rgb+=vec3(.12,.19,.21)*(.4+.6*sky.w)*(1.-smoothstep(.78,1.,max(pane.x*4.,pane.y*9.)))*
+    smoothstep(.0,.027,pane.x);
   rgb+=vec3(.13,.62,.81)*exp(-dot(g,g)*6.);
   rgb+=vec3(.40,.19,.60)*band(length(h)-.81,.17)*smoothstep(.03,.84,h.y-h.x);
   rgb+=vec3(.06,.55,.62)*band(length(h)-.74,.105)*smoothstep(.08,.98,h.x-h.y);
@@ -173,17 +198,16 @@ void main(){
     float radial=atan(axis.y,axis.x);
     float groove=1.;
     if(finish==6 && p.z>19.){
-      groove=cos((radial-rings.z*.17)*160.);
+      groove=cos((radial)*160.);
     }else if(finish==7 || finish==8){
       vec2 q=p.y>32. ? p.xz-vec2(p.x < -27.?-40.:-14.,-2.) : p.xy-vec2(-40.,-9.);
       float a=atan(q.y,q.x);
       if(p.y<32.)a-=wheel;
-      else a-=(p.x< -27. ? rings.x*.36 : rings.y*.483);
-      groove=cos(a*64.);
-      if(p.y>44. && length(q)>5. && length(q)<9. && cos(a+1.57)>.982)
-        metal=vec3(1.,.8,.47);
-      if(finish==8 && length(q)>6.2 && length(q)<8.7)
-        metal+=.43*smoothstep(.92,.985,cos(a*28.));
+      groove=finish==7?cos(a*64.):1.;
+      if(finish==8 && p.y>44.4){
+        vec2 mark=q*vec2(-13.5,13.5)+vec2(p.x< -27.?-146.:146.,204.);
+        metal+=vec3(.83,.77,.62)*texture2D(label,mark/1024.+.5).a;
+      }
     }
     float lines=hash(vec2(floor(32.*p.y),floor(10.*p.z)))-.5;
     float brush=band(p.x/64.+.3*n.x+.46,.28)+.32*band(p.x/64.-.72,.1);
@@ -201,6 +225,15 @@ void main(){
       float tick=length(q-vec2(-sin(wheel),cos(wheel))*7.7);
       color+=vec3(1.,.79,.43)*band(tick,1.08);
     }
+    if(finish==6 && p.z>32.6 && p.z<39.9){
+      float index=fract((1.570796-radial)/6.283185+.0625);
+      vec2 strip=vec2((.5-index)*560.,(p.z-36.3)*10.-180.);
+      color+=vec3(.95,.85,.68)*texture2D(label,strip/1024.+.5).a;
+    }
+    if(finish==1 && p.z>30. && p.z<32. && axis.y>29.)
+      color+=gold*band(axis.x,.49);
+    if(finish==0 && p.y>37. && p.z< -12.6 && p.z> -16.)
+      color+=gold*band(min(abs(p.x+40.),abs(p.x+14.)),.36);
     if(finish==3 && p.x< -50. && p.y>39.){
       float d=length(p.xz-vec2(-55.,-5.));
       color+=gold*(.11*shine+.16*band(d-3.6,.18));

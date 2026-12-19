@@ -22,7 +22,5 @@ export function meter({aperture,speed,shift,ev},night,lit) {
 export function focusPlane(x,y,subject) {
   if (subject && Math.hypot((x-1220)/310,(y-578)/235)<1) return 1;
   if (y>=1000) return 2;
-  if (x>310 && x<860 && y>437 && (y<510 || x<510 || y>875)) return 1.6;
-  if (x>1935 && y>592) return 1.6;
   return y<760 ? 0 : y<945 ? 1 : 2;
 }

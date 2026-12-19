@@ -10,9 +10,11 @@ export function shutterSound() {
       if (audio.state==='suspended') audio.resume().catch(()=>{});
     } catch { /* Sound is optional. */ }
   };
-  function play() {
+  function play(kind,duration) {
     if (muted || audio?.state!=='running') return;
-    for (const [delay,hz,level] of [[0,830,.045],[.042,535,.032]]) {
+    const tones=kind==='dial' ? [[0,1270,.014]] : kind==='focus' ?
+      [[0,1740,.01],[.022,2190,.008]] : [[0,830,.045],[Math.max(.042,duration),535,.032]];
+    for (const [delay,hz,level] of tones) {
       const at = audio.currentTime+delay;
       const osc = audio.createOscillator(), gain = audio.createGain();
       osc.type = 'triangle';

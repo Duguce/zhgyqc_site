@@ -1,3 +1,5 @@
+import {portrait} from './portrait.js';
+import {track} from './tracking.mjs';
 import {clamp,focusPlane,meter} from './optics.mjs';
 
 const pad = 42;
@@ -7,29 +9,6 @@ export function canvas(w=width,h=height) {
   c.width = w;
   c.height = h;
   return c;
-}
-
-// Render the live vector pose, including its own gradients and the two
-// separate grips. Only the body is occluded by the wooden rail.
-async function portrait(host) {
-  if (!host?.classList.contains('at-desk')) return;
-  const root = host.shadowRoot;
-  const xml = new XMLSerializer();
-  const part = (selector,attrs)=>{
-    const node = root.querySelector(selector).cloneNode(true);
-    for (const [key,value] of Object.entries(attrs)) node.setAttribute(key,value);
-    return xml.serializeToString(node);
-  };
-  const offset = Number(host.style.getPropertyValue('--peek')) || 0;
-  const body = part('#xiaoman',{x:-320,y:-92+offset*1000,width:1640,height:1148});
-  const paws = part('.paws',{x:0,y:0,width:1000,height:1000});
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="1000" viewBox="-320 0 1640 1000">'+
-    '<defs><clipPath id="rail"><rect x="-320" width="1640" height="651"/></clipPath></defs>'+
-    '<style>.paws ellipse{fill:url(#contact)}</style><g clip-path="url(#rail)">'+body+'</g>'+paws+'</svg>';
-  const img = new Image();
-  img.src = 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
-  await img.decode();
-  return img;
 }
 
 function plate(ctx,img,x,y,w,h) {
@@ -81,10 +60,18 @@ function windowView(ctx,room,night) {
   ctx.restore();
   if (night) {
     ctx.fillStyle = '#18346175';
-    ctx.fillRect(0,0,span,rim+8);
+    ctx.fillRect(-pad,-pad,span+2*pad,2*rim);
   }
+  // In the bottom corners the desk tapers away. Fade the landscape into
+  // the room colour before reaching the lower edge of the mountain plate.
+  const edge=ctx.createLinearGradient(0,rim-22,0,rim+44);
+  const base=night?'#203b61':'#a3bfce';
+  edge.addColorStop(0,base+'00');
+  edge.addColorStop(1,base);
+  ctx.fillStyle=edge;
+  ctx.fillRect(-pad,rim-22,span+2*pad,rim);
 }
-function precipitation(ctx,weather,x,y,denominator) {
+function precipitation(ctx,weather,x,y,seconds) {
   if (weather.hidden) return;
   const field = weather.particles?.();
   if (!field?.weather) return;
@@ -104,7 +91,7 @@ function precipitation(ctx,weather,x,y,denominator) {
   for (const p of flakes) {
     const drift = rain ? wind*.7 : wind*.17+.04*Math.cos(time*1.65+p.phase);
     const fall = rain ? 1.8+intensity : .13+.03*intensity;
-    const dx = drift*span*p.z/denominator, dy = fall*rim*p.z/denominator;
+    const dx = drift*span*p.z*seconds, dy = fall*rim*p.z*seconds;
     ctx.lineWidth = rain ? 1+p.z : 1.2+5*p.z*p.z;
     ctx.globalAlpha = strength*(.16+.79*p.z)/Math.sqrt(1+dy/16);
     ctx.beginPath();
@@ -121,7 +108,7 @@ function precipitation(ctx,weather,x,y,denominator) {
   }
   ctx.restore();
 }
-function props(ctx,room,lit) {
+function table(ctx,room,lit) {
   const get = s=>room.querySelector(s);
   ctx.save();
   ctx.filter = getComputedStyle(get('.furniture > .surface')).filter;
@@ -129,6 +116,8 @@ function props(ctx,room,lit) {
   ctx.filter = getComputedStyle(get('.spread')).filter;
   plate(ctx,get('.spread'),.395*span,rim-.085*depth,.29*span,.86*depth);
   ctx.restore();
+  ctx.save();
+  ctx.globalCompositeOperation='source-atop';
   if (lit) glow(ctx,702,996,605,'#ffba6059');
   // Soft occlusion sits under the feet, not under the lamp's long arm.
   for (const [x,y,r] of [[814,978,162],[543,975,120],[421,1311,164],[2160,982,130]]) {
@@ -138,6 +127,10 @@ function props(ctx,room,lit) {
     glow(ctx,0,0,r,'#100a09c2');
     ctx.restore();
   }
+  ctx.restore();
+}
+function props(ctx,room,lit) {
+  const get = s=>room.querySelector(s);
   function prop(name,x,y,w) {
     const img = get('.'+name+(lit?' img+img':' img'));
     ctx.save();
@@ -147,109 +140,190 @@ function props(ctx,room,lit) {
   }
   prop('mini',.313,.31*depth,.111*span);
   prop('brass',.2325,.27*depth+26,.2352*span);
-  function tile(name,x,y,w,h,left,top,scale) {
-    const img = get('.'+name+' img');
-    ctx.save();
-    ctx.translate(x*span-w/2,rim+y*depth-h);
-    ctx.beginPath();
-    ctx.rect(0,0,w,h);
-    ctx.clip();
-    ctx.filter = getComputedStyle(img.parentNode).filter;
-    plate(ctx,img,-left*w,-top*h,w*scale);
-    ctx.restore();
-  }
-  tile('cup',.16,.79,291,282,1.48,.31,5.225);
-  tile('maple',.83,.32,442,427,1.85,0,3.8884);
+  tile(ctx,room,'maple',.83,.32,442,427,1.85,0,3.8884);
 }
 
-// Each plane gets its own circle of confusion. Rebuild static planes only
-// on a change of view, light or lens. Never take pixels from the WebGL UI.
-export function scene(room) {
-  const host = room.querySelector('#resident');
-  const weather = room.querySelector('.vista canvas');
-  const sky = canvas(), desk = canvas(), layer = canvas(width+2*pad,height+2*pad), frame = canvas();
-  const ctx = frame.getContext('2d');
-  const filters = 'filter' in ctx;
-  const glass = layer.getContext('2d');
-  let previous,pose;
-  const view = {x:470,y:125,aperture:0,speed:0,ev:0,shift:0};
-  function resetFocus() {
-    view.fx = clamp((1220-view.x)/width-.04,.06,.94);
-    view.fy = clamp(((pose?650:500)-view.y)/height,.1,.88);
-    focus();
+function tile(ctx,room,name,x,y,w,h,left,top,scale) {
+  const img = room.querySelector('.'+name+' img');
+  ctx.save();
+  ctx.translate(x*span-w/2,rim+y*depth-h);
+  ctx.beginPath();
+  ctx.rect(0,0,w,h);
+  ctx.clip();
+  ctx.filter = getComputedStyle(img.parentNode).filter;
+  plate(ctx,img,-left*w,-top*h,w*scale);
+  ctx.restore();
+}
+
+// Cache the complete field, not one crop per drag event. The source mask
+// remains available for focus picking through gaps in leaves and handles.
+function plane(top,bottom,z,left=0,right=span) {
+  const source=canvas(right-left+2*pad,bottom-top+2*pad);
+  const sharp=source.getContext('2d');
+  let result,key,amount;
+  function rebuild(stamp,radius,render) {
+    if (stamp===key && radius===amount) return;
+    if (stamp!==key) {
+      sharp.clearRect(0,0,source.width,source.height);
+      sharp.save();
+      sharp.translate(pad-left,pad-top);
+      render(sharp);
+      sharp.restore();
+      key=stamp;
+    }
+    if (result && result!==source) result.width=0;
+    result=defocus(source,radius);
+    amount=radius;
   }
-  function focus() {
-    view.plane = focusPlane(view.x+width*view.fx,view.y+height*view.fy,!!pose);
+  function draw(ctx,x,y) {
+    ctx.drawImage(result,left-x-pad,top-y-pad,source.width,source.height);
+  }
+  function hit(x,y) {
+    if (x<left || x>right || y<top || y>bottom) return;
+    return sharp.getImageData(Math.round(x-left+pad),Math.round(y-top+pad),1,1).data[3]>90 ? z : undefined;
+  }
+  return {draw,rebuild,hit};
+}
+
+// Approximate the aperture with a soft-edged disc. Accumulate premultiplied
+// coverage so a bright object cannot paint a dark outline on the sky.
+function defocus(source,r) {
+  if (r<.48) return source;
+  const {width:w,height:h}=source;
+  const blur=canvas(w,h), c=blur.getContext('2d');
+  // An 8-bit additive pass would quantize subtle gradients into 15-step
+  // bands. On those canvases prefer a single continuous diffusion kernel.
+  const disc=r>=3 && 'filter' in c && canvas(w,h);
+  const b=disc && disc.getContext('2d',{colorType:'float16'});
+  const precise=b && b.getContextAttributes?.().colorType==='float16';
+  if (!('filter' in c)) {
+    const scale=Math.max(1,r*1.6);
+    const small=canvas(Math.round(w/scale),Math.round(h/scale));
+    small.getContext('2d').drawImage(source,0,0,small.width,small.height);
+    return small;
+  }
+  c.filter='blur('+r*(precise ? .54 : 1)+'px)';
+  c.drawImage(source,0,0);
+  if (!precise) return blur;
+  b.globalCompositeOperation='lighter';
+  b.globalAlpha=1/15;
+  for (let i=0;i<15;i++) {
+    const radius=1.6*r*Math.sqrt((i+.5)/15);
+    b.drawImage(blur,radius*Math.cos(i*2.4),radius*Math.sin(i*2.4));
+  }
+  c.filter='none';
+  c.globalCompositeOperation='copy';
+  c.drawImage(disc,0,0);
+  disc.width=0;
+  return blur;
+}
+
+function steam(ctx,x,y,strength,now,radius) {
+  if (!strength || x>540 || y+height<850) return;
+  ctx.save();
+  ctx.translate(416-x,1120-y);
+  ctx.lineWidth=5;
+  ctx.filter='blur('+Math.hypot(5,radius)+'px)';
+  ctx.strokeStyle='#fff6dc';
+  for (let i=0;i<3;i++) {
+    const t=(now/3100+i/3)%1;
+    const h=160*strength, dx=Math.sin(7*t+i)*16;
+    ctx.globalAlpha=.48*strength*Math.sin(t*Math.PI);
+    ctx.beginPath();
+    ctx.moveTo((i-1)*32,-h*t);
+    ctx.bezierCurveTo(dx-23,-h*t-31,dx+29,-h*t-56,dx,-h*t-96);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function scene(room) {
+  const samplePose=portrait(room.querySelector('#resident'));
+  const weather=room.querySelector('.vista canvas');
+  const sky=plane(0,820,0), desk=plane(rim-14,1460,2), objects=plane(320,1040,1.6);
+  const cup=plane(1040,1350,2.35,260,570);
+  const frame=canvas(),ctx=frame.getContext('2d');
+  const filters='filter' in ctx;
+  const head=canvas(935,570);
+  const view={x:470,y:125,aperture:0,speed:0,ev:0,shift:0};
+  let pose={eyes:[]}, last=0, locked, climate, generation=0;
+  function follow(reset=false) {
+    if (locked) return;
+    const now=performance.now();
+    track(view,pose.eyes,now-last,reset);
+    last=now;
+  }
+  function resetFocus() {
+    view.target='center';
+    follow(true);
+  }
+  function focus(manual=false) {
+    if (manual) view.target='point';
+    if (view.target==='point') {
+      const x=view.x+width*view.fx,y=view.y+height*view.fy;
+      view.plane=cup.hit(x,y) ?? objects.hit(x,y) ?? focusPlane(x,y,!!pose.img);
+    } else follow();
     return view.plane;
   }
-  function paint() {
-    const {x,y,plane} = view;
-    const {period,sky:weatherName} = document.documentElement.dataset;
-    const night = period==='night',lit = room.classList.contains('lit');
-    const exposure = meter(view,night,lit);
-    const blur = z=>Math.abs(z-plane)*(z===2?7:12)/exposure.f;
-    function blend(dest,img,z) {
-      const c = dest.getContext('2d');
-      c.clearRect(0,0,width,height);
-      const radius = blur(z);
-      c.save();
-      if (filters) {
-        c.filter = 'blur('+radius+'px)';
-        c.drawImage(img,-pad,-pad);
-      } else {
-        const scale = Math.max(1,radius*1.6);
-        const small = canvas(Math.round(width/scale),Math.round(height/scale));
-        small.getContext('2d').drawImage(img,0,0,small.width,small.height);
-        c.drawImage(small,-pad,-pad,img.width,img.height);
-      }
-      c.restore();
+  function lock(exposure) { locked=exposure; }
+  function paint(seconds) {
+    const {x,y,plane}=view;
+    const {period,sky:weatherName}=document.documentElement.dataset;
+    const night=period==='night',lit=room.classList.contains('lit');
+    const exposure=locked || meter(view,night,lit);
+    const blur=z=>Math.abs(z-plane)*(z===2?7:12)/exposure.f;
+    if (seconds===undefined || !climate) {
+      const style=document.documentElement.style;
+      const key=[period,weatherName,lit,style.getPropertyValue('--light'),style.getPropertyValue('--gold')].join('/');
+      const outside=[key,style.getPropertyValue('--zenith'),style.getPropertyValue('--horizon'),
+        Math.round(25*Number(room.style.getPropertyValue('--snow'))),room.querySelector('.snowcap')?.naturalWidth].join('/');
+      sky.rebuild(outside,blur(0),c=>windowView(c,room,night));
+      desk.rebuild(key,blur(2),c=>table(c,room,lit));
+      objects.rebuild(key,blur(1.6),c=>props(c,room,lit));
+      cup.rebuild(key,blur(2.35),c=>tile(c,room,'cup',.16,.79,291,282,1.48,.31,5.225));
+      climate={night,lit,steam:Number(style.getPropertyValue('--steam'))};
     }
-    const key = [period,weatherName,lit,x,y,plane,exposure.f,
-      room.style.getPropertyValue('--zenith'),room.style.getPropertyValue('--horizon'),
-      room.style.getPropertyValue('--snow'),room.querySelector('.snowcap')?.naturalWidth].join('/');
-    if (previous!==key) {
-      glass.save();
-      glass.translate(pad-x,pad-y);
-      windowView(glass,room,night);
-      glass.restore();
-      blend(sky,layer,0);
-      glass.clearRect(0,0,layer.width,layer.height);
-      glass.save();
-      glass.translate(pad-x,pad-y);
-      props(glass,room,lit);
-      glass.restore();
-      blend(desk,layer,2);
-      previous = key;
-    }
-    ctx.fillStyle = night?'#203b61':'#a3bfce';
+    ctx.fillStyle=climate.night?'#203b61':'#a3bfce';
     ctx.fillRect(0,0,width,height);
-    ctx.drawImage(sky,0,0);
-    precipitation(ctx,weather,x,y,exposure.denominator);
-    ctx.drawImage(desk,0,0);
-    if (pose) {
+    sky.draw(ctx,x,y);
+    precipitation(ctx,weather,x,y,seconds ?? 1/exposure.denominator);
+    desk.draw(ctx,x,y);
+    if (pose.img) {
       ctx.save();
-      ctx.filter = 'blur('+blur(1)+'px) brightness('+(night ? lit ? .94 : .8 : 1)+')';
-      const size = 570;
-      const px = 1220-x-.82*size, py = rim-y-.65*size;
-      if (!filters && blur(1)>1) {
-        const small = canvas(Math.round(1.64*size/blur(1)),Math.round(size/blur(1)));
-        small.getContext('2d').drawImage(pose,0,0,small.width,small.height);
-        ctx.drawImage(small,px,py,1.64*size,size);
-      } else ctx.drawImage(pose,px,py,1.64*size,size);
+      const radius=blur(1);
+      const px=1220-x-467.4,py=rim-y-370.5;
+      if (filters && (radius>.48 || climate.night)) ctx.filter=(radius>.48?'blur('+radius+'px) ':'')+
+        'brightness('+(climate.night ? climate.lit ? .94 : .8 : 1)+')';
+      if (!filters && radius>1) {
+        const w=Math.round(935/radius), h=Math.round(570/radius);
+        const temp=head.getContext('2d');
+        temp.clearRect(0,0,w,h);
+        temp.drawImage(pose.img,0,0,w,h);
+        ctx.drawImage(head,0,0,w,h,px,py,934.8,570);
+      } else ctx.drawImage(pose.img,px,py,934.8,570);
       ctx.restore();
     }
+    objects.draw(ctx,x,y);
+    cup.draw(ctx,x,y);
+    steam(ctx,x,y,climate.steam,performance.now(),blur(2.35));
     ctx.save();
-    const gain = clamp(exposure.gain,.06,5);
+    const gain=clamp(exposure.gain,.06,4);
     if (gain<1) {
-      ctx.fillStyle = 'rgba(0,0,0,'+(1-Math.sqrt(gain))+')';
+      ctx.fillStyle='rgba(0,0,0,'+(1-Math.sqrt(gain))+')';
       ctx.fillRect(0,0,width,height);
     } else if (gain>1.005) {
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = Math.min(1,Math.sqrt(gain)-1);
+      ctx.globalCompositeOperation='lighter';
+      ctx.globalAlpha=Math.sqrt(gain)-1;
       ctx.drawImage(frame,0,0);
     }
     ctx.restore();
     return {frame,exposure,view:{...view},period,weather:weatherName,lit};
   }
-  return {view,focus,resetFocus,paint,async sample(){ pose=await portrait(host); }};
+  return {view,focus,resetFocus,paint,lock,async sample(){
+    const id=++generation;
+    const value=await samplePose();
+    if (id!==generation) return;
+    pose=value;
+    follow();
+  }};
 }

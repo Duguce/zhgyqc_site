@@ -2,7 +2,9 @@ import {shutterSound} from './sound.js';
 import {canvas,scene} from './scene.js';
 import {clamp,stops,speeds} from './optics.mjs';
 import {finder} from './finder.js';
-import {count,list,save,decode,png,project} from './album.js';
+import {pan} from './tracking.mjs';
+import {integration,cadence} from './exposure.mjs';
+import {count,list,read,save,decode,png,project} from './album.js';
 
 let selected,wallHash,lastWrite;
 export function capture({room,panel,reduced,update,queue,putDown,site,cell,display,image,hash,fallback}) {
@@ -11,9 +13,10 @@ export function capture({room,panel,reduced,update,queue,putDown,site,cell,displ
   const output = panel.querySelector('output');
   const view = studio.view;
   const state = {info:1};
-  let sampling = 0;
+  const drag=pan(view), clock=cadence();
+  let sampling=0, busy=false, nextQuiet=0, panTime, finishExposure;
   let session = true,roll,photos=[],index=0,mode,prior,request=0;
-  let frame,panFrame,sampleTimer,focusTimer,reviewTimer,hintTimer,pressTimer,thumbTimer;
+  let frame,panFrame,sampleTimer,focusTimer,reviewTimer,hintTimer,pressTimer,thumbTimer,releaseTimer;
   let started,source,pending=false,full=false,distance=0;
   const live = ()=>session && roll==='live';
   const show = ()=>{ if (live() && frame) lcd(frame,state); };
@@ -29,22 +32,41 @@ export function capture({room,panel,reduced,update,queue,putDown,site,cell,displ
     frame = studio.paint();
     show();
   }
-  async function sample(token=sampling) {
+  function stopPan() {
+    cancelAnimationFrame(panFrame);
+    panFrame=0;
+    drag.stop();
+  }
+  function glide(now) {
+    panFrame=0;
+    if (!live() || state.review) return;
+    const moving=drag.tick(Math.max(1,now-panTime),reduced.matches);
+    panTime=now;
+    if (!state.down) studio.focus();
+    draw();
+    if (moving) panFrame=requestAnimationFrame(glide);
+  }
+  async function sample(now=performance.now()) {
     if (!session || (roll && !live())) return;
+    sampleTimer=requestAnimationFrame(sample);
+    if (busy || document.hidden || state.review ||
+        (reduced.matches ? now<nextQuiet : !clock.due(now))) return;
+    nextQuiet=now+450;
+    clock.begin(now);
+    busy=true;
+    const token=sampling, start=performance.now();
     try {
-      if (!document.hidden && !state.review) {
-        await studio.sample();
-        if (!session || token!==sampling || (roll && !live())) return;
-        if (!roll) {
-          studio.resetFocus();
-          site.cancel();
-          enter();
-        }
-        draw();
+      await studio.sample();
+      if (!session || token!==sampling || state.review) return;
+      if (!roll) {
+        studio.resetFocus();
+        site.cancel();
+        enter();
       }
-    } catch { return fallback(); }
-    if (session && token===sampling && (live() || !roll))
-      sampleTimer = setTimeout(()=>sample(token),reduced.matches?450:100);
+      if (!panFrame) draw();
+      clock.finish(performance.now()-start);
+    } catch { if (session && token===sampling) fallback(); }
+    finally { busy=false; }
   }
   function enter() {
     roll = 'live';
@@ -61,8 +83,13 @@ export function capture({room,panel,reduced,update,queue,putDown,site,cell,displ
     sample();
   }
   function abort() {
+    stopPan();
+    finishExposure?.();
+    studio.lock(null);
     clearTimeout(focusTimer);
     clearTimeout(pressTimer);
+    clearTimeout(releaseTimer);
+    state.dim=false;
     clearTimeout(thumbTimer);
     if (source==='pointer') { state.hint = ''; output.value = 'Live view'; }
     source = state.focus = null;
@@ -82,9 +109,7 @@ export function capture({room,panel,reduced,update,queue,putDown,site,cell,displ
     sound.close();
     request++;
     sampling++;
-    cancelAnimationFrame(panFrame);
-    panFrame = 0;
-    clearTimeout(sampleTimer);
+    cancelAnimationFrame(sampleTimer);
     clearTimeout(hintTimer);
     clearTimeout(reviewTimer);
     abort();
@@ -92,28 +117,33 @@ export function capture({room,panel,reduced,update,queue,putDown,site,cell,displ
     delete panel.dataset.roll;
     delete panel.dataset.review;
   }
-  function focus() {
+  function focus(manual=false) {
     clearTimeout(focusTimer);
     state.focus = panel.dataset.focus = 'seek';
-    if (studio.focus()===1) room.dispatchEvent(new Event('focus-subject'));
+    state.seeking=performance.now();
+    if (studio.focus(manual)===1) room.dispatchEvent(new Event('focus-subject'));
     draw();
     focusTimer = setTimeout(()=>{
       state.focus = panel.dataset.focus = 'locked';
+      sound.play('focus');
       show();
       if (pending) expose();
       else if (!state.down) focusTimer = setTimeout(abort,760);
-    },reduced.matches?30:135);
+    },reduced.matches?30:view.plane===1?66:92);
   }
   function begin(input) {
     if (!live()) { if (roll) resume(); return; }
-    if (source || pending) return;
+    if (source || pending || finishExposure) return;
+    stopPan();
     request++;
     if (state.review) endReview();
     sound.arm();
     source = input;
     started = performance.now();
     state.down = true;
-    focus();
+    if (state.focus==='locked') { clearTimeout(focusTimer); show(); }
+    else focus();
+    studio.lock(frame.exposure);
     queue();
     if (input==='pointer') pressTimer = setTimeout(()=>hint('Slide down to shoot'),340);
   }
@@ -130,15 +160,15 @@ export function capture({room,panel,reduced,update,queue,putDown,site,cell,displ
     else abort();
   }
   function expose() {
-    // Snapshot the last complete frame before any reaction, overlays or
-    // asynchronous storage. A committed exposure survives putting it down.
-    const {frame:raw,view,exposure,weather,period,lit} = frame;
-    const print = canvas(), thumb = canvas(360,240);
-    print.getContext('2d').drawImage(raw,0,0);
-    thumb.getContext('2d').drawImage(print,0,0,360,240);
+    stopPan();
+    const {frame:raw,view,exposure,weather,period,lit}=frame;
+    const start=performance.now(), interval=integration(start,exposure.denominator);
+    const slow=exposure.denominator<=30;
+    const print=canvas(), ctx=print.getContext('2d',slow?{colorType:'float16'}:{});
+    ctx.drawImage(slow ? studio.paint(0).frame : raw,0,0);
     const time = Date.now();
     const id = crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
-    const photo = {id,time,view,exposure,weather,period,lit,
+    const photo = {id,time,view,exposure,weather,period,lit,samples:1,
       caption:'QY 35   ·   '+exposure.label+'   ·   '+(weather || 'Clear')+' '+period};
     clearTimeout(pressTimer);
     clearTimeout(hintTimer);
@@ -148,16 +178,55 @@ export function capture({room,panel,reduced,update,queue,putDown,site,cell,displ
     state.dim = !reduced.matches;
     full = state.writing = state.review = true;
     state.hint = '';
-    panel.dataset.review = 'writing';
-    output.value = 'Writing photo';
+    panel.dataset.review = slow?'exposing':'writing';
+    frame={...frame,frame:print};
+    output.value = slow ? 'Exposing' : 'Writing photo';
     queue();
     show();
-    sound.play();
+    sound.play('shutter',1/exposure.denominator);
+    let raf;
+    function finish() {
+      if (finishExposure!==finish) return;
+      finishExposure=null;
+      cancelAnimationFrame(raf);
+      studio.lock(null);
+      if (session) {
+        output.value='Writing photo';
+        panel.dataset.review='writing';
+        if (slow) show();
+        reviewTimer=setTimeout(endReview,850);
+      }
+      commit(photo,print);
+    }
+    async function integrate() {
+      try {
+        await studio.sample();
+        if (finishExposure!==finish) return;
+        const {seconds,weight,done}=interval(performance.now());
+        // Trapezoidal integration. Weight by elapsed time, not frame count.
+        // The previous raw canvas is still intact until paint() is called.
+        ctx.globalAlpha=weight/(2-weight);
+        ctx.drawImage(raw,0,0);
+        ctx.globalAlpha=weight/2;
+        ctx.drawImage(studio.paint(seconds).frame,0,0);
+        photo.samples++;
+        if (done) finish();
+        else raf=requestAnimationFrame(integrate);
+      } catch { finish(); }
+    }
+    finishExposure=finish;
     room.dispatchEvent(new Event('shutter'));
-    setTimeout(()=>{
+    clearTimeout(releaseTimer);
+    releaseTimer=setTimeout(()=>{
       if (session) { full=state.dim=false; show(); queue(); }
-    },105);
-    const committing = Promise.all([png(print),png(thumb)]).then(async ([blob,small])=>{
+    },85);
+    if (slow) raf=requestAnimationFrame(integrate);
+    else finish();
+  }
+  function commit(photo,print) {
+    const thumb=canvas(360,240);
+    thumb.getContext('2d').drawImage(print,0,0,360,240);
+    const committing = Promise.all([png(print),png(thumb),lastWrite?.catch(()=>{})]).then(async ([blob,small])=>{
       photo.blob = blob;
       photo.thumb = small;
       return save(photo);
@@ -168,6 +237,7 @@ export function capture({room,panel,reduced,update,queue,putDown,site,cell,displ
       selected = photo.id;
       if (!session) return;
 
+      if (finishExposure) return;
       state.writing = false;
       if (!live()) return;
       if (state.review) panel.dataset.review = ok?'saved':'temporary';
@@ -178,26 +248,23 @@ export function capture({room,panel,reduced,update,queue,putDown,site,cell,displ
         count().then(n=>{ if (n===36 && live()) hint('36 frames on this device',3000); });
       }
     },()=>{
-      if (session && live()) {
+      if (session && live() && lastWrite===committing && !finishExposure) {
         state.writing=false;
         panel.dataset.review='failed';
         hint('Could not save photo');
       }
     });
-    reviewTimer = setTimeout(endReview,850);
   }
 
   async function refresh() {
     await lastWrite?.catch(()=>{});
     const items = await list();
-    if (session) photos = items;
+    if (session) { photos=items; sheet=null; }
   }
   function leave() {
     abort();
     sampling++;
-    cancelAnimationFrame(panFrame);
-    panFrame = 0;
-    clearTimeout(sampleTimer);
+    cancelAnimationFrame(sampleTimer);
     clearTimeout(reviewTimer);
     state.review = false;
     state.hint = '';
@@ -207,6 +274,7 @@ export function capture({room,panel,reduced,update,queue,putDown,site,cell,displ
     request++;
   }
   async function openAlbum(switchRoll=false) {
+    if (finishExposure || state.down) return;
     const from = roll;
     const ticket = ++request;
     await refresh();
@@ -221,19 +289,35 @@ export function capture({room,panel,reduced,update,queue,putDown,site,cell,displ
       if (from==='nest' && wallHash) site.select(wallHash);
     } else {
       roll = panel.dataset.roll = 'nest';
-      index = Math.max(0,photos.findIndex(p=>p.id===selected));
+      index = Math.max(0,photos.indexOf(selected));
       showLocal(switchRoll?'album':'single');
     }
+  }
+  let sheet;
+  async function thumbnails(start) {
+    const items=await Promise.all(photos.slice(start,start+6).map(id=>read(id,true).catch(()=>null)));
+    const images=await Promise.all(items.map(p=>p && decode(p.thumb).catch(()=>null)));
+    return {items,images};
   }
   async function showLocal(next) {
     mode = next;
     const ticket = ++request;
-    const photo = photos[index];
-    const start = index-index%6;
-    selected = photo.id;
-    const images = mode==='album' ? photos.slice(start,start+6).map(p=>p.thumb) : [photo.blob];
-    const decoded = await Promise.all(images.map(blob=>decode(blob).catch(()=>null)));
+    const start=index-index%6;
+    const grid=mode==='album';
+    selected=photos[index];
+    let photo,decoded;
+    if (grid) {
+      if (sheet?.start!==start) sheet={start,pending:thumbnails(start)};
+      const {items,images}=await sheet.pending;
+      photo=items[index-start];
+      decoded=images;
+    } else {
+      photo=await read(selected).catch(()=>null);
+      if (ticket!==request || !session) return;
+      decoded=[photo && await decode(photo.blob).catch(()=>null)];
+    }
     if (ticket!==request || !session) return;
+    if (!photo) { output.value='Photo unavailable'; return; }
     panel.dataset.photo = photo.id;
     panel.dataset.mode = mode;
     panel.dataset.number = index+1;
@@ -250,6 +334,7 @@ export function capture({room,panel,reduced,update,queue,putDown,site,cell,displ
       return showLocal(mode);
     }
     if (!live() || state.down || state.review) return;
+    sound.play('dial');
     view.aperture = view.speed = 0;
     view.shift = clamp(view.shift+delta,0,stops.length-1);
     draw();
@@ -257,31 +342,39 @@ export function capture({room,panel,reduced,update,queue,putDown,site,cell,displ
   }
   function adjust(part,n) {
     if (!live() || state.down || state.review) return;
+    sound.play('dial');
     if (part==='ev') view.ev=clamp(view.ev+n,-6,6);
     else {
       const total = (part==='speed'?speeds:stops).length+1;
-      const current = view[part] || (part==='speed' && n>0 ? 8 : 0);
-      view[part] = clamp(current+n,0,total-1);
+      view[part]=((view[part]+n)%total+total)%total;
     }
     draw();
     hint(part==='ev' ? (view.ev/3).toFixed(1)+' EV' : frame.exposure.label,950);
   }
   function point(u,v) {
     if (state.down || state.review) return;
+    stopPan();
     view.fx=clamp(u,.06,.94);
     view.fy=clamp(v,.1,.88);
-    focus();
+    focus(true);
+  }
+  async function projectLocal(id,ticket) {
+    const photo=await read(id).catch(()=>null);
+    if (!session || ticket!==request) return;
+    if (photo) putDown(project(photo));
+    else output.value='Photo unavailable';
   }
   async function latest() {
     const ticket = ++request;
     await refresh();
     if (!live() || ticket!==request) return;
-    if (photos.length) return putDown(project(photos[0]));
+    if (photos.length) return projectLocal(photos[0],ticket);
     // With an empty local roll, retain the original desk print shortcut.
     site.start(image,hash);
     site.press('project');
   }
   function press(part,hit) {
+    if (finishExposure) return;
     if (!roll) {
       if (part==='project') site.press(part);
       return;
@@ -294,6 +387,7 @@ export function capture({room,panel,reduced,update,queue,putDown,site,cell,displ
         case 'project': return latest();
         case 'info': state.info = (state.info+1)%3; return show();
         case 'ok':
+          if (state.review) endReview();
           Object.assign(view,{shift:0,speed:0,aperture:0,ev:0});
           studio.resetFocus();
           return focus();
@@ -321,15 +415,15 @@ export function capture({room,panel,reduced,update,queue,putDown,site,cell,displ
         return showLocal('single');
       }
     } else if (part!=='project') return;
-    const current = photos.find(p=>p.id===panel.dataset.photo);
-    if (current) putDown(project(current));
+    if (panel.dataset.photo) projectLocal(panel.dataset.photo,++request);
   }
   let switched;
   return {
     start(){ sample(); },cancel,abort,press,step,
-    get travel(){ return full ? .83 : state.down ? .35 : 0; },
+    get travel(){ return full ? .83 : state.down ? .35+(source==='pointer'?distance*.035:0) : 0; },
     get settings(){ return view; },
     escape(){
+      if (finishExposure) { finishExposure(); return true; }
       if (state.down || state.focus) { abort(); return true; }
       if (state.review) { endReview(); return true; }
       if (roll==='nest' || roll==='site' && panel.dataset.mode!=='single') { press('back'); return true; }
@@ -344,16 +438,19 @@ export function capture({room,panel,reduced,update,queue,putDown,site,cell,displ
     move(part,dx,dy,size){
       clearTimeout(thumbTimer);
       if (part==='shutter') {
+        if (source!=='pointer') return true;
+        distance=clamp(dy,0,10);
+        queue();
         if (dy>=10 && Math.abs(dx)<28) fire();
         else if (Math.abs(dx)>28 || dy< -12) abort();
         return true;
       }
       if (!live()) return false;
       if (part==='display') {
-        view.x=clamp(view.x-dx*3350/size,0,1100);
-        view.y=clamp(view.y-dy*3350/size,0,460);
-        if (!state.down) studio.focus();
-        if (!panFrame) panFrame = requestAnimationFrame(()=>{ panFrame=0; draw(); });
+        if (state.review || pending) return true;
+        const now=performance.now();
+        drag.drag(-dx*3350/size,-dy*3350/size,now);
+        if (!panFrame) { panTime=now-8; panFrame=requestAnimationFrame(glide); }
         return true;
       }
       if (['speed','ev','aperture'].includes(part)) {
@@ -366,6 +463,10 @@ export function capture({room,panel,reduced,update,queue,putDown,site,cell,displ
     release(part,tap){
       clearTimeout(thumbTimer);
       if (part==='shutter') { release('pointer',tap); return true; }
+      if (part==='display' && !tap && live() && !state.review && !reduced.matches) {
+        drag.release(performance.now());
+        if (!panFrame) panFrame=requestAnimationFrame(glide);
+      }
       return switched;
     },
     key(e){

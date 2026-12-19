@@ -4,8 +4,13 @@ const temporary = new Map();
 let connection;
 function database() {
   if (!connection) connection = new Promise((resolve,reject)=>{
-    const request = indexedDB.open('xiaoman.nest.camera',1);
-    request.onupgradeneeded = ()=>request.result.createObjectStore('photos',{keyPath:'id'});
+    const request = indexedDB.open('xiaoman.nest.camera',2);
+    request.onupgradeneeded = ({oldVersion})=>{
+      const db=request.result;
+      const photos=oldVersion ? request.transaction.objectStore('photos') : db.createObjectStore('photos',{keyPath:'id'});
+      photos.createIndex('time','time');
+      db.createObjectStore('thumbs',{keyPath:'id'});
+    };
     request.onerror = ()=>reject(request.error);
     request.onblocked = ()=>reject(new Error('Photo database blocked'));
     request.onsuccess = ()=>{
@@ -19,10 +24,10 @@ function database() {
 async function access(write,fn) {
   const db = await database();
   return new Promise((resolve,reject)=>{
-    const tx = db.transaction('photos',write?'readwrite':'readonly');
-    const result = fn(tx.objectStore('photos'));
+    const tx = db.transaction(['photos','thumbs'],write?'readwrite':'readonly');
+    const result = fn(tx.objectStore('photos'),tx.objectStore('thumbs'));
     tx.oncomplete = ()=>resolve(result.result);
-    tx.onabort = ()=>reject(result.error || tx.error);
+    tx.onabort = ()=>reject(tx.error || result.error);
   });
 }
 // Some private WebKit stores accept Blob in put(), then fail the whole
@@ -31,30 +36,53 @@ let binary = false;
 function unpack(value) {
   return value instanceof ArrayBuffer ? new Blob([value],{type:'image/png'}) : value;
 }
+function persist(photo) {
+  const {blob,...preview}=photo;
+  return access(true,(s,t)=>{
+    t.put(preview);
+    return s.put(photo);
+  });
+}
 async function write(photo) {
   if (!binary) {
-    try { return await access(true,s=>s.put(photo)); }
+    try { return await persist(photo); }
     catch (error) {
       if (!['UnknownError','DataCloneError'].includes(error?.name)) throw error;
       binary = true;
     }
   }
   const [blob,thumb] = await Promise.all([photo.blob.arrayBuffer(),photo.thumb.arrayBuffer()]);
-  return access(true,s=>s.put({...photo,blob,thumb}));
+  return persist({...photo,blob,thumb});
 }
 export async function count() {
   return temporary.size + await access(false,s=>s.count()).catch(()=>0);
 }
 export async function list() {
-  const saved = await access(false,s=>s.getAll()).catch(()=>[]);
-  const all = new Map();
-  for (const item of saved) {
-    const blob = unpack(item.blob);
-    if (blob instanceof Blob && blob.type==='image/png')
-      all.set(item.id,{...item,blob,thumb:unpack(item.thumb)});
+  if (!temporary.size) return access(false,s=>s.index('time').getAllKeys()).then(ids=>ids.reverse(),()=>[]);
+  const times=new Map();
+  await access(false,s=>{
+    const cursor=s.index('time').openKeyCursor(null,'prev');
+    cursor.onsuccess=()=>{
+      const row=cursor.result;
+      if (row) { times.set(row.primaryKey,row.key); row.continue(); }
+    };
+    return cursor;
+  }).catch(()=>{});
+  for (const [id,p] of temporary) times.set(id,p.time);
+  return [...times.keys()].sort((a,b)=>times.get(b)-times.get(a));
+}
+export async function read(id,small=false) {
+  let item=temporary.get(id);
+  if (!item && small) item=await access(false,(_,t)=>t.get(id));
+  if (!item) {
+    item=await access(false,s=>s.get(id));
+    // Backfill v1 negatives one visible page at a time.
+    if (small && item) {
+      const {blob,...preview}=item;
+      access(true,(_,t)=>t.put(preview)).catch(()=>{});
+    }
   }
-  for (const [id,p] of temporary) all.set(id,p);
-  return [...all.values()].sort((a,b)=>b.time-a.time);
+  return item && {...item,blob:unpack(item.blob),thumb:unpack(item.thumb)};
 }
 export async function save(photo) {
   temporary.set(photo.id,photo);
@@ -121,7 +149,7 @@ export function project(photo) {
           image.hidden = download.hidden = false;
           normal();
         } else {
-          if (!temporary.delete(photo.id)) await access(true,s=>s.delete(photo.id));
+          if (!temporary.delete(photo.id)) await access(true,(s,t)=>{ t.delete(photo.id); return s.delete(photo.id); });
           removed = image.hidden = download.hidden = true;
           action.textContent = 'Undo';
           status.textContent = 'Photo deleted';

@@ -73,9 +73,22 @@ export async function rig(canvas,room) {
     powered.value = !!image;
   }
   const clay=PREVIEW && new URLSearchParams(location.search).get('camera')==='clay';
+  const rotors=[];
   body.traverse(mesh=>{
     if (!mesh.isMesh) return;
     if (mesh.name==="shutter") shutter=mesh;
+    // Vertices are in body coordinates. Offset the translated pivot after
+    // rotation so the knurl, cap, decal and hit surface turn as one.
+    const [part,finishName]=mesh.name.split('_');
+    if (finishName) {
+      const lens=part==='aperture', ev=part==='ev';
+      const pivot=new T.Vector3(lens?10:ev?-40:-14,lens?-6:0,lens?0:-2);
+      rotors.push(()=>{
+        if (lens) mesh.rotation.z=rings.z*Math.PI/4;
+        else mesh.rotation.y=(ev?rings.x:rings.y)*Math.PI*2/13;
+        mesh.position.copy(pivot).applyQuaternion(mesh.quaternion).negate().add(pivot);
+      });
+    }
     const finish=finishes.indexOf(mesh.material.name);
     const cap = new T.Vector3();
     const i = ['album','project','back','info','ok'].indexOf(mesh.name);
@@ -112,6 +125,7 @@ export async function rig(canvas,room) {
   function draw(yaw,pitch,zoom,lift=1,angle=0) {
     if (gl.isContextLost()) throw new Error('Context lost');
     wheel.value=angle;
+    for (const turn of rotors) turn();
     light.x=exposure*(level+(1-level)*lift);
     body.rotation.set(pitch,yaw,0,'XYZ');
     camera.zoom=zoom;
@@ -139,7 +153,8 @@ export async function rig(canvas,room) {
     cached=key;
   }
   return {controls,caps,shutter,rings,draw,pick,dial,preview,size,snapshot,illuminate,dispose(){
-    body.traverse(mesh=>{ if(mesh.isMesh){mesh.geometry.dispose();mesh.material.dispose();} });
+    const rotors=[];
+  body.traverse(mesh=>{ if(mesh.isMesh){mesh.geometry.dispose();mesh.material.dispose();} });
     label.dispose();
     playback.value?.dispose();
     renderer.dispose();

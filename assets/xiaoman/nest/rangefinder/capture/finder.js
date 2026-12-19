@@ -10,7 +10,7 @@ export function finder(update) {
     ctx.textAlign = align;
     ctx.fillText(value,x,y);
   }
-  return (sample,{review,down,focus,info,hint,writing,dim})=>{
+  return (sample,{review,down,focus,info,hint,writing,dim,seeking})=>{
     const {frame,view,exposure} = sample;
     ctx.fillStyle = '#081019';
     ctx.fillRect(0,0,1120,640);
@@ -30,19 +30,23 @@ export function finder(update) {
         }
       }
       const x = 80+960*view.fx,y = 640*view.fy;
-      const r = focus==='locked'?40:focus==='seek'?64:49;
-      ctx.strokeStyle = focus==='locked'?'#71ffb5':'#fffef0';
-      ctx.lineWidth = 5;
+      const eye=view.target==='L'||view.target==='R';
+      const r=(eye?31:42)+(focus==='locked'?0:focus==='seek'?26*Math.max(0,1-(performance.now()-seeking)/90):8);
+      ctx.beginPath();
       for(const a of [-1,1]) for(const b of [-1,1]){
-        ctx.beginPath();
         ctx.moveTo(x+a*(r-23),y+b*r);
         ctx.lineTo(x+a*r,y+b*r);
         ctx.lineTo(x+a*r,y+b*(r-23));
-        ctx.stroke();
       }
+      ctx.strokeStyle='#07142488';
+      ctx.lineWidth=10;
+      ctx.stroke();
+      ctx.strokeStyle=focus==='locked'?'#71ffb5':'#fffef0';
+      ctx.lineWidth=5;
+      ctx.stroke();
       if (info || down) {
         const ev = exposure.ev;
-        text(down?'AF-L   AE-L':'AF-S',107,62,42,focus==='locked'?'#71ffb5':'#fffbed');
+        text(down?'AF-L   AE-L':eye?'AF-C   EYE':view.target==='face'?'AF-C   FACE':view.target==='point'?'AF-S':'AF-C',107,62,42,focus==='locked'?'#71ffb5':'#fffbed');
         text((ev>0?'+':'')+ev.toFixed(1)+' EV',1012,62,42,exposure.limited?'#ffc477':'#fffbed','right');
         ctx.fillStyle='#030d1cb8';
         ctx.fillRect(80,562,960,78);

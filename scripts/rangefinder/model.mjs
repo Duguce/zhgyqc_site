@@ -100,12 +100,19 @@ export function camera() {
   // Winding and exposure dials, shutter release, shoe and contacts.
   for (const x of [-40,-14]) {
     disc('enamel',x,38.6,-2,10.4,1.6,'y');
-    disc('knurl',x,41.7,-2,10,5.1,'y',.48);
-    disc('dial',x,44.35,-2,9.35,.42,'y',.12);
-    disc('gunmetal',x,44.6,-2,4.4,.5,'y',.12);
+    const id=x===-40?'ev_':'speed_';
+    disc(id+'knurl',x,41.7,-2,10,5.1,'y',.48);
+    disc(id+'dial',x,44.35,-2,9.35,.42,'y',.12);
+    disc(id+'gunmetal',x,44.6,-2,4.4,.5,'y',.12);
   }
   disc('edge',-55,38.8,-5,5,1.8,'y');
-  disc('shutter',-55,41.3,-5,4.7,4.6,'y',.68);
+  // Rolled brass lip around a shallow, dished release.
+  const profile=[[4.2,-2.3],[4.7,-1.8],[4.7,1.75],[4.54,2.12],[4.26,2.28],
+    [3.96,2.3],[3.3,2.06],[2,1.86],[.5,1.75]];
+  put('shutter',shell(profile.map(([r,y])=>i=>{
+    const a=2*pi*i/64;
+    return [r*Math.cos(a),y,r*Math.sin(a)];
+  }),64),-55,41.3,-5);
   box('edge',12,38.6,-3,19,1.5,16,1);
   for (const x of [4,20]) box('gunmetal',x,40,-3,3,2.6,15,.7);
   for (const x of [8,12,16]) disc('brass',x,39.5,-3,1,.4,'y',.1);
@@ -120,7 +127,7 @@ export function camera() {
   for (const [kind,r,z,h] of [
     ['edge',32.1,18.1,3.8],['brass',31.6,20.3,1.2],['enamel',31.4,22,3],
     ['rubber',30.9,26,6],['gunmetal',30.3,29.3,1],['enamel',30,31,3],
-    ['rubber',29.6,36.3,8],['edge',29.5,40.7,1.2],['enamel',29.2,42.1,2.2],
+    ['aperture_rubber',29.6,36.3,8],['edge',29.5,40.7,1.2],['enamel',29.2,42.1,2.2],
     ['marks',28.5,43.5,1.5],['engraving',23.5,44.1,1.1]
   ]) disc(kind,10,-6,z,r,h,'z',.35);
   ring('gunmetal',10,-6,44.4,28.4,.42);
@@ -152,7 +159,8 @@ export function camera() {
   disc('engraving',10,-39.1,0,3.3,.35,'y',.1);
   const model = new Group();
   for (const [kind,geometries] of parts) {
-    const finish = kind==='shutter' ? 'brass' : Object.hasOwn(palette,kind) ? kind : 'enamel';
+    const surface=kind.split('_').at(-1);
+    const finish = kind==='shutter' ? 'brass' : Object.hasOwn(palette,surface) ? surface : 'enamel';
     const material = new MeshStandardMaterial({color:palette[finish]});
     material.name = finish;
     const mesh = new Mesh(mergeGeometries(geometries),material);

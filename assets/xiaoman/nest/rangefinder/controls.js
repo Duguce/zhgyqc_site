@@ -65,6 +65,7 @@ export function controls({model,canvas,on,queue,photos,ready,advance,putDown,rot
     until = performance.now()+65;
     queue();
   }
+  let velocity=0;
   function feedback(now,dt,reduced) {
     let moving = false;
     for (const [part,mesh] of model.caps) {
@@ -79,11 +80,26 @@ export function controls({model,canvas,on,queue,photos,ready,advance,putDown,rot
       moving ||= mesh.position.z!==target || shine.value!==lit;
     }
     const settings = photos.settings;
-    model.rings.set(settings?.ev || 0,settings?.speed || 0,settings?.aperture || 0);
-    const button = model.shutter;
-    const target = reduced ? 0 : -photos.travel;
-    const delta = target-button.position.y;
-    button.position.y += Math.sign(delta)*Math.min(Math.abs(delta),dt/130);
+    const rings=model.rings;
+    for (const [axis,part,cycle] of [['x','ev',0],['y','speed',13],['z','aperture',8]]) {
+      let d=(settings?.[part] || 0)-rings[axis];
+      if (cycle) d-=cycle*Math.round(d/cycle);
+      const snap=reduced || Math.abs(d)<.002;
+      rings[axis]+=snap?d:d*(1-Math.exp(-dt/38));
+      moving ||= !snap;
+    }
+    const button=model.shutter;
+    const target=-photos.travel;
+    // Integrate in short steps even after a slow texture upload.
+    for (let t=dt;t>0;t-=5) {
+      const h=Math.min(t,5)/1000;
+      velocity+=((target-button.position.y)*3500-velocity*(target?95:79))*h;
+      button.position.y+=velocity*h;
+    }
+    if (reduced || Math.abs(target-button.position.y)<.002 && Math.abs(velocity)<.12) {
+      velocity=0;
+      button.position.y=target;
+    }
     button.material.uniforms.shine.value = +(hover==='shutter' || !!target);
     return moving || now<until || button.position.y!==target;
   }
@@ -94,6 +110,7 @@ export function controls({model,canvas,on,queue,photos,ready,advance,putDown,rot
   }
   function reset() {
     release(false);
+    velocity=0;
     model.rings.set(0,0,0);
     model.shutter.position.y = model.shutter.material.uniforms.shine.value = 0;
     pressed = null;
