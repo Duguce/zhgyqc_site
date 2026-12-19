@@ -13,7 +13,7 @@
 /* Reflections in the outer coating and the recessed front element
    move at different rates and stay within the dark optical glass. */
 .lens::before {
-  z-index:1; left:44.5%; top:37%; width:30%; aspect-ratio:1; border-radius:50%;
+  z-index:1; left:43%; top:42%; width:28%; aspect-ratio:1; border-radius:50%;
   background:
     radial-gradient(ellipse 12% 6% at calc(35% - 14% * var(--eye)) calc(25% - 9% * var(--incline)),#fffbea,transparent),
     radial-gradient(ellipse 23% 22% at calc(43% - 6% * var(--eye)) 27%,#8de6ffb0,transparent),
@@ -21,7 +21,7 @@
     radial-gradient(ellipse at calc(67% + 9% * var(--eye)) 71%,#ae80ff86,transparent 24%),
     conic-gradient(from 150deg,transparent,#4c9da156 20%,transparent 36% 68%,#a488d94a,transparent);
   box-shadow:inset .1cqw .1cqw .21cqw #ffe5bf73;
-  opacity:calc(var(--push) * (var(--shine) + .23 * var(--bounce,0)));
+  opacity:calc(var(--push) * (.35 * var(--shine) + .1 * var(--bounce,0)));
 }
 .glass-panel:not(.catchlight) {
   opacity:calc(var(--push) * (var(--shine) + .29 * var(--bounce,0)));

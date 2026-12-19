@@ -66,3 +66,24 @@ test('Preview cadence backs off under load and recovers without burst frames',()
   for (let i=1;i<=30;i++) { clock.begin(3000+i*100); clock.finish(4); }
   assert.equal(clock.due(6034),true);
 });
+
+test('finder magnification anchors the focus point and clamps both crop edges',()=>{
+  const v={x:470,y:125,zoom:1};
+  const motion=pan(v);
+  const eye={x:1070,y:675,open:true,id:'R'};
+  motion.zoom(2,.4,.55);
+  track(v,[eye],16,true);
+  assert.equal(v.zoom,1.25);
+  assert.equal(v.fx,.4);
+  assert.equal(v.fy,.55);
+  motion.zoom(.1,.4,.55);
+  assert.equal(v.zoom,.72);
+  motion.drag(5000,5000,30);
+  motion.tick(16,true);
+  assert.equal(v.x+1500/v.zoom,2600);
+  assert.equal(v.y+1000/v.zoom,1460);
+  motion.drag(-5000,-5000,55);
+  motion.tick(16,true);
+  assert.equal(v.x,0);
+  assert.equal(v.y,0);
+});

@@ -39,6 +39,8 @@ export async function rig(canvas,room) {
       return {part:p.x < -27 ? 'ev' : 'speed'};
     if (p.z>32 && Math.hypot(p.x-10,p.y+6)>23) return {part:'aperture'};
     if (p.z < -16.8) {
+      if (Math.abs(p.x-43)<(touch?14:11) && Math.abs(p.y-26.4)<(touch?10:8))
+        return {part:'ocular',u,v};
       const x = -p.x-40, y = p.y+9;
       const r = Math.hypot(x,y);
       if (r <= 5) return {part:'ok'};
@@ -153,8 +155,7 @@ export async function rig(canvas,room) {
     cached=key;
   }
   return {controls,caps,shutter,rings,draw,pick,dial,preview,size,snapshot,illuminate,dispose(){
-    const rotors=[];
-  body.traverse(mesh=>{ if(mesh.isMesh){mesh.geometry.dispose();mesh.material.dispose();} });
+    body.traverse(mesh=>{ if(mesh.isMesh){mesh.geometry.dispose();mesh.material.dispose();} });
     label.dispose();
     playback.value?.dispose();
     renderer.dispose();

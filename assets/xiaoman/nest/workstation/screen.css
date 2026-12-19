@@ -110,3 +110,23 @@
 #projector .print-tools span {flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
 #projector .print-tools a {color:#aff3fa; text-decoration:none}
 #projector .print-tools button {width:auto; padding-inline:6px; color:#ffd2b1}
+#projector .print-tools select {
+  border:1px solid #adcdda55; background:#162630; color:#f2ecdd; padding:4px;
+  font:inherit; max-width:28%; border-radius:5px;
+}
+#projector .print-tools label {display:flex;align-items:center;gap:3px;color:#e5e0d4}
+#projector .print-tools input:focus-visible {outline:2px solid #aaf2ff; outline-offset:2px}
+#projector .print-tools input {flex:none; width:14px; height:14px; padding:0; margin:0; accent-color:#6fc9bf}
+@media (max-width:620px), (max-height:500px) {
+  #projector .print-tools {font-size:11px;gap:5px;padding-left:0}
+  #projector .print-tools span {position:absolute;clip-path:inset(50%);width:1px}
+  #projector .print-tools button {font-size:inherit; padding-inline:2px}
+  #projector .print-tools label {min-height:32px}
+  #projector .print-tools select {max-width:34%}
+}
+
+@media (max-width:370px), (max-height:320px) {
+  #projector.printing .monitor {grid-template-rows:72px minmax(0,1fr)}
+  #projector .print-tools {display:grid; grid-template-columns:1fr 1fr; gap:0 6px; justify-items:center}
+  #projector .print-tools select {max-width:100%; min-width:0}
+}

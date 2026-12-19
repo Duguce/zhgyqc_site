@@ -1,3 +1,5 @@
+import {grade,stocks} from './film.js';
+
 // Only persist local photos. A blocked database or a full quota leaves the
 // original blob available for download for the rest of this page session.
 const temporary = new Map();
@@ -107,11 +109,33 @@ export function png(canvas) {
 
 // Pass a local view to the projector. No file URL is ever sent to the
 // embedded browser, site history or the public photo-wall selection.
-export function project(photo) {
+// Always develop the stored negative. A second edit never grades an
+// already processed PNG, and old rolls without settings remain neutral.
+async function develop(photo,withThumb=false) {
+  const original=!photo.film && !photo.grain;
+  if (original && !withThumb) return [photo.blob];
+  const source=await decode(photo.blob);
+  const frame=grade(source,photo);
+  if (frame===source && !original) throw new Error('Film unavailable');
+  function encode(w,h) {
+    const copy=document.createElement('canvas');
+    copy.width=w;
+    copy.height=h;
+    const ctx=copy.getContext('2d');
+    ctx.imageSmoothingQuality='high';
+    ctx.drawImage(frame,0,0,w,h);
+    return png(copy);
+  }
+  // Both copies must be taken before the shared GPU frame is recycled.
+  return Promise.all([original ? photo.blob : encode(1500,1000),withThumb && encode(360,240)]);
+}
+
+export async function project(photo) {
+  const [developed]=await develop(photo).catch(()=>[photo.blob]);
   return {showPrint(panel){
     const bar = document.createElement('div');
     const image = new Image();
-    const url = URL.createObjectURL(photo.blob);
+    let url = URL.createObjectURL(developed);
     image.alt = photo.caption;
     image.src = url;
     image.className = 'negative';
@@ -128,11 +152,59 @@ export function project(photo) {
     };
     normal();
     bar.className = 'print-tools';
-    bar.append(status,download,action);
+    const picker=document.createElement('select');
+    picker.setAttribute('aria-label','Film');
+    stocks.forEach((name,i)=>picker.add(new Option(name,i)));
+    const grain=document.createElement('input');
+    grain.type='checkbox';
+    grain.setAttribute('aria-label','Grain');
+    const label=document.createElement('label');
+    label.append(grain,'Grain');
+    picker.value=photo.film || 0;
+    grain.checked=!!photo.grain;
+    if (developed===photo.blob && (photo.film || photo.grain)) {
+      picker.value=0;
+      grain.checked=false;
+      status.textContent='Film unavailable · Original';
+    }
+    bar.append(status,picker,label,download,action);
     panel.classList.add('printing');
     panel.querySelector('header').prepend(bar);
     panel.querySelector('.display').append(image);
     let timer,removed=false,confirm=false;
+    let closed=false;
+    picker.onchange=grain.onchange=async ()=>{
+      clearTimeout(timer);
+      confirm=false;
+      picker.disabled=grain.disabled=action.disabled=true;
+      const next={...photo,film:+picker.value,grain:grain.checked};
+      let pending;
+      try {
+        const [blob,thumb]=await develop(next,true);
+        next.thumb=thumb;
+        pending=URL.createObjectURL(blob);
+        const loaded=new Image();
+        loaded.src=pending;
+        await loaded.decode();
+        if (closed) return;
+        await save(next);
+        if (closed) return;
+        photo=next;
+        image.src=download.href=pending;
+        URL.revokeObjectURL(url);
+        url=pending;
+        pending=null;
+        normal();
+      } catch {
+        picker.value=photo.film || 0;
+        grain.checked=!!photo.grain;
+        normal();
+        status.textContent='Film unavailable';
+      } finally {
+        if (pending) URL.revokeObjectURL(pending);
+        picker.disabled=grain.disabled=action.disabled=false;
+      }
+    };
     action.onclick = async ()=>{
       clearTimeout(timer);
       if (!removed && !confirm) {
@@ -141,7 +213,7 @@ export function project(photo) {
         timer = setTimeout(()=>{confirm=false; normal();},4200);
         return;
       }
-      action.disabled = true;
+      action.disabled = picker.disabled = grain.disabled = true;
       try {
         if (removed) {
           await save(photo);
@@ -156,8 +228,10 @@ export function project(photo) {
         }
       } catch { status.textContent = 'Could not delete'; }
       action.disabled = confirm = false;
+      picker.disabled=grain.disabled=removed;
     };
     return ()=>{
+      closed=true;
       clearTimeout(timer);
       image.remove();
       bar.remove();

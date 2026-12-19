@@ -219,7 +219,7 @@ function defocus(source,r) {
 }
 
 function steam(ctx,x,y,strength,now,radius) {
-  if (!strength || x>540 || y+height<850) return;
+  if (!strength || x>570) return;
   ctx.save();
   ctx.translate(416-x,1120-y);
   ctx.lineWidth=5;
@@ -245,7 +245,7 @@ export function scene(room) {
   const frame=canvas(),ctx=frame.getContext('2d');
   const filters='filter' in ctx;
   const head=canvas(935,570);
-  const view={x:470,y:125,aperture:0,speed:0,ev:0,shift:0};
+  const view={x:470,y:125,zoom:1,aperture:0,speed:0,ev:0,shift:0};
   let pose={eyes:[]}, last=0, locked, climate, generation=0;
   function follow(reset=false) {
     if (locked) return;
@@ -260,7 +260,7 @@ export function scene(room) {
   function focus(manual=false) {
     if (manual) view.target='point';
     if (view.target==='point') {
-      const x=view.x+width*view.fx,y=view.y+height*view.fy;
+      const x=view.x+width*view.fx/view.zoom,y=view.y+height*view.fy/view.zoom;
       view.plane=cup.hit(x,y) ?? objects.hit(x,y) ?? focusPlane(x,y,!!pose.img);
     } else follow();
     return view.plane;
@@ -285,6 +285,9 @@ export function scene(room) {
     }
     ctx.fillStyle=climate.night?'#203b61':'#a3bfce';
     ctx.fillRect(0,0,width,height);
+    ctx.save();
+    if (view.zoom!==1) ctx.imageSmoothingQuality='high';
+    ctx.scale(view.zoom,view.zoom);
     sky.draw(ctx,x,y);
     precipitation(ctx,weather,x,y,seconds ?? 1/exposure.denominator);
     desk.draw(ctx,x,y);
@@ -306,6 +309,7 @@ export function scene(room) {
     objects.draw(ctx,x,y);
     cup.draw(ctx,x,y);
     steam(ctx,x,y,climate.steam,performance.now(),blur(2.35));
+    ctx.restore();
     ctx.save();
     const gain=clamp(exposure.gain,.06,4);
     if (gain<1) {

@@ -204,6 +204,12 @@ export async function mount(room,link,reduced,project,catalog) {
   // Only handle shortcuts while this modal owns the scene.
   on(document,'keydown',e => {
     if (!panel.open || !ready() || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+    // A second native dialog cancel may be non-cancelable. Unwind one layer per press.
+    if (e.key==='Escape') {
+      e.preventDefault();
+      if (!e.repeat && !photos.escape()) putDown();
+      return;
+    }
     if (photos.key(e)) return e.preventDefault();
     switch (e.key) {
       case 'ArrowLeft': yaw -= .2; break;

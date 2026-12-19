@@ -14,14 +14,14 @@ export function camera(room,panel,catalog,reduced,on,queue,update,putDown) {
   function start(image,hash) {
     if (!site.start(image,hash)) return false;
     const session = ++generation;
-    import(new URL(CAPTURE,location.href).href).then(({capture})=>{
+    Promise.all([CAPTURE,LAB].map(url=>import(new URL(url,location.href).href))).then(([{capture},lab])=>{
       if (session!==generation) return;
       const fallback = ()=>{
         if (session!==generation) return;
         cancel();
         site.start(image,hash);
       };
-      current = capture({room,panel,reduced,update,queue,putDown,site,cell,display,image,hash,fallback});
+      current = capture({lab,room,panel,reduced,update,queue,putDown,site,cell,display,image,hash,fallback});
       current.start();
     }).catch(()=>{
       if (session===generation) { cancel(); site.start(image,hash); }

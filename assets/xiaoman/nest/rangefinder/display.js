@@ -27,9 +27,10 @@ export function display() {
     ctx.fillText(s,x,y,limit);
   }
   function draw(image,x,y,w,h,crop) {
-    if (!image?.naturalWidth) return;
-    const scale = (crop ? Math.max : Math.min)(w/image.naturalWidth,h/image.naturalHeight);
-    const a = scale*image.naturalWidth, b = scale*image.naturalHeight;
+    const iw=image?.naturalWidth ?? image?.width, ih=image?.naturalHeight ?? image?.height;
+    if (!iw || !ih) return;
+    const scale = (crop ? Math.max : Math.min)(w/iw,h/ih);
+    const a = scale*iw, b = scale*ih;
     ctx.save();
     ctx.beginPath();
     ctx.rect(x,y,w,h);

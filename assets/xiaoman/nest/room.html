@@ -85,9 +85,10 @@
             <i></i>
           </div>
           {{ end }}
-          {{ range slice "maple" "cup" "lens" }}
+          {{ range slice "maple" "cup" }}
           <div class="prop {{ . }}"><img src="{{ $.art.fixtures }}" alt="">{{ if eq . "maple" }}<img src="{{ $.art.fixtures }}" alt="">{{ end }}</div>
           {{ end }}
+          <div class="prop lens"><img src="{{ index .art "qy35-rest" }}" alt=""></div>
           <div class="vapour"><i></i><i></i><i></i></div>
           <div class="lamplight"></div>
         </div>
@@ -118,7 +119,7 @@
   </main>
   {{ with .catalog.photos }}
   <dialog id="inspect" aria-label="Inspect the camera">
-    <canvas tabindex="0" aria-label="Camera. Drag body to rotate, LCD to frame. Space shoots, F locks focus. A album, Shift+A switch roll, I info, Page Up/Down dial, Enter select, P project, Escape cancel."></canvas>
+    <canvas tabindex="0" aria-label="Camera. Drag body to rotate, LCD to frame. Space shoots, F locks focus, V viewfinder, C film, G grain. A album, Shift+A switch roll, I info, Page Up/Down dial, Enter select, P project, Escape cancel."></canvas>
     <output aria-live="polite"></output>
   </dialog>
   {{ end }}

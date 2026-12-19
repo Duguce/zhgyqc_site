@@ -8,9 +8,10 @@
 {{- $engine := resources.Get "vendor/three-rangefinder.js" | resources.Copy "nest/three.js" | fingerprint -}}
 {{- $glb := resources.Get "xiaoman/nest/rangefinder/qy35.glb" | resources.Copy "nest/qy35.glb" | fingerprint -}}
 {{- $catalog := partial "xiaoman/catalog.html" . -}}
+{{- $lab := resources.Get "xiaoman/nest/rangefinder/capture/lab.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/lab.js") | fingerprint -}}
 {{- $capture := resources.Get "xiaoman/nest/rangefinder/capture/index.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/capture.js") | fingerprint -}}
 {{- $controls := resources.Get "xiaoman/nest/rangefinder/controls.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/controls.js"
-    "defines" (dict "CAPTURE" (jsonify $capture.RelPermalink) "FILM" (jsonify (jsonify $catalog.film)))) | fingerprint -}}
+    "defines" (dict "LAB" (jsonify $lab.RelPermalink) "CAPTURE" (jsonify $capture.RelPermalink) "FILM" (jsonify (jsonify $catalog.film)))) | fingerprint -}}
 {{- $inspect := resources.Get "xiaoman/nest/rangefinder/index.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/inspect.js"
     "defines" (dict "CONTROLS" (jsonify $controls.RelPermalink) "ENGINE" (jsonify $engine.RelPermalink) "MODEL" (jsonify $glb.RelPermalink) "PREVIEW" (cond hugo.IsServer "true" "false"))) | fingerprint -}}
 {{- $desk := resources.Get "xiaoman/nest/desk/index.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/table.js" "defines" (dict "INSPECT" (jsonify $inspect.RelPermalink) "SCREEN" (jsonify (resources.Get "xiaoman/nest/workstation/screen.html").Content) "PAWS" (jsonify (resources.Get "xiaoman/nest/desk/paws.html").Content))) | fingerprint -}}
@@ -23,10 +24,15 @@
 {{- $location := printf "%s/%s" (upper (trim ($weather.country | default "") " ")) (lower (trim ($weather.city | default "") " ")) -}}
 {{- $wall := eq (index site.Data.qinglan.landmarks $location) "great-wall" -}}
 {{- $art := dict -}}
-{{- $plates := slice "study" "loft" "square" "blossoms" "branch" "fixtures" "surface" -}}
+{{- $plates := slice "study" "loft" "square" "blossoms" "branch" "fixtures" "qy35-rest" "surface" -}}
 {{- $plates = $plates | append (cond $wall (slice "ridge" "snow") (slice "mountains")) -}}
 {{- range $plates -}}
   {{- $source := resources.Get (printf "xiaoman/nest/art/%s.png" .) -}}
+  {{- if eq . "fixtures" -}}
+    {{- /* Keep atlas coordinates, omit obsolete lamp and camera artwork. */ -}}
+    {{- $props := ($source.Crop "1228x421 TopLeft").Crop "758x421 Right" -}}
+    {{- $source = ($source.Crop "1672x520 Bottom").Filter (images.Padding 421 0 0 0 "#00000000") (images.Overlay $props 470 0) -}}
+  {{- end -}}
   {{- $image := $source.Process "webp q97" | resources.Copy (printf "nest/%s.webp" .) | fingerprint -}}
   {{- $art = merge $art (dict . $image.RelPermalink) -}}
 {{- end -}}

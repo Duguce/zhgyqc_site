@@ -167,7 +167,7 @@ main {
 .cup {left:16%; top:var(--cup-y); width:11.2%; aspect-ratio:320/310}
 .cup img {width:522.5%; left:-148%; top:-31%}
 .lens {left:83%; top:var(--lens-y); width:14%; aspect-ratio:390/280}
-.lens img {width:428.72%; left:-317%; top:-33%}
+.lens img {width:100%; inset:0}
 #sit {left:50%; top:111%; width:39%; height:24%; min-height:0; border-radius:10%; --sit-depth:460%}
 #sit::before {content:''; position:absolute; left:-66%; width:232%; bottom:50%; height:var(--sit-depth)}
 #sit::after {content:''; position:absolute; inset:50% 0 auto; height:max(44px,100%); translate:0 -50%}
