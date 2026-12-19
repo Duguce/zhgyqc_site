@@ -75,6 +75,8 @@ export async function rig(canvas,room) {
     powered.value = !!image;
   }
   const clay=PREVIEW && new URLSearchParams(location.search).get('camera')==='clay';
+  const pupil={value:.4375};
+  const shader=fragmentShader.replace('/* element */',controls.elementShader);
   const rotors=[];
   body.traverse(mesh=>{
     if (!mesh.isMesh) return;
@@ -101,7 +103,7 @@ export async function rig(canvas,room) {
       caps.set(mesh.name,mesh);
     }
     mesh.material.dispose();
-    mesh.material=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{
+    mesh.material=new T.ShaderMaterial({vertexShader,fragmentShader:shader,uniforms:{pupil,
       finish:{value:finish},sky:{value:sky},light:{value:light},label:{value:label},clay:{value:clay},
       playback,powered,wheel,rings:{value:rings},cap:{value:cap},shine:{value:0}
     }});
@@ -154,7 +156,7 @@ export async function rig(canvas,room) {
       throw new Error('No rendered frame');
     cached=key;
   }
-  return {controls,caps,shutter,rings,draw,pick,dial,preview,size,snapshot,illuminate,dispose(){
+  return {controls,caps,shutter,rings,pupil,draw,pick,dial,preview,size,snapshot,illuminate,dispose(){
     body.traverse(mesh=>{ if(mesh.isMesh){mesh.geometry.dispose();mesh.material.dispose();} });
     label.dispose();
     playback.value?.dispose();

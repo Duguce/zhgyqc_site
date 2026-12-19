@@ -8,7 +8,7 @@ let selected,wallHash,lastWrite;
 export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,display,image,hash,fallback}) {
   const sound = shutterSound();
   const {count,list,read,save,decode,png,project,stocks,grade}=lab;
-  const album=display(), studio=scene(room);
+  const album=display(), studio=scene(room,lab.lightMeter(),reduced);
   const output = panel.querySelector('output');
   const view = studio.view;
   const state={info:1,film:0,grain:false};
@@ -210,11 +210,15 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
   }
   function expose() {
     stopPan();
+    // The shutter may follow a focus tap before the next live-view refresh.
+    if (frame.moving) frame=studio.paint(undefined,true);
     const {frame:raw,view,exposure,weather,period,lit}=frame;
     const start=performance.now(), interval=integration(start,exposure.denominator);
     const slow=exposure.denominator<=30;
     const print=canvas(), ctx=print.getContext('2d',slow?{colorType:'float16'}:{});
-    ctx.drawImage(slow ? studio.paint(0).frame : raw,0,0);
+    // Record an optically corrected negative once. For slow shutters, wait
+    // until all subframes have been integrated before applying the shoulder.
+    ctx.drawImage(slow ? studio.paint(0).frame : grade(raw,{sensor:exposure}),0,0);
     const time = Date.now();
     const id = crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
     const photo = {id,time,view,exposure,weather,period,lit,film:state.film,grain:state.grain,samples:1,
@@ -228,7 +232,7 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     full = state.writing = state.review = true;
     state.hint = '';
     panel.dataset.review = slow?'exposing':'writing';
-    frame={...frame,frame:print};
+    frame={...frame,frame:print,sensor:slow ? exposure : null,meter:null};
     output.value = slow ? 'Exposing' : 'Writing photo';
     queue();
     show();
@@ -239,6 +243,15 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
       finishExposure=null;
       cancelAnimationFrame(raf);
       studio.lock(null);
+      if (slow) {
+        const image=grade(print,{sensor:exposure});
+        if (image!==print) {
+          ctx.globalCompositeOperation='copy';
+          ctx.globalAlpha=1;
+          ctx.drawImage(image,0,0);
+        }
+        frame.sensor=null;
+      }
       if (session) {
         output.value='Writing photo';
         panel.dataset.review='writing';

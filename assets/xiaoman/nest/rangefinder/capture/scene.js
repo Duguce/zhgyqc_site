@@ -1,6 +1,6 @@
 import {portrait} from './portrait.js';
 import {track} from './tracking.mjs';
-import {clamp,focusPlane,meter} from './optics.mjs';
+import {rack,focusPlane,meter} from './optics.mjs';
 
 const pad = 42;
 const width = 1500, height = 1000, span = 2600, rim = 760, depth = 730;
@@ -160,8 +160,11 @@ function tile(ctx,room,name,x,y,w,h,left,top,scale) {
 function plane(top,bottom,z,left=0,right=span) {
   const source=canvas(right-left+2*pad,bottom-top+2*pad);
   const sharp=source.getContext('2d');
-  let result,key,amount;
-  function rebuild(stamp,radius,render) {
+  let result,key,amount,sweep;
+  function rebuild(stamp,radius,render,moving) {
+    // Transient focus uses a continuously varying kernel on the original
+    // plate. Rebuild the full aperture disc only at the final focus distance.
+    sweep=null;
     if (stamp===key && radius===amount) return;
     if (stamp!==key) {
       sharp.clearRect(0,0,source.width,source.height);
@@ -170,13 +173,17 @@ function plane(top,bottom,z,left=0,right=span) {
       render(sharp);
       sharp.restore();
       key=stamp;
+      amount=null;
     }
+    if (moving && 'filter' in sharp) { sweep=radius; return; }
     if (result && result!==source) result.width=0;
     result=defocus(source,radius);
     amount=radius;
   }
   function draw(ctx,x,y) {
-    ctx.drawImage(result,left-x-pad,top-y-pad,source.width,source.height);
+    if (sweep>.48) ctx.filter='blur('+sweep*ctx.getTransform().a+'px)';
+    ctx.drawImage(sweep!=null ? source : result,left-x-pad,top-y-pad,source.width,source.height);
+    if (sweep>.48) ctx.filter='none';
   }
   function hit(x,y) {
     if (x<left || x>right || y<top || y>bottom) return;
@@ -206,10 +213,15 @@ function defocus(source,r) {
   c.drawImage(source,0,0);
   if (!precise) return blur;
   b.globalCompositeOperation='lighter';
-  b.globalAlpha=1/15;
-  for (let i=0;i<15;i++) {
-    const radius=1.6*r*Math.sqrt((i+.5)/15);
-    b.drawImage(blur,radius*Math.cos(i*2.4),radius*Math.sin(i*2.4));
+  // A central sample and two staggered rings. Match the nine curved
+  // leaf tips without making distant point lights look like sharp polygons.
+  const sector=Math.PI*2/9;
+  b.globalAlpha=1/19;
+  b.drawImage(blur,0,0);
+  for (let i=0;i<18;i++) {
+    const angle=i*sector*.5;
+    const radius=r*(i%2 ? .79 : 1.47);
+    b.drawImage(blur,radius*Math.cos(angle),radius*Math.sin(angle));
   }
   c.filter='none';
   c.globalCompositeOperation='copy';
@@ -237,7 +249,8 @@ function steam(ctx,x,y,strength,now,radius) {
   ctx.restore();
 }
 
-export function scene(room) {
+export function scene(room,light,reduced) {
+  const pull=rack();
   const samplePose=portrait(room.querySelector('#resident'));
   const weather=room.querySelector('.vista canvas');
   const sky=plane(0,820,0), desk=plane(rim-14,1460,2), objects=plane(320,1040,1.6);
@@ -266,21 +279,24 @@ export function scene(room) {
     return view.plane;
   }
   function lock(exposure) { locked=exposure; }
-  function paint(seconds) {
+  function paint(seconds,settle=false) {
     const {x,y,plane}=view;
     const {period,sky:weatherName}=document.documentElement.dataset;
     const night=period==='night',lit=room.classList.contains('lit');
-    const exposure=locked || meter(view,night,lit);
-    const blur=z=>Math.abs(z-plane)*(z===2?7:12)/exposure.f;
+    if (!locked) light.advance(performance.now());
+    const exposure=locked || meter(view,night,lit,light.reading);
+    view.f=exposure.f;
+    const lens=pull(plane,exposure.f,performance.now(),settle || reduced.matches);
+    const blur=z=>Math.abs(z-lens.depth)*(z===2?7:11)*lens.aperture;
     if (seconds===undefined || !climate) {
       const style=document.documentElement.style;
       const key=[period,weatherName,lit,style.getPropertyValue('--light'),style.getPropertyValue('--gold')].join('/');
       const outside=[key,style.getPropertyValue('--zenith'),style.getPropertyValue('--horizon'),
         Math.round(25*Number(room.style.getPropertyValue('--snow'))),room.querySelector('.snowcap')?.naturalWidth].join('/');
-      sky.rebuild(outside,blur(0),c=>windowView(c,room,night));
-      desk.rebuild(key,blur(2),c=>table(c,room,lit));
-      objects.rebuild(key,blur(1.6),c=>props(c,room,lit));
-      cup.rebuild(key,blur(2.35),c=>tile(c,room,'cup',.16,.79,291,282,1.48,.31,5.225));
+      sky.rebuild(outside,blur(0),c=>windowView(c,room,night),lens.moving);
+      desk.rebuild(key,blur(2),c=>table(c,room,lit),lens.moving);
+      objects.rebuild(key,blur(1.6),c=>props(c,room,lit),lens.moving);
+      cup.rebuild(key,blur(2.35),c=>tile(c,room,'cup',.16,.79,291,282,1.48,.31,5.225),lens.moving);
       climate={night,lit,steam:Number(style.getPropertyValue('--steam'))};
     }
     ctx.fillStyle=climate.night?'#203b61':'#a3bfce';
@@ -293,7 +309,7 @@ export function scene(room) {
     desk.draw(ctx,x,y);
     if (pose.img) {
       ctx.save();
-      const radius=blur(1);
+      const radius=blur(1)*view.zoom;
       const px=1220-x-467.4,py=rim-y-370.5;
       if (filters && (radius>.48 || climate.night)) ctx.filter=(radius>.48?'blur('+radius+'px) ':'')+
         'brightness('+(climate.night ? climate.lit ? .94 : .8 : 1)+')';
@@ -310,18 +326,7 @@ export function scene(room) {
     cup.draw(ctx,x,y);
     steam(ctx,x,y,climate.steam,performance.now(),blur(2.35));
     ctx.restore();
-    ctx.save();
-    const gain=clamp(exposure.gain,.06,4);
-    if (gain<1) {
-      ctx.fillStyle='rgba(0,0,0,'+(1-Math.sqrt(gain))+')';
-      ctx.fillRect(0,0,width,height);
-    } else if (gain>1.005) {
-      ctx.globalCompositeOperation='lighter';
-      ctx.globalAlpha=Math.sqrt(gain)-1;
-      ctx.drawImage(frame,0,0);
-    }
-    ctx.restore();
-    return {frame,exposure,view:{...view},period,weather:weatherName,lit};
+    return {frame,exposure,sensor:exposure,meter:locked?null:light,moving:lens.moving,view:{...view},period,weather:weatherName,lit};
   }
   return {view,focus,resetFocus,paint,lock,async sample(){
     const id=++generation;

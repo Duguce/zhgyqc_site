@@ -1,18 +1,34 @@
-// The first profile is a byte-for-byte bypass. Profiles use a hue-preserving
+import {sampler} from './metering.mjs';
+
+// Standard preserves the calibrated negative. Profiles use a hue-preserving
 // luminance curve and very small shadow/highlight splits in display RGB.
 export const stocks=['Standard','Porcelain','Amber','Mist','Nocturne','Monochrome'];
 export function recipe({film=0,grain=false,period,lit,exposure}) {
   return [film,grain ? .005+.003*Math.log2(Math.max(100,exposure.iso)/100) : 0,
-    period==='night' ? lit ? -.026 : .018 : lit ? -.012 : 0];
+    exposure?.bias!=null ? 0 : period==='night' ? lit ? -.026 : .018 : lit ? -.012 : 0];
 }
 
 const shader=`#version 300 es
 precision highp float;
 uniform highp sampler2D source;
 uniform vec3 settings;
+uniform vec4 sensor;
 out vec4 pixel;
 void main(){
   vec3 c=texelFetch(source,ivec2(gl_FragCoord.xy),0).rgb;
+  if(sensor.x>0.){
+    vec2 uv=gl_FragCoord.xy/vec2(750.,500.)-1.;
+    float rr=dot(uv,uv*vec2(.6923,.3077));
+    vec3 balance=vec3(1.+sensor.y,1.,1.+sensor.z);
+    balance/=dot(balance,vec3(.2126,.7152,.0722));
+    c*=sensor.x*balance*(1.-sensor.w*rr*rr);
+    // Compress the brightest channel and scale the others with it. This
+    // keeps a warm lamp coloured instead of clipping its red edge to white.
+    float peak=max(max(c.r,c.g),c.b);
+    float excess=max(peak-.88,0.);
+    c*=(min(peak,.88)+excess*inversesqrt(1.+69.4444*excess*excess))/max(.00001,peak);
+    c=floor(c*255.+.5)/255.;
+  }
   int stock=int(settings.x);
   if(stock>0){
     float y=dot(c,vec3(.2126,.7152,.0722));
@@ -55,6 +71,10 @@ function processor() {
   output.width=1500; output.height=1000;
   const gl=output.getContext('webgl2',{alpha:false,antialias:false,depth:false});
   if (!gl) return;
+  output.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();
+    processFrame=null;
+  });
   const program=gl.createProgram();
   function attach(type,code) {
     const part=gl.createShader(type);
@@ -73,14 +93,21 @@ function processor() {
   if (!gl.getProgramParameter(program,gl.LINK_STATUS)) return;
   gl.useProgram(program);
   const params=gl.getUniformLocation(program,'settings');
-  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  const optics=gl.getUniformLocation(program,'sensor');
+  const input=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,input);
   gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,1500,1000);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
   gl.disable(gl.DITHER);
+  const readLight=sampler(gl,input);
   return (source,options)=>{
     if (gl.isContextLost()) return source;
     gl.uniform3fv(params,recipe(options));
+    const s=options.sensor;
+    if (s) gl.uniform4f(optics,Math.sqrt(Math.min(4,Math.max(.06,s.gain))),s.red,s.blue,.012+.058*(2/s.f)**2);
+    else gl.uniform4f(optics,0,0,0,0);
     gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,source);
+    if (options.meter) readLight(options);
     gl.drawArrays(gl.TRIANGLES,0,3);
     return output;
   };
@@ -89,7 +116,7 @@ function processor() {
 // Callers consume the result synchronously. The original is never overwritten.
 let processFrame;
 export function grade(source,options) {
-  if (!options.film && !options.grain) return source;
+  if (!options.sensor && !options.film && !options.grain) return source;
   processFrame ??= processor();
   return processFrame?.(source,options) || source;
 }

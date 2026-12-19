@@ -1,3 +1,4 @@
+export {elementShader} from './element.js';
 import {gallery} from './gallery.js';
 import {cell,display} from './display.js';
 
@@ -80,6 +81,13 @@ export function controls({model,canvas,on,queue,photos,ready,advance,putDown,rot
       moving ||= mesh.position.z!==target || shine.value!==lit;
     }
     const settings = photos.settings;
+    // The engraved A setting can select any actual f-number. The pupil
+    // diameter is 35 / N mm, normalized to the 40 mm front glass.
+    const pupil=model.pupil;
+    const radius=.875/(settings?.f || 2);
+    const remaining=radius-pupil.value;
+    pupil.value+=reduced || Math.abs(remaining)<.0004 ? remaining : remaining*(1-Math.exp(-dt/42));
+    moving ||= pupil.value!==radius;
     const rings=model.rings;
     for (const [axis,part,cycle] of [['x','ev',0],['y','speed',13],['z','aperture',8]]) {
       let d=(settings?.[part] || 0)-rings[axis];
@@ -112,6 +120,7 @@ export function controls({model,canvas,on,queue,photos,ready,advance,putDown,rot
     release(false);
     velocity=0;
     model.rings.set(0,0,0);
+    model.pupil.value=.4375;
     model.shutter.position.y = model.shutter.material.uniforms.shine.value = 0;
     pressed = null;
     until = 0;

@@ -90,10 +90,13 @@ export async function viewfinder(browser,baseURL) {
       db.close();
       const raw=new Uint8Array(await new Blob([photo.blob]).arrayBuffer());
       const output=new Uint8Array(await (await fetch(img.src)).arrayBuffer());
-      return [photo.view.zoom>1,photo.film,photo.grain,img.naturalWidth,img.naturalHeight,
+      const {red,blue,bias,f}=photo.exposure;
+      const metered=Math.abs(bias)<=.57 && Math.abs(red)<=.05 && Math.abs(blue)<=.05 &&
+        Math.abs(red)+Math.abs(blue)+Math.abs(bias)>0 && f===photo.view.f;
+      return [metered,photo.view.zoom>1,photo.film,photo.grain,img.naturalWidth,img.naturalHeight,
         raw.length===output.length && raw.every((v,i)=>v===output[i])];
     });
-    assert.deepEqual(result,[true,0,false,1500,1000,true]);
+    assert.deepEqual(result,[true,true,0,false,1500,1000,true]);
     assert.deepEqual(errors,[]);
   } finally { await page.close(); }
 }

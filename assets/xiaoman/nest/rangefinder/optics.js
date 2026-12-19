@@ -74,7 +74,7 @@ void main(){
   local = position;
   face = normal;
   eye = normalMatrix * normal;
-  lensAxis = normalMatrix * vec3(0.,0.,1.);
+  lensAxis = vec3(0.,0.,1.) * normalMatrix;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
 }`;
 
@@ -114,32 +114,7 @@ float pebble(vec2 st){
   }
   return smoothstep(.0,.20,d2-d)*(1.-.6*d);
 }
-vec3 element(vec2 xy,vec3 axis,float lamp){
-  // Recessed black iris, inner baffles and two offset coating reflections.
-  float r=length(xy);
-  vec2 q=xy+.30*axis.xy;
-  float depth=length(q);
-  float theta=atan(q.y,q.x);
-  float stop=mod(rings.z,8.);
-  float iris=depth*(.95+.05*cos(8.*theta))*(1.+.36*max(0.,stop-1.)*min(1.,8.-stop));
-  vec3 rgb=mix(vec3(.022,.026,.045),vec3(.055,.135,.208),smoothstep(.17,.40,iris));
-  rgb+=vec3(.09,.21,.26)*band(depth-.48,.13);
-  rgb+=vec3(.06,.09,.19)*band(r-.82,.13);
-  rgb+=vec3(.09,.095,.12)*band(sin(depth*46.),.38)*smoothstep(.42,.91,r);
-  rgb*=.66+.34*smoothstep(.18,.84,iris);
-  vec2 h=xy+.74*axis.xy;
-  vec2 g=h+vec2(.34,-.38);
-  vec2 pane=abs(g+vec2(.05*g.y,-.04));
-  rgb+=vec3(.12,.19,.21)*(.4+.6*sky.w)*(1.-smoothstep(.78,1.,max(pane.x*4.,pane.y*9.)))*
-    smoothstep(.0,.027,pane.x);
-  rgb+=vec3(.13,.62,.81)*exp(-dot(g,g)*6.);
-  rgb+=vec3(.40,.19,.60)*band(length(h)-.81,.17)*smoothstep(.03,.84,h.y-h.x);
-  rgb+=vec3(.06,.55,.62)*band(length(h)-.74,.105)*smoothstep(.08,.98,h.x-h.y);
-  rgb+=vec3(.46,.49,.68)*exp(-dot(g,g)*158.);
-  rgb+=vec3(.64,.4,.15)*lamp*exp(-dot(g+vec2(.16,.05),g+vec2(.16,.05))*96.);
-  rgb+=vec3(.16,.25,.34)*band(length(h+vec2(.12,-.20))-.23,.035)*smoothstep(.05,.55,h.y);
-  return rgb*(1.-.84*smoothstep(.82,1.,r)) + .09*band(r-.98,.02);
-}
+/* element */
 void main(){
   vec3 n=normalize(eye);
   vec3 p=local;
