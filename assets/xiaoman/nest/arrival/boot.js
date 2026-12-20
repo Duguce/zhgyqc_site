@@ -1,5 +1,4 @@
 import { prepareDesk } from './desk.js';
-import { rememberView } from './return.js';
 import { localKeepsakes } from '../../core/keepsakes.mjs';
 import { photoSelection } from '../memory/state.mjs';
 import { firstFrame } from './frames.js';
@@ -32,10 +31,11 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !e.repeat && !document.querySelector('dialog[open]')) back();
 });
 
-// A direct desk return can fetch its plate alongside the room. A normal
-// visit still waits for intent, and both paths share the same request.
+// Start the close-up alongside the wide plate. Only an explicit data
+// saving preference defers it until the first approach.
 const loadDesk = prepareDesk(sit);
-if (atDesk) loadDesk().catch(() => {});
+const eager = atDesk || !navigator.connection?.saveData;
+
 function offerDesk(scene) {
   const caption = document.querySelector('.caption');
   const rail = scene.rail;
@@ -140,7 +140,7 @@ let queue = Promise.resolve();
 function progress(points, final = false) {
   const advance = () => {
     if (failed) return;
-    value += points;
+    value = Math.min(final ? 100 : 99,value+points);
     track.setAttribute('aria-valuenow', value);
     track.firstElementChild.style.width = value + '%';
     if (final || reduced.matches) {
@@ -148,7 +148,8 @@ function progress(points, final = false) {
       shown = value;
       count();
     } else if (!counter) count();
-    const text = value === 100 ? 'Welcome home' : value >= 85 ? 'Almost home'
+    const text = value === 100 ? 'Welcome home' : value >= 95 ? 'Almost home'
+      : value >= 75 ? 'Waking Xiaoman' : value >= 50 ? 'Gathering the light'
       : value >= 10 ? 'Preparing the room' : 'Opening the window';
     if (label.textContent !== text) label.textContent = text;
   };
@@ -190,8 +191,12 @@ async function open() {
   const key = 'nest:visit';
   let known = false;
   try { known = sessionStorage.getItem(key) === url.pathname; } catch {}
-  if (history.state?.retryModule) url.searchParams.set('retry', Date.now());
-  const bundle = import(url.href).catch(error => {
+  const drawing = new URL(DRAWING, location.href);
+  if (history.state?.retryModule) {
+    const retry = Date.now();
+    for (const part of [url, drawing]) part.searchParams.set('retry', retry);
+  }
+  const bundle = Promise.all([import(url.href), import(drawing.href)]).catch(error => {
     history.replaceState({...history.state,visit:hints, retryModule:true}, '');
     throw error;
   });
@@ -202,19 +207,36 @@ async function open() {
   const frames = main.querySelectorAll('.print img');
   photoSelection(catalog.photos,memory).prints.forEach((print,i)=>{ frames[i].src = print.src; });
   const resume = !!history.state?.returnTo;
+  const table = eager ? loadDesk() : null;
   const [scene] = await Promise.all([
-    bundle.then(async room => {
+    bundle.then(async ([room, art]) => {
       performance.mark('nest:module');
       progress(5);
-      const scene = room.prepare({hints, reduced, connect, progress, catalog, memory});
-      await firstFrame(main.querySelector('.room'),progress,styled,0,scene.prints);
-      performance.mark('nest:decoded');
+      const scene = room.prepare({drawing:art.default, hints, reduced, connect, progress, catalog, memory});
+      // Never race a decode of the old worktop against a src replacement.
+      const desk = table && table.then(async ([module,,surface]) => {
+        await styled;
+        await module.prepare(scene,surface);
+        progress(10);
+        return module;
+      });
+      const camera = desk && desk.then(async module => {
+        scene.primeCamera = await module.inspection();
+        progress(8);
+      });
+      if (!desk) progress(18);
+      const plates = async () => {
+        await desk;
+        await firstFrame(main.querySelector('.room'),progress,styled,0,scene.prints);
+        performance.mark('nest:decoded');
+      };
+      await Promise.all([scene.ready,camera,plates()]);
       return scene;
     }),
-    styled.then(() => progress(5))
+    styled.then(() => progress(5)), table
   ]);
   if (history.state?.retryModule) history.replaceState({...history.state,retryModule:false}, '');
-  const restore = rememberView();
+  const restore = scene.rememberView();
   const enter = offerDesk(scene);
   if (atDesk && location.hash === '#desk') await enter();
   // Prepaint under the still-opaque card. A late observation is queued
@@ -226,8 +248,15 @@ async function open() {
   main.dataset.stage = 'arriving';
   // Count the opaque prepaint toward the loading card's minimum dwell.
   // Revalidate the crop until both the time and frame gates have passed.
+  await queue;
   const dwell = (warm ? 180 : 430) - (performance.now()-started);
-  await firstFrame(main.querySelector('.room'),null,styled,animate ? Math.max(warm ? 80 : 120,dwell) : 0);
+  const prime = () => {
+    scene.primeCamera?.();
+    return scene.prime();
+  };
+  await firstFrame(main.querySelector('.room'),null,styled,
+    animate ? Math.max(warm ? 80 : 120,dwell) : 0,null,prime);
+  performance.mark('nest:stable');
   performance.mark('nest:prepared');
   clearTimeout(slow);
   progress(5, true);

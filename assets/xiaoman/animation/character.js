@@ -1,22 +1,22 @@
+import { pulse } from '../core/expression.mjs';
 import { springs } from './springs.mjs';
 import { gestures } from './gestures.js';
 import { touchGestures } from '../input/touch.mjs';
 
-export function character(root, scores, signal) {
+export function character(scores, signal) {
   const motion = gestures();
   const joints = springs();
   const touch = touchGestures(signal);
-  function pose(s, p, rig, hello, level) {
+  function pose(s, p, hello, level) {
     joints.begin(s.time);
     p.detail = { follow: joints.follow };
-    motion.pose(s, p, rig, hello, level);
-    const { pulse } = rig;
+    motion.pose(s, p, hello, level);
     const t = s.time - s.start, u = s.time - 1.5;
     const [affection, food, play, sleep, curiosity] = scores();
     const arc = (name, ...args) => s.action === name ? pulse(t, ...args) : 0;
     const greeting = hello ? pulse(u, .08, .45, 1.05, .75) : 0;
     const lean = hello === 'close' ? greeting : 0;
-    const stroke = s.action === 'pet' && root.getElementById('wheel') ? 0 : arc('pet', 0, .35, 1.28, .62);
+    const stroke = s.hasWheel ? 0 : arc('pet', 0, .35, 1.28, .62);
     p.roll += stroke * (6 + 5 * Math.sin(t * 8));
     p.nodY -= 22 * stroke;
     const near = arc('curious', .05, .46, .62, .61);

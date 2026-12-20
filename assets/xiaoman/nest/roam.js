@@ -184,7 +184,8 @@ export function roam(host, behavior, visit, continuity) {
     const bodies = Math.abs(distance)/(100*(size || .1));
     const dir = Math.sign(distance)*sample.facing;
     const steps = Math.max(1,Math.min(5,Math.round(bodies/.52)));
-    return {...sample, dir, phase:Math.PI*steps*sample.run,
+    const cycles=Math.max(1,Math.ceil(bodies*4.32/1.18));
+    return {...sample, dir, cycle:cycles*sample.run,length:bodies*4.32/cycles, phase:Math.PI*steps*sample.run,
       stride:sample.stride*Math.min(1,bodies/.45,Math.abs(sample.facing)*1.4), run:1.24};
   }
   function pose(p) {
@@ -256,5 +257,5 @@ export function roam(host, behavior, visit, continuity) {
     if (crossing) step(crossing);
     else if (frame) step(frame);
   }
-  return {input, tick, reset, climate, pose, draw};
+  return {input, tick, reset, climate, pose, draw, get step(){return crossing || frame}};
 }

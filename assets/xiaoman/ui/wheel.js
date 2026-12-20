@@ -40,7 +40,7 @@ export function mount(root, dock, interact, listen, tap) {
     }
   }, true);
   const react = reactions(root);
-  const center = outlineCenter(get);
+  let center;
   const buttons = [...ring.querySelectorAll('button')];
   let aim = null, asleep = false, returning;
   const sleeping = state => state.action === 'sleep' || state.action === 'yawn';
@@ -144,12 +144,12 @@ export function mount(root, dock, interact, listen, tap) {
       buttons[next].focus({ preventScroll: true });
     }
   });
-  function render(s, still) {
-    react(s, still);
+  function render(s, still, cues, model) {
+    react(s, still, cues, model);
     if (ring.inert) return;
     // The artwork's original viewBox is centered at (560,596). Align the
     // visible rig, excluding seasonal effects, even when sleeping or mirrored.
-    const [x, y] = center();
+    const [x, y] = model ? [560, 596] : (center ??= outlineCenter(get))();
     const dx = (560 - x) * (s.mirror ? -1 : 1);
     const dy = 596 - y;
     const zoom = Number(dialog.style.getPropertyValue('--zoom'));

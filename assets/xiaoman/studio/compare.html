@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>Xiaoman · Scene comparison</title>
+<style>
+  * {box-sizing:border-box}
+  body {margin:0;background:#101923;color:#f7f2e7;font:14px/1.45 system-ui,sans-serif;color-scheme:dark}
+  header, form, footer, figcaption {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  header, footer, figcaption {justify-content:space-between}
+  body {padding:clamp(12px,2vw,32px);max-width:2200px;margin:auto}
+  h1 {margin:0;font:500 29px/1.2 Georgia,serif}
+  small, label, footer {color:#abc0d1;font-size:12px}
+  small {color:#f1c081;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+  button {align-self:flex-end;cursor:pointer;background:#f1c081;color:#19212b;border:0;
+    min-height:34px;border-radius:7px;font:600 13px system-ui;padding:0 15px}
+  button:hover {background:#ffdaac}
+  select {margin:4px 0 0;display:block;min-height:34px;padding:0 7px;background:#1a2938;
+    border:1px solid #405263;border-radius:7px;color:#fff;font:inherit;font-size:14px}
+  main {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:26px 0 16px}
+  figure {margin:0;min-width:0}
+  figcaption {padding:0 3px 10px;gap:8px}
+  output {margin-right:auto;color:#acc2d4;font-size:12px}
+  a {color:#ecc492;text-underline-offset:4px;font-size:13px}
+  iframe {display:block;width:100%;height:clamp(400px,66vh,45vw);border:1px solid #344557;border-radius:12px;background:#1a2938}
+  @media(max-width:840px) {
+    main {grid-template-columns:100%;margin-top:16px}
+    iframe {height:clamp(290px,43svh,65vw)}
+    form {gap:8px}
+    button {align-self:flex-end;cursor:pointer;background:#f1c081;color:#19212b;border:0;
+    min-height:34px;border-radius:7px;font:600 13px system-ui;padding:0 15px}
+  button:hover {background:#ffdaac}
+  select {font-size:13px}
+  }
+</style>
+<header>
+  <div><small>Local preview</small><h1>Xiaoman</h1></div>
+  <form>
+    <label>Scene<select name="scene">
+      <option value="desk">Desk</option><option value="room">Room</option>
+      <option value="face">Face close-up</option>
+      <option value="home">Home</option><option value="moments">Moments</option>
+      <option value="blogs">Blog</option><option value="missing">404</option>
+    </select></label>
+    <label>Weather<select name="weather">
+      <option value="clear">Clear · 22°C</option><option value="snow">Snow · −6°C</option>
+      <option value="rain">Rain · 8°C</option><option value="fog">Fog · 12°C</option>
+      <option value="overcast">Overcast · 16°C</option><option value="clouds">Clouds · 30°C</option>
+    </select></label>
+    <label>Light<select name="period"><option value="day">Day</option><option value="night">Night</option></select></label>
+    <button type="button">Replay</button>
+  </form>
+</header>
+<main>
+  <figure><figcaption>2D <output></output><a target="_blank" rel="noopener">Open 2D</a></figcaption>
+    <iframe title="2D reference"></iframe></figure>
+  <figure><figcaption>3D <output></output><a target="_blank" rel="noopener">Open 3D</a></figcaption>
+    <iframe title="3D candidate"></iframe></figure>
+</main>
+<footer>Each view runs independently. Open a single view to check motion at full size.
+  <a href="../xiaoman-studio/">Animation studio</a>
+</footer>
+<script>
+  const form=document.querySelector('form');
+  const scenes={desk:'nest/',room:'nest/',face:'',home:'',moments:'moments/',blogs:'blogs/',missing:'404.html'};
+  const degrees={clear:22,snow:-6,rain:8,fog:12,overcast:16,clouds:30};
+  const initial=new URLSearchParams(location.search);
+  for(const field of form.querySelectorAll('select')){
+    const value=initial.get(field.name);
+    if([...field.options].some(option=>option.value===value)) field.value=value;
+  }
+  const views=[...document.querySelectorAll('figure')].map((figure,i)=>({
+    mode:i?'3d':'2d', frame:figure.querySelector('iframe'),
+    link:figure.querySelector('a'), status:figure.querySelector('output')
+  }));
+  function refresh(){
+    const parameters=new URLSearchParams(new FormData(form));
+    history.replaceState(null,'','?'+parameters);
+    const {scene,weather,period}=Object.fromEntries(parameters);
+    for(const {mode,frame,link,status} of views){
+      const url=new URL('../'+scenes[scene],location.href);
+      url.search=new URLSearchParams({xiaoman:mode,weather,period,temp:degrees[weather]});
+      if(scene==='desk')url.hash='desk';
+      if(scene==='face')url.searchParams.set('portrait','face');
+      link.href=url.href;
+      status.value='Loading';
+      frame.contentWindow.location.replace(url.href);
+    }
+  }
+  form.addEventListener('change',refresh);
+  form.querySelector('button').addEventListener('click',refresh);
+  refresh();
+  // Read the active renderer, including a fallback after context loss.
+  setInterval(()=>{
+    if(document.hidden)return;
+    for(const {frame,status} of views){
+      const doc=frame.contentDocument;
+      const host=doc?.querySelector('#resident') || doc?.querySelector('#xm > button + div');
+      const renderer=host?.shadowRoot?.querySelector('dialog')?.dataset.renderer;
+      const state=({loading:'Loading model',vector:'SVG',webgl:'WebGL',fallback:'SVG fallback'})[renderer] || 'Waiting';
+      if(status.value!==state)status.value=state;
+    }
+  },600);
+</script>
+</html>

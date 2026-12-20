@@ -1,5 +1,5 @@
 // Run with Hugo serving the site locally. Bake the exact resting pose for
-// the wide view and devices without WebGL. No model fetch on room arrival.
+// the wide view and devices without WebGL. Use the preflighted camera plate.
 import {createRequire} from 'node:module';
 import {writeFile} from 'node:fs/promises';
 const {chromium}=createRequire(import.meta.url)('playwright');
@@ -12,10 +12,11 @@ try {
       return this.closest('.lens') ? 780 : width.get.call(this);
     }});
   });
-  await page.goto('http://127.0.0.1:1313/nest/?period=day&weather=clear&season=spring&theme=light#desk');
+  const port = process.env.XIAOMAN_PORT || 1313;
+  await page.goto(`http://127.0.0.1:${port}/nest/?period=day&weather=clear&season=spring&theme=light#desk`);
   const canvas=page.locator('.lens.rendered canvas');
   await canvas.waitFor({timeout:12000});
   const url=await canvas.evaluate(c=>c.toDataURL());
-  await writeFile(new URL('../../assets/xiaoman/nest/art/qy35-rest.png',import.meta.url),
+  await writeFile(new URL('../../../assets/xiaoman/nest/art/qy35-rest.png',import.meta.url),
     Buffer.from(url.split(',')[1],'base64'));
 } finally { await browser.close(); }

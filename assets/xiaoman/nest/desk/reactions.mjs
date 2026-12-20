@@ -107,7 +107,9 @@ export function deskReactions(desk, resident, reduced, host) {
     if (!name && host.dataset.sitting) delete host.dataset.sitting;
     // Let the shared clock finish lowering the wrist behind the album.
     room.toggleAttribute('data-posing',v.eyes>.001 || v.paw>.001);
-    wave(v.paw);
+    (p.detail??={}).portraitPaw=v.paw;
+    // The physical wrist uses the pose directly, even with no SVG hands.
+    if (!resident.activeModel) wave(v.paw);
     if (awake && v.eyes>.001) {
       p.aim=[v.x,v.y,v.eyes];
       p.nodY+=v.nod;

@@ -1,3 +1,4 @@
+import { rememberView } from './arrival/return.js';
 import { prepareMatte } from './environment/matte.js';
 import { pages } from './desk/pages.js';
 import { stage } from './stage.js';
@@ -5,7 +6,7 @@ import { resident } from './resident.js';
 import { furnish } from './objects.js';
 import { environment } from './environment/index.js';
 
-export function prepare({hints, reduced, connect, progress, catalog, memory}) {
+export function prepare({drawing, hints, reduced, connect, progress, catalog, memory}) {
   const room = document.querySelector('.room');
   const bough = document.querySelector('.bough');
   const dust = document.querySelector('.dust');
@@ -24,7 +25,7 @@ export function prepare({hints, reduced, connect, progress, catalog, memory}) {
   window.addEventListener('resize',project);
   const visit = {from:hints.from,
     offset: Math.abs(Number(hints.utcOffset)) <= 50400 ? Number(hints.utcOffset) : 28800};
-  const pet = resident(document.getElementById('resident'),visit);
+  const pet = resident(document.getElementById('resident'),visit,drawing);
   const scene = environment(room, hints, reduced, pet, connect);
   const prints = furnish(catalog,memory,(action, passive) => pet.respond(action,reduced.matches,passive),reduced);
   pet.button.addEventListener('click', () => pet.respond('pet', reduced.matches));
@@ -43,19 +44,31 @@ export function prepare({hints, reduced, connect, progress, catalog, memory}) {
   reduced.addEventListener('change', () => swing?.cancel());
   pet.greet(reduced.matches);
   if (!reduced.matches) pet.draw(0);
-  progress(20);
+  progress(5);
+  const {engine,gait,prepared} = pet.explore(reduced);
   const rail = {};
+  function prime() {
+    scene.draw(0);
+    return pet.prime();
+  }
+  // Warm the leaf renderer without starting the clock or turning the page.
+  const ink = !reduced.matches && !navigator.connection?.saveData
+    ? import(room.querySelector('.spread').dataset.ink).catch(() => null) : null;
   const input = import(room.closest('main').dataset.input).catch(() => null);
   function start(animate) {
     const main = stage(room);
     room.classList.add('ready');
     room.dispatchEvent(new Event('ready'));
-    pet.explore(reduced);
     // Click, keyboard and history navigation also work if this enhancement fails.
     input.then(m => m?.controls(main,rail,pet,reduced));
     animateRoom(room, bough, dust, scene, pet, reduced, main, animate, rail);
   }
-  return {catalog,prints,pet,start,rail};
+  return {catalog,prints,pet,prime,start,rail,rememberView,engine,
+    ready:Promise.all([
+      prepared.then(() => progress(15)),
+      Promise.all([input,gait,ink]).then(() => progress(2))
+    ])
+  };
 }
 
 function animateRoom(room, bough, dust, scene, pet, reduced, main, animateEntry, rail) {
@@ -106,15 +119,16 @@ function animateRoom(room, bough, dust, scene, pet, reduced, main, animateEntry,
     // Project the room before drawing the paws and the head. A second
     // animation callback would leave the rig one camera sample behind.
     const elapsed = Math.max(0,now-last);
+    const travelling = !!rail.tick;
     rail.tick?.(elapsed);
     const mode = main.dataset.stage;
-    const moving = mode === 'approaching' || mode === 'leaving';
+    const moving = travelling || !!room.dataset.moving;
     if (moving || mode === 'reading') center();
     if (!rail.projecting && Math.abs(x-targetX) + Math.abs(y-targetY) > .0005) {
       camera(Math.min(moving ? .032 : .08,elapsed/1000));
     }
     last = now;
-    if (moving || now-lastPose >= 1000/32) {
+    if (moving || now-lastPose >= (pet.activeModel ? 1000/66 : 1000/32)) {
       const dt = Math.min(moving ? .05 : .08,Math.max(0,now-lastPose)/1000);
       settle = moving ? 0 : Math.max(0,settle-dt);
       const leaf = turn(dt,mode);

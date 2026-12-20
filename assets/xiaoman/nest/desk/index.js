@@ -2,7 +2,7 @@ import { workstation } from '../workstation/index.js';
 import { deskReactions } from './reactions.mjs';
 import { advance, travelPose, cameraStep } from './travel.mjs';
 
-// Loaded on the first approach. All controls use the live room's records.
+// Shared by preflight and the first approach. All controls use the live room's records.
 const room = document.querySelector('.room');
 const desk = document.getElementById('desk');
 const sit = document.getElementById('sit');
@@ -13,7 +13,7 @@ const remote = room.querySelector('.remote');
 const scenery = room.querySelector('.scenery');
 const branch = document.querySelector('.bough');
 const reduced = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
-let wired;
+let wired, inspectionTask;
 let rail, position = 0, speed = 0, stay, cadence = 0;
 reduced.addEventListener('change', () => {
   if (reduced.matches) rail?.tick?.(0);
@@ -182,7 +182,7 @@ function wire(scene) {
   connectObjects(scene);
   const project = workstation(room,rail,reduced,scene.catalog);
   const camera = desk.querySelector('.camera');
-  if (camera) offerInspection(camera,project,scene.catalog.photos);
+  if (camera) inspectionTask = offerInspection(scene.engine,camera,project,scene.catalog.photos);
   wired = true;
 }
 
@@ -198,27 +198,23 @@ export async function prepare(scene, surface) {
   rail.travel = travel;
 }
 
-// Keep the original photo link until the model is usable. No 3D request
-// during arrival, speculative prefetch, travel or a cancelled approach.
-function offerInspection(link,project,photos) {
+// Let the room await the camera without starting a second rig on entry.
+// The illustrated camera remains a working photo link on unsupported GPUs.
+export function inspection() { return inspectionTask; }
+
+async function offerInspection(engine,link,project,photos) {
   if (navigator.connection?.saveData || matchMedia('(forced-colors: active)').matches) return;
-  const scope = new AbortController();
-  const { signal } = scope;
+  const controller = new AbortController();
+  const {signal} = controller;
   let timer;
-  function schedule() {
-    clearTimeout(timer);
-    if (document.hidden || desk.inert || !room.classList.contains('ready')) return;
-    timer = setTimeout(async () => {
-      if (document.hidden || desk.inert || document.querySelector('dialog[open]')) return;
-      scope.abort();
-      try {
-        const { mount } = await import(new URL(INSPECT,location.href).href);
-        await mount(room,link,reduced,project,photos);
-      } catch { /* Keep the original illustration and photo link. */ }
-    },400);
-  }
-  room.addEventListener('settled',schedule,{signal});
-  room.addEventListener('ready',schedule,{signal});
-  document.addEventListener('visibilitychange',schedule,{signal});
-  document.addEventListener('close',schedule,{capture:true,signal});
+  try {
+    const start = async () => {
+      const [{mount}] = await Promise.all([import(new URL(INSPECT,location.href).href),engine]);
+      if (!signal.aborted) return mount(room,link,reduced,project,photos,signal);
+    };
+    return await Promise.race([start(), new Promise(resolve => {
+      timer = setTimeout(() => { controller.abort(); resolve(); },20000);
+    })]);
+  } catch { controller.abort(); }
+  finally { clearTimeout(timer); }
 }

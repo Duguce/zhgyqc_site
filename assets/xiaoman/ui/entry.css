@@ -36,12 +36,16 @@
 :root[data-theme=dark] .landscape #xm-plume {
   color: color-mix(in srgb, var(--wall-edge), var(--wash, var(--distant)) 30%);
 }
-body:has(#xm > button[hidden]) #xm-plume { display: none; }
-body:has(#xm > button:is(:hover,:focus-visible,[aria-busy])) #xm-plume {
+body:has(#xm > button[hidden]:not([data-wait])) #xm-plume { display: none; }
+body:has(#xm > button:is(:hover,:focus-visible,[aria-busy],[data-wait])) #xm-plume {
   color: var(--site-muted);
   opacity: .72;
 }
 @media (prefers-reduced-motion: no-preference) {
+  @keyframes plume-lift { to { translate: 0 -3px; opacity: .94; } }
+  body:has(#xm > button:is([aria-busy],[data-wait])) #xm-plume {
+    animation: plume-lift .5s ease-in-out infinite alternate;
+  }
   #xm-plume { transition: color .32s, opacity .32s ease-out; }
 }
 @media (max-width: 900px) {

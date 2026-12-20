@@ -19,9 +19,25 @@
 {{- $art := (resources.Get "xiaoman/art/xiaoman.svg").Content | replaceRE "<!--[^>]*-->" "" | replaceRE ">[[:space:]]+<" "><" -}}
 {{/* The rig writes each feather transform before the first paint. Keep the standalone artwork intact. */}}
 {{- $art = replaceRE `(id="tip[0-4]_[RL]") transform="[^"]+"` "$1" $art -}}
+{{/* These contours and transforms are also written synchronously by createPose. */}}
+{{- $art = replaceRE `(id="(?:tailBase|tailInk|glint|lidR|lidL)"[^>]*) d="[^"]+"` "$1" $art -}}
+{{- $art = replaceRE `(id="(?:ears|ear_[LR]|faceBase|eyes|leg_[RL]|muzzle)") transform="[^"]+"` "$1" $art -}}
 {{/* These SVGs are embedded in HTML, which already supplies the namespaces. */}}
 {{- $art = replaceRE ` xmlns(:xlink)?="[^"]+"` "" $art -}}
-{{- $defines := dict "DAYS" (jsonify $days) "LIFE" (jsonify $life) "ART" (jsonify $art)
-      "WHEEL" (jsonify $wheel) "STYLES" (jsonify (resources.Get "xiaoman/ui/pet.css" | minify).Content) -}}
+{{/* Only the lash paths interpolate with absolute coordinates. Preserve these
+     commands while letting Hugo compact the static paths in the drawing. */}}
+{{- $art = replaceRE `(id="lash_[RL]") d=` "$1 data-lash=" $art -}}
+{{- $art = (resources.FromString "xiaoman/outline.svg" $art | minify).Content | replaceRE " data-lash=" " d=" -}}
+{{/* Reuse the exact drawing across the site and Nest, independent of the
+     model and controller revisions. Load in parallel, only on summon. */}}
+{{- $drawing := resources.FromString "xiaoman/drawing.js" (printf "export default %s;" (jsonify $art)) | fingerprint -}}
+{{- $model := resources.Get "models/xiaoman/companion.glb" | fingerprint -}}
+{{- $renderer := resources.Get "models/xiaoman/companion.js" | fingerprint -}}
+{{- $driver := resources.Get "xiaoman/runtime/model.js" | js.Build (dict "minify" true "format" "esm"
+      "target" "es2020" "targetPath" "models/xiaoman/driver.js"
+      "defines" (dict "MODEL_MODULE" (jsonify $renderer.RelPermalink) "MODEL_ASSET" (jsonify $model.RelPermalink)
+      "MODEL_STYLE" (jsonify (resources.Get "xiaoman/ui/model.css" | minify).Content))) | fingerprint -}}
+{{- $defines := dict "MODEL_DRIVER" (jsonify $driver.RelPermalink) "DAYS" (jsonify $days) "LIFE" (jsonify $life) "ART" (jsonify $art)
+      "WHEEL" (jsonify $wheel) "STYLES" (jsonify (slice (resources.Get "xiaoman/ui/pet.css") (resources.Get "xiaoman/ui/dismiss.css") | resources.Concat "xiaoman/pet.css" | minify).Content) -}}
 {{- $pet := partial "xiaoman/module.html" (dict "src" "runtime/pet.js" "defines" $defines) -}}
-{{- return dict "pet" $pet "rig" $rig "defines" $defines "wheelDefines" $wheelDefines "weather" $weather -}}
+{{- return dict "drawing" $drawing.RelPermalink "driver" $driver.RelPermalink "pet" $pet "rig" $rig "defines" $defines "wheelDefines" $wheelDefines "weather" $weather -}}

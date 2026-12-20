@@ -59,8 +59,12 @@ for (const file of files) {
   sizes[name] = gzipSync(await readFile(join(build,'xiaoman',file))).length;
 }
 assert.ok(sizes.motion < 5120 && sizes.extras <= 5*1024 && sizes.hover < 2560);
-assert.ok(sizes.pet + sizes.motion <= 19*1024, 'Initial rig and controller size '+(sizes.pet+sizes.motion));
-const summon = ['pet','motion','life','days'].reduce((n,k)=>n+sizes[k],0);
+// Charge the shared vector drawing to both cold paths, even though a
+// visitor who opens Nest from the site downloads it only once.
+const initial = sizes.pet + sizes.motion + sizes.drawing;
+assert.ok(initial <= 19*1024, 'Initial rig and controller size '+initial);
+assert.ok(bytes.room + bytes.roomCSS + sizes.drawing < 53*1024, 'Cold room size');
+const summon = ['pet','motion','drawing','life','days'].reduce((n,k)=>n+sizes[k],0);
 assert.ok(summon <= 36*1024, 'Summon size '+summon);
 console.log('Production excludes Studio. Summon and discoveries (gzip bytes)',summon,sizes.extras);
 

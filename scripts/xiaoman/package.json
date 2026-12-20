@@ -1,0 +1,11 @@
+{
+  "name": "xiaoman-art",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs && npm run camera",
+    "camera": "node camera/build.mjs",
+    "check": "node build.mjs --check && node camera/build.mjs --check && node check-site.mjs"
+  },
+  "devDependencies": { "esbuild": "0.25.10", "three": "0.180.0" }
+}

@@ -5,7 +5,8 @@ import { character } from '../animation/character.js';
 import { chooseSnack, createTraits } from '../core/traits.mjs';
 import { schedule } from '../core/behavior.mjs';
 import { createRig } from '../animation/rig.js';
-import { baseExpression, drawEffects } from '../animation/effects.js';
+import { baseExpression } from '../core/expression.mjs';
+import { drawEffects } from '../animation/effects.js';
 
 // Optional details share the base pose's clock. The wheel, drag and basic
 // poses still work if this chunk is unavailable on a slow connection.
@@ -19,7 +20,7 @@ export function createLife(root, signal, studio, load) {
     const changed = turn !== s.turn || previous !== s.action;
     if (changed) rig.clearProps();
     const mood = studio?.mood || traits.mood(s);
-    const pose = baseExpression(s, mood, changed ? s.weather : scene, rig);
+    const pose = baseExpression(s, mood, changed ? s.weather : scene);
     s.days?.connect?.(character, createDiscoveries);
     s.days?.pose(s, pose, rig);
     if (stage) stage.pose(s, pose, mood);

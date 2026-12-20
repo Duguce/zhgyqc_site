@@ -64,3 +64,17 @@ public/
 # Hugo generates responsive images and compiled resources during builds.
 resources/_gen/
 /assets/jsconfig.json
+
+# Only the live companion and its renderer are shipped with Hugo.
+/assets/models/xiaoman/*
+!/assets/models/xiaoman/companion.glb
+!/assets/models/xiaoman/companion.js
+/scripts/xiaoman/playground/
+/scripts/xiaoman/artifacts/
+/scripts/xiaoman/**/*.glb
+/scripts/xiaoman/**/*.gltf
+/scripts/xiaoman/**/*.blend*
+/scripts/xiaoman/**/*.html
+/scripts/xiaoman/**/*.map
+/playwright-report/
+/test-results/

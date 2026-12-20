@@ -1,3 +1,4 @@
+import { driver } from '../loading/driver.js';
 import { duration } from '../core/actions.mjs';
 import { tabState } from '../core/continuity.mjs';
 import { createBehavior, conditions } from '../core/behavior.mjs';
@@ -6,13 +7,13 @@ import { character } from '../animation/character.js';
 import { createScenes } from '../animation/scenes.js';
 import { createLife } from '../runtime/life.js';
 import { createStage } from '../runtime/stage.js';
-import { renderFrame } from '../runtime/frame.mjs';
+import { createFrame } from '../runtime/frame.mjs';
 import { choose } from '../core/traits.mjs';
 import { cityDay, meet, rememberedTraits } from '../core/memory.mjs';
 
 // This room has its own visible-time clock and no page observers, wheel or
 // discovery tracking. Only a deliberate pat contributes to affinity.
-export function resident(host, visit) {
+export function resident(host, visit, drawing) {
   const basket = document.querySelector('.basket');
   const root = host.attachShadow({mode:'open'});
   root.innerHTML = `<style>${STYLES}
@@ -32,17 +33,22 @@ export function resident(host, visit) {
     #letter {display:none}
   </style><dialog open aria-label="Xiaoman"><div class="perch">
     <span id="shade"></span>
-    <button id="messenger" aria-label="Pet Xiaoman"><span id="pet">${ART}</span></button>
+    <button id="messenger" aria-label="Pet Xiaoman"><span id="pet">${drawing}</span></button>
   </div></dialog>`;
   const dialog = root.querySelector('dialog');
   const button = root.getElementById('messenger');
-  const signal = new AbortController().signal;
+  const lifetime = new AbortController();
+  const {signal} = lifetime;
+  window.addEventListener('pagehide', e => { if (!e.persisted) lifetime.abort(); }, {signal});
   const continuity = tabState();
   const behavior = createBehavior();
   const state = behavior.state;
-  let walks, reduced, sky, sun, deskPose, leaf, lampAt = -Infinity;
+  let model, walks, reduced, sky, sun, deskPose, leaf, lampAt = -Infinity;
   function explore(media) {
     reduced = media;
+    const engine = driver(MODEL_DRIVER,media,8000).then(create => {
+      if (!signal.aborted) model = create(root,media,signal);
+    });
     let loading;
     function sync() {
       if (walks) {
@@ -58,13 +64,19 @@ export function resident(host, visit) {
     }
     media.addEventListener('change',sync);
     sync();
+    return {engine, gait:loading, prepared:engine.then(() => model?.ready)};
+  }
+  // Sample the final pose without advancing behaviour, walks or the greeting.
+  function prime() {
+    renderFrame(state,null,life);
+    return !model?.waiting;
   }
   let scores = rememberedTraits();
   window.addEventListener('storage', event => {
     if (!event.key || event.key === 'xiaoman.memory.v1') scores = rememberedTraits();
   });
-  const pose = createPose(root);
-  const companion = character(root, () => scores, signal);
+  const renderFrame = createFrame(createPose(root), (s, cues) => model?.(s, cues, walks?.step, sky));
+  const companion = character(() => scores, signal);
   const life = createLife(root, signal, {
     stage: rig => createStage(rig, dialog, signal, {scenes:createScenes(rig)})
   });
@@ -80,10 +92,12 @@ export function resident(host, visit) {
       temperature: 20 + .65*(data.temperature-20), flow:.09*data.wind,
       sky: data.sky === 'clear' ? 'clear' : 'clouds'
     });
+    // Outdoor illumination and the indoor behaviour temperature are independent.
+    state.weather.outside = data.temperature;
   }
   state.days = {
-    pose(s,p,rig) {
-      companion.pose(s,p,rig,'',0);
+    pose(s,p) {
+      companion.pose(s,p,'',0);
       walks?.pose(p);
       if (host.classList.contains('at-desk')) deskPose?.(s,p,leaf);
       else if (!reduced?.matches && s.action !== 'sleep' && s.action !== 'yawn') {
@@ -109,8 +123,8 @@ export function resident(host, visit) {
       behavior.act('breath','idle');
     }
     for (let i=0; i<2; i++) state.look[i] += (state.gaze[i]-state.look[i]) * (1-Math.exp(-10*dt));
-    renderFrame(state,pose,null,life);
-    walks?.draw();
+    renderFrame(state,null,life);
+    if (!dialog.hasAttribute('data-model')) walks?.draw();
     const action = state.action || 'idle';
     if (dialog.dataset.action !== action) {
       dialog.dataset.action = action;
@@ -173,7 +187,8 @@ export function resident(host, visit) {
     respond(welcome.get(visit.from) || 'wag',still);
   }
   return {
-    button,climate,draw,respond,greet,explore,gaze:state.gaze,
+    get activeModel(){ return dialog.hasAttribute('data-model') && !host.classList.contains('resting'); },
+    button,climate,draw,respond,greet,explore,prime,gaze:state.gaze,
     lampOn() { lampAt = state.time; },
     onDeskPose(fn) { deskPose = fn; }
   };

@@ -1,6 +1,6 @@
 {{/* Personal site only. Resolve URLs here, offer URL hints to the wheel only on intent. */}}
 {{- $options := dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/room.js"
-    "defines" (dict "ART" .defines.ART "WEATHER_PROPS" .weather "STYLES" .defines.STYLES) -}}
+    "defines" (dict "MODEL_DRIVER" .defines.MODEL_DRIVER "WEATHER_PROPS" .weather "STYLES" (jsonify (resources.Get "xiaoman/ui/pet.css" | minify).Content)) -}}
 {{- $js := resources.Get "xiaoman/nest/room.js" | js.Build $options | fingerprint -}}
 {{- $input := resources.Get "xiaoman/nest/camera/input.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/input.js") | fingerprint -}}
 {{- $folio := resources.Get "xiaoman/nest/desk/folio.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/folio.js") | fingerprint -}}
@@ -19,7 +19,7 @@
 {{- $style := slice (resources.Get "xiaoman/nest/desk/materials.css") (resources.Get "xiaoman/nest/room.css") (resources.Get "xiaoman/nest/papers.css") (resources.Get "xiaoman/nest/environment/window.css") (resources.Get "xiaoman/nest/environment/ambience.css") (resources.Get "xiaoman/nest/desk/projection.css") (resources.Get "xiaoman/nest/workstation/fixtures.css") | resources.Concat "nest/room.css" | minify | fingerprint -}}
 {{- $critical := slice (resources.Get "xiaoman/nest/arrival/screen.css") (resources.Get "xiaoman/nest/environment/desk-light.css") | resources.Concat "nest/inline.css" | minify -}}
 {{- $palette := resources.Get "xiaoman/nest/arrival/palette.js" | js.Build (dict "target" "es2020" "minify" true) -}}
-{{- $boot := resources.Get "xiaoman/nest/arrival/boot.js" | js.Build (dict "target" "es2020" "minify" true "defines" (dict "PREVIEW" (cond hugo.IsServer "true" "false"))) -}}
+{{- $boot := resources.Get "xiaoman/nest/arrival/boot.js" | js.Build (dict "target" "es2020" "minify" true "defines" (dict "DRAWING" (jsonify .drawing) "PREVIEW" (cond hugo.IsServer "true" "false"))) -}}
 {{- $weather := site.Params.weather -}}
 {{- $location := printf "%s/%s" (upper (trim ($weather.country | default "") " ")) (lower (trim ($weather.city | default "") " ")) -}}
 {{- $wall := eq (index site.Data.qinglan.landmarks $location) "great-wall" -}}

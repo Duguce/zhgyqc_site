@@ -3,6 +3,7 @@ const limit = n => Math.max(-1, Math.min(1, n));
 export function conditions({ sky, period, season, temperature, tone, flow, intensity, sun } = {}) {
   const c = temperature == null || temperature === '' ? NaN : Number(temperature);
   return {
+    temperature: Number.isFinite(c) ? c : undefined,
     warmth: Number.isFinite(c) ? limit((c - 16) / 22) : 0,
     wind: limit(+flow || 0), wet: Math.max(0, limit(+intensity || 0)),
     light: limit((Number(sun ?? .5) - .5) * 2 || 0),

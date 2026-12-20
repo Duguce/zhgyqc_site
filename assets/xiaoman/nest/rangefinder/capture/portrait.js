@@ -20,6 +20,8 @@ export function portrait(host) {
   let paws,hand,revision;
   return async ()=>{
     if (!host?.classList.contains('at-desk')) return {eyes:[]};
+    const live=host.shadowRoot.companionPortrait?.();
+    if(live)return live;
     const root=host.shadowRoot.querySelector('#xiaoman');
     const offset=Number(host.style.getPropertyValue('--peek')) || 0;
     const eyes=['L','R'].map(id=>pupil(root,id,offset));

@@ -2,7 +2,7 @@ import { duration, secrets } from '../core/actions.mjs';
 import { createBehavior, conditions } from '../core/behavior.mjs';
 import { traits } from '../core/memory.mjs';
 import { createPose } from '../animation/motion.js';
-import { renderFrame } from '../runtime/frame.mjs';
+import { createFrame } from '../runtime/frame.mjs';
 import { createLife } from '../runtime/life.js';
 import { createStage } from '../runtime/stage.js';
 import { createScenes } from '../animation/scenes.js';
@@ -24,11 +24,11 @@ export function actor(root, value, panel) {
   const random = () => .42;
   const behavior = createBehavior(random);
   const s = behavior.state;
-  const pose = createPose(root);
+  const renderFrame = createFrame(createPose(root));
   const dock = { size:64, headerHeight: () => 0, point:{ x:innerWidth/2, y:innerHeight/2+32 } };
   const wheel = mount(root, dock, () => {}, (node,type,fn) => node.addEventListener(type,fn,{signal}));
   const scores = traits.map(v => +(v === value('trait')));
-  const personality = character(root, () => scores, signal);
+  const personality = character(() => scores, signal);
   let extras;
   const life = createLife(root, signal, {
     mood:value('mood'), random,
@@ -39,7 +39,7 @@ export function actor(root, value, panel) {
   });
   s.days = {
     pose(state,p,rig) {
-      personality.pose(state,p,rig,'',0);
+      personality.pose(state,p,'',0);
       extras.pose(state,p,state.action in secrets ? state.action : null,state.time-state.start);
     },
     draw(state,rig) { personality.draw(state,rig); extras.draw(); },
@@ -72,7 +72,7 @@ export function actor(root, value, panel) {
     length = Number.isFinite(duration[name]) ? duration[name] : 5;
   }
   function paint() {
-    renderFrame(s, pose, wheel, life);
+    renderFrame(s, wheel, life);
   }
   function advance(dt) {
     if (s.action === 'drag') behavior.interact('drag',850*Math.sin(5*s.time),410*Math.cos(4*s.time));

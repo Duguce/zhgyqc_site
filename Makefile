@@ -17,7 +17,7 @@ ifeq ($(DRAFTS),true)
 DRAFT_FLAGS = --buildDrafts --buildFuture --buildExpired
 endif
 
-.PHONY: studio test-xiaoman verify-xiaoman browser-xiaoman
+.PHONY: build-xiaoman check-xiaoman-assets studio test-xiaoman verify-xiaoman browser-xiaoman compare-xiaoman
 .PHONY: help check doctor demo init template verify-template release-check build verify test ui ui-update serve preview clean publish deploy
 
 help:
@@ -28,6 +28,9 @@ help:
 	@echo "  make verify   Build and check local links, resources, and critical pages."
 	@echo "  make test     Run all Python and JavaScript unit tests."
 	@echo "  make studio   Preview Xiaoman at http://127.0.0.1:$(PORT)/xiaoman-studio/"
+	@echo "  make build-xiaoman   Rebuild Xiaoman and camera assets."
+	@echo "  make check-xiaoman-assets  Verify the generated models and renderers."
+	@echo "  make compare-xiaoman  Check the 3D model against a running local Studio server."
 	@echo "  make test-xiaoman    Run the companion unit tests."
 	@echo "  make verify-xiaoman  Build and check the companion with Playwright."
 	@echo "  make ui       Compare browser screenshots (make ui-update sets references)."
@@ -62,7 +65,19 @@ test:
 test-xiaoman:
 	"$(NODE)" --test tests/xiaoman/unit/*.test.mjs
 
+build-xiaoman:
+	npm --prefix scripts/xiaoman run build
+
+check-xiaoman-assets:
+	npm --prefix scripts/xiaoman run check
+
+# Requires WebGL 2, Playwright and a running local server on PORT.
+compare-xiaoman:
+	"$(NODE)" scripts/xiaoman/check-site.mjs
+	XIAOMAN_PORT="$(PORT)" "$(NODE)" tests/xiaoman/browser/model.mjs
+
 studio: check
+	@echo "Xiaoman comparison: http://127.0.0.1:$(PORT)/xiaoman-compare/"
 	@echo "Xiaoman’s Nest: http://127.0.0.1:$(PORT)/nest/"
 	@echo "Xiaoman Studio: http://127.0.0.1:$(PORT)/xiaoman-studio/"
 	HUGO_PARAMS_COMPANION_ENABLED=true "$(HUGO)" server --bind 127.0.0.1 --port "$(PORT)" \

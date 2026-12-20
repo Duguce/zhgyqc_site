@@ -16,7 +16,7 @@ try {
   await page.addScriptTag({content:outputFiles[0].text});
   const frames = await page.evaluate(()=>workstation.render());
   for (const [name,data] of Object.entries(frames)) {
-    const url = new URL('../../assets/xiaoman/nest/workstation/'+name+'.webp',import.meta.url);
+    const url = new URL('../../../assets/xiaoman/nest/workstation/'+name+'.webp',import.meta.url);
     await sharp(Buffer.from(data,'base64')).webp({lossless:true,effort:6}).toFile(fileURLToPath(url));
   }
 } finally {

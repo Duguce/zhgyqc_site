@@ -196,7 +196,9 @@ async function turnFrames(page) {
   await page.emulateMedia({reducedMotion:'no-preference'});
   // A different query forces a fresh greeting even if the prior dolly
   // already put #desk on this history entry.
-  await page.goto('/nest/?weather=clear&period=day&temp=20&turn=demo#desk');
+  // This check samples the SVG pupil matrix. The WebGL renderer leaves
+  // those joints untouched. The preceding dolly uses the default renderer.
+  await page.goto('/nest/?xiaoman=2d&weather=clear&period=day&temp=20&turn=demo#desk');
   await page.locator('main[data-stage=desk]').waitFor({state:'attached'});
   await spread.evaluate(async el=>{ await import(new URL(el.dataset.ink,location.href).href); });
   const pupil = () => page.locator('#resident').evaluate(el =>

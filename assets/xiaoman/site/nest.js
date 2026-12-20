@@ -1,9 +1,27 @@
+import { arrival } from './arrival.js';
+import { tabState } from '../core/continuity.mjs';
 import { localKeepsakes } from '../core/keepsakes.mjs';
 import { trackReading } from './reading.js';
 import { trackViewer } from './gallery.js';
 
 // Personal site only. No visible controls or room assets on site pages.
 const {nest, section, entry, preview} = document.querySelector('script[data-nest]').dataset;
+// Hugo preview only. Keep reading pages and the projected site quiet.
+if (MODE === 'preview' && !window.frameElement?.hasAttribute('data-projected') &&
+    ['auto','2d','3d'].includes(new URLSearchParams(location.search).get('xiaoman'))) {
+  const {pet,rig,drawing,driver}=document.querySelector('script[data-nest]').dataset;
+  Promise.all([import(pet),import(rig),import(drawing),arrival({dataset:{driver}})]).then(([actor,motion,art,renderer])=>{
+    const origin=document.createElement('div');
+    origin.id='xm';
+    origin.style.cssText='position:absolute;right:12%;top:100px;width:0;height:0;z-index:3';
+    const trigger=document.createElement('button');
+    trigger.dataset.driver=driver;
+    trigger.style.display='none';
+    origin.append(trigger);
+    document.body.append(origin);
+    actor.summon(trigger,motion.createPose,tabState(),renderer,art.default);
+  }).catch(error=>console.warn('Xiaoman preview unavailable',error));
+}
 let flush;
 if (MODE === 'blogs' && entry) flush = trackReading(localKeepsakes(), entry);
 if (MODE === 'moments' && entry) localKeepsakes().letter(entry);
@@ -46,6 +64,8 @@ function visit() {
   // Forward only development overrides, never arbitrary page parameters.
   const params = new URLSearchParams(location.search);
   const destination = new URL(nest, location.href);
+  const renderer = params.get('xiaoman');
+  if (preview !== undefined && ['2d','3d','auto'].includes(renderer)) destination.searchParams.set('xiaoman',renderer);
   if (preview !== undefined && params.has('weather')) {
     for (const key of ['weather','period','temp','wind','season','intensity']) {
       if (params.has(key)) destination.searchParams.set(key, params.get(key));

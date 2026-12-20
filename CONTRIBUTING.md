@@ -24,12 +24,22 @@ When adding example files, update the explicit export list in
 
 ## Xiaoman
 
-The homepage companion lives in [assets/xiaoman](assets/xiaoman/). It stays
-outside the Qinglan starter. Run `make studio` and open
-[the local studio](http://127.0.0.1:1313/xiaoman-studio/). Use `make test-xiaoman`
-for unit tests. With Playwright set up as described below, `make verify-xiaoman`
-builds the site and runs the browser checks on a temporary server.
-Use `PORT=1413` if another preview is already running.
+[Xiaoman](assets/xiaoman/) belongs to the personal site and stays outside
+the Qinglan starter. Run `make studio` to preview the [Studio](http://127.0.0.1:1313/xiaoman-studio/),
+[2D and 3D side by side](http://127.0.0.1:1313/xiaoman-compare/) or the
+[2D Nest](http://127.0.0.1:1313/nest/?xiaoman=2d). Use `PORT=1413` if needed.
+
+The [2D artwork](assets/xiaoman/art/xiaoman.svg) supplies the fallback and the
+3D palette. Hugo uses prebuilt assets. To edit the [3D sources](scripts/xiaoman/),
+run `npm ci --prefix scripts/xiaoman` once, then `make build-xiaoman` and
+`make check-xiaoman-assets`. Keep the two files in `assets/models/xiaoman/`,
+the camera's `qy35.glb` and `assets/vendor/three-rangefinder.js` in sync with
+their sources. Keep local studies, captures and build copies under `.audit/`.
+
+Use `make test-xiaoman` for unit tests. With Playwright set up as described
+below, `make verify-xiaoman` runs browser checks on a temporary server.
+Run `make compare-xiaoman` against a running Studio server to test model
+motion, first appearance and fallback. This also needs the 3D dependencies.
 
 The personal site includes [Xiaoman’s Nest](http://127.0.0.1:1313/nest/) when
 the companion is enabled. Choose **Nest** on Xiaoman’s wheel or press

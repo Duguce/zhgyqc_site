@@ -3,14 +3,15 @@ import { rig } from './render.js';
 const clamp = (x,min,max) => Math.max(min,Math.min(max,x));
 const smooth = t => t*t*(3-2*t);
 
-export async function mount(room,link,reduced,project,catalog) {
+export async function mount(room,link,reduced,project,catalog,signal) {
   const panel = document.getElementById('inspect');
   const canvas = panel.querySelector('canvas');
   const desk = link.closest('#desk');
   const lens = room.querySelector('.lens');
   const plate = document.createElement('canvas');
   const print = document.createElement('a');
-  const model = await rig(canvas,room);
+  const model = await rig(canvas,room,signal);
+  if (signal.aborted) return model.dispose();
   const {camera,controls} = model.controls;
   const scope = new AbortController();
   const on = (el,name,fn) => el.addEventListener(name,fn,{signal:scope.signal});
@@ -82,15 +83,16 @@ export async function mount(room,link,reduced,project,catalog) {
     print.href = link.href;
     print.hidden = room.querySelector('.snapshot')?.hidden ?? true;
   }
-  function refresh() {
-    if (panel.open || document.hidden || desk.inert || room.hasAttribute('data-moving')) return;
+  function refresh(prime = false) {
+    if (scope.signal.aborted || panel.open || room.hasAttribute('data-moving') ||
+        (!prime && (document.hidden || (!active && desk.inert)))) return;
     if (!plate.isConnected) lens.append(plate);
     if (!plate.clientWidth) return;
     try { model.snapshot(plate); } catch { fallback(); return; }
     if (active) return;
     active = true;
     lens.classList.add('rendered');
-    if (!reduced.matches) {
+    if (!prime && !reduced.matches) {
       // Retain a complete silhouette while the original plate fades out.
       lens.querySelector('img').animate([{visibility:'visible',opacity:1},
         {visibility:'visible',opacity:0}],{duration:230,easing:'ease-out'});
@@ -239,5 +241,6 @@ export async function mount(room,link,reduced,project,catalog) {
   observer.observe(room,{attributeFilter:['class']});
   observer.observe(document.documentElement,{attributeFilter:['data-period','data-sky','style']});
   plate.setAttribute('aria-hidden','true');
-  refresh();
+  if (room.classList.contains('ready')) refresh();
+  return () => refresh(true);
 }

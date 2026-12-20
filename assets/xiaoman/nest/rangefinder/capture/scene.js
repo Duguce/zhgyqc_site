@@ -251,7 +251,8 @@ function steam(ctx,x,y,strength,now,radius) {
 
 export function scene(room,light,reduced) {
   const pull=rack();
-  const samplePose=portrait(room.querySelector('#resident'));
+  const subject=room.querySelector('#resident');
+  const samplePose=portrait(subject);
   const weather=room.querySelector('.vista canvas');
   const sky=plane(0,820,0), desk=plane(rim-14,1460,2), objects=plane(320,1040,1.6);
   const cup=plane(1040,1350,2.35,260,570);
@@ -287,6 +288,10 @@ export function scene(room,light,reduced) {
     if (!locked) light.advance(performance.now());
     const exposure=locked || meter(view,night,lit,light.reading);
     view.f=exposure.f;
+    const eyes=pose.eyes;
+    const chosen=eyes.find(p=>p.id===view.target);
+    const depth=chosen?.depth??((eyes[0]?.depth+eyes[1]?.depth)/2);
+    const subjectPlane=Number.isFinite(depth)?1+Math.max(-.18,Math.min(.18,(depth-1.75)*.13)):1;
     const lens=pull(plane,exposure.f,performance.now(),settle || reduced.matches);
     view.depth=reduced.matches ? 0 : lens.depth;
     const {x,y,z}=crop(view);
@@ -312,10 +317,12 @@ export function scene(room,light,reduced) {
     desk.draw(ctx,x,y);
     if (pose.img) {
       ctx.save();
-      const radius=blur(1)*z;
+      // Keep eye AF at plane 1. Off-axis manual focus and foreground
+      // focus use the live eye distance relative to the desk plane.
+      const radius=blur(1+(subjectPlane-1)*Math.min(1,Math.abs(lens.depth-1)))*z;
       const px=1220-x-467.4,py=rim-y-811*.57;
       if (filters && (radius>.48 || climate.night)) ctx.filter=(radius>.48?'blur('+radius+'px) ':'')+
-        'brightness('+(climate.night ? climate.lit ? .94 : .8 : 1)+')';
+        'brightness('+(climate.night && !pose.lit3d ? climate.lit ? .94 : .8 : 1)+')';
       if (!filters && radius>1) {
         const w=Math.round(935/radius), h=Math.round(570/radius);
         const temp=head.getContext('2d');
@@ -331,7 +338,16 @@ export function scene(room,light,reduced) {
     ctx.restore();
     return {frame,framed:framed(view,pose.eyes),exposure,sensor:exposure,meter:locked?null:light,moving:lens.moving,view:{...view},period,weather:weatherName,lit};
   }
-  return {view,focus,resetFocus,paint,lock,async sample(){
+  // Sample the last completed desk frame synchronously at release.
+  // Never let a pending SVG decode replace a newer WebGL exposure.
+  function freeze(){
+    const current=subject?.shadowRoot?.companionPortrait?.();
+    if(!current)return false;
+    ++generation;
+    pose=current;
+    return true;
+  }
+  return {view,focus,resetFocus,paint,lock,freeze,async sample(){
     const id=++generation;
     const value=await samplePose();
     if (id!==generation) return;

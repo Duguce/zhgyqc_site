@@ -19,24 +19,22 @@ export async function rangefinder(browser,baseURL) {
     await page.goto('/nest/?weather=clear&period=day');
     await el('main[data-controls=ready]:not([inert]) .room.ready').waitFor();
     const supported = await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'));
-    assert.deepEqual(loads,[],'No inspection downloads on arrival');
-    await page.evaluate(()=>{
-      const get = HTMLCanvasElement.prototype.getContext;
-      document.querySelector('#inspect canvas').getContext = function(type,...args) {
-        if (type === 'webgl2') window.probed = true;
-        return get.call(this,type,...args);
-      };
-    });
+    if (supported) {
+      assert.equal(await el('.lens.rendered canvas').count(),1,'Camera must be painted before the first approach');
+      assert.equal(await el('.camera').getAttribute('aria-haspopup'),'dialog');
+    }
     await el('#sit').click();
     await el('.seated #desk:not([inert]) .camera').waitFor();
-    await page.waitForFunction(()=>window.probed);
     if (supported) {
       await el('.lens.rendered canvas').waitFor();
       const lens = () => el('.lens canvas').evaluate(c=>c.toDataURL());
       const original = await lens();
       await el('.task-light').click();
       await page.waitForFunction(before=>document.querySelector('.lens canvas').toDataURL() !== before,original);
-      assert.equal(loads.length,4);
+      const shared=await el('#resident').evaluate(el=>!!el.shadowRoot.companionEngine);
+      const expected=shared?3:4;
+      assert.equal(loads.length,expected);
+      assert.equal(loads.some(url=>url.includes('/nest/three.')), !shared);
       assert.deepEqual(captures,[],'Shooting code waits for pickup');
       assert.equal(await el('#inspect button,#inspect a,.roll,.playback').count(),0);
       const display = el('#inspect canvas');
@@ -169,7 +167,7 @@ export async function rangefinder(browser,baseURL) {
       await page.mouse.click(25,245);
       await el('#inspect').waitFor({state:'hidden'});
       await open();
-      assert.equal(loads.length,4,'Reopening reuses the rig');
+      assert.equal(loads.length,expected,'Reopening reuses the rig');
       assert.equal(captures.length,1,'Reopening reuses capture code');
       await display.evaluate(c=>c.dispatchEvent(new Event('webglcontextlost')));
       await el('#inspect').waitFor({state:'hidden'});

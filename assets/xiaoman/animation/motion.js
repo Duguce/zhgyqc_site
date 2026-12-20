@@ -1,3 +1,6 @@
+import { rise, pulse } from '../core/expression.mjs';
+import { coatTint } from '../core/coat.mjs';
+
 // The original nine-layer character rig. All coordinates are in SVG space.
 export function createPose(root) {
   const parts = new Map([...root.querySelectorAll('[id]')].map(el => [el.id, el]));
@@ -6,21 +9,20 @@ export function createPose(root) {
   const { min, max, cos, sin, PI } = Math, tau = 2 * PI;
   const clamp = x => max(0, min(1, x)), mix = (a, b, x) => a + (b - a) * x, fix = x => Math.round(x * 1000) / 1000;
   const curve = x => clamp(x) ** 2 * (3 - 2 * clamp(x));
-  const rise = (t, s, d) => curve((t - s) / d);
-  const pulse = (t, s, a, h, d) => rise(t, s, a) - rise(t, s + a + h, d);
   const attr = (id, name, val) => { const el = $(id); if (el.getAttribute(name) !== String(val)) el.setAttribute(name, val) };
   const tf = (id, str) => attr(id, 'transform', str), path = (id, str) => attr(id, 'd', str);
   const move = (x, y) => 'translate(' + fix(x) + ' ' + fix(y) + ') ';
   const rotate = (a, x, y) => 'rotate(' + fix(a) + ' ' + x + ' ' + y + ') ';
   const size = (a, b, x, y) => move(x, y) + 'scale(' + fix(a) + ' ' + fix(b) + ') ' + move(-x, -y);
   // Interpolate only the eyelid contour. The iris stays behind the moving eyelid.
-  const opened = $('lash_R').getAttribute('d');
+  let opened;
   const closed = [605, 597, 624, 550, 681, 530, 736, 563, 761, 578, 779, 553, 779, 567, 767, 571, 781, 583, 794, 573, 783, 591, 759, 586, 750, 585, 742, 581, 695, 557, 650, 559, 621, 589, 613, 594, 609, 600, 607, 596];
   const blinkCache = {};
   function eyelids(c, side) {
     if (c === blinkCache[side]) return;
     blinkCache[side] = c;
     let i = 0;
+    opened ??= $('lash_R').getAttribute('d');
     const outline = opened.replace(/\d+/g, n => fix(mix(+n, closed[i++], c)));
     const drop = curve(c * 1.17);
     path('lid' + side, 'M612 603C623 ' + fix(492 + 101 * drop) + ' 730 ' + fix(456 + 134 * drop) + ' 761 ' + fix(533 + 76 * drop) + ' Q762 598 726 606Q682 591 612 603Z');
@@ -82,125 +84,35 @@ export function createPose(root) {
     attr('fur', 'x2', fix(.54 - side * mirror * .36));
     $('shade').style.transform = 'translateX(' + fix(-side * 27) + '%) scaleX(' + fix(1 + Math.abs(side) * .44) + ')';
     shade = .15 + .16 * direct;
-    const tint = w.night ? '#ebeefe' : w.snow || w.fog || w.rain ? '#f4f7fc' :
-      Math.abs(side) > .65 ? '#ffe1bf' : '#fff1df';
+    const tint = coatTint(w, side);
     for (const id of ['face', 'fur']) $(id).children[1].style.stopColor = tint;
   }
 
-  // Blend the last displayed controls, even when a second gesture interrupts
-  // the first transition. Keep the pointer anchor outside this interpolation.
-  let previous, from, controls = {}, changed, last, speeds = {}, release;
-  return function pose(s, life) {
-    const t = s.time, u = t - s.start;
-    const on = k => s.action === k;
-    const dt = t - last;
-    last = t;
-    if (previous !== s.turn) {
-      from = controls;
-      release = dt < .15 ? speeds : {};
-      controls = {};
-      speeds = {};
-      changed = t;
-      previous = s.turn;
-    }
-    // Carry the outgoing tangent through a short Hermite crossfade. Bound
-    // extrapolation on fast reversals and discard stale velocity after a pause.
-    const blend = t ? clamp((t - changed) / .21) : 1;
-    const weight = curve(blend);
-    const smooth = (name, value) => {
-      const start = from[name] ?? value;
-      const old = controls[name] ?? start;
-      const v = release[name] || 0;
-      const next = mix(start, value, weight) + .21 * blend * (1 - blend) ** 2 * v;
-      if (dt > 0) speeds[name] = dt < .15 ? (next - old) / dt : 0;
-      return controls[name] = next;
-    };
-    const { rest, held, vertical } = s;
-    const { roll = 0, nodY = 0, lids = 0, flutter = 0, flick = 0, joy = 0, hop = 0,
-      aim, brace = 0, hood = 0, detail: d = {} } = life?.expression(s) || {};
-    const track = d.follow || ((_, value) => value);
-    const bounce = smooth('hop', hop);
-    const cover = smooth('hood', hood);
-    const ear = smooth('ear', flick);
-    const mirror = s.mirror ? -1 : 1;
-    const swing = s.sway * mirror, trail = s.trail * mirror;
-    const gust = phase => s.wind * mirror * (.78 + .16 * sin(t * 3.7 - phase) + .12 * sin(t * 6 - phase));
-    const breeze = gust(0);
+  return function pose(s, life, frame, model) {
+    const {cues:{gx,gy,open,close}, t,u,held,vertical,cover,ear,mirror,swing,trail,gust,breeze,
+      curl,curious,settle,wake,yawn,catchLeaf,hug,x,y,flight,crouch,lift,bank,flap,lag,nod,wag,
+      cold,tuck,breath,idle,shake,tilt,bob,body,focus,drift,wrap,lean,start,px,py,scale,height,track,d} = frame;
     lighting(s.weather, mirror);
-    const curl = on('fly') ? 0 : s.curl;
-    const curious = smooth('curious', on('curious') ? pulse(u, 0, .35, .64, .8) : 0);
-    const happy = smooth('happy', on('happy') ? pulse(u, .04, .16, .37, .49) : 0);
-    const jump = smooth('jump', on('happy') ? pulse(u, .15, .24, .04, .29) * (1 - .45 * max(0, s.weather.warmth)) : 0);
-    const settle = (on('land') || on('tumble')) ? (.24 + .98 * s.impact) *
-      (pulse(u, 0, .12, 0, .2) - .32 * pulse(u, .21, .15, 0, .23)) : 0;
-    const wake = smooth('wake', on('wake') ? pulse(u, 0, .24, .13, .87) : 0);
-    const yawn = smooth('yawn', on('yawn') ? pulse(u, .2, .75, .78, .72) : 0);
-    const catchLeaf = smooth('catchLeaf', on('leaf') ? pulse(u, 1.32, .87, .9, .5) : 0);
-    const fan = smooth('fan', on('fan') ? pulse(u, .04, .58, 1.8, .76) : 0);
-    const hug = smooth('hug', on('hug') ? pulse(u, .1, .68, 1.66, 1) : 0);
-    let [x, y] = s.look, [gx, gy] = s.gaze;
-    if (aim) {
-      const [aimX, aimY, follow] = aim;
-      x = mix(x, aimX, follow);
-      y = mix(y, aimY, follow);
-      gx = mix(gx, aimX, follow);
-      gy = mix(gy, aimY, follow);
-    }
-    x = track('x', smooth('lookX', x), 22);
-    y = track('y', smooth('lookY', y), 22);
-    gx = smooth('gazeX', gx);
-    gy = smooth('gazeY', gy);
-    // Glide from the feather to the current perch, then settle before folding the wings.
-    const flight = on('fly');
-    const arc = rise(u, .24, .9);
-    const crouch = flight ? pulse(u, 0, .14, .02, .15) + .84 * pulse(u, 1.02, .15, .02, .28) : d.squash || 0;
-    const lift = flight ? pulse(u, .2, .39, .18, .36) : 0;
-    const open = smooth('open', flight ? pulse(u, .14, .3, .62, .38) : flutter - (d.fold || 0) + .28 * wake +
-      fan * (.41 + .2 * sin(10 * u)) + (on('spread') ? pulse(u, .05, .66, 1.09, .83) : 0));
-    const bank = flight ? -sin(arc * PI) * lift * Math.sign(s.dx) : 0;
-    const beat = flight ? pulse(u, .2, .19, .57, .28) : 0;
-    const phase = (u - .26) * tau * 2.55;
-    const flap = beat * (sin(phase) + .14 * sin(phase * 2 - .4));
-    const lag = beat * sin(phase - .96) + fan * .5 * sin(10 * u - .84);
-    const nod = smooth('nod', on('tilt') ? pulse(u, .1, .46, .47, .61) - .56 * pulse(u, 1.18, .4, .13, .54) : 0);
-    const pat = smooth('pat', on('pet') ? pulse(u, 0, .32, 1.29, .63) : 0);
-    const wag = smooth('wag', on('wag') ? pulse(u, 0, .43, 1.57, .6) : happy * 1.38 + pat + joy);
-    const inhale = smooth('inhale', on('breath') ? pulse(u, 0, 1.18, .27, 2.13) : 0);
-    const { night, rain, snow, cold, fog, cloudy } = s.weather;
-    const tuck = (.45 * rain + .72 * snow + .15 * cloudy + .35 * cold + .23 * night + .95 * hug) * (1 - lift);
+    // Snow, droplets, glasses and scene props are attached to these groups
+    // even when the WebGL companion replaces the underlying anatomy.
     attr('snowcap', 'opacity', fix(clamp(s.snow * 2.5)));
     tf('snowcap', size(1, s.snow, 520, 294));
-    const respire = sec => .82 * sin(sec * 1.78 + .34 * sin(sec * .59)) + .18 * sin(sec * 3.56 - .7);
-    const breath = (1 - .85 * lift) * mix(respire(d.breath ?? t) + 1.72 * inhale, 1.45 * sin(t * 1.22), curl);
-    const idle = sin(t * 1.21 + .15 * sin(t * .92)) + .21 * sin(t * 2.4);
-    const shake = sin(u * 27) * (on('shake') ? 9 * pulse(u, .1, .13, .53, .4) :
-      on('flake') ? 7 * pulse(u, 2.13, .16, .31, .32) : 0);
-    const tilt = track('head', -12 + smooth('roll', roll) + nod * 20 + 4 * x + 1.38 * idle + bank * 5 + lift * 10 + shake
-      + curious * 13 + 8 * wake - 5 * curl + swing * 5, 33);
-    const bob = smooth('nodY', nodY) + 32 * tuck - 7.4 * breath + 42 * crouch + 5.5 * lag - 12 * lift + 5 * y
-      + 15 * vertical + 45 * rest + 54 * curl - 40 * wake - 31 * yawn + 24 * curious + 43 * settle + 44 * held;
-    const body = bob * .46;
-    const blink = smooth('blink', on('blink') ? pulse(u, .06, .099, .065, .166) + pulse(u, .55, .076, .046, .18) : 0);
-    const drowsy = smooth('drowsy', on('yawn') ? rise(u, .16, .6) : 0);
-    const close = clamp(max(smooth('lids', lids), drowsy, on('sleep') ? 1 : curl, happy, pat, .27 * hug, .22 * fog,
-      d.blink || 0, blink, flight ? .95 * pulse(u, .032, .09, .048, .159) : 0));
     const head = move(12 + x * 10 + bank * 10, bob + close * 4 - 6) + rotate(tilt, 560, 620);
     life?.precipitation(s.action, u, head);
-    const focus = smooth('focus', d.focus || 0);
-    tf('pupilCore', size(1 + .24 * focus, 1 + .12 * focus, 667, 546) + rotate(-9, 667, 546));
-    for (const name of ['faceBase', 'eyes', 'ears']) tf(name, head);
-    tf('muzzle', move(7 * x + nod * 4, 9 + y * 4) + size(1, 1 + .18 * lift - .13 * nod, 560, 592));
-    attr('smile', 'opacity', fix((1 - yawn) * (1 - curl)));
-    attr('yawning', 'opacity', fix(yawn));
-    tf('yawning', size(1, .28 + .72 * yawn, 560, 608));
-    tf('curl', rotate(-1.85 * nod + lag * 1.3 - .85 * idle, 560, 355));
-    tf('collar', move(0, bob * .68) + rotate(tilt * .2, 560, 744));
-    tf('torso', size(1 + .012 * breath + .035 * crouch, 1 - body / 456, 560, 1170));
+    tf('faceBase', head);
+    tf('eyes', head);
     tf('post', move(0, body - 6 * lift));
-    const hugLetter = .3 * cold + hug;
-    tf('letter', move(0, -129 * lift - 33 * hugLetter + 28 * held) + size(1 - .43 * lift, 1 - .43 * lift, 560, 931));
-    eyelids(close, 'R');
-    eyelids(max(close, d.wink || 0), 'L');
+    tf('rig', rotate(lean, 560, 1198) + size(1, 1 - curl * .08, 560, 1198));
+    pet.style.transform = 'translate(' + fix(px) + 'px,' + fix(py) + 'px) rotate(' + fix(bank * 7 + s.sway * 11) +
+      'deg) scale(' + fix(scale + (settle + crouch) * .05 - held * .035) + ',' + fix(scale - (settle + crouch) * .1 + held * .06 - vertical * .04) + ')';
+    pet.style.opacity = flight ? rise(u, 0, .22) : 1;
+    const shadow = $('shade').style;
+    shadow.scale = fix(1 - .42 * height) + ' 1';
+    shadow.filter = height ? 'blur(' + fix(2 * height) + 'px)' : '';
+    shadow.opacity = fix(shade * (1 - start) * (1 - .92 * height));
+
+    if (model) return;
+    tf('ears', head);
     for (const side of ['R', 'L']) {
       const a = side === 'R' ? 1 : -1;
       const twitch = d[side] || 0;
@@ -212,6 +124,21 @@ export function createPose(root) {
         + a * breeze * fall * 56, 120 + slide * 245 + fall * 197));
       tf('ear_' + side, rotate(track(side, -a * tilt * .83 + 1.63 * sin(1.79 * t + a * .42) + 7 * twitch + ear * (1 + .18 * a) + 9 * a * tuck + nod * 6.25 * a + lag * 3.35 + close * 3.1 + .12 * bob
         + a * breeze * 11 - 16 * curious - 18 * wake + 19 * curl + a * (trail * 16 - swing * 10) + a * 6 * shake, 21 + a * 2, .62), 789, 394));
+    }
+    tf('pupilCore', size(1 + .24 * focus, 1 + .12 * focus, 667, 546) + rotate(-9, 667, 546));
+    tf('muzzle', move(7 * x + nod * 4, 9 + y * 4) + size(1, 1 + .18 * lift - .13 * nod, 560, 592));
+    attr('smile', 'opacity', fix((1 - yawn) * (1 - curl)));
+    attr('yawning', 'opacity', fix(yawn));
+    tf('yawning', size(1, .28 + .72 * yawn, 560, 608));
+    tf('curl', rotate(-1.85 * nod + lag * 1.3 - .85 * idle, 560, 355));
+    tf('collar', move(0, bob * .68) + rotate(tilt * .2, 560, 744));
+    tf('torso', size(1 + .012 * breath + .035 * crouch, 1 - body / 456, 560, 1170));
+    const hugLetter = .3 * cold + hug;
+    tf('letter', move(0, -129 * lift - 33 * hugLetter + 28 * held) + size(1 - .43 * lift, 1 - .43 * lift, 560, 931));
+    eyelids(close, 'R');
+    eyelids(max(close, d.wink || 0), 'L');
+    for (const side of ['R', 'L']) {
+      const a = side === 'R' ? 1 : -1;
       tf('pupil_' + side, move(a * (gx * 10 + bank * 5 + nod * 3), gy * 6.8 - lift * 2.4));
       tf('brow_' + side, move(0, close * 7 - 10 * nod * a));
       const reach = lift * (-111 - 24 * a + flap * 4 + bank * 10) - 16 * held + 8 * hugLetter
@@ -224,24 +151,10 @@ export function createPose(root) {
       tf('leg_' + side, move(9 + lift * (8 + 14 * a), lift * (7 + 20 * a) + lag * 6 + 58 * held - 32 * vertical) + rotate(lift * (9 + 11 * a) + held * (12 + a * 14 * sin(t * 6)) + a * trail * 24, 661, 1130));
       wings(side, open, flap, lag, bank, idle + 4 * tuck, body, cover, track);
     }
-    const drift = trail - gust(1.3) * .6;
     tail(d.tail ?? t, lift, track('tail', bank + drift * 1.9, 14, .59), flap, wag);
-    foldTail(max(curl, smooth('wrap', on('hug') ? pulse(u, .74, .96, .79, 1) : 0)), drift, breath);
-    tf('rig', rotate(smooth('brace', brace) * mirror, 560, 1198) + size(1, 1 - curl * .08, 560, 1198));
+    foldTail(wrap, drift, breath);
     tf('ribbons', move(0, body) + rotate(-13 * open, 676, 774));
     tf('ribbonA', size(1 + lift * .84 + .22 * breeze, 1, 680, 776) + rotate(track('a', 4 * idle + 11 * lag - 21 * breeze + trail * 26 + 9 * vertical, 19), 680, 776));
     tf('ribbonB', rotate(track('b', 6 * sin(1.9 * t) + flap * 13 - 34 * gust(.6) + 34 * trail + 15 * vertical, 15), 684, 787));
-    const start = flight ? 1 - arc : 0;
-    const px = flight ? s.dx * start - sin(arc * PI) * 15 : 0;
-    const py = flight ? s.dy * start - lift * 28 + flap * 1.8 : -(jump + bounce) * 9 - wake * 3 - held * 6 + settle * 2 - 3 * vertical + crouch * 1.6;
-    const scale = 1 - .66 * start - .09 * lift;
-    pet.style.transform = 'translate(' + fix(px) + 'px,' + fix(py) + 'px) rotate(' + fix(bank * 7 + s.sway * 11) +
-      'deg) scale(' + fix(scale + (settle + crouch) * .05 - held * .035) + ',' + fix(scale - (settle + crouch) * .1 + held * .06 - vertical * .04) + ')';
-    pet.style.opacity = flight ? rise(u, 0, .22) : 1;
-    const height = clamp(lift + .8 * held + .53 * (jump + bounce));
-    const shadow = $('shade').style;
-    shadow.scale = fix(1 - .42 * height) + ' 1';
-    shadow.filter = height ? 'blur(' + fix(2 * height) + 'px)' : '';
-    shadow.opacity = fix(shade * (1 - start) * (1 - .92 * height));
   };
 }

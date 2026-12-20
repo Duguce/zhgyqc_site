@@ -62,9 +62,10 @@ export async function sleepCycle(openPage) {
   // Pin the first idle action so we can inspect the wings mid-stroke.
   await page.evaluate(() => { Math.random = () => 0; });
   const part = name => page.waitForResponse(r => new URL(r.url()).pathname.startsWith('/xiaoman/' + name + '.'));
-  const module = part('pet'), rig = part('motion');
-  await page.locator('#xm > button').evaluate(el => el.click());
-  const baseBytes = gzipSync(await (await module).body()).length;
+  const module = part('pet'), rig = part('motion'), drawing = part('drawing');
+  // These assertions inspect vector joints, which stay dormant in 3D.
+  await page.locator('#xm > button').evaluate(el => { delete el.dataset.driver; el.click(); });
+  const baseBytes = gzipSync(await (await module).body()).length + gzipSync(await (await drawing).body()).length;
   assert.ok(baseBytes < 18 * 1024);
   assert.ok(baseBytes + gzipSync(await (await rig).body()).length <= 19 * 1024);
   const pet = page.locator('#messenger');
@@ -102,7 +103,8 @@ export async function environment(openPage) {
   await page.clock.pauseAt(new Date('2026-07-05T14:00:01Z'));
   await page.goto('/?weather=clear&period=dawn&wind=-1&temp=32');
   await page.evaluate(() => { Math.random = () => 0; });
-  await page.locator('#xm > button').evaluate(el => el.click());
+  // These assertions inspect vector joints, which stay dormant in 3D.
+  await page.locator('#xm > button').evaluate(el => { delete el.dataset.driver; el.click(); });
   const pet = page.locator('#messenger');
   await pet.waitFor();
   const layer = page.locator('.weather-layer');

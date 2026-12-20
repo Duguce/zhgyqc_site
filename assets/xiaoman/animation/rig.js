@@ -1,10 +1,6 @@
+import { rise, pulse, falling } from '../core/expression.mjs';
 const { sin, cos, PI } = Math, tau = 2 * PI;
 export const fix = n => Math.round(n * 1000) / 1000;
-const rise = (t, start, length) => {
-  const v = Math.max(0, Math.min(1, (t - start) / length));
-  return v * v * (3 - 2 * v);
-};
-const pulse = (t, start, up, stay, down) => rise(t, start, up) - rise(t, start + up + stay, down);
 const move = (x, y) => `translate(${fix(x)} ${fix(y)}) `;
 const rotate = (a, x, y) => `rotate(${fix(a)} ${x} ${y}) `;
 const size = (a, b, x, y) => move(x, y) + `scale(${a} ${b}) ` + move(-x, -y);
@@ -18,20 +14,19 @@ export function createRig(root) {
     if (el.getAttribute(name) !== String(value)) el.setAttribute(name, value);
   };
   const tf = (id, value) => attr(id, 'transform', value);
-  const shift = (id, value) => tf(id, value + get(id).getAttribute('transform'));
-  // Use the same path for the falling object and the eyes tracking it.
-  function falling(action, u) {
-    const leaf = action === 'leaf';
-    const fall = rise(u, .1, leaf ? 2.15 : 3.4);
-    const x = leaf ? 534 + 258 * fall + 126 * sin(tau * fall) : 510 + 450 * sin(5.6 * fall - 1.3);
-    const y = -30 + fall * (leaf ? 812 : 1090);
-    tf(action, move(x, y) + rotate(55 * sin(10 * fall) - 20, 0, 0));
-    attr(action, 'opacity', fix(pulse(u, 0, .3, leaf ? 2.55 : 2.8, .55)));
-    const follow = pulse(u, 0, .48, 2.4, .67);
-    return [(x - 560) / 440, (y - 530) / 550, follow];
-  }
-
+  const dialog = root.querySelector('dialog');
+  const shift = (id, value) => {
+    // Only these prop anchors have a fresh base transform in model mode.
+    // Never accumulate offsets on hidden vector joints.
+    if (dialog.hasAttribute('data-model') && !['faceBase','eyes','rig'].includes(id)) return;
+    tf(id, value + get(id).getAttribute('transform'));
+  };
   function precipitation(action, u, head) {
+    if (action === 'leaf' || action === 'petal') {
+      const {x,y,fall} = falling(action,u);
+      tf(action, move(x, y) + rotate(55 * sin(10 * fall) - 20, 0, 0));
+      attr(action, 'opacity', fix(pulse(u, 0, .3, action === 'leaf' ? 2.55 : 2.8, .55)));
+    }
     if (action === 'flake') {
       const fall = rise(u, .08, 1.55), scatter = rise(u, 2.27, .78);
       tf('flake', head + move(520 + 76 * sin(fall * tau) - scatter * 303,
@@ -72,6 +67,7 @@ export function createRig(root) {
   // Bend from each shoulder to the paw, in its own mirrored coordinate space.
   const raised = new Map();
   function reach(side, progress, x, y) {
+    if (dialog.hasAttribute('data-model')) return;
     raised.set(side, { progress, x, y });
     bend(side, progress, x, y);
   }
@@ -102,5 +98,5 @@ export function createRig(root) {
       }
     }
   }
-  return { get, attr, shift, tf, move, rotate, reach, pulse, rise, falling, precipitation, clearProps, reset };
+  return { get, attr, shift, tf, move, rotate, reach, pulse, rise, precipitation, clearProps, reset };
 }

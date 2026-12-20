@@ -226,7 +226,7 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
   function expose() {
     stopPan();
     // The shutter may follow a focus tap before the next live-view refresh.
-    if (frame.moving) frame=studio.paint(undefined,true);
+    if (studio.freeze() || frame.moving) frame=studio.paint(undefined,true);
     const {frame:raw,view,exposure,weather,period,lit}=frame;
     const start=performance.now(), interval=integration(start,exposure.denominator);
     const slow=exposure.denominator<=30;

@@ -7,8 +7,11 @@ export async function motion(openPage) {
   await page.goto('/?weather=clear');
   const feather = page.locator('#xm > button');
   await feather.click();
-  const head = page.locator('#faceBase');
-  const pose = () => head.getAttribute('transform');
+  // Check the visible renderer. SVG joints intentionally sleep during WebGL.
+  const actor = page.locator('#xm dialog:not([data-arriving])');
+  const pose = () => actor.evaluate(el => el.dataset.model === '3d'
+    ? el.querySelector('.companion-model').toDataURL()
+    : el.querySelector('#faceBase').getAttribute('transform'));
   const first = await pose();
   await page.waitForTimeout(500);
   assert.notEqual(first, await pose());
@@ -55,6 +58,8 @@ export async function actions(openPage) {
   const page = await openPage({ viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'dark' });
   page.setDefaultTimeout(4500);
   await page.goto('/?weather=snow&period=night&temp=-8');
+  // Explicitly exercise fallback eyelids and the letter under the wheel.
+  await page.locator('#xm > button').evaluate(el=>{delete el.dataset.driver});
   await page.locator('#xm > button').tap();
   const pet = page.locator('#messenger');
   const ring = page.locator('#wheel:not([inert])');

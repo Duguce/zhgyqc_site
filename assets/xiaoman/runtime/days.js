@@ -19,7 +19,7 @@ export function arrive(root, signal, offset, load) {
   const welcome = sample('welcome') || (preset ? 'wave' : memory.welcome);
   let motion, cancelled = false;
   function connect(create, discover) {
-    motion ??= create(root, scores, signal);
+    motion ??= create(scores, signal);
     discoveries ??= discover(load, offset, sample('idle'));
   }
   const level = () => sample('welcome') === 'best' ? 4 : memory.level;
@@ -54,7 +54,7 @@ export function arrive(root, signal, offset, load) {
       if (hello) dialog.dataset.greeting = hello;
       else delete dialog.dataset.greeting;
     }
-    motion?.pose(s, controls, rig, hello, level());
+    motion?.pose(s, controls, hello, level());
     discoveries.pose(s, controls, rig, hello);
   }
   function draw(s, rig) {

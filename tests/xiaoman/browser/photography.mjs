@@ -9,7 +9,9 @@ export async function photography(browser,baseURL) {
   const wait=attrs=>page.locator('#inspect[open]'+attrs).waitFor();
   const pose=name=>page.waitForFunction(n=>document.querySelector('#resident').dataset.sitting===n,name);
   try {
-    await page.goto('/nest/?weather=snow&period=day#desk');
+    // This case verifies the vector wrist transform. The 3D shutter and
+    // wrist are exercised by model.mjs and the headless skeleton check.
+    await page.goto('/nest/?xiaoman=2d&weather=snow&period=day#desk');
     if (!await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'))) return;
     await page.locator('.lens.rendered').waitFor();
     await page.locator('.camera').click();

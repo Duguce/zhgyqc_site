@@ -13,9 +13,10 @@
   <style>html[data-projected] :is(.weather-layer,[data-theme-toggle],#xm){display:none!important}</style>
   {{/* Strip unrelated trackers from each page at build time. */}}
   {{- $mode := "door" -}}
-  {{- if .IsHome }}{{ $mode = "home" }}
+  {{- if and hugo.IsServer (or (eq .Kind "404") (and .IsSection (in (slice "blogs" "moments") .Type))) }}{{ $mode = "preview" }}
+  {{- else if .IsHome }}{{ $mode = "home" }}
   {{- else if or (eq .Type "photos") (and .IsPage (in (slice "blogs" "moments") .Type)) }}{{ $mode = .Type }}{{ end -}}
   {{- $door := resources.Get "xiaoman/site/nest.js" | js.Build (dict "target" "es2020" "minify" true
       "targetPath" (printf "door-%s.js" $mode) "defines" (dict "MODE" (printf "%q" $mode))) -}}
-  <script type="module" {{ if hugo.IsServer }}data-preview {{ end }}data-nest="{{ "nest/" | relURL }}" data-section="{{ if .IsHome }}home{{ else }}{{ .Type }}{{ end }}"{{ if and .IsPage (in (slice "blogs" "moments") .Type) }} data-entry="{{ .File.UniqueID }}"{{ end }}>{{ $door.Content | safeJS }}</script>
+  <script type="module" {{ if hugo.IsServer }}data-preview {{ end }}{{ if eq $mode "preview" }}{{ $scripts := partialCached "xiaoman/bundles.html" site.Home }}data-pet="{{ $scripts.pet }}" data-rig="{{ $scripts.rig }}" data-drawing="{{ $scripts.drawing }}" data-driver="{{ $scripts.driver }}" {{ end }}data-nest="{{ "nest/" | relURL }}" data-section="{{ if .IsHome }}home{{ else }}{{ .Type }}{{ end }}"{{ if and .IsPage (in (slice "blogs" "moments") .Type) }} data-entry="{{ .File.UniqueID }}"{{ end }}>{{ $door.Content | safeJS }}</script>
 {{- end -}}

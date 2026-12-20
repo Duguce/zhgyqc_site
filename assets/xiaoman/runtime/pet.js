@@ -1,11 +1,11 @@
 import { optional } from './load.mjs';
-import { renderFrame } from './frame.mjs';
+import { createFrame } from './frame.mjs';
 import { createController } from '../core/controller.mjs';
 import { perch } from '../site/perch.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
 
-export function summon(feather, createPose, memory) {
+export function summon(feather, createPose, memory, renderer, drawing) {
   const host = document.createElement('div');
   const root = host.attachShadow({ mode: 'open' });
   root.innerHTML = `
@@ -14,14 +14,13 @@ export function summon(feather, createPose, memory) {
       <div class="perch">
         <span id="shade"></span>
         <button id="messenger" aria-expanded="false" aria-description="Tap to wake or open actions. Hold or use Shift+F10 for actions. Drag or use arrow keys to move. Home resets." aria-label="Play with Xiaoman">
-          <span id="pet">${ART}</span>
+          <span id="pet">${drawing}</span>
         </button>
       </div>
       <button id="dismiss" aria-label="Send Xiaoman home" title="Send Xiaoman home">×</button>
     </dialog>`;
   const get = selector => root.querySelector(selector);
   const dialog = get('dialog'), button = get('#messenger');
-  const pose = createPose(root);
   const lifetime = new AbortController();
   const listen = (target, type, fn, capture = false) =>
     target.addEventListener(type, fn, { signal: lifetime.signal, capture });
@@ -56,8 +55,19 @@ export function summon(feather, createPose, memory) {
 
   function animate(now) {
     if (reduced.matches) return sync();
+    // Prime the first lit frame at t=0. Shader upload cannot consume
+    // the lift-off, even when the first draw takes several frames.
+    if (model?.waiting) {
+      // Scrolling or resizing during a slow download can move the feather.
+      // Anchor the launch to its current position, then freeze that origin.
+      if (model.prepared) {
+        origin = source();
+        paint();
+      }
+      last = performance.now();
+    }
     const dt = (now - last) / 1000;
-    if (dt >= .032) {
+    if (dt >= (dialog.hasAttribute('data-model') ? .015 : .032)) {
       last = now;
       behavior.tick(Math.min(dt, .25), dialog.classList.contains('edge'));
       tracking?.current?.follow(state, wheel?.aim, dt);
@@ -218,6 +228,8 @@ export function summon(feather, createPose, memory) {
   feather.after(host);
   feather.hidden = true;
   dialog.show();
+  const model = renderer(root, reduced, lifetime.signal);
+  const renderFrame = createFrame(createPose(root), model);
   const dock = perch(dialog, button, listen, interact, lifetime.signal, () =>
     !reduced.matches && !wheel?.open && !pending && !['fly','sleep','yawn'].includes(state.action) ? days?.touch : null);
   function paint(frameState = state) {
@@ -234,7 +246,7 @@ export function summon(feather, createPose, memory) {
       frameState.dy = origin.y - dock.point.y;
     }
     frameState.days = days;
-    renderFrame(frameState, pose, wheel, life, reduced.matches);
+    renderFrame(frameState, wheel, life, reduced.matches);
   }
   listen(window, 'pagehide', () => memory.leave(state));
   listen(window, 'pageshow', e => {

@@ -1,0 +1,21 @@
+#dismiss {
+  font: 20px/1 var(--site-font-ui);
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  color: var(--site-muted);
+}
+#dismiss { position: absolute; right: calc(var(--size) * .36); bottom: calc(var(--size) * .7); }
+.left #dismiss { left: calc(var(--size) * .36); right: auto; }
+.edge:not(.left) #dismiss { right: calc(var(--size) * -.76); }
+.edge.left #dismiss { left: calc(var(--size) * -.72); }
+.edge #dismiss { bottom: calc(var(--size) - 5px); font-size: 16px; }
+.dragging #dismiss, .flying #dismiss { visibility: hidden; }
+#dismiss:hover { background: var(--site-accent-wash); }
+@media (max-width: 359px) {
+  dialog { --size: 48px; }
+}
+@media (hover:hover) and (pointer:fine) {
+  #dismiss { transition: opacity .2s; }
+  dialog:not(:hover):not(:has(:focus-visible)) #dismiss { opacity: 0; transition-delay: .35s; }
+}

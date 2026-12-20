@@ -16,7 +16,8 @@ export async function desk(browser,baseURL) {
   try {
     await page.goto('/nest/?weather=clear&period=day');
     await el('.room.ready').waitFor();
-    assert.deepEqual(resources,[], 'Close-up must not load during arrival');
+    assert.equal(resources.length,3,'Desk code, stylesheet and plate are ready on arrival');
+    assert.ok(await el('.surface').first().evaluate(img=>img.complete && img.naturalWidth>2000));
     await el('.desk-camera').hover();
     await el('.lens.catchlight').waitFor({state:'attached'});
     await el('.lens.catchlight').waitFor({state:'detached'});

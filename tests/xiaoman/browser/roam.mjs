@@ -36,7 +36,7 @@ export async function roaming(browser,baseURL) {
   const pane = page.locator('.vista canvas');
   try {
     await page.goto('/nest/?weather=rain&period=day&to=clear');
-    await page.locator('#resident[data-spot=rug]').waitFor({state:'attached'});
+    await page.locator('.room.ready #resident[data-spot=rug]').waitFor({state:'attached'});
     await advance(150);
     assert.equal(await spot(),'window');
     await advance(70);
@@ -84,7 +84,7 @@ export async function roaming(browser,baseURL) {
     assert.equal(await spot(),'rug');
     await page.emulateMedia({reducedMotion:'no-preference'});
     await page.goto('/nest/?weather=clear&period=dusk&to=night&temp=24');
-    await page.locator('#resident[data-spot=rug]').waitFor({state:'attached'});
+    await page.locator('.room.ready #resident[data-spot=rug]').waitFor({state:'attached'});
     await advance(150);
     assert.equal(await spot(),'sun');
     const x = await actor.evaluate(el=>el.style.left);
@@ -92,7 +92,7 @@ export async function roaming(browser,baseURL) {
     assert.equal(await page.getAttribute('html','data-period'),'night');
     assert.equal(await actor.evaluate(el=>el.style.left),x,'No skating at sunset');
     await page.goto('/nest/?weather=snow&temp=-9&period=night&to=clear&endTemp=10');
-    await page.locator('#resident[data-spot=bed]').waitFor({state:'attached'});
+    await page.locator('.room.ready #resident[data-spot=bed]').waitFor({state:'attached'});
     assert.equal(await action(),'sleep');
     await press('.bell');
     await advance(330);

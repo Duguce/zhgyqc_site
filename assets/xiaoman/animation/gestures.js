@@ -1,3 +1,5 @@
+import { rise, pulse } from '../core/expression.mjs';
+
 // Each clip drives the existing joints and yields immediately to direct input.
 // Distances below are in the original drawing's viewBox, not CSS pixels.
 const { sin, cos, abs, min, max } = Math;
@@ -12,7 +14,7 @@ export function gestures() {
     }
   }
 
-  function pose(s, p, { pulse, rise }, hello, level) {
+  function pose(s, p, hello, level) {
     const { action, time } = s, t = time - s.start;
     const arc = (name, ...timing) => action === name ? pulse(t, ...timing) : 0;
     const look = (x, y, weight) => { if (weight) p.aim = [x, y, weight]; };

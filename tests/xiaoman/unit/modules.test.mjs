@@ -6,9 +6,9 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 test('Companion imports follow layer boundaries and stay acyclic', () => {
   const root = resolve('assets/xiaoman');
   const allowed = {
-    core: [], input: ['core'], site: ['core'], animation: ['core','input'],
-    ui: ['animation'], runtime: ['core','animation','site','input','ui'],
-    nest: ['core','animation','runtime','site'],
+    core: [], loading: [], input: ['core'], site: ['core','loading'], animation: ['core','input'],
+    ui: ['animation'], runtime: ['core','loading','animation','site','input','ui'],
+    nest: ['core','loading','animation','runtime','site'],
     studio: ['core','animation','runtime','ui','site','input']
   };
   const done = new Set();

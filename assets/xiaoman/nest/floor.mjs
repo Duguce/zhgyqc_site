@@ -40,6 +40,8 @@ export function path(a, b, aspect, size, jump, hurry) {
   const dx = b[0]-a[0], dy = (b[1]-a[1])/aspect;
   const distance = Math.hypot(dx,dy) / (100 * size * (a[2]+b[2]) / 2);
   const steps = Math.max(1,Math.round(distance / (hurry ? .39 : .31)));
+  // One cycle per full 3D stride, independent of the two-legged SVG gait.
+  const cycles = Math.max(1,Math.ceil(distance*4.32/1.18));
   const duration = jump ? .88 : .36 + steps / (hurry ? 5.5 : 3.9);
   const lead = jump ? .16 : .11;
   const dir = dx / (Math.hypot(dx,dy) || 1);
@@ -56,7 +58,7 @@ export function path(a, b, aspect, size, jump, hurry) {
     const point = a.map((v,i)=>mix(v,b[i],progress));
     // At the rim the feet have already cleared the basket in either direction.
     const behind = jump && (a[1] < b[1] ? u < .48 : u > .52);
-    return {point, dir, turn, air, press, behind, phase:progress*steps*Math.PI,
+    return {point, dir, turn, air, press, behind, cycle:progress*cycles, length:distance*4.32/cycles, phase:progress*steps*Math.PI,
       stride:jump ? 0 : drive, run:hurry ? 1.25 : 1};
   }};
 }

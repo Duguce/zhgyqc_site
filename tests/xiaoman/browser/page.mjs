@@ -9,7 +9,7 @@ export async function pageReactions(openPage) {
   const requests = [];
   page.on('request', req => requests.push(new URL(req.url()).pathname));
   await page.addInitScript(() => { Math.random = () => 0; });
-  await page.goto('/?xiaoman=auto&weather=clear&period=day');
+  await page.goto('/?xiaoman=2d&weather=clear&period=day');
   await page.evaluate(() => document.fonts.ready);
   await page.locator('#sparkles').waitFor({ state: 'attached' });
   const dialog = page.locator('#xm dialog'), pet = page.locator('#messenger');

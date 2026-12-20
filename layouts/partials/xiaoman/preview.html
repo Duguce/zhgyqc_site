@@ -1,3 +1,4 @@
+{{- $compare := (resources.Get "xiaoman/studio/compare.html" | resources.Copy "xiaoman-compare/index.html").RelPermalink -}}
 {{- $studioDefines := merge .defines .wheelDefines (dict "WEATHER_PROPS" .weather) -}}
 {{- $studio := resources.Get "xiaoman/studio/studio.js" | js.Build (dict "targetPath" "xiaoman/studio.js" "format" "esm" "target" "es2020" "minify" true "defines" $studioDefines) -}}
 {{- $style := resources.Get "xiaoman/studio/studio.css" | resources.Copy "xiaoman/studio.css" | minify -}}
@@ -5,8 +6,15 @@
 {{- $publish := $page.RelPermalink -}}
 <script>
   const preview = new URLSearchParams(location.search);
-  if (['auto', 'menu'].includes(preview.get('xiaoman'))) {
+  if (['auto', 'menu', '2d', '3d'].includes(preview.get('xiaoman'))) {
+    const closeUp = preview.get('portrait') === 'face';
+    if (closeUp) {
+      const paper = document.createElement('style');
+      paper.textContent = 'html { overflow:hidden } body { visibility:hidden } .weather-layer { opacity:0 } #xm { visibility:visible }';
+      document.head.append(paper);
+    }
     window.addEventListener('load', async () => {
+      if (window.frameElement?.hasAttribute('data-projected')) return;
       const trigger = document.querySelector('#xm > button');
       const layer = document.querySelector('.weather-layer');
       if (layer && preview.has('weather')) {
@@ -18,6 +26,19 @@
       await trigger.onclick();
       const pet = trigger.nextElementSibling?.shadowRoot?.querySelector('#messenger');
       pet?.blur();
+      if (closeUp && pet) {
+        // Both renderers use the same foot anchor. Size the live surface,
+        // rather than zooming a previously rasterised frame.
+        const framing = document.createElement('style');
+        framing.textContent = `
+          dialog {
+            --size: min(96vw, 100vh, 650px);
+            left: 50vw !important;
+            top: calc(50vh + .6 * var(--size)) !important;
+          }
+        `;
+        pet.getRootNode().append(framing);
+      }
       if (preview.get('xiaoman') !== 'menu') return;
       if (pet) setTimeout(() => {
         if (pet.isConnected && !pet.matches('[aria-expanded=true]')) {

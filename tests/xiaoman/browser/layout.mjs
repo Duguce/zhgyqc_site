@@ -37,8 +37,9 @@ export async function journey(openPage, width, sky, period) {
   // The base renderer and controller load in parallel. Reduced motion
   // still remembers visits, but never loads the optional scene modules.
   const parts = () => assets().map(url => url.split('.')[0]).sort();
-  const core = ['/xiaoman/days', '/xiaoman/motion', '/xiaoman/pet'];
+  const core = ['/xiaoman/days', '/xiaoman/drawing', '/xiaoman/motion', '/xiaoman/pet'];
   assert.deepEqual(parts(), core);
+  assert.ok(!requests.some(path=>path.startsWith('/models/xiaoman/')));
   assert.equal(requests.includes('/api/weather'), false);
   const url = page.url();
   const wheelModule = page.waitForResponse(r => new URL(r.url()).pathname.startsWith('/xiaoman/wheel.'));

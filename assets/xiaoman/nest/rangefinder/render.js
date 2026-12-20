@@ -2,17 +2,20 @@ import { finishes, vertexShader, fragmentShader, lettering } from './optics.js';
 
 // A single orthographic rig for the desk and the hand-held view. No lights
 // or textures are requested from external hosts.
-export async function rig(canvas,room) {
+export async function rig(canvas,room,signal) {
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});
   if (!gl) throw new Error('WebGL 2 unavailable');
+  const shared=room.querySelector('#resident')?.shadowRoot?.companionEngine;
+  const standalone=()=>import(new URL(ENGINE,location.href).href);
   const [T,controls,file]=await Promise.all([
-    import(new URL(ENGINE,location.href).href),
+    shared ? shared.catch(standalone) : standalone(),
     import(new URL(CONTROLS,location.href).href),
-    fetch(MODEL).then(response=>{
+    fetch(MODEL,{signal}).then(response=>{
       if (!response.ok) throw new Error('Model unavailable');
       return response.arrayBuffer();
     })
   ]);
+  if (signal.aborted) throw new Error('Inspection cancelled');
   const {scene:body}=await new T.GLTFLoader().parseAsync(file,'');
   const scene=new T.Scene();
   scene.add(body);
@@ -147,6 +150,7 @@ export async function rig(canvas,room) {
     if (cached===key) return;
     size(width);
     draw(0,.12,1);
+    if (gl.isContextLost()) throw new Error('Context lost');
     const dest=plate.getContext('2d',{willReadFrequently:true});
     plate.width=canvas.width;
     plate.height=Math.round(plate.width*280/390);
