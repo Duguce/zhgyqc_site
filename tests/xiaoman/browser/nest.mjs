@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import {rangefinder} from './rangefinder.mjs';
-import {fallback} from './preflight.mjs';
 
 export async function nest(browser,baseURL) {
-  await fallback(browser,baseURL);
   const page=await browser.newPage({baseURL,reducedMotion:'reduce',viewport:{width:760,height:480}});
   const errors=[],models=[];
   page.on('pageerror',err=>errors.push(err.message));
@@ -16,7 +14,7 @@ export async function nest(browser,baseURL) {
   try{
     await page.goto('/nest/?weather=snow&period=night&temp=-6');
     await page.waitForFunction(()=>!!window.retreat||document.documentElement.hasAttribute('data-unavailable'));
-    assert.equal(await page.locator('[data-unavailable]').count(),0,'CI requires WebGL 2');
+    assert.equal(await page.locator('[data-unavailable]').count(),0,'The 3D Nest suite requires WebGL 2');
     assert.equal(await page.locator('main[data-stage=room]:not([inert])').count(),1);
     assert.equal(await page.locator('#arrival,#skip,#return,#sound,#menu').count(),0);
     assert.equal(models.length,2);
@@ -47,7 +45,11 @@ export async function nest(browser,baseURL) {
       throw error;
     }
     assert.equal(models.length,2,'Inspection must reuse both loaded models');
+    await page.keyboard.press('Escape');
+    await page.locator('main[data-stage=room]').waitFor();
+    await page.keyboard.press('Escape');
+    await page.waitForURL(baseURL+'/');
     assert.deepEqual(errors,[]);
-    console.log('WebGL Nest, weather, papers, journal, live camera, shutter and fallback OK');
+    console.log('WebGL Nest, weather, papers, journal, live camera and shutter OK');
   }finally{await page.close()}
 }

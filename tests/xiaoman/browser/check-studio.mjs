@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { mkdir, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { nest } from './nest.mjs';
+import { fallback } from './preflight.mjs';
 import { frames, interrupt, soak, workbench, layouts, homepage } from './studio.mjs';
 
 const build = process.argv[2] || 'public';
@@ -65,10 +65,7 @@ assert.ok(summon <= 36*1024, 'Summon size '+summon);
 console.log('Production excludes Studio. Summon and discoveries (gzip bytes)',summon,sizes.extras);
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const browser = await chromium.launch({
-  channel:process.env.UI_CHANNEL,
-  args:process.env.CI && process.platform==='linux' ? ['--use-angle=swiftshader','--enable-unsafe-swiftshader'] : []
-});
+const browser = await chromium.launch({channel:process.env.UI_CHANNEL});
 const errors = [];
 const baseURL = 'http://127.0.0.1:' + (process.env.XIAOMAN_PORT || 1313);
 const page = await browser.newPage({baseURL,viewport:{width:1280,height:840}});
@@ -85,7 +82,8 @@ try {
   await layouts(page);
   await homepage(page);
   await page.close();
-  await nest(browser,baseURL);
+  await fallback(browser,baseURL);
+  console.log('Nest redirect and navigation without WebGL OK');
   assert.deepEqual(errors,[]);
   console.log('Studio keyframes, controls, device/sky matrix and homepage OK');
 } finally {

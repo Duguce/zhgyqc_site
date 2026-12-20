@@ -172,8 +172,10 @@ Preserve [third-party notices](themes/qinglan/THIRD_PARTY_NOTICES.md).
 ### Companion regression checks
 
 Run `make verify-xiaoman EXTRA_BROWSERS="webkit firefox"` with the corresponding
-Playwright engines installed. Chromium checks Studio snapshots, the homepage, the 3D desk and camera.
-The software GPU uses reduced motion for the desk test. WebKit and Firefox check the main user journeys. The Linux
+Playwright engines installed. Chromium checks Studio snapshots and the homepage.
+All three browsers check the Nest entrance and navigation without WebGL.
+CI also checks the compiled room, model data and asset sizes. Use `make test-nest`
+locally with WebGL 2 for the 3D desk, live viewfinder, shutter and photo storage. The Linux
 headless Chromium references in `tests/xiaoman/frames/linux/` come from run
 [49973434546](https://github.com/Duguce/zhgyqc_site/actions/runs/49973434546)
 on the pre-refactor revision. The original Chrome references stay in the parent

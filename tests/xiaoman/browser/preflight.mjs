@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict';
 
+export function withoutRoomWebGL(page) {
+  return page.addInitScript(()=>{
+    const get=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(type,...args){
+      return this.id==='world' && type==='webgl2' ? null : get.call(this,type,...args);
+    };
+  });
+}
+
 export async function fallback(browser,baseURL) {
   const page=await browser.newPage({baseURL,viewport:{width:390,height:760}});
   try{
-    await page.addInitScript(()=>{
-      const get=HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext=function(type,...args){
-        return type==='webgl2'?null:get.call(this,type,...args);
-      };
-    });
+    await withoutRoomWebGL(page);
     await page.goto('/nest/cascade/?weather=snow&period=night#desk');
     await page.waitForURL('**/nest/?weather=snow&period=night#desk');
     await page.locator('.arr-links').waitFor();

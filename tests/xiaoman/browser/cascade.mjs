@@ -1,6 +1,7 @@
 // Run against the personal site served by Hugo, with the companion enabled.
 import {viewfinder} from './viewfinder.mjs';
 import {shutter} from './shutter.mjs';
+import {nest} from './nest.mjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir} from 'node:fs/promises';
@@ -274,6 +275,7 @@ try{
   await page.waitForURL(new URL(note,baseURL).href);
   assert.deepEqual(errors,[]);
   console.log('Rug, replay, silent camera, portrait layout and reduced motion OK');
+  await nest(browser,baseURL);
   await viewfinder(browser,baseURL);
   await shutter(browser,baseURL);
   console.log('Original finder and shutter suites passed in the 3D room');

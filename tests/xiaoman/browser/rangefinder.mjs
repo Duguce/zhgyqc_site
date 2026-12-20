@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 
-// Exercise the same WebGL stage as the full-motion suite, even on software
-// renderers. Wait for the live sensor and the completion of the pickup.
+// Wait for both the completion of the pickup and the live sensor.
 export async function rangefinder(page) {
   const panel=page.locator('#inspect');
   const start=Date.now();
@@ -16,11 +15,7 @@ export async function rangefinder(page) {
     return d.open && d.style.getPropertyValue('--lift')==='1';
   });
   report('pickup complete');
-  // SwiftShader reads four full-size layers and a portrait before the first
-  // live frame. Give just this cold operation a separate, bounded budget.
-  await page.locator('#inspect[open][data-mode=live][data-roll=live]').waitFor({
-    state:'attached',timeout:process.env.CI ? 180000 : 60000
-  });
+  await page.locator('#inspect[open][data-mode=live][data-roll=live]').waitFor({state:'attached'});
   report('live sensor ready');
   await page.keyboard.press('v');
   await page.locator('#inspect[data-finder=open]').waitFor();

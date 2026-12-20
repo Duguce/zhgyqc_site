@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
+import { withoutRoomWebGL } from './preflight.mjs';
 
 export async function journey(openPage, width, sky, period) {
   const mobile = width < 1160;
@@ -77,6 +78,9 @@ export async function journey(openPage, width, sky, period) {
     await press(feather);
     await press(pet);
     const select = el => mobile ? el.tap() : el.click();
+    // Test navigation independently of the GPU. The real room and camera
+    // run in the dedicated WebGL suite (make test-nest).
+    await withoutRoomWebGL(page);
     await select(wheel.locator('[data-pick=Nest]'));
     await page.waitForURL(url=>url.pathname==='/nest/');
     await page.locator('#world').waitFor({state:'attached'});
@@ -84,15 +88,9 @@ export async function journey(openPage, width, sky, period) {
     assert.equal(target.searchParams.get('weather'),sky);
     assert.equal(target.searchParams.get('period'),period);
     assert.ok(target.hash.includes('from=home'));
-    // Leaving while WebKit is decoding creates spurious load errors. Check
-    // the real return path after either a complete frame or a link-only visit.
-    await page.locator('main[data-stage=room]:not([inert]), [data-unavailable] .arr-links').waitFor({timeout:90000});
-    if(await page.locator('[data-unavailable]').count()){
-      assert.equal(await page.evaluate(()=>!!document.getElementById('world').getContext('webgl2')),false);
-      await page.goBack();
-    }else{
-      await page.keyboard.press('Escape');
-    }
+    await page.locator('[data-unavailable] .arr-links').waitFor();
+    assert.ok(!requests.some(path=>path.endsWith('.glb')), 'Fallback must not fetch 3D models');
+    await page.goBack();
     await page.waitForURL(url,{timeout:15000});
   }
   await page.close();
