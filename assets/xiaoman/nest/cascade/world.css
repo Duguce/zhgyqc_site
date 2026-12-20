@@ -1,0 +1,54 @@
+*{box-sizing:border-box}
+body{margin:0;background:#192529;color:#fff2d6;font:15px/1.5 system-ui,sans-serif;overscroll-behavior:none}
+main,#world{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#world{cursor:grab;outline:none}
+#world:active{cursor:grabbing}
+#world[data-target]{cursor:pointer}
+#hint,#skip{font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+a,button{color:inherit;font:inherit;background:none;border:0;cursor:pointer;text-underline-offset:.25em}
+#skip{position:fixed;top:max(14px,env(safe-area-inset-top));right:16px;padding:10px 14px;border-radius:28px;color:#fff7e7;background:#121d25a6;backdrop-filter:blur(9px)}
+body:not([data-view=entry]) #skip{display:none}
+#hint{position:fixed;bottom:6%;left:50%;transform:translateX(-50%);border-radius:30px;padding:.65rem 1.2rem;background:#111b21c4;pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+#hint:empty{display:none}
+#card{
+  --paper:#fffdf7;--ink:#302e2a;--muted:#766854;--accent:#295e59;
+  --rule:#70573423;--hover:#9a794110;--pad:clamp(18px,4vw,30px);
+  width:min(33rem,94vw);max-width:none;max-height:82dvh;
+  padding:0;border:1px solid var(--rule);border-radius:16px;
+  background:var(--paper);color:var(--ink);box-shadow:0 20px 75px #100d0938;
+  font:15px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+}
+[data-theme=dark] #card{
+  --paper:#212730;--ink:#f5eddf;--muted:#c0b6a5;--accent:#a8ddd3;
+  --rule:#eee2cc26;--hover:#f3e1bc0e;
+}
+#card[open]{display:flex;flex-direction:column}
+#card::backdrop{background:#10182059;backdrop-filter:blur(6px)}
+#card header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px var(--pad) 12px}
+#card h2{font:500 clamp(22px,4vw,27px)/1.2 Georgia,serif;letter-spacing:-.02em;margin:0}
+#card header button{
+  display:grid;place-items:center;margin-right:-10px;width:44px;height:44px;
+  border-radius:50%;font:22px/1 system-ui;color:var(--muted);
+}
+#card :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#list{padding:0 var(--pad) 14px;overflow:auto;overscroll-behavior:contain}
+#list :is(button,a){
+  display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+  min-height:44px;padding:13px 0;border-top:1px solid var(--rule);
+  text-align:left;text-decoration:none;overflow-wrap:anywhere;width:100%;
+}
+#list time{flex:none;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+#list :is(.archive,.resume){color:var(--accent);font-size:14px;font-weight:500}
+#list img{display:block;width:100%;max-height:40vh;object-fit:contain}
+#card button:hover,#list a:hover{color:var(--accent);background:var(--hover)}
+@media(max-width:480px){
+  #list a:has(time){flex-direction:column;gap:3px}
+  #card header{padding-block:10px 6px}
+}
+#projector{--center:50vw;--diameter:8vw}
+#projector .monitor{transform-origin:50% 100%;bottom:23%}
+#projector .beam{clip-path:polygon(var(--x) var(--y),16% 76%,84% 76%)}
+@media(max-width:700px){
+  #projector .monitor{left:2%;width:96%;height:72dvh;bottom:15%}
+  #hint{font-size:10px;letter-spacing:.05em}
+}

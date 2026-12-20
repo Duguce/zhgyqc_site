@@ -34,7 +34,11 @@ for (const section of ['','blogs','moments','photos','features/city-spots']) {
 // and seasonal branch, never the sum of mutually exclusive crops.
 const nestDir = join(build,'nest');
 const bytes = {};
+const retreat = await readFile(join(nestDir,'cascade','index.html'),'utf8');
+assert.ok(retreat.includes('id="world"') && retreat.includes('noindex') && !/<(?:meta|body)\b[^>]*\bdata-preview/.test(retreat));
 for (const file of await readdir(nestDir)) {
+  // The alternative room has its own assets and never loads on the classic path.
+  if (file === 'cascade') continue;
   const source = await readFile(join(nestDir,file));
   const size = /\.(js|css|html)$/.test(file) ? gzipSync(source).length : source.length;
   bytes[file.split('.')[0] + (file.endsWith('.css') ? 'CSS' : '')] = size;

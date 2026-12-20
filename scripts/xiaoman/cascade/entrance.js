@@ -1,0 +1,63 @@
+import * as T from 'three';
+import {PI,group,mesh,box,ring,batch,surface} from './studio.js';
+
+// The track is outside the plaster and pilasters. Each 92 cm leaf travels
+// along its own half of a 3.8 m sill, clear of both lanterns and bridge rails.
+export function entrance(scene,m){
+  const frame=group(scene,-4.7,0,2.8);
+  frame.rotation.y=-PI/2;
+  const leaves=[];
+  const paper=surface(0xfff6e6,{map:m.doors,roughness:.79,
+    bumpMap:m.doors,bumpScale:.003,emissiveMap:m.doors,emissive:0xffd095,emissiveIntensity:.28});
+  const timber=surface(0xf6e6da,{map:m.doors,bumpMap:m.doors,bumpScale:.009,roughness:.5});
+  // Stone threshold under the rail, continuous with the first bridge plank.
+  box(frame,m.oak,0,-.071,-.005,4.07,.142,.51,.01);
+  box(frame,m.wood,0,.024,0,3.87,.048,.21,.008);
+  box(frame,m.brass,0,.052,0,3.75,.008,.034);
+  box(frame,m.oak,0,2.94,0,4.06,.19,.27,.012);
+  for(const s of [-1,1]){
+    box(frame,m.wood,0,2.837,s*.076,3.87,.06,.043,.004);
+    box(frame,m.brass,0,2.868,s*.136,3.99,.011,.007);
+    box(frame,m.wood,s*.93,1.43,-.134,.137,2.86,.115,.006);
+    box(frame,m.oak,s*1.894,1.43,0,.098,2.86,.19,.008);
+    box(frame,m.brass,s*1.894,.116,0,.103,.232,.2,.004);
+    const leaf=group(scene,-4.7,0,2.8);
+    leaf.name=s<0?'DoorLeft':'DoorRight';
+    leaf.rotation.y=-PI/2;
+    leaves.push(leaf);
+    // Solid edge members surround the recessed paper and carved base.
+    const h=2.777,w=.92,base=.056;
+    const y=v=>base+h*(1-v/1536);
+    for(const a of [-1,1])box(leaf,m.oak,a*.444,base+h/2,0,.032,h,.076,.003);
+    box(leaf,m.oak,0,(y(955)+base)/2,0,.856,y(955)-base,.058);
+    for(const a of [-1,1]){
+      // Paired faces keep the finger pulls at the meeting edges indoors too.
+      function face(left,top,right,bottom,depth,material){
+        const geo=new T.PlaneGeometry(w*(right-left)/512,h*(bottom-top)/1536);
+        const uv=geo.attributes.uv;
+        for(let i=0;i<uv.count;i++){
+          const t=a>0?uv.getX(i):1-uv.getX(i);
+          uv.setXY(i,((s<0?0:512)+left+(right-left)*t)/1024,1-(bottom-(bottom-top)*uv.getY(i))/1536);
+        }
+        const p=mesh(leaf,geo,material,w*((left+right)/1024-.5),(y(top)+y(bottom))/2,a*depth);
+        if(a<0)p.rotation.y=PI;
+      }
+      face(0,0,512,950,.022,paper);
+      face(0,950,512,1536,.031,timber);
+      for(const x of [0,494])face(x,0,x+18,1536,.039,timber);
+      for(const [v,b] of [[0,18],[939,976],[1516,1536]]){
+        const cy=(y(v)+y(b))/2;
+        box(leaf,m.oak,0,cy,a*.031,.856,y(v)-y(b),.017);
+        face(18,v,494,b,.04,timber);
+      }
+      ring(leaf,m.gold,-s*.386,y(897),a*.025,.039,.004);
+    }
+    batch(leaf);
+  }
+  batch(frame);
+  return t=>{
+    const distance=t*.914;
+    leaves[0].position.z=2.8-(.46+distance);
+    leaves[1].position.z=2.8+(.46+distance);
+  };
+}

@@ -21,7 +21,7 @@ const snap=async name=>{
 };
 try{
   await page.route('**/api/weather*',r=>r.fulfill({json:{sky:'clear',temperature:19,day:true}}));
-  await page.goto('/?weather=clear');
+  await page.goto('/?nest=classic&weather=clear');
   assert.deepEqual(resources,[]);
   // Opt into a cold 3D flight after page load to observe the entire launch.
   await page.evaluate(()=>{

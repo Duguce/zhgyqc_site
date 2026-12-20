@@ -11,7 +11,7 @@ export async function journey(openPage, width, sky, period) {
   await page.clock.setFixedTime(new Date('2026-07-05T14:00:00Z'));
   const requests = [];
   page.on('request', req => requests.push(new URL(req.url()).pathname));
-  await page.goto('/?weather=' + sky + '&period=' + period);
+  await page.goto('/?nest=classic&weather=' + sky + '&period=' + period);
   await page.evaluate(() => document.fonts.ready);
   const feather = page.locator('#xm > button');
   const pet = page.locator('#messenger');

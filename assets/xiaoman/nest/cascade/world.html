@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" data-default="{{ .defaultTheme }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#38201c">
+<title>Xiaoman’s Nest</title>
+<link rel="icon" href="data:,">
+{{ .theme | safeHTML }}
+{{ if .weather.enabled }}<meta name="site-weather"{{ if .preview }} data-preview{{ end }} content="{{ .source }}" data-refresh="{{ .weather.refreshMinutes }}">{{ end }}
+<script>{{ .palette | safeJS }}</script>
+<style>{{ .critical | safeCSS }}</style>
+<link rel="stylesheet" href="{{ .style }}">
+<link rel="modulepreload" href="{{ .files.world }}">
+</head>
+<body data-home="{{ .home }}" data-view="loading" {{ if .preview }}data-preview{{ end }}>
+{{ .arrival | safeHTML }}
+<main data-silent class="room" aria-label="Xiaoman’s Nest" inert>
+<h1 hidden>Xiaoman’s Nest</h1>
+<canvas id="world" tabindex="0" aria-label="Xiaoman’s Nest. Drag to look around, scroll to approach the desk, or press H for controls."></canvas>
+<button id="skip">Skip journey</button>
+{{ with .catalog.photos }}
+  <div id="desk" hidden>
+    <a class="camera" href="{{ .path }}" aria-label="Photo wall"></a>
+    <div class="print first" hidden><img alt=""></div>
+  </div>
+{{ end }}
+<output id="hint"></output>
+</main>
+{{ with .catalog.photos }}{{ partial "xiaoman/inspect.html" . }}{{ end }}
+<dialog id="card" aria-labelledby="title">
+  <header>
+    <h2 id="title"></h2>
+    <form method="dialog"><button aria-label="Close" autofocus>×</button></form>
+  </header>
+  <section id="list"></section>
+</dialog>
+<button class="folder binder" hidden>Papers</button>
+{{ .papers | safeHTML }}
+<dialog id="projector" aria-label="Mac mini" data-home="{{ .home }}">{{ .screen | safeHTML }}</dialog>
+<script type="application/json" id="files">{{ .files | jsonify | safeJS }}</script>
+<script type="application/json" id="catalog">{{ .catalog | jsonify | safeJS }}</script>
+<script type="module" src="{{ .files.world }}"></script>
+
+</body>
+</html>

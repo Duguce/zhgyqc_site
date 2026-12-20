@@ -118,10 +118,7 @@
     <div class="caption" aria-hidden="true"></div>
   </main>
   {{ with .catalog.photos }}
-  <dialog id="inspect" aria-label="Inspect the camera">
-    <canvas tabindex="0" aria-label="Camera. Drag body to rotate, LCD to frame. Space shoots, F locks focus, V viewfinder, C film, G grain. A album, Shift+A switch roll, I info, Page Up/Down dial, Enter select, P project, Escape cancel."></canvas>
-    <output aria-live="polite"></output>
-  </dialog>
+  {{ partial "xiaoman/inspect.html" . }}
   {{ end }}
   {{ with .catalog.blogs }}
 <dialog id="journal" aria-labelledby="journal-title">

@@ -15,7 +15,7 @@ export async function nest(page) {
   const links = [['/','wag'],['/blogs/','study'],['/moments/','inspect'],['/photos/','scan']];
   for (const [path,greeting] of links) {
     requests.length = 0;
-    await page.goto(path+'?weather=clear&temp=27',{waitUntil:'domcontentloaded'});
+    await page.goto(path+'?nest=classic&weather=clear&temp=27',{waitUntil:'domcontentloaded'});
     if (path === '/blogs/' || path === '/moments/') {
       const article = await page.locator('.entry-card h2 a').first().getAttribute('href');
       if (article) links.push([article,greeting]);

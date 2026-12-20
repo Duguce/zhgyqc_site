@@ -57,7 +57,7 @@ export function resident(model) {
     state.idle=0;
     if(name==='Jump'&&gestures.some(g=>g.name==='Jump')) return;
     if(['Sleep','Curl'].includes(state.mode)&&name!=='Listen') pose('Lie');
-    const begin=()=>gestures.push({name,t:0,side,length:duration[name]||1.92});
+    const begin=()=>gestures.push({name,t:0,side,length:(name==='Jump'&&state.jumpDuration)||duration[name]||1.92});
     if(name==='Jump'||(state.route&&['Wash','Wave','Lick','Groom','Feed','Shuffle'].includes(name))) {
       interrupt();
       pose('Stand');
@@ -163,6 +163,7 @@ export function resident(model) {
       if(g.name==='Jump') jump=q;
       side=g.side;
     }
+    state.jumpProgress=jump;
     gestures=gestures.filter(g=>g.t<g.length&&(g.end==null||g.t-g.end<.35));
     state.gesture=gestures.at(-1)?.name||'';
     const {Feed=0,Yawn=0,Listen=0,Shake=0,Sniff=0,Lick=0,Wash=0,Groom=0,Pet=0,Nuzzle=0,

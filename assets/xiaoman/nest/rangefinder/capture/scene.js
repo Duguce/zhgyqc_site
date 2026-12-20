@@ -252,10 +252,12 @@ function steam(ctx,x,y,strength,now,radius) {
 export function scene(room,light,reduced) {
   const pull=rack();
   const subject=room.querySelector('#resident');
-  const samplePose=portrait(subject);
+  const source=room.cameraStage;
+  const samplePose=source?.portrait ?? portrait(subject);
   const weather=room.querySelector('.vista canvas');
-  const sky=plane(0,820,0), desk=plane(rim-14,1460,2), objects=plane(320,1040,1.6);
-  const cup=plane(1040,1350,2.35,260,570);
+  const sky=plane(0,source?1460:820,0), desk=plane(source?610:rim-14,1460,2);
+  const objects=source?plane(0,1460,1.6):plane(320,1040,1.6);
+  const cup=source?plane(480,1460,2.35,0,670):plane(1040,1350,2.35,260,570);
   const frame=canvas(),ctx=frame.getContext('2d');
   const filters='filter' in ctx;
   const head=canvas(935,570);
@@ -301,10 +303,10 @@ export function scene(room,light,reduced) {
       const key=[period,weatherName,lit,style.getPropertyValue('--light'),style.getPropertyValue('--gold')].join('/');
       const outside=[key,style.getPropertyValue('--zenith'),style.getPropertyValue('--horizon'),
         Math.round(25*Number(room.style.getPropertyValue('--snow'))),room.querySelector('.snowcap')?.naturalWidth].join('/');
-      sky.rebuild(outside,blur(0),c=>windowView(c,room,night),lens.moving);
-      desk.rebuild(key,blur(2),c=>table(c,room,lit),lens.moving);
-      objects.rebuild(key,blur(1.6),c=>props(c,room,lit),lens.moving);
-      cup.rebuild(key,blur(2.35),c=>tile(c,room,'cup',.16,.79,291,282,1.48,.31,5.225),lens.moving);
+      sky.rebuild(outside,blur(0),source?.outside ?? (c=>windowView(c,room,night)),lens.moving);
+      desk.rebuild(key,blur(2),source?.table ?? (c=>table(c,room,lit)),lens.moving);
+      objects.rebuild(key,blur(1.6),source?.props ?? (c=>props(c,room,lit)),lens.moving);
+      cup.rebuild(key,blur(2.35),source?.cup ?? (c=>tile(c,room,'cup',.16,.79,291,282,1.48,.31,5.225)),lens.moving);
       climate={night,lit,steam:Number(style.getPropertyValue('--steam'))};
     }
     ctx.fillStyle=climate.night?'#203b61':'#a3bfce';
@@ -313,14 +315,15 @@ export function scene(room,light,reduced) {
     if (z!==1) ctx.imageSmoothingQuality='high';
     ctx.scale(z,z);
     sky.draw(ctx,x,y);
-    precipitation(ctx,weather,x,y,seconds ?? 1/exposure.denominator);
+    if(weather)precipitation(ctx,weather,x,y,seconds ?? 1/exposure.denominator);
     desk.draw(ctx,x,y);
     if (pose.img) {
       ctx.save();
       // Keep eye AF at plane 1. Off-axis manual focus and foreground
       // focus use the live eye distance relative to the desk plane.
       const radius=blur(1+(subjectPlane-1)*Math.min(1,Math.abs(lens.depth-1)))*z;
-      const px=1220-x-467.4,py=rim-y-811*.57;
+      const px=(pose.left??752.6)-x,py=(pose.top??rim-811*.57)-y;
+      const w=pose.width??934.8,h=pose.height??570;
       if (filters && (radius>.48 || climate.night)) ctx.filter=(radius>.48?'blur('+radius+'px) ':'')+
         'brightness('+(climate.night && !pose.lit3d ? climate.lit ? .94 : .8 : 1)+')';
       if (!filters && radius>1) {
@@ -328,8 +331,8 @@ export function scene(room,light,reduced) {
         const temp=head.getContext('2d');
         temp.clearRect(0,0,w,h);
         temp.drawImage(pose.img,0,0,w,h);
-        ctx.drawImage(head,0,0,w,h,px,py,934.8,570);
-      } else ctx.drawImage(pose.img,px,py,934.8,570);
+        ctx.drawImage(head,0,0,w,h,px,py,pose.width??934.8,pose.height??570);
+      } else ctx.drawImage(pose.img,px,py,w,h);
       ctx.restore();
     }
     objects.draw(ctx,x,y);
@@ -341,7 +344,7 @@ export function scene(room,light,reduced) {
   // Sample the last completed desk frame synchronously at release.
   // Never let a pending SVG decode replace a newer WebGL exposure.
   function freeze(){
-    const current=subject?.shadowRoot?.companionPortrait?.();
+    const current=source?.portrait() ?? subject?.shadowRoot?.companionPortrait?.();
     if(!current)return false;
     ++generation;
     pose=current;

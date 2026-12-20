@@ -5,12 +5,12 @@ import { finishes, vertexShader, fragmentShader, lettering } from './optics.js';
 export async function rig(canvas,room,signal) {
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});
   if (!gl) throw new Error('WebGL 2 unavailable');
-  const shared=room.querySelector('#resident')?.shadowRoot?.companionEngine;
+  const shared=room.cameraStage?.engine ?? room.querySelector('#resident')?.shadowRoot?.companionEngine;
   const standalone=()=>import(new URL(ENGINE,location.href).href);
   const [T,controls,file]=await Promise.all([
     shared ? shared.catch(standalone) : standalone(),
     import(new URL(CONTROLS,location.href).href),
-    fetch(MODEL,{signal}).then(response=>{
+    room.cameraStage?.file ?? fetch(MODEL,{signal}).then(response=>{
       if (!response.ok) throw new Error('Model unavailable');
       return response.arrayBuffer();
     })

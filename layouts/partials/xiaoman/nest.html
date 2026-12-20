@@ -47,12 +47,14 @@
   {{- $art = merge $art (dict $file $vector.RelPermalink) -}}
 {{- end -}}
 {{- $view := dict "js" $js.RelPermalink "input" $input.RelPermalink "folio" $folio.RelPermalink "css" $style.RelPermalink "home" site.Home.RelPermalink "art" $art "wall" $wall
-    "arrival" (partial "xiaoman/arrival.html" site.Home) "critical" $critical.Content "boot" $boot.Content "palette" $palette.Content
+    "arrival" (partial "xiaoman/arrival.html" site.Home | replaceRE ">\\s+<" "><") "critical" $critical.Content "boot" $boot.Content "palette" $palette.Content
     "papers" (partial "xiaoman/papers.html" site.Home) "preview" hugo.IsServer "weather" $weather "source" (partial "site/weather-url.html" site.Home)
     "defaultTheme" (site.Params.appearance.theme | default "auto") "theme" (partial "site/theme-bootstrap.html" site.Home) "catalog" $catalog.sections -}}
 {{- $page := resources.Get "xiaoman/nest/room.html" | resources.ExecuteAsTemplate "nest/index.html" (merge $view (dict "roam" $roam.RelPermalink "desk" $desk.RelPermalink "deskCSS" $deskCSS.RelPermalink)) -}}
 {{- $page.Publish -}}
-{{- return (dict "style" $style.RelPermalink "module" $js.RelPermalink
+{{- $cascade := partial "xiaoman/cascade.html" (merge $view (dict "camera" $glb.RelPermalink "inspect" $inspect.RelPermalink "capture" $capture.RelPermalink "lab" $lab.RelPermalink)) -}}
+{{- $classic := dict "style" $style.RelPermalink "module" $js.RelPermalink
   "ridge" (cond $wall $art.ridge $art.mountains)
   "fixtures" $art.fixtures "worktop" $art.worktop
-  "wide" $art.study "square" $art.square "tall" $art.loft) -}}
+  "wide" $art.study "square" $art.square "tall" $art.loft -}}
+{{- return (cond hugo.IsServer (merge $cascade (dict "classic" $classic)) $cascade) -}}

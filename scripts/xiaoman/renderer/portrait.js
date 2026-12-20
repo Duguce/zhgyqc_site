@@ -417,7 +417,7 @@ function contour(mesh,small) {
   const inset=mesh.name==='Cheeks'?`
       float inner=smoothstep(.24,.65,${headFacing});
       pressure*=1.-.97*inner;
-      mvPosition.z-=.08*inner;
+      mvPosition.z-=.08*inner*unitScale;
     `:'';
   pen.customProgramCacheKey=()=>inset?'CheekOutline':'Outline';
   pen.onBeforeCompile=s=>{
@@ -428,9 +428,10 @@ function contour(mesh,small) {
       vec3 axis=normalize(normalMatrix*objectNormal);
       // A light upper edge and a fuller downstroke follow the skin.
       float pressure=.988-.143*axis.y+stroke.w*(.012-.047*axis.y+.074*axis.x*axis.y);
+      float unitScale=length(modelViewMatrix[0].xyz);
       ${inset}
-      mvPosition.xy+=axis.xy*(stroke.x*pressure+stroke.y*smallPortrait);
-      mvPosition.z-=stroke.z;
+      mvPosition.xy+=unitScale*axis.xy*(stroke.x*pressure+stroke.y*smallPortrait);
+      mvPosition.z-=unitScale*stroke.z;
       gl_Position=projectionMatrix*mvPosition;
     `);
   };

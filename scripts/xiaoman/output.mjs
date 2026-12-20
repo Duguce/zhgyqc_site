@@ -1,4 +1,4 @@
-// Only asset authors need Three.js and esbuild. Hugo consumes the four outputs directly.
+// Only asset authors need Three.js and esbuild. Hugo consumes the generated outputs directly.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 import { GLTFExporter } from './model/gltf.mjs';

@@ -1,0 +1,196 @@
+// Run against the personal site served by Hugo, with the companion enabled.
+import {viewfinder} from './viewfinder.mjs';
+import {shutter} from './shutter.mjs';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {mkdir} from 'node:fs/promises';
+
+const {chromium}=createRequire(import.meta.url)('playwright');
+const browser=await chromium.launch({channel:process.env.UI_CHANNEL});
+const baseURL='http://127.0.0.1:'+(process.env.XIAOMAN_PORT||1313);
+const output=(process.env.UI_OUTPUT||'.audit/ui')+'/retreat';
+await mkdir(output,{recursive:true});
+const page=await browser.newPage({baseURL,viewport:{width:1240,height:760}});
+const errors=[];
+page.on('pageerror',error=>errors.push(error.message));
+page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.location().url+' '+msg.text().slice(0,200))});
+page.setDefaultTimeout(15000);
+const shot=name=>page.screenshot({path:output+'/'+name+'.png'});
+const ready=view=>page.waitForFunction(view=>window.retreat?.tour.view===view&&!retreat.tour.moving,view);
+const key=k=>page.keyboard.press(k);
+const escape=()=>key('Escape');
+const command=async text=>{
+  await key('h');
+  await page.locator('#list button').filter({hasText:text}).first().click();
+};
+const click=async (x,y,id)=>{
+  const {width,height}=page.viewportSize();
+  const pt={x:width*x,y:height*y};
+  await page.mouse.move(pt.x,pt.y);
+  const hit=await page.evaluate(([x,y])=>retreat.ui.pick(x*2-1,1-y*2),[x,y]);
+  assert.equal(hit,id);
+  await page.mouse.click(pt.x,pt.y);
+};
+try{
+  await page.addInitScript(()=>{
+    window.audioCreated=false;
+    window.AudioContext=class {constructor(){window.audioCreated=true}};
+  });
+  await page.goto('/?weather=clear&period=dusk');
+  await key('Alt+Shift+N');
+  await page.waitForURL('**/nest/cascade/**');
+  await page.waitForSelector('main[data-stage=entry]:not([inert]) #skip');
+  assert.equal(await page.locator('#arrival').count(),0);
+  assert.ok(await page.evaluate(()=>retreat.camera.position.z < -9));
+  await page.waitForFunction(()=>retreat.tour.view==='room',null,{timeout:35000});
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('xm.retreat.arrived.v1')),'1');
+  await page.reload();
+  await page.waitForFunction(()=>!!window.retreat);
+  assert.equal(await page.evaluate(()=>retreat.tour.view),'room');
+  assert.equal(await page.locator('#arrival,#return,#menu,#sound,#finder').count(),0);
+  assert.equal(await page.locator('main button:visible, main a:visible').count(),0);
+  await shot('room');
+  assert.equal(await page.evaluate(()=>retreat.env.sky),'Clear');
+  console.log('Full entry and warm-up ready');
+  await click(.315,.505,'lamp');
+  assert.equal(await page.evaluate(()=>retreat.env.lamp),0);
+  await click(.315,.505,'lamp');
+  await click(.502,.563,'pet');
+  await key('h');
+  assert.equal(await page.getByText('Tea break').count(),0);
+  await escape();
+  assert.equal(await page.evaluate(()=>retreat.tour.view),'room');
+  for(const x of [.86,.16]){
+    await click(x,.439,'decor');
+    assert.equal(await page.locator('dialog[open]').count(),0);
+    assert.equal(await page.evaluate(()=>retreat.tour.view),'room');
+  }
+  await click(.366,.675,'papers');
+  await page.waitForSelector('#papers[open]');
+  await page.locator('#papers article button').first().click();
+  await escape();
+  await click(.501,.236,'window');await ready('outside');await shot('valley');
+  await escape();await ready('room');
+  await page.mouse.wheel(0,-155);await ready('desk');await shot('desk');
+  await click(.488,.68,'journal');await page.waitForSelector('#list a');
+  assert.equal(await page.locator('#card small').count(),0);
+  assert.ok(await page.locator('#list time').count()>0);
+  await shot('journal');await escape();
+  await command('Moments');await page.waitForSelector('#card[data-kind=moments] a');
+  await shot('letters');await escape();
+  await click(.679,.661,'decor');
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  await click(.228,.66,'papers');await page.waitForSelector('#papers[open]');
+  assert.equal(await page.locator('#papers .filters span').textContent(),'1');
+  await escape();
+  await click(.089,.657,'cup');
+  assert.equal(await page.locator('#hint').textContent(),'A quiet moment');
+  await click(.302,.52,'mac');
+  await page.waitForSelector('#projector iframe:not([inert])');
+  await page.waitForTimeout(650);await shot('mac');
+  await page.click('#projector .close');await page.waitForSelector('#projector',{state:'hidden'});
+  await click(.87,.64,'camera');
+  await page.waitForSelector('#inspect[data-mode=live]');
+  await page.waitForFunction(()=>document.querySelector('#inspect').style.getPropertyValue('--lift')==='1');
+  await shot('camera');
+  await key('m');
+  await key('v');await page.waitForSelector('#inspect[data-finder=open]');await shot('finder');
+  await escape();await page.waitForSelector('#inspect:not([data-finder])');
+  await key('Space');await page.waitForSelector('#inspect[data-review=saved]');
+  assert.equal(await page.evaluate(()=>window.audioCreated),false);
+  await key('a');await page.waitForSelector('#inspect[data-roll=nest][data-mode=single]');
+  await key('p');await page.waitForSelector('#projector[data-phase=open] .negative');
+  await shot('negative');
+  await page.click('#projector .close');await page.waitForSelector('#projector',{state:'hidden'});
+  await ready('desk');
+  await escape();await ready('room');
+  console.log('Objects, paper library, projection, photo and view changes OK');
+  await command('Rest on the rug');
+  await page.waitForFunction(()=>retreat.pet.asleep,null,{timeout:30000});
+  await page.waitForTimeout(1600);await ready('rest');await shot('rug');
+  assert.ok(await page.evaluate(()=>Math.abs(retreat.pet.root.position.y-.012)<.001));
+  await command('Xiaoman');
+  await page.waitForFunction(()=>retreat.pet.phase==='table',null,{timeout:30000});
+  await ready('room');
+  assert.ok(await page.evaluate(()=>retreat.pet.actor.travel.matrixWorld.elements.every(Number.isFinite)));
+  // Sample both passages independently of the machine's render speed.
+  await page.evaluate(()=>{
+    const {tour,scene,camera}=retreat;
+    const left=scene.getObjectByName('DoorLeft'),right=scene.getObjectByName('DoorRight');
+    tour.go('entry');
+    let lastGap=0,widest=0,passed=false,previous;
+    for(let i=0;i<650;i++){
+      tour.update(1/60,i/60);
+      const {x,y,z}=camera.position,gap=right.position.z-left.position.z-.92;
+      if(previous&&previous.angleTo(camera.quaternion)>.02)throw Error('Abrupt camera turn '+i);
+      previous=camera.quaternion.clone();
+      if(x>-4.4&&Math.abs(x)<1.69&&z<2.4&&y<1.88)throw Error('Entry clipped the desk');
+      if(x < -5 && z>1.86 && z<3.74 && y<1.08)throw Error('Entry clipped the bridge rail');
+      if(gap<-.00001||gap>1.829||Math.abs(gap-lastGap)>.054)throw Error('Sliding door left its track');
+      if(passed?gap>lastGap+1e-6:gap<lastGap-1e-6)throw Error('Unexpected door reversal');
+      widest=Math.max(widest,gap);
+      lastGap=gap;
+      if(Math.abs(x+4.7)<.2&&Math.abs(z-2.8)<2){
+        passed=true;
+        if(Math.abs(z-2.8)+.15>gap/2||y<=.15||y>2.66)throw Error('Entry clipped the door '+[x,y,z,gap]);
+      }
+    }
+    if(!passed||widest<1.827||Math.abs(lastGap)>1e-5)throw Error('Incomplete entry');
+    for(const view of ['room','desk','rest'])for(const side of [-1,1])for(const tilt of [-1,1]){
+      tour.go(view,true);tour.drag(side,tilt);tour.update(1,0);
+      for(const destination of ['outside',view]){
+        tour.go(destination);
+        for(let i=0;i<145;i++){
+          tour.update(1/60,i/60);
+          const {x,y,z}=camera.position;
+          if(Math.abs(z)<.21&&(Math.abs(x)>.94||Math.hypot(x,y-2.17)>1.25))throw Error('Window collision '+[view,x,y,z]);
+          if(z>.95&&z<2.4&&Math.abs(x)<1.69&&y<1.88)throw Error('Low desk pass '+[view,x,y,z]);
+        }
+      }
+    }
+    tour.go('room',true);tour.update(0,0);
+  });
+  await command('Replay arrival');await page.waitForTimeout(3000);await shot('approach');
+  await page.click('#skip');await ready('room');
+  await page.evaluate(()=>sessionStorage.removeItem('xm.retreat.arrived.v1'));
+  await page.reload();
+  await page.waitForSelector('main[data-stage=entry]:not([inert])');
+  await escape();await ready('room');
+  await page.reload();
+  await page.waitForFunction(()=>!!window.retreat);
+  assert.equal(await page.evaluate(()=>retreat.tour.view),'room');
+  await page.evaluate(()=>sessionStorage.removeItem('xm.retreat.arrived.v1'));
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/nest/cascade/?weather=snow&temp=-9&period=night');
+  await page.waitForFunction(()=>!!window.retreat);
+  assert.equal(await page.evaluate(()=>retreat.tour.view),'room');
+  await page.waitForTimeout(220);await shot('mobile');
+  assert.ok(await page.evaluate(()=>retreat.env.snow&&retreat.env.night&&retreat.env.temp===-9));
+  await command('Mac mini');await page.waitForSelector('#projector iframe:not([inert])');
+  await page.click('#projector .close');
+  await page.waitForSelector('#projector',{state:'hidden'});
+  await page.setViewportSize({width:1240,height:760});
+  await ready('desk');
+  // The destination loads weather and comments independently of the room.
+  await page.route('**/api/weather*',route=>route.fulfill({json:{sky:'clear',temperature:19,day:true}}));
+  await page.route('https://giscus.app/**',route=>route.fulfill({contentType:'text/javascript',body:''}));
+  const note=await page.evaluate(()=>{
+    const [id,item]=Object.entries(JSON.parse(document.querySelector('#catalog').textContent).moments.items)[0];
+    localStorage.setItem('xiaoman.nest.v1.moments',JSON.stringify(id));
+    retreat.ui.refresh();
+    return item.path;
+  });
+  await click(.726,.55,'moments');
+  await page.waitForURL(new URL(note,baseURL).href);
+  assert.deepEqual(errors,[]);
+  console.log('Rug, replay, silent camera, portrait layout and reduced motion OK');
+  await viewfinder(browser,baseURL,true);
+  await shutter(browser,baseURL,true);
+  console.log('Original finder and shutter suites passed in the 3D room');
+} catch(err){
+  console.error(errors.slice(0,3));
+  console.error(await page.evaluate(()=>[location.href,document.body.dataset.view,window.retreat?.pet.phase]));
+  await shot('failure');
+  throw err;
+} finally {await browser.close()}

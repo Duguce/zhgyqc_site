@@ -6,7 +6,7 @@ import {integration,cadence} from './exposure.mjs';
 
 let selected,wallHash,lastWrite;
 export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,display,image,hash,fallback}) {
-  const sound = shutterSound();
+  const sound = shutterSound(room.hasAttribute('data-silent'));
   const {count,list,read,save,decode,png,project,stocks,grade}=lab;
   const album=display(), studio=scene(room,lab.lightMeter(),reduced);
   const output = panel.querySelector('output');

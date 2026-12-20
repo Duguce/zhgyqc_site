@@ -18,7 +18,7 @@ export async function continuity(browser,baseURL) {
   const ready = () => page.locator('.room.ready').waitFor();
 
   try {
-    await page.goto('/?weather=clear&period=day');
+    await page.goto('/?nest=classic&weather=clear&period=day');
     await summon();
     await pet.press('Enter');
     await pick('Feed').focus();

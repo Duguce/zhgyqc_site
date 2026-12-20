@@ -30,7 +30,7 @@ export async function scene(browser,baseURL) {
         json:{sky:'rain',day:false,temperature:5,wind:.28,intensity:.65,clouds:.8}});
     });
     await page.route('**/nest/study.*.webp',async route=>{await gate;await route.continue();});
-    await page.goto('/');
+    await page.goto('/?nest=classic');
     await page.evaluate(()=>window.dispatchEvent(new Event('xiaoman:visit-nest')));
     await page.waitForURL('**/nest/**',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>document.documentElement.dataset.period==='night');

@@ -8,6 +8,7 @@ export async function mount(room,link,reduced,project,catalog,signal) {
   const canvas = panel.querySelector('canvas');
   const desk = link.closest('#desk');
   const lens = room.querySelector('.lens');
+  const stage = room.cameraStage;
   const plate = document.createElement('canvas');
   const print = document.createElement('a');
   const model = await rig(canvas,room,signal);
@@ -49,6 +50,7 @@ export async function mount(room,link,reduced,project,catalog,signal) {
     wheel = detent = 0;
     model.preview(null);
     room.classList.remove('holding');
+    stage?.hold(false);
     if (panel.open) panel.close();
     // The desk uses its own small plate. Retire the large MSAA buffer.
     if (!scope.signal.aborted) model.size(1);
@@ -61,10 +63,10 @@ export async function mount(room,link,reduced,project,catalog,signal) {
     stop();
     plate.remove();
     print.remove();
-    lens.classList.remove('rendered');
+    lens?.classList.remove('rendered');
     link.removeAttribute('aria-haspopup');
     link.removeAttribute('aria-controls');
-    if (active) link.setAttribute('aria-label',print.getAttribute('aria-label'));
+    if (active && !stage) link.setAttribute('aria-label',print.getAttribute('aria-label'));
     model.dispose();
   }
 
@@ -86,6 +88,15 @@ export async function mount(room,link,reduced,project,catalog,signal) {
   function refresh(prime = false) {
     if (scope.signal.aborted || panel.open || room.hasAttribute('data-moving') ||
         (!prime && (document.hidden || (!active && desk.inert)))) return;
+    if (stage) {
+      if (!active) {
+        active = true;
+        link.setAttribute('aria-haspopup','dialog');
+        link.setAttribute('aria-controls','inspect');
+        on(link,'click',pickUp);
+      }
+      return;
+    }
     if (!plate.isConnected) lens.append(plate);
     if (!plate.clientWidth) return;
     try { model.snapshot(plate); } catch { fallback(); return; }
@@ -111,7 +122,7 @@ export async function mount(room,link,reduced,project,catalog,signal) {
   }
 
   function measure() {
-    const rect = lens.getBoundingClientRect();
+    const rect = stage?.bounds() ?? lens.getBoundingClientRect();
     dx = rect.left + rect.width/2 - panel.clientWidth/2;
     dy = rect.top + rect.height/2 - panel.clientHeight*.49;
     scale = rect.width / canvas.clientWidth;
@@ -131,6 +142,7 @@ export async function mount(room,link,reduced,project,catalog,signal) {
       paint(performance.now());
       if (!panel.open) return;
       room.classList.add('holding');
+      stage?.hold(true);
       e.preventDefault();
     } catch { fallback(); }
   }

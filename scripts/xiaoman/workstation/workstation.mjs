@@ -46,7 +46,7 @@ function apple(p){
  const l=new T.Shape();l.moveTo(.2,10.4);l.bezierCurveTo(.1,14.3,4,17.1,6,17);l.bezierCurveTo(6,14,4,10.4,.2,10.4)
  const g=new T.ShapeGeometry([a,l]);g.rotateX(-PI/2);add(g,material(0x07090a,.65,.17),0,50.05,1,p)
 }
-function mini(p){
+export function mini(p){
  knob(p,black,56,5,0,2.5,0)
  knob(p,ash,55,2,0,4,0)
  for(let i=-16;i<=16;i++){

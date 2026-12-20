@@ -1,7 +1,8 @@
 // Two short, damped transients. Only create an audio context on a gesture
 // while sound is enabled, and release it when the camera leaves the hand.
 let muted = true;
-export function shutterSound() {
+export function shutterSound(silent=false) {
+  if (silent) return {arm(){},play(){},close(){},toggle:()=>'Silent shutter'};
   let audio;
   const arm = ()=>{
     if (muted || !window.AudioContext) return;

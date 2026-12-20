@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build.mjs && npm run camera",
+    "build": "node build.mjs && npm run camera && node cascade/build.mjs",
     "camera": "node camera/build.mjs",
-    "check": "node build.mjs --check && node camera/build.mjs --check && node ../../tests/xiaoman/model/check-site.mjs"
+    "check": "node build.mjs --check && node camera/build.mjs --check && node cascade/build.mjs --check && node ../../tests/xiaoman/model/check-site.mjs"
   },
   "devDependencies": { "esbuild": "0.25.10", "three": "0.180.0" }
 }
