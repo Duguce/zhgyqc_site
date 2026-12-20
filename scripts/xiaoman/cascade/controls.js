@@ -51,14 +51,13 @@ export function controls(opts){
     hints.textContent=text;elapsed=seconds;
   }
   function go(view,after=''){
-    if(tour.moving&&tour.view!=='entry')return;
+    if(tour.moving)return;
     pending=after;
     hover=null;hint('');delete canvas.dataset.target;
     tour.go(view);
   }
   function back(){
-    if(tour.view==='entry')tour.go('room',true);
-    else if(tour.view!=='room')go('room');
+    if(tour.view!=='room')go('room');
     else if(location.hash.includes('from=')&&document.referrer.startsWith(location.origin+'/')&&history.length>1)history.back();
     else location.assign(site);
   }
@@ -120,7 +119,6 @@ export function controls(opts){
     ui.row('Classic Nest','../');
     ui.row('Back to the site',site);
   }
-  el('skip').onclick=back;
   function eventPoint(e){return {x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2}}
   function target({x,y}){
     if(tour.view==='outside')return 'return';
@@ -160,7 +158,7 @@ export function controls(opts){
     if(e.ctrlKey||e.metaKey)return;
     e.preventDefault();
     const gap=e.timeStamp-lastWheel;lastWheel=e.timeStamp;
-    if(tour.moving||tour.view==='entry'){wheel=0;return}
+    if(tour.moving){wheel=0;return}
     wheel=(gap>200?0:wheel)+e.deltaY*(e.deltaMode?20:1);
     if(Math.abs(wheel)<42)return;
     if(tour.view==='room'&&wheel<0)go('desk');
@@ -169,15 +167,14 @@ export function controls(opts){
   },{passive:false});
   addEventListener('keydown',e=>{
     if(canvas.closest('[inert]')||dialog()||e.defaultPrevented||e.metaKey||e.altKey||e.ctrlKey||e.isComposing)return;
-    if(tour.view==='entry'&&!['Escape','Enter',' '].includes(e.key))return;
+    if(tour.view==='entry')return;
     if(e.key==='Escape'){
       if(!e.repeat)back();
     }
     else if(e.code==='KeyH')menu();
     else if(e.key==='ArrowUp'||e.key==='ArrowDown')e.key==='ArrowUp'?go('desk'):back();
     else if(['Space','Enter'].includes(e.code)&&!e.target.closest('button,a')){
-      if(tour.view==='entry')back();
-      else if(tour.view==='outside')back();
+      if(tour.view==='outside')back();
       else invoke('desk');
     }else return;
     e.preventDefault();

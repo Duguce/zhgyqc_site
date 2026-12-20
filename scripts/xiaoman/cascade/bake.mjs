@@ -1,0 +1,121 @@
+// Deterministic, offline material and irradiance bake. Node 22+, no browser,
+// no network. The PNGs store linear data, so Hugo must not re-encode them.
+import {deflateSync,inflateSync,crc32} from 'node:zlib';
+import {readFile,writeFile} from 'node:fs/promises';
+
+const root=new URL('../../../assets/xiaoman/nest/cascade/',import.meta.url);
+const word=x=>{const b=Buffer.alloc(4);b.writeUInt32BE(x);return b};
+function chunk(name,data){
+  const block=Buffer.concat([Buffer.from(name),data]);
+  return Buffer.concat([word(data.length),block,word(crc32(block))]);
+}
+async function emit(name,w,h,sample){
+  const raw=Buffer.alloc(h*(1+w*3));
+  let k=0;
+  for(let y=0;y<h;y++){
+    raw[k++]=1; // horizontal differencing compresses soft gradients
+    const previous=[0,0,0];
+    for(let x=0;x<w;x++){
+      const rgb=sample(x,h-1-y);
+      for(let i=0;i<3;i++){
+        const next=Math.round(255*clamp(rgb[i]));
+        raw[k++]=next-previous[i];previous[i]=next;
+      }
+    }
+  }
+  const file=new URL(name+'.png',root);
+  const head=Buffer.concat([word(w),word(h),Buffer.from([8,2,0,0,0])]);
+  const png=Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',head),
+    chunk('IDAT',deflateSync(raw,{level:9})),chunk('IEND',Buffer.alloc(0))]);
+  if(process.argv.includes('--check')){
+    const saved=await readFile(file);
+    // DEFLATE output can differ across Node builds. Compare the decoded rows.
+    if(!saved.subarray(0,33).equals(png.subarray(0,33))||
+       !inflateSync(saved.subarray(41,-16)).equals(raw))throw Error('Rebake '+name);
+  }else await writeFile(file,png);
+}
+const {sin,cos,abs,exp,hypot,min,max,floor}=Math;
+const clamp=x=>min(1,max(0,x)),mix=(a,b,k)=>a+(b-a)*k;
+const smooth=x=>clamp(x)**2*(3-2*clamp(x));
+function noise(x,y,n,m=n){
+  x*=n;y*=m;
+  const i=floor(x),j=floor(y),u=smooth(x-i),v=smooth(y-j);
+  function hash(a,b){
+    let t=Math.imul((a%n+n)%n,375761393)^Math.imul((b%m+m)%m,668265263);
+    t=Math.imul(t^(t>>>13),1274126177);
+    return ((t^(t>>>16))>>>0)/4294967296-.5;
+  }
+  return mix(mix(hash(i,j),hash(i+1,j),u),mix(hash(i,j+1),hash(i+1,j+1),u),v);
+}
+// RG = tangent normal XY. B = correlated pore, albedo and roughness variation.
+const finishes={
+  lime:(x,y,a,b,c,d)=>.39*a+.24*b+.12*c+.1*d+.14*noise(x,y,15,65)+.22*min(0,d+.24),
+  chalk:(x,y,a,b,c,d)=>.25*a+.16*b+.07*c+.075*d+.1*noise(x,y+.02*b,9,53),
+  elm:(x,y,a,b,c,d)=>{
+    const v=y+.021*a+.005*b;
+    return .18*a+.09*d+.23*noise(x,v,9,164)+.33*noise(x,v,3,44)+.38*min(0,noise(x,v,22,297)+.2);
+  },
+  fired:(x,y,a,b,c,d)=>.26*a+.29*b+.16*c+.12*d+.35*min(0,d+.3),
+  granite:(x,y,a,b,c,d)=>.45*a+.29*b+.24*c+.16*d-.35*exp(-40*abs(noise(x+.04*b,y,7))),
+  washi:(x,y,a,b,c,d)=>.13*a+.095*b+.15*d+.19*noise(x,y,8,203)+.08*noise(x,y,131,7),
+  bronze:(x,y,a,b,c,d)=>.33*b+.17*c+.09*d+.16*noise(x,y,8,208),
+  nap:(x,y,a,b,c,d)=>.28*c+.32*d+.09*sin(x*2*Math.PI*97)*cos(y*2*Math.PI*71)
+};
+for(const [key,fn] of Object.entries(finishes)){
+  const size=['elm','lime','granite','chalk'].includes(key)?512:256;
+  const heights=new Float32Array(size*size);
+  for(let i=0;i<heights.length;i++){
+    const x=i%size/size,y=floor(i/size)/size;
+    heights[i]=fn(x,y,noise(x,y,4),noise(x,y,17),noise(x,y,93),noise(x,y,size));
+  }
+  const at=(x,y)=>heights[((y+size)%size)*size+(x+size)%size];
+  await emit(key,size,size,(x,y)=>[.5+.48*(at(x-1,y)-at(x+1,y)),.5+.48*(at(x,y-1)-at(x,y+1)),.5+at(x,y)]);
+}
+
+// Eight projections of the building in metres. R stores static contact AO,
+// G stores diffuse skylight, B stores warm bounce from the lanterns.
+// Independent channels allow day, dusk and night with one light atlas.
+function field(bay,u,v){
+  const x=u*10-5,y=v*4.5,z=u*8-.25;
+  const distance=(x,edges)=>min(...edges.map(a=>abs(x-a)));
+  const shade=(d,w)=>exp(-max(0,d)/w);
+  const glow=(x,y,r)=>1/(1+(x*x+y*y)/(r*r));
+  const edge=(d,s=.1)=>1-.33*shade(d,s)-.19*shade(d,.021);
+  const corner=edge(4.02-y,.41)*edge(y-.1,.22);
+  const posts=distance(z,[0,1.84,3.76,5.58,7.42]);
+  if(bay<2){
+    const out=bay===1;
+    const radius=hypot(x,y-2.17);
+    const gap=distance(abs(x),out?[1.92,3.34,4.34]:[1.92,2.44,3.34,4.34])-.072;
+    const cabinet=hypot(max(0,abs(x-2.63)-.82),max(0,y-2.61));
+    const f=corner*edge(gap)*edge(radius-1.65,.135)*edge(y-.65,.086);
+    const trim=out?1-.43*shade(3.94-y,.67):1-.56*shade(cabinet,.22)-.27*glow(x+2.7,y-1.7,.71);
+    return [f*trim,shade(radius-1.63,1.28),out?glow(abs(x)-3,y-3.12,.55):0];
+  }
+  if(bay===2){
+    const dx=abs(z-2.8);
+    const jamb=hypot(max(dx-1.9,0),max(0,y-2.95));
+    const beam=distance(z,[.08,.755,4.825,5.01,6.197,7.39])-.06;
+    return [corner*edge(beam)*edge(jamb,.16)*edge(y-.29,.22)*edge(abs(y-3.47)-.04,.07)*(1-.55*shade(3.81-y,.64)),
+      .7*smooth((3.72-y)*1.6),glow(dx-1.28,y-2.32,.55)];
+  }
+  if(bay<=4){
+    const rear=bay===4;
+    const d=rear?distance(x,[-4.42,-2.652,-.884,.884,2.652,4.42]):posts;
+    const f=edge(d-.104,.14)*edge(distance(y,[.67,2.94,3.75])-.091,.145);
+    return [f*corner,(rear?.19:.85*shade(z,2.8))+.09*v,rear?0:glow(z-2.8,y-1.82,1.16)];
+  }
+  if(bay===5||bay===6){
+    const depth=v*8-.25;
+    const rim=min(4.3-abs(x),depth-.15,7.27-depth);
+    const day=glow(x,depth-.1,2.6);
+    if(bay===6)return [edge(rim,.6)*edge(distance(depth,[0,1.84,3.76,5.58,7.42])-.094,.18),day*.6,glow(x-2.65,depth-5.58,1.4)];
+    const furniture=hypot(max(abs(x)-1.55,0),max(abs(depth-1.67)-.76,0));
+    const feet=hypot(abs(x)-1.412,abs(depth-1.67)-.551);
+    return [edge(rim,.38)*(1-.26*shade(furniture,.48))*edge(feet-.08,.06),day,glow(x+4.3,depth-2.8,1.44)];
+  }
+  const run=u*16,across=abs(v-.5)*2;
+  return [edge(.91-across,.17)*edge(hypot(abs(run-1.315*Math.round(run/1.315)),across-.87)-.064),
+    .6+.3*exp(-across*across*5),glow(run-.2,across-1.28,1.08)];
+}
+await emit('irradiance',1024,1024,(x,y)=>field(floor(x/512)+2*floor(y/256),clamp((x%512-2)/507),clamp((y%256-2)/251)));

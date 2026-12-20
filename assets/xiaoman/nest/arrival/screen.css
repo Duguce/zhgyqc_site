@@ -151,11 +151,10 @@ main[inert] { position: fixed; inset: 0; overflow: hidden; }
 @keyframes arr-sway{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
 
 .arr-actions { margin-top: 18px; font: 500 14px/1.45 system-ui,sans-serif; }
-.arr-actions button, .arr-actions a {
+.arr-actions a {
   display: inline-block; padding: 12px 18px; font: inherit; border-radius: 24px;
   border: none; color: var(--ink); cursor: pointer; text-underline-offset: .2em;
 }
-.arr-actions button { background: var(--ink); color: var(--paper); }
 #arrival noscript { margin: 16px 0; font: 14px/1.5 system-ui,sans-serif; }
 #arrival noscript a { color: inherit; }
 

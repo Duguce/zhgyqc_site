@@ -48,11 +48,18 @@ export function journey(camera,scene,soft,m,door,options){
   let through=false,outbound=false;
   let view='room',elapsed=0,duration=0,startFov=47,u=1;
   let yaw=0,pitch=0,pan=0,tilt=0;
+  function approach(u,point){
+    path.getPoint(u,point);
+    // Ease out the lateral drift before the railing and stay on the
+    // centre line through the sill. The guide follows the very same arc.
+    const straight=ease((u-.347)/.085)*(1-ease((u-.671)/.106));
+    point.z+=(2.8-point.z)*straight;
+  }
   function flight(u,t){
-    path.getPoint(u,camera.position);
+    approach(u,camera.position);
     // Pan independently of forward speed. Frame the waterfall, then the
     // facade and the open doors, finally settle on the desk's exact axis.
-    const turn=-1.215+1.85*ease(u/.222)-.635*ease((u-.222)/.192)
+    const turn=-1.215+1.85*ease(u/.222)-.635*ease((u-.222)/.216)
       -Math.PI/2*ease((u-.615)/.355);
     const down=.018+.23*ease(u/.21)-.248*ease((u-.21)/.19)
       +.108*ease((u-.61)/.185)-(.108-.31/5.29)*ease((u-.795)/.205);
@@ -61,12 +68,12 @@ export function journey(camera,scene,soft,m,door,options){
     door(ease((u-.518)/.112)*(1-ease((u-.77)/.17)));
     feather.visible=u>.362&&u<.714;
     if(feather.visible){
-      path.getPoint(u+.078,ahead);
+      approach(u+.078,ahead);
       feather.position.copy(ahead);
       feather.position.y+=.14*sin(t*3)-.12;
       feather.position.z+=.142*sin(t*3.5);
       feather.lookAt(camera.position);
-      feather.rotateZ(.42*sin(t*3.6));
+      feather.rotateZ(.32*sin(t*3.6)+.09*sin(t*2.1));
       feather.scale.setScalar(ease((u-.362)/.08)*ease((.714-u)/.078));
     }
   }
@@ -85,14 +92,11 @@ export function journey(camera,scene,soft,m,door,options){
       }
     },
     go(next,instant=false){
+      // Only the final frame can complete a journey, including a replay.
+      if(view==='entry')return;
       if(next==='entry'){
         if(reduced.matches)next='room';
       }else if(!Object.hasOwn(positions,next))return;
-      if(view==='entry'){
-        if(next!=='room')return;
-        remember();
-        instant=true;
-      }
       through=(view==='outside')!==(next==='outside');
       outbound=next==='outside';
       if(through){
@@ -102,7 +106,7 @@ export function journey(camera,scene,soft,m,door,options){
         endDirection.set(...positions[next][1]).sub(outbound?outside:inside).normalize();
       }
       from.copy(camera.position);focus.copy(target);startFov=camera.fov-Math.max(0,1.48-camera.aspect)*26;
-      duration=instant||reduced.matches?0:next==='entry'?10.6:
+      duration=next==='entry'?10.6:instant||reduced.matches?0:
         through?2.36:1.23;
       elapsed=0;view=next;
       pan=tilt=yaw=pitch=0;
@@ -114,7 +118,6 @@ export function journey(camera,scene,soft,m,door,options){
       tilt=T.MathUtils.clamp(tilt+y,view==='desk'?-.18:-.31,.4);
     },
     update(dt,t){
-      if(view==='entry'&&reduced.matches)api.go('room',true);
       elapsed=Math.min(duration,elapsed+dt);
       const progress=duration?elapsed/duration:1;
       feather.visible=false;
@@ -158,6 +161,6 @@ export function journey(camera,scene,soft,m,door,options){
   };
   const direct=Object.hasOwn(positions,options.direct);
   if(options.replay||(!direct&&firstVisit()))api.go('entry');
-  else api.go(direct?options.direct:'room',true);
+  else api.go(direct?options.direct:options.desk?'desk':'room',true);
   return api;
 }

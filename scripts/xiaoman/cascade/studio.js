@@ -58,6 +58,13 @@ export function box(p,m,x,y,z,w,h,d,r=0){
       uv.setXY(i,(vertical?b:a)/1.85+start,(vertical?a:b)/.96+start);
     }
   }
+  if(m.normalMap?.name==='lime'){
+    const {position,uv,normal}=geometry.attributes;
+    for(let i=0;i<uv.count;i++){
+      const side=Math.abs(normal.getX(i))>.7;
+      uv.setXY(i,(side?position.getZ(i)+z:position.getX(i)+x)/2.1,(position.getY(i)+y)/2.1);
+    }
+  }
   return mesh(p,geometry,m,x,y,z);
 }
 export function post(p,m,x,y,z,top,bottom,h,n=24){

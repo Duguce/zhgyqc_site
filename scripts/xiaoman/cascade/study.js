@@ -106,12 +106,13 @@ function shelving(scene,m,soft){
 export function study(scene,m,soft,qy){
   shelving(scene,m,soft);
   const desk=group(scene,0,0,1.67,'desk');
-  contact(desk,soft,0,.015,0,5.2,2.98,.84);
+  contact(desk,soft,0,.015,0,5.2,2.98,.49);
   for(const s of [-1,1]){
     for(const a of [-1,1]){
       box(desk,m.wood,1.412*s,.383,.551*a,.152,.742,.152,.013);
       for(const h of [.061,.107,.705])box(desk,m.brass,1.412*s,h,.551*a,.16,.02,.16);
-      contact(desk,soft,1.412*s,.017,.551*a,.61,.52,.87);
+      contact(desk,soft,1.412*s,.017,.551*a,.61,.52,.74);
+      contact(desk,soft,1.412*s,.016,.551*a,.322,.33,.91);
     }
     box(desk,m.oak,1.412*s,.215,0,.083,.09,1.04);
     box(desk,m.wood,0,.689,.552*s,2.674,.13,.117,.012);
@@ -233,7 +234,7 @@ export function study(scene,m,soft,qy){
       steep=Math.max(0,steep-dt);
       const bloom=e.paused?0:sin(PI*steep/1.8);
       const k=1-Math.exp(-dt*5);
-      lightshaft.intensity+=((e.night?.045:.76*(1-e.cloud))-lightshaft.intensity)*k;
+      lightshaft.intensity+=((e.night?.045:.61*m.weather.x*(1-e.cloud))-lightshaft.intensity)*k;
       light.intensity+=(1.09*e.lamp-light.intensity)*k;
       silk.emissiveIntensity+=(e.lamp*1.02-silk.emissiveIntensity)*k;
       halo.material.opacity=light.intensity*.29;

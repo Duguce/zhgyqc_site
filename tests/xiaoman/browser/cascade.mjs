@@ -39,9 +39,15 @@ try{
   await page.goto('/?weather=clear&period=dusk');
   await key('Alt+Shift+N');
   await page.waitForURL('**/nest/cascade/**');
-  await page.waitForSelector('main[data-stage=entry]:not([inert]) #skip');
-  assert.equal(await page.locator('#arrival').count(),0);
+  await page.waitForSelector('main[data-stage=entry]:not([inert])');
+  assert.equal(await page.locator('#arrival,#skip').count(),0);
   assert.ok(await page.evaluate(()=>retreat.camera.position.z < -9));
+  for(const k of ['Escape','Enter','Space','ArrowUp','h'])await key(k);
+  await page.mouse.click(1160,34);
+  await page.mouse.wheel(0,-120);
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  assert.equal(await page.evaluate(()=>retreat.tour.view),'entry');
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('xm.retreat.arrived.v1')),null);
   await page.waitForFunction(()=>retreat.tour.view==='room',null,{timeout:35000});
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('xm.retreat.arrived.v1')),'1');
   await page.reload();
@@ -51,6 +57,22 @@ try{
   assert.equal(await page.locator('main button:visible, main a:visible').count(),0);
   await shot('room');
   assert.equal(await page.evaluate(()=>retreat.env.sky),'Clear');
+  await page.evaluate(()=>{
+    const {scene,renderer}=retreat, reliefs=new Set();
+    let probes=0;
+    scene.traverse(o=>{
+      if(!o.isMesh)return;
+      const mat=o.material, map=mat.normalMap;
+      if(!map?.name)return;
+      if(mat.envMap&&mat.envMap!==scene.environment)probes++;
+      if(!map.image?.width||!o.geometry.getAttribute(map.channel?'uv'+map.channel:'uv'))
+        throw Error('Missing surface coordinates for '+map.name);
+      reliefs.add(map.name);
+    });
+    for(const name of ['lime','chalk','granite','elm','washi','bronze','fired','nap'])
+      if(!reliefs.has(name))throw Error('Missing surface '+name);
+    if(!probes||!renderer.shadowMap.enabled)throw Error('Outdoor lighting unavailable');
+  });
   console.log('Full entry and warm-up ready');
   await click(.315,.505,'lamp');
   assert.equal(await page.evaluate(()=>retreat.env.lamp),0);
@@ -126,6 +148,7 @@ try{
       previous=camera.quaternion.clone();
       if(x>-4.4&&Math.abs(x)<1.69&&z<2.4&&y<1.88)throw Error('Entry clipped the desk');
       if(x < -5 && z>1.86 && z<3.74 && y<1.08)throw Error('Entry clipped the bridge rail');
+      if(x>-11.5&&x<-5.1&&z>0&&Math.abs(z-2.8)>.095)throw Error('Bridge alignment '+[x,z]);
       if(gap<-.00001||gap>1.829||Math.abs(gap-lastGap)>.054)throw Error('Sliding door left its track');
       if(passed?gap>lastGap+1e-6:gap<lastGap-1e-6)throw Error('Unexpected door reversal');
       widest=Math.max(widest,gap);
@@ -151,11 +174,15 @@ try{
     tour.go('room',true);tour.update(0,0);
   });
   await command('Replay arrival');await page.waitForTimeout(3000);await shot('approach');
-  await page.click('#skip');await ready('room');
+  await escape();
+  assert.equal(await page.evaluate(()=>retreat.tour.view),'entry');
+  await ready('room');
   await page.evaluate(()=>sessionStorage.removeItem('xm.retreat.arrived.v1'));
   await page.reload();
   await page.waitForSelector('main[data-stage=entry]:not([inert])');
-  await escape();await ready('room');
+  await escape();
+  assert.equal(await page.evaluate(()=>retreat.tour.view),'entry');
+  await ready('room');
   await page.reload();
   await page.waitForFunction(()=>!!window.retreat);
   assert.equal(await page.evaluate(()=>retreat.tour.view),'room');

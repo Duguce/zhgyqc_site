@@ -7,8 +7,8 @@ export function entrance(scene,m){
   const frame=group(scene,-4.7,0,2.8);
   frame.rotation.y=-PI/2;
   const leaves=[];
-  const paper=surface(0xfff6e6,{map:m.doors,roughness:.79,
-    bumpMap:m.doors,bumpScale:.003,emissiveMap:m.doors,emissive:0xffd095,emissiveIntensity:.28});
+  const paper=m.doorPaper=m.finish(surface(0xf0dfbf,{roughness:.96,emissive:0xffbf73}),
+    'washi',.32,.26);
   const timber=surface(0xf6e6da,{map:m.doors,bumpMap:m.doors,bumpScale:.009,roughness:.5});
   // Stone threshold under the rail, continuous with the first bridge plank.
   box(frame,m.oak,0,-.071,-.005,4.07,.142,.51,.01);
@@ -42,7 +42,32 @@ export function entrance(scene,m){
         const p=mesh(leaf,geo,material,w*((left+right)/1024-.5),(y(top)+y(bottom))/2,a*depth);
         if(a<0)p.rotation.y=PI;
       }
-      face(0,0,512,950,.022,paper);
+      // Paper sits behind both lattices. Tenons stop at the rails so the
+      // slats keep their depth at grazing angles without coplanar faces.
+      const top=y(18),bottom=y(939),mid=(top+bottom)/2;
+      const sheet=mesh(leaf,new T.PlaneGeometry(.856,top-bottom),paper,0,mid,a*.006);
+      if(a<0)sheet.rotation.y=PI;
+      const bar=(x,y,w,h)=>box(leaf,m.oak,x,y,a*.021,w,h,.026);
+      for(const side of [-1,1]){
+        bar(side*.319,mid,.019,top-bottom);
+        bar(side*.244,mid,.012,top-bottom);
+        for(const dir of [-1,1]){
+          bar(side*.378,mid+dir*.528,.099,.019);
+          bar(side*.281,mid+dir*.463,.062,.014);
+          bar(side*.281,mid+dir*.18,.062,.014);
+          bar(side*.378,mid+dir*.105,.099,.018);
+        }
+        for(const offset of [.164,.569,.644])bar(0,mid+side*offset,.476,.018);
+        for(const x of [-.135,0,.135]){
+          bar(x,mid+side*.3665,.015,.387);
+          bar(x,mid+side*(.653+(top-mid-.653)/2),.015,top-mid-.653);
+        }
+        bar(side*.154,mid,.018,.31);
+        bar(side*.095,mid,.014,.175);
+        bar(0,mid+side*.0945,.204,.014);
+        bar(side*.124,mid,.044,.012);
+        bar(side*.2,mid,.074,.016);
+      }
       face(0,950,512,1536,.031,timber);
       for(const x of [0,494])face(x,0,x+18,1536,.039,timber);
       for(const [v,b] of [[0,18],[939,976],[1516,1536]]){
@@ -50,7 +75,9 @@ export function entrance(scene,m){
         box(leaf,m.oak,0,cy,a*.031,.856,y(v)-y(b),.017);
         face(18,v,494,b,.04,timber);
       }
-      ring(leaf,m.gold,-s*.386,y(897),a*.025,.039,.004);
+      box(leaf,m.brass,-s*.386,y(968),a*.045,.065,.08,.009,.004);
+      box(leaf,m.gold,-s*.386,y(960),a*.054,.022,.018,.014,.004);
+      ring(leaf,m.gold,-s*.386,y(978),a*.057,.032,.004);
     }
     batch(leaf);
   }

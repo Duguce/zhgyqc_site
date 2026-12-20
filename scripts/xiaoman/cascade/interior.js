@@ -8,9 +8,7 @@ const span=8.84/5;
 function furnishings(m){
   const atlas={map:m.joinery,bumpMap:m.joinery,bumpScale:.005};
   const walnut=surface(0xe7d4c4,{...atlas,roughness:.61});
-  const screen=surface(0xffedd4,{...atlas,emissiveMap:m.joinery,emissive:0xffcb8b,emissiveIntensity:.24});
-  const lime=surface(0xe7dac7,{map:m.wall.map,bumpMap:m.wall.map,bumpScale:.006,
-    roughness:.96,vertexColors:true});
+  const screen=m.transom=surface(0xffedd4,{...atlas,emissiveMap:m.joinery,emissive:0xffcb8b,emissiveIntensity:.24});
   // Inset the UVs by a few texels so the neighbouring panel stays out
   // of the sampler at oblique angles. The frame casts a shallow bevel.
   function inlay(p,x,y,z,w,h,tile,overhead=false){
@@ -27,20 +25,10 @@ function furnishings(m){
     const piece=mesh(p,g,tile===2?screen:walnut,x,y,z);
     if(overhead)piece.rotation.x=PI/2;
   }
-  // Bake soft occlusion into the plaster at the joinery. Independent of
-  // the moving desk light, no extra pass or full-resolution shadow map.
   function plaster(p,x,y,z,w,h){
-    const g=new T.PlaneGeometry(w,h,18,24),colors=[];
-    const uv=g.attributes.uv;
-    for(let i=0;i<uv.count;i++){
-      const u=uv.getX(i),v=uv.getY(i);
-      const d=Math.min(u,1-u)*w;
-      const f=(1-.44*Math.exp(-d*11))*(1-.35*Math.exp(-v*h*10))*(1-.54*Math.exp(-(1-v)*h*6));
-      colors.push(f,f*(.94+.06*v),f*(.9+.1*v));
-      uv.setXY(i,(x+w*u)/2.3+.27,(y+h*v)/2.3+.43);
-    }
-    g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-    mesh(p,g,lime,x,y,z);
+    const g=new T.PlaneGeometry(w,h),uv=g.attributes.uv;
+    for(let i=0;i<uv.count;i++)uv.setXY(i,(x+w*(uv.getX(i)-.5))/1.56,(y+h*(uv.getY(i)-.5))/1.56);
+    mesh(p,g,m.lime,x,y,z);
   }
   return {inlay,plaster};
 }
@@ -77,7 +65,14 @@ function walls(house,m,{inlay,plaster}){
         box(p,m.wood,x,.064,.068,w,.126,.113,.006);
         box(p,m.wood,x,.659,.069,w,.084,.12,.007);
         box(p,m.brass,x,.616,.119,w,.009,.011);
-        for(const s of [-1,1])inlay(p,x+s*w/4,.372,.106,w/2,.49,entry&&(j===1||j===3)?3:0);
+        for(const s of [-1,1]){
+          const a=x+s*w/4;
+          if(entry&&(j===1||j===3))inlay(p,a,.372,.106,w/2,.49,3);
+          else if(j%2===0)inlay(p,a,.372,.106,w/2,.49,0);
+          else box(p,m.wood,a,.372,.095,w/2-.04,.43,.033,.009);
+          box(p,m.oak,a+s*(w/4-.012),.372,.105,.024,.49,.041);
+          for(const d of [-1,1])box(p,m.oak,a,.372+.231*d,.107,w/2-.048,.026,.036);
+        }
         plaster(p,x,1.777,.026,w,2.16);
       }
       // A narrow clerestory is centred over the entrance. Other bays
@@ -132,7 +127,7 @@ function ceiling(p,m,{inlay}){
       if(i===0&&(j===2||j===3)){
         inlay(p,x,3.981,z,w,d,1,true);
       }else{
-        for(let k=-3;k<=3;k++)box(p,(k+i)%3?m.wood:m.oak,x,4.004,z+k*d/7,w,.064,d/7-.004);
+        for(let k=-3;k<=3;k++)box(p,m.overhead,x,4.004,z+k*d/7,w,.064,d/7-.004);
       }
       for(const s of [-1,1]){
         box(p,m.wood,x+s*(w/2-.034),3.944,z,.069,.077,d);
@@ -143,24 +138,15 @@ function ceiling(p,m,{inlay}){
 }
 
 function boards(p,m){
-  // Satin boards with staggered grain and soft ambient shade at the
-  // skirting and under the turned edge of the wool.
-  const wood=m.wood.clone();
-  wood.roughness=.68;wood.vertexColors=true;
+  const wood=m.finish(m.wood.clone(),'elm',.54,.38,'floor');
+  wood.roughness=.68;
   for(let i=0;i<40;i++){
     const z=.09375+i*.1875;
-    const g=new T.BoxGeometry(9,.046,.186,64,1,2);
-    const {uv,position}=g.attributes,colors=[];
-    for(let j=0;j<position.count;j++){
-      const x=position.getX(j),v=z+position.getZ(j);
-      uv.setXY(j,x/1.88+i*.713,v/.94+i*.381);
-      const wall=Math.max(0,Math.min(4.3-Math.abs(x),v-.18,7.28-v));
-      const seam=Math.hypot(Math.max(0,Math.abs(x)-2.315),Math.max(0,Math.abs(v-2.54)-1.905));
-      const f=(.96+.04*Math.sin(i*2.38))*(1-.56*Math.exp(-wall*5))*(1-.48*Math.exp(-seam*24));
-      colors.push(f,f,f);
+    let x=-4.5;
+    for(const end of [-3.92+(i*1.17)%2.04,-.86+(i*1.17)%2.04,2.17+(i*1.17)%2.04,4.5]){
+      box(p,wood,(x+end)/2,-.021,z,end-x-.002,.042,.186,.002);
+      x=end;
     }
-    g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-    mesh(p,g,wood,0,-.023,z);
   }
 }
 
@@ -168,7 +154,7 @@ function carpet(p,m){
   // Project one uninterrupted woven border over a rolled edge, with a
   // fine repeating fibre relief independent of the painted medallion.
   const w=4.63,d=3.81;
-  const wool=surface(0xfff8ed,{map:m.carpet,roughness:1,bumpScale:.003});
+  const wool=m.finish(surface(0xfff8ed,{map:m.carpet,roughness:1}),'nap',.63,.31,'floor');
   const cloth=box(p,wool,0,.006,2.54,w,.012,d,.0055);
   const {uv,position}=cloth.geometry.attributes;
   const fibres=[];
@@ -178,7 +164,7 @@ function carpet(p,m){
     fibres.push(x*4,z*4);
   }
   cloth.geometry.setAttribute('uv1',new T.Float32BufferAttribute(fibres,2));
-  wool.bumpMap=m.wall.map.clone();wool.bumpMap.channel=1;
+  wool.normalMap=wool.normalMap.clone();wool.normalMap.channel=1;
 }
 
 export function interior(house,m){

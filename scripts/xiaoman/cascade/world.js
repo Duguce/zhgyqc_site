@@ -4,6 +4,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {paints,softMap} from './studio.js';
+import {finishes,reliefs} from './finishes.js';
 import {valley} from './valley.js';
 import {lodge} from './lodge.js';
 import {study} from './study.js';
@@ -25,7 +26,6 @@ const {progress,reveal,stop,settled}=arrival(screen,reduced,demo);
 const actions=screen.querySelector('.arr-actions'),status=screen.querySelector('.arr-phase');
 const classic=actions.querySelector('a');
 classic.href='../';classic.textContent='Open the classic Nest';
-actions.querySelector('button').onclick=()=>location.reload();
 const slow=setTimeout(()=>{actions.hidden=false;status.textContent='Still preparing the room'},9000);
 let failed=false;
 function fallback(error){
@@ -57,6 +57,7 @@ async function start(){
   const loader=new T.TextureLoader(),gltf=new GLTFLoader(),maps={};
   const env=climate(scene,params,preview);
   const resources=['actor','camera','sky','gorge','crag','ledge','penjing','cabinet','doors','carpet','joinery','rock','wood','clay','rug','feather','fixtures','surface'];
+  resources.push(...reliefs);
   let loaded=0;
   await Promise.all(resources.map(async key=>{
     if(key==='camera'){
@@ -74,7 +75,7 @@ async function start(){
         texture.dispose();texture=new T.CanvasTexture(sheet);
       }
       await texture.image.decode?.();
-      texture.colorSpace=T.SRGBColorSpace;
+      texture.colorSpace=reliefs.includes(key)?T.NoColorSpace:T.SRGBColorSpace;
       texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
       maps[key]=texture;
     }
@@ -87,15 +88,24 @@ async function start(){
   const room=new RoomEnvironment(),baker=new T.PMREMGenerator(renderer);
   scene.environment=baker.fromScene(room,.035).texture;
   scene.environmentIntensity=.38;
-  room.dispose();baker.dispose();
-  const soft=softMap(),m=paints(maps);
+  // The mountain panorama supplies outdoor reflections. Downsample only
+  // the probe, keeping the horizon plate at its native resolution.
+  const probe=document.createElement('canvas');
+  probe.width=512;probe.height=256;
+  probe.getContext('2d').drawImage(maps.sky.image,0,0,512,256);
+  const sky=new T.CanvasTexture(probe);
+  sky.colorSpace=T.SRGBColorSpace;
+  const outside=baker.fromEquirectangular(sky).texture;
+  sky.dispose();room.dispose();baker.dispose();
+  const soft=softMap(),m=finishes(paints(maps),maps);
   Object.assign(m,{carpet:maps.carpet,joinery:maps.joinery,doors:maps.doors,cabinet:maps.cabinet,scroll:maps.sky,feather:maps.feather,fixtures:maps.fixtures,surface:maps.surface});
   m.pine=new T.MeshBasicMaterial({map:maps.penjing,alphaTest:.23,transparent:true,forceSinglePass:true,side:T.DoubleSide});
-  const valleyTick=valley(scene,m,maps,soft),door=lodge(scene,m,soft);
+  const valleyTick=valley(scene,m,maps,soft),house=lodge(scene,m,soft);
+  for(const mat of m.openAir)mat.envMap=outside;
   const desk=study(scene,m,soft,maps.camera);
   const pet=friend(scene,maps.actor,soft);
-  const tour=journey(camera,scene,soft,m,door,{
-    reduced,direct:location.hash==='#desk'?'desk':preview&&params.get('view'),replay:params.has('replay'),
+  const tour=journey(camera,scene,soft,m,house.slide,{
+    reduced,direct:preview&&params.get('view'),desk:location.hash==='#desk',replay:params.has('replay'),
     arrived(){pet.react('Wave')}
   });
   const opts={el,canvas,camera,renderer,scene,desk,pet,tour,catalog,env,files,reduced,main,file:maps.file};
@@ -110,6 +120,7 @@ async function start(){
     ambient+=flowing;
     tour.update(dt,time);
     env.update(warm?5:dt,time,camera,m);
+    house.light(camera,warm);
     valleyTick(warm?5:dt,ambient,env);
     desk.update(warm?5:dt,ambient,env);
     pet.tick(dt,env);ui.tick(dt);
@@ -137,7 +148,7 @@ async function start(){
   main.inert=false;
   main.dataset.stage=tour.view;
   if(preview)window.retreat={scene,camera,renderer,pet,tour,env,ui};
-  // Only explicit jumps (skip or replay) need a dissolve. Copy a rendered
+  // Only replay needs a dissolve. Copy a rendered
   // frame before changing pose, avoiding a permanent second framebuffer.
   let still;
   function dissolve(){
@@ -162,8 +173,7 @@ async function start(){
     const dt=last&&!document.hidden?Math.min(.067,(now-last)*.001):0;
     last=now;
     try{
-      if(!reduced.matches&&main.dataset.stage!==tour.view&&
-          (tour.view==='entry'||main.dataset.stage==='entry'))dissolve();
+      if(!reduced.matches&&tour.view==='entry'&&main.dataset.stage!=='entry')dissolve();
       update(dt);
       renderer.render(scene,camera);
     }catch(error){fallback(error);return}

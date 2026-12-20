@@ -101,7 +101,6 @@ function offerDesk(scene) {
   window.addEventListener('pagehide',() => { if (pending) move(0); });
   return () => move(1,true);
 }
-actions.querySelector('button').onclick = () => location.reload();
 actions.querySelector('a').onclick = e => {
   e.preventDefault();
   back();

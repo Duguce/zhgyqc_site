@@ -8,6 +8,10 @@
   {{- $map := $src.Process "webp q97" | resources.Copy (printf "nest/cascade/%s.webp" $image) | fingerprint -}}
   {{- $assets = merge $assets (dict $image $map.RelPermalink) -}}
 {{- end -}}
+{{- range $key := slice "lime" "chalk" "elm" "fired" "granite" "washi" "bronze" "nap" "irradiance" -}}
+  {{- $file := resources.Get (printf "xiaoman/nest/cascade/%s.png" $key) | resources.Copy (printf "nest/cascade/%s.png" $key) | fingerprint -}}
+  {{- $assets = merge $assets (dict $key $file.RelPermalink) -}}
+{{- end -}}
 {{- $atlas := resources.Get "xiaoman/nest/cascade/materials.png" -}}
 {{- range $name,$anchor := dict "wood" "TopLeft" "rock" "TopRight" "clay" "BottomLeft" "rug" "BottomRight" -}}
   {{- $map := $atlas.Crop (printf "%dx%d %s webp q96" (div $atlas.Width 2) (div $atlas.Height 2) $anchor) | resources.Copy (printf "nest/cascade/%s.webp" $name) | fingerprint -}}

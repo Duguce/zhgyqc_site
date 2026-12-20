@@ -16,7 +16,6 @@ export async function arrival(browser, baseURL) {
   const visit = () => page.goto('/nest/?weather=snow&period=night&temp=-9&season=winter',
     {waitUntil:'domcontentloaded'});
   const ready = () => page.locator('.room.ready').waitFor();
-  const retry = page.getByRole('button',{name:'Retry'});
   const bar = page.getByRole('progressbar');
   try {
     page.on('request', request => {
@@ -64,10 +63,11 @@ export async function arrival(browser, baseURL) {
 
     await page.route('**/nest/ridge.*.webp', route => route.abort(),{times:1});
     await visit();
-    await retry.waitFor();
+    await page.locator('.arr-actions a').waitFor();
+    assert.equal(await page.locator('#arrival button').count(),0);
     assert.ok(await bar.isVisible());
     assert.equal(await page.locator('.room.ready').count(),0);
-    await retry.click();
+    await page.reload();
     await ready();
 
     // Weather can arrive later. The room must open with its local sky.
@@ -96,13 +96,14 @@ export async function arrival(browser, baseURL) {
   try {
     await cold.route('**/nest/room.*.js', route => route.abort());
     await cold.goto('/nest/?weather=clear',{waitUntil:'domcontentloaded'});
-    await cold.getByRole('button',{name:'Retry'}).waitFor();
+    await cold.locator('.arr-actions a').waitFor();
+    assert.equal(await cold.locator('#arrival button').count(),0);
     assert.equal(await cold.locator('.arr-actions a').getAttribute('href'),'/');
     await cold.unroute('**/nest/room.*.js');
-    await cold.getByRole('button',{name:'Retry'}).click();
+    await cold.reload();
     await cold.locator('.room.ready').waitFor();
   } finally {
     await cold.close();
   }
-  console.log('Nest arrival, crop changes, retry, late weather and exit OK');
+  console.log('Nest arrival, crop changes, manual reload, late weather and exit OK');
 }

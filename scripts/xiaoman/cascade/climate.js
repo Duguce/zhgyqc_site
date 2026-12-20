@@ -3,12 +3,12 @@ import {watchWeather} from '../../../themes/qinglan/assets/js/weather/source.mjs
 import {random} from './studio.js';
 
 function weatherField(scene){
-  const count=4100,rand=random(97);
+  const count=5140,rand=random(97);
   const g=new T.BufferGeometry(),points=new Float32Array(count*3);
   for(let i=0;i<points.length;i+=3){
     points[i]=rand()*42-21;
     points[i+1]=rand()*18;
-    points[i+2]=rand()*30-30.7;
+    points[i+2]=rand()*38-30.7;
   }
   g.setAttribute('position',new T.BufferAttribute(points,3));
   const uniforms={clock:{value:0},wind:{value:0},snow:{value:0},strength:{value:0},ratio:{value:1}};
@@ -19,6 +19,8 @@ function weatherField(scene){
         vec3 p=position;
         p.y=mod(p.y-clock*mix(10.,1.14,snow),18.)-10.;
         p.x+=wind*(8.-p.y)*.29+snow*.43*sin(clock+p.z+p.y*.65);
+        // Keep the particles outside the window and the covered threshold.
+        if(p.z>-.76&&abs(p.x)<5.42&&p.y<5.55){gl_Position=vec4(2.,2.,2.,1.);return;}
         vec4 eye=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*eye;
         gl_PointSize=ratio*clamp(mix(110.,37.,snow)/max(1.,-eye.z),2.,20.);
@@ -67,12 +69,34 @@ export function climate(scene,params,preview){
     clouds:.3,day:hints.get('period')!=='night',wind:.2,intensity:.6});
   if(meta)watchWeather(meta,observe);
   const field=weatherField(scene),leaves=new T.Color(),neutral=new T.Color(0xffffff);
+  const weather=new T.Vector4();
+  const fill=new T.HemisphereLight(0xd9eaff,0x947059,.52);
+  const sun=new T.DirectionalLight(0xffe6c7,1.1);
+  sun.position.set(-16,13,-12);sun.target.position.set(-4,1,1);
+  scene.add(fill,sun,sun.target);
+  sun.castShadow=true;
+  Object.assign(sun.shadow.camera,{left:-12,right:12,bottom:-11,top:11,near:.1,far:44});
+  sun.shadow.mapSize.set(2048,2048);
+  sun.shadow.normalBias=.016;sun.shadow.bias=-.00032;
+  sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
+  const hue=new T.Color(),dusk=new T.Color(0xffb47e),day=new T.Color(0xffedd6),moon=new T.Color(0x90b7ff);
   env.update=(dt,t,camera,m)=>{
     field(dt,env);
     const k=1-Math.exp(-dt*3);
     const tint=({spring:0xfffbc7,summer:0xd8ffbd,autumn:0xffc078,winter:0xdde9ff})[env.season.toLowerCase()]||0xff9748;
     m.pine.color.lerp(leaves.setHex(tint).lerp(neutral,.66).multiplyScalar(env.night?.36:.85),k);
-    scene.environmentIntensity+=((env.night?.105:.31)-scene.environmentIntensity)*k;
+    const low=Math.min(1,Math.abs(env.light)),wet=env.sky==='Rain';
+    const indoor=T.MathUtils.smoothstep(camera.position.x,-5.9,-3.3)*T.MathUtils.smoothstep(camera.position.z,-1,1);
+    const level=env.night?.12:(1-.42*low)*(1-.34*env.cloud);
+    m.weather.lerp(weather.set(level,env.night?1:.04+.71*low+.19*env.cloud,
+      wet?.55+.45*env.intensity:0,env.snow?.63+.34*env.intensity:0),k);
+    m.sunlight.x=.364;m.sunlight.y=.854;
+    m.sunlight.z+=((env.night?0:level*(1-env.cloud))-m.sunlight.z)*k;
+    for(const mat of m.openAir)mat.envMapIntensity=.12+.81*m.weather.x;
+    sun.color.lerp(hue.copy(day).lerp(dusk,low).lerp(moon,+env.night),k);
+    sun.intensity+=((env.night?.115:1.38*level*(1-env.cloud))-sun.intensity)*k;
+    fill.intensity+=((.15+.49*level+.1*indoor)-fill.intensity)*k;
+    scene.environmentIntensity+=((.066+.156*level+.046*indoor)-scene.environmentIntensity)*k;
     const theme=env.night?'dark':'light';
     if(document.documentElement.dataset.theme!==theme)document.documentElement.dataset.theme=theme;
   };
