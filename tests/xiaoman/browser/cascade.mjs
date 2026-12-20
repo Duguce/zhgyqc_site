@@ -94,6 +94,31 @@ try{
   await click(.501,.236,'window');await ready('outside');await shot('valley');
   await escape();await ready('room');
   await page.mouse.wheel(0,-155);await ready('desk');await shot('desk');
+  // A tiny camera shift used to flip the depth test for most of the
+  // lamplight. Sample a fixed patch rather than comparing the moving pet.
+  const flicker=await page.evaluate(()=>{
+    const {camera,scene,renderer}=retreat;
+    const probe=document.createElement('canvas');
+    probe.width=144;probe.height=128;
+    const ctx=probe.getContext('2d',{willReadFrequently:true});
+    const spot=camera.position.clone().set(-1.12,.872,1.51).project(camera);
+    const x=Math.round((1+spot.x)*renderer.domElement.width/2)-72;
+    const y=Math.round((1-spot.y)*renderer.domElement.height/2)-64;
+    const start=camera.position.y;
+    let prev,delta=0;
+    try{
+      for(let i=0;i<5;i++){
+        camera.position.y=start+i*.00001;
+        renderer.render(scene,camera);
+        ctx.drawImage(renderer.domElement,x,y,144,128,0,0,144,128);
+        const data=ctx.getImageData(0,0,144,128).data;
+        if(prev)for(let j=0;j<data.length;j+=4)delta+=Math.abs(data[j]-prev[j]);
+        prev=data;
+      }
+    }finally{camera.position.y=start;renderer.render(scene,camera)}
+    return delta/(144*128*4);
+  });
+  assert.ok(flicker<1,'Unstable desk lighting: '+flicker);
   await click(.488,.68,'journal');await page.waitForSelector('#list a');
   assert.equal(await page.locator('#card small').count(),0);
   assert.ok(await page.locator('#list time').count()>0);
@@ -111,8 +136,29 @@ try{
   await page.waitForSelector('#projector iframe:not([inert])');
   await page.waitForTimeout(650);await shot('mac');
   await page.click('#projector .close');await page.waitForSelector('#projector',{state:'hidden'});
+  await page.evaluate(()=>{
+    const {renderer}=retreat;
+    const sync=renderer.readRenderTargetPixels,asyncRead=renderer.readRenderTargetPixelsAsync;
+    const reads={blocking:0,background:0};
+    renderer.readRenderTargetPixels=function(...args){
+      if(args[3]>700)reads.blocking++;
+      return sync.apply(this,args);
+    };
+    renderer.readRenderTargetPixelsAsync=function(...args){
+      if(args[3]>700)reads.background++;
+      return asyncRead.apply(this,args);
+    };
+    window.endReadProbe=()=>{
+      renderer.readRenderTargetPixels=sync;
+      renderer.readRenderTargetPixelsAsync=asyncRead;
+      return reads;
+    };
+  });
   await click(.87,.64,'camera');
   await page.waitForSelector('#inspect[data-mode=live]');
+  const reads=await page.evaluate(()=>window.endReadProbe());
+  assert.equal(reads.blocking,0);
+  assert.ok(reads.background>=4);
   await page.waitForFunction(()=>document.querySelector('#inspect').style.getPropertyValue('--lift')==='1');
   await shot('camera');
   await key('m');

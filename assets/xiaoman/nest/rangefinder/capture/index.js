@@ -97,7 +97,7 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     busy=true;
     const token=sampling, start=performance.now();
     try {
-      await studio.sample();
+      await studio.sample(true);
       if (!session || token!==sampling || state.review) return;
       if (!roll) {
         studio.resetFocus();
@@ -551,7 +551,13 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     return switched;
   }
   return {
-    start(){ sample(); },cancel,abort,press,step,adjust,
+    async start(){
+      if (studio.prepare) {
+        try { await studio.prepare(()=>session); }
+        catch { if (session) fallback(); return; }
+      }
+      if (session) sample();
+    },cancel,abort,press,step,adjust,
     get travel(){ return full ? .83 : state.down ? .35+(source==='pointer'?distance*.035:0) : 0; },
     get settings(){ return view; },
     escape(){

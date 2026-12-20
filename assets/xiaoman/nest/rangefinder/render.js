@@ -139,6 +139,13 @@ export async function rig(canvas,room,signal) {
     camera.updateProjectionMatrix();
     renderer.render(scene,camera);
   }
+  // The 3D desk has its own model, so no snapshot uploads the inspection
+  // geometry before the first lift. Warm it while the room is still covered.
+  if (room.cameraStage) {
+    illuminate();
+    size(16);
+    draw(0,.12,1,0);
+  }
   // Cache the actual WebGL output on the painted plane. The room can
   // composite this at 60 Hz without rendering another scene every frame.
   let cached;

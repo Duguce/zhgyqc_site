@@ -103,6 +103,25 @@ function shelving(scene,m,soft){
   for(const x of [1.88,3.38])contact(scene,soft,x,.014,.74,.59,.43);
 }
 
+// Bake the footprint into the leather's own fragment pass. A translucent
+// quad at exactly the mat height competes with it in the depth buffer.
+function deskMat(m,soft,pool){
+  const mat=m.finish(m.pad.clone(),'nap',.45,.25);
+  const finish=mat.onBeforeCompile;
+  mat.customProgramCacheKey=()=>'leather-lamplight';
+  mat.onBeforeCompile=shader=>{
+    finish(shader);
+    shader.uniforms.pool=pool;
+    shader.uniforms.falloff={value:soft};
+    shader.fragmentShader='uniform float pool; uniform sampler2D falloff;\n'+
+      shader.fragmentShader.replace('#include <colorspace_fragment>',`#include <colorspace_fragment>
+        vec2 lampUV=(housePos.xz-vec2(-1.12,1.51))/vec2(1.47,1.01)+.5;
+        float glow=texture2D(falloff,lampUV).a*max(0.,upNormal.y);
+        gl_FragColor.rgb+=vec3(1.,.706,.329)*glow*pool;`);
+  };
+  return mat;
+}
+
 export function study(scene,m,soft,qy){
   shelving(scene,m,soft);
   const desk=group(scene,0,0,1.67,'desk');
@@ -119,7 +138,8 @@ export function study(scene,m,soft,qy){
     box(desk,m.gold,0,.682,.612*s,2.67,.012,.005);
   }
   box(desk,m.wood,0,.822,0,3.32,.076,1.449,.017);
-  box(desk,m.pad,0,.866,0,3.1,.012,1.26,.006);
+  const pool={value:0};
+  box(desk,deskMat(m,soft,pool),0,.866,0,3.1,.012,1.26,.006);
   for(const s of [-1,1]){
     box(desk,m.brass,0,.872,.616*s,3.075,.002,.004);
     box(desk,m.brass,1.536*s,.872,0,.004,.002,1.232);
@@ -153,9 +173,6 @@ export function study(scene,m,soft,qy){
   const halo=glow(lamp,soft,0,.64,.05,1.55,.44);
   const light=new T.PointLight(0xffb559,1,3.8);
   light.position.set(.12,.59,.15);lamp.add(light);
-  const pool=contact(desk,soft,-1.12,.872,-.16,1.47,1.01,.4);
-  pool.material.color.setHex(0xffb454);
-  pool.material.blending=T.AdditiveBlending;
   const cupStand=prop('cup',-1.222,.418,.53,.5);
   const steam=[];
   for(let i=0;i<6;i++){
@@ -238,7 +255,7 @@ export function study(scene,m,soft,qy){
       light.intensity+=(1.09*e.lamp-light.intensity)*k;
       silk.emissiveIntensity+=(e.lamp*1.02-silk.emissiveIntensity)*k;
       halo.material.opacity=light.intensity*.29;
-      pool.material.opacity=light.intensity*(e.night?.39:.17);
+      pool.value+=(light.intensity*(e.night?.39:.17)-pool.value)*k;
       for(const [i,s] of steam.entries()){
         const u=(t*.61+i/6)%1;
         s.position.set(.037*sin(6*u+t+i),.216+.307*u,.036*sin(3*u+i));

@@ -161,17 +161,25 @@ function plane(top,bottom,z,left=0,right=span) {
   const source=canvas(right-left+2*pad,bottom-top+2*pad);
   const sharp=source.getContext('2d');
   let result,key,amount,sweep;
+  function expose(render,asyncRead=false) {
+    sharp.clearRect(0,0,source.width,source.height);
+    sharp.save();
+    sharp.translate(pad-left,pad-top);
+    try { return render(sharp,asyncRead); }
+    finally { sharp.restore(); }
+  }
+  async function prime(stamp,render) {
+    await expose(render,true);
+    key=stamp;
+    amount=null;
+  }
   function rebuild(stamp,radius,render,moving) {
     // Transient focus uses a continuously varying kernel on the original
     // plate. Rebuild the full aperture disc only at the final focus distance.
     sweep=null;
     if (stamp===key && radius===amount) return;
     if (stamp!==key) {
-      sharp.clearRect(0,0,source.width,source.height);
-      sharp.save();
-      sharp.translate(pad-left,pad-top);
-      render(sharp);
-      sharp.restore();
+      expose(render);
       key=stamp;
       amount=null;
     }
@@ -189,7 +197,7 @@ function plane(top,bottom,z,left=0,right=span) {
     if (x<left || x>right || y<top || y>bottom) return;
     return sharp.getImageData(Math.round(x-left+pad),Math.round(y-top+pad),1,1).data[3]>90 ? z : undefined;
   }
-  return {draw,rebuild,hit};
+  return {draw,rebuild,hit,prime};
 }
 
 // Approximate the aperture with a soft-edged disc. Accumulate premultiplied
@@ -283,6 +291,25 @@ export function scene(room,light,reduced) {
     return view.plane;
   }
   function lock(exposure) { locked=exposure; }
+  function lighting() {
+    const {period,sky}=document.documentElement.dataset;
+    const lit=room.classList.contains('lit');
+    const style=document.documentElement.style;
+    const key=[period,sky,lit,style.getPropertyValue('--light'),style.getPropertyValue('--gold')].join('/');
+    const outside=[key,style.getPropertyValue('--zenith'),style.getPropertyValue('--horizon'),
+      Math.round(25*Number(room.style.getPropertyValue('--snow'))),room.querySelector('.snowcap')?.naturalWidth].join('/');
+    return {key,outside,style};
+  }
+  // Let the lift keep painting between full-resolution GPU transfers.
+  async function prepare(active) {
+    const {key,outside}=lighting();
+    for (const [layer,stamp,render] of [[sky,outside,source.outside],[desk,key,source.table],
+        [objects,key,source.props],[cup,key,source.cup]]) {
+      await new Promise(requestAnimationFrame);
+      if (!active()) return;
+      await layer.prime(stamp,render);
+    }
+  }
   function paint(seconds,settle=false) {
     const {plane}=view;
     const {period,sky:weatherName}=document.documentElement.dataset;
@@ -299,10 +326,7 @@ export function scene(room,light,reduced) {
     const {x,y,z}=crop(view);
     const blur=z=>Math.abs(z-lens.depth)*(z===2?7:11)*lens.aperture;
     if (seconds===undefined || !climate) {
-      const style=document.documentElement.style;
-      const key=[period,weatherName,lit,style.getPropertyValue('--light'),style.getPropertyValue('--gold')].join('/');
-      const outside=[key,style.getPropertyValue('--zenith'),style.getPropertyValue('--horizon'),
-        Math.round(25*Number(room.style.getPropertyValue('--snow'))),room.querySelector('.snowcap')?.naturalWidth].join('/');
+      const {key,outside,style}=lighting();
       sky.rebuild(outside,blur(0),source?.outside ?? (c=>windowView(c,room,night)),lens.moving);
       desk.rebuild(key,blur(2),source?.table ?? (c=>table(c,room,lit)),lens.moving);
       objects.rebuild(key,blur(1.6),source?.props ?? (c=>props(c,room,lit)),lens.moving);
@@ -350,9 +374,9 @@ export function scene(room,light,reduced) {
     pose=current;
     return true;
   }
-  return {view,focus,resetFocus,paint,lock,freeze,async sample(){
+  return {view,focus,resetFocus,paint,lock,freeze,prepare:source?prepare:null,async sample(preview=false){
     const id=++generation;
-    const value=await samplePose();
+    const value=await samplePose(preview);
     if (id!==generation) return;
     pose=value;
     follow();

@@ -133,6 +133,7 @@ async function start(){
   const indoor=camera.clone();
   indoor.position.set(0,1.78,5.99);indoor.lookAt(0,1.47,.7);
   renderer.render(scene,indoor);
+  main.cameraStage?.warm();
   tour.prime(()=>renderer.render(scene,camera));
   paint=()=>{update(0);renderer.render(scene,camera)};
   paint();

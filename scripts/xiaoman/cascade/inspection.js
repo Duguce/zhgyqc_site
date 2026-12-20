@@ -39,32 +39,34 @@ function stage({renderer,scene,pet,desk,camera,env,main,file}){
   image.width=width;image.height=height;
   const ink=image.getContext('2d');
   const scratch=new Uint8Array((2600+84)*4);
-  let target,data,scan;
+  let portrait,sequence=0;
   function release(){
-    target?.dispose();target=data=scan=null;
+    sequence++;
+    portrait?.target.dispose();portrait=null;
   }
-  function render(id,ctx,x,y,w,h){
-    if(!target||target.width!==w||target.height!==h){
-      release();
-      target=new T.WebGLRenderTarget(w,h,{samples:id===5?4:0,colorSpace:T.SRGBColorSpace});
-      data=ctx.createImageData(w,h);
-      scan=new Uint8Array(data.data.buffer);
-    }
+  function buffer(ctx,w,h,samples){
+    const target=new T.WebGLRenderTarget(w,h,{samples,colorSpace:T.SRGBColorSpace});
+    const data=ctx.createImageData(w,h);
+    return {target,data,scan:new Uint8Array(data.data.buffer)};
+  }
+  function expose(id,target,x,y){
     const previous=renderer.getRenderTarget(),background=scene.background;
     const alpha=renderer.getClearAlpha();
     try{
       lens.layers.set(id);
-      lens.setViewOffset(2600,1460,x,y,w,h);
+      if(x!==undefined)lens.setViewOffset(2600,1460,x,y,target.width,target.height);
       if(id!==1)scene.background=null;
       renderer.setClearAlpha(0);
       renderer.setRenderTarget(target);
       renderer.render(scene,lens);
-      renderer.readRenderTargetPixels(target,0,0,w,h,scan);
     }finally{
       renderer.setRenderTarget(previous);renderer.setClearAlpha(alpha);
       scene.background=background;
       lens.clearViewOffset();
     }
+  }
+  function transfer(ctx,{data,scan}){
+    const {width:w,height:h}=data;
     // WebGL rows originate at the bottom. The staging canvas is reused.
     const row=w*4;
     const tmp=scratch.subarray(0,row);
@@ -73,21 +75,59 @@ function stage({renderer,scene,pet,desk,camera,env,main,file}){
       scan.copyWithin(i,j,j+row);scan.set(tmp,j);
     }
     ctx.putImageData(data,0,0);
-    if(id!==5)release();
   }
-  const plate=id=>ctx=>{
+  function readAsync({target,scan}){
+    // Three leaves its pack buffer bound until the fence resolves. Unbind
+    // now so a shutter release can still read into CPU memory immediately.
+    const read=renderer.readRenderTargetPixelsAsync(target,0,0,target.width,target.height,scan);
+    const gl=renderer.getContext();
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
+    return read;
+  }
+  const plate=id=>(ctx,asyncRead=false)=>{
     const {e,f}=ctx.getTransform();
-    render(id,ctx,-e,-f,ctx.canvas.width,ctx.canvas.height);
+    const {width:w,height:h}=ctx.canvas;
+    const batch=buffer(ctx,w,h,0);
+    let read;
+    try{
+      expose(id,batch.target,-e,-f);
+      if(asyncRead){
+        read=readAsync(batch);
+        return read.then(()=>transfer(ctx,batch)).finally(()=>batch.target.dispose());
+      }
+      renderer.readRenderTargetPixels(batch.target,0,0,w,h,batch.scan);
+      transfer(ctx,batch);
+    }finally{
+      if(!read)batch.target.dispose();
+    }
   };
   return {
     file,engine:Promise.resolve({GLTFLoader,WebGLRenderer:T.WebGLRenderer,Scene:T.Scene,
       OrthographicCamera:T.OrthographicCamera,ShaderMaterial:T.ShaderMaterial,
       CanvasTexture:T.CanvasTexture,Vector3:T.Vector3,Vector4:T.Vector4,Raycaster:T.Raycaster}),
     outside:plate(1),table:plate(2),props:plate(3),cup:plate(4),
-    portrait(){
+    warm(){
+      // Compile the offscreen colour and alpha variants under the arrival
+      // veil without allocating the four full-size camera layers.
+      const tile=new T.WebGLRenderTarget(16,16,{colorSpace:T.SRGBColorSpace});
+      try{
+        for(let i=1;i<=5;i++)expose(i,tile);
+      }finally{tile.dispose()}
+    },
+    portrait(preview=false){
+      const id=++sequence;
       if(pet.phase!=='table')return {eyes:[]};
-      render(5,ink,left,top,width,height);
-      return {img:image,eyes:eyes.map(eye),left,top,width,height,lit3d:true};
+      portrait??=buffer(ink,width,height,4);
+      expose(5,portrait.target,left,top);
+      const pose={img:image,eyes:eyes.map(eye),left,top,width,height,lit3d:true};
+      if(preview)return readAsync(portrait).then(()=>{
+        // A shutter press or closing the camera supersedes this preview.
+        if(id===sequence)transfer(ink,portrait);
+        return pose;
+      });
+      renderer.readRenderTargetPixels(portrait.target,0,0,width,height,portrait.scan);
+      transfer(ink,portrait);
+      return pose;
     },
     bounds(){
       const body=desk.camera;
