@@ -10,6 +10,12 @@ function guide(name,p,n,v,out) {
     const cheek=ramp(.24,.95,Math.abs(p.x)),brow=ramp(2.45,3.04,p.y);
     out.set(side*(.19+cheek*.94),-.8+cheek*(.65+.39*Math.sin(12*(p.y-1.96)))+.53*brow,
       -.16-.28*cheek-.37*brow);
+    // Continue the cheek comb around the skull and turn up at the nape.
+    // Blend in rest space so both sides keep their grain through a nod.
+    const wrap=ramp(.65,1,Math.abs(p.x))*ramp(1.48,1.07,p.z)*ramp(2.85,2.48,p.y);
+    out.x+=(side*(p.z-.79)*.86-out.x)*wrap;
+    out.y+=((.78-p.z)*.76-out.y)*wrap;
+    out.z+=(-1-out.z)*wrap;
   } else if(name==='Cloud_tail') {
     const t=Math.min(1,v/stemFraction);
     out.subVectors(tailAxis(Math.min(1,t+.012)),tailAxis(Math.max(0,t-.012))).normalize();
@@ -27,7 +33,10 @@ function lengthAt(name,p,n,v) {
   if(name==='Cheeks') {
     const side=ramp(.68,1.04,Math.abs(p.x));
     const nape=ramp(.68,.18,p.z);
-    return (.043+.032*side)*Math.max(side,nape)*ramp(3.2,2.79,p.y);
+    // Tuck the longest fibres underneath the jaw. Leave the nap full on
+    // the back of the skull, away from the inked cheek and temple turns.
+    const tuck=ramp(.69,1.11,p.z)*ramp(.69,1.02,Math.abs(p.x));
+    return (.043+.032*side)*Math.max(side,nape)*ramp(3.2,2.79,p.y)*(1-.46*tuck);
   }
   if(name==='Ruff') return .099;
   if(name==='Cloud_tail') return (.096+.021*ramp(.38,.64,v))*ramp(.085,.29,v)*ramp(.97,.79,v);
@@ -66,7 +75,7 @@ export function groom(mesh) {
     if(len<.036||rand()>coverage)continue;
     width.crossVectors(n,flow).normalize();
     flow.addScaledVector(width,(rand()-.5)*.29).normalize();
-    const wide=len*(.055+.074*rand()),arc=(.14+rand()*.22)*(cheek?.52:brush?.85:1);
+    const wide=len*(.055+.074*rand()),arc=(.14+rand()*.22)*(cheek?.27:brush?.64:1);
     const bend=(rand()-.5)*.52,root=roots.length,phase=rand()*6.283;
     // Two tapered segments per lock. The buried root carries the same
     // weights, morph offsets, pigment and normal as its supporting skin.

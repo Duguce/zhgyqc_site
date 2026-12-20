@@ -2,6 +2,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {lighting} from './lighting.js';
 import {resident} from './actor.js';
+import {letter} from './letter.js';
 import {director} from './bridge.js';
 
 // Expose the camera's small API, without bundling a second copy of Three.
@@ -11,6 +12,12 @@ export {WebGLRenderer,Scene,OrthographicCamera,ShaderMaterial,CanvasTexture,
 
 const width=1.64, height=1.32, scale=4.32, top=.2, rail=.634;
 const dot=new T.Vector3(),vertex=new T.Vector3();
+// Fit the cutout to the pad, just inside the dark rim. A circular
+// cutout also reveals the cream chest behind the paw below the rail.
+function pad(path,p) {
+  path.moveTo(p.x+p.rx,p.y);
+  path.ellipse(p.x,p.y,p.rx,p.ry,0,0,2*Math.PI);
+}
 function release(scene) {
   const resources=new Set();
   scene.traverse(m=>{
@@ -41,6 +48,7 @@ export async function prepare(root,bytes,signal,fail,gl) {
   const ctx=canvas.getContext('2d');
   const host=root.host, room=host.closest('.room'), button=root.getElementById('messenger');
   const direct=director(actor,host);
+  const carry=room?null:letter(actor);
   let unit=button.offsetWidth, renderer, snapshot, active=false, stale=true;
   const resize=new ResizeObserver(([box])=>{unit=box.contentRect.width});
   resize.observe(button);
@@ -101,6 +109,7 @@ export async function prepare(root,bytes,signal,fail,gl) {
     // of supersampling and the device's backing resolution.
     art.small.value=1-T.MathUtils.smoothstep(unit,86,305);
     illuminate(env,actor,active?dt:2);
+    carry?.(art.roomLight.z);
     renderer.render(scene,camera);
     if(renderer.getContext().isContextLost())return;
     // The presentation canvas retains its last good pixels until the new
@@ -126,28 +135,33 @@ export async function prepare(root,bytes,signal,fail,gl) {
       let landing;
       for(const leg of actor.rig.legs) {
         if(!leg.front)continue;
-        const p=project(leg.toe.getWorldPosition(dot));
+        const toe=leg.toe.matrixWorld;
+        const pivot=project(dot.setFromMatrixPosition(toe));
         const grip=env.grip[leg.side>0?1:0];
-        if(!grip.land||p.y-y>.09) continue;
-        ctx.save();
-        ctx.globalAlpha=grip.land;
-        if(Math.abs(p.y-y)<.04) {
-          ctx.save();ctx.translate(p.x,y+.024);ctx.scale(1,.3);
-          const g=ctx.createRadialGradient(0,0,0,0,0,.096);
-          g.addColorStop(0,'#351505a0');g.addColorStop(1,'#35150500');
+        if(!grip.land||pivot.y-y>.09) continue;
+        // Pad centre relative to the toe joint in the bind pose.
+        const p=project(dot.set(0,.027,.003).applyMatrix4(toe));
+        const m=toe.elements;
+        p.rx=Math.hypot(.183*m[0],.131*m[4],.172*m[8])/scale;
+        p.ry=Math.hypot(.183*m[1],.131*m[5],.172*m[9])/scale;
+        // Fade contact continuously as the wrist lifts off the rail.
+        const air=T.MathUtils.smoothstep(Math.abs(pivot.y-y),.006,.069);
+        if(air<1) {
+          ctx.save();
+          ctx.globalAlpha=grip.land*(1-air);
+          ctx.translate(p.x,y+.027);ctx.scale(1+.22*air,.29+.13*air);
+          const g=ctx.createRadialGradient(0,0,0,0,0,.095);
+          g.addColorStop(0,'#351505b8');g.addColorStop(.45,'#37170865');g.addColorStop(1,'#35150500');
           ctx.fillStyle=g;ctx.fillRect(-.1,-.1,.2,.2);ctx.restore();
         }
-        ctx.restore();
-        if (grip.land===1) {
-          silhouette.moveTo(p.x+.057,p.y-.02);
-          silhouette.ellipse(p.x,p.y-.02,.057,.053,0,0,2*Math.PI);
-        } else (landing??=[]).push({...p,alpha:grip.land});
+        if(grip.land===1)pad(silhouette,p);
+        else (landing??=[]).push({...p,alpha:grip.land});
       }
       ctx.save();ctx.clip(silhouette);draw();ctx.restore();
       if(landing) for(const p of landing) {
         ctx.save();ctx.globalAlpha=p.alpha;
         ctx.beginPath();ctx.rect(0,y,width,height-y);ctx.clip();
-        ctx.beginPath();ctx.ellipse(p.x,p.y-.02,.057,.053,0,0,2*Math.PI);ctx.clip();
+        ctx.beginPath();pad(ctx,p);ctx.clip();
         draw();ctx.restore();
       }
       snapshot=eyes.map((m,i)=>{

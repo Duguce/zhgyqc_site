@@ -9,8 +9,9 @@ function vector(root) {
   root.querySelector('dialog').dataset.renderer = 'vector';
 }
 
-export async function driver(url, media, timeout) {
-  const choice = new URLSearchParams(location.search).get('xiaoman');
+export async function driver(url, media, timeout, preferred = 'auto') {
+  const override = new URLSearchParams(location.search).get('xiaoman');
+  const choice = override === '2d' || override === '3d' ? override : preferred;
   if (!url || restricted(choice, media)) return vector;
   let timer;
   try {

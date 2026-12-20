@@ -50,8 +50,12 @@ export async function deskMemory(browser,baseURL) {
     await el('.book[aria-label*="61%"]').waitFor({state:'attached'});
     await press('.journal');
     const target = el('#journal li a').nth(1);
+    const article = await target.evaluate(link=>link.href);
+    assert.match(new URL(article).pathname,/\/blogs\//);
     await target.click();
-    await page.waitForURL('**/blogs/**');
+    // Verify the selected article without waiting for third-party comments.
+    await page.waitForURL(article,{waitUntil:'domcontentloaded'});
+    await el('h1').first().waitFor();
     await page.goBack();
     await seated();
     assert.equal(await el('#journal[open],#papers[open]').count(),0);

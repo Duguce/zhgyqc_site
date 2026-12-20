@@ -23,7 +23,9 @@ try{
   await page.route('**/api/weather*',r=>r.fulfill({json:{sky:'clear',temperature:19,day:true}}));
   await page.goto('/?weather=clear');
   assert.deepEqual(resources,[]);
+  // Opt into a cold 3D flight after page load to observe the entire launch.
   await page.evaluate(()=>{
+    history.replaceState(null,'','/?weather=clear&xiaoman=3d');
     const get=HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext=function(type,...rest){
       const context=get.call(this,type,...rest);
@@ -173,6 +175,22 @@ try{
     assert.deepEqual(resources,[]);
   }
   resources.length=0;
+  await page.goto('/?weather=clear');
+  // The default flight is the original drawing. Only entering the room
+  // should bring in the driver, engine and model.
+  await el('#xm > button').click();
+  await mode('vector');
+  await el('dialog[data-action=idle]').waitFor({state:'attached'});
+  assert.deepEqual(resources,[]);
+  await el('#messenger').press('Shift+F10');
+  await el('#wheel:not([inert]) [data-pick=Nest]').click();
+  await page.waitForURL('**/nest/**');
+  assert.equal(new URL(page.url()).searchParams.has('xiaoman'),false);
+  await el('main[data-stage=room]:not([inert])').waitFor();
+  await active();
+  assert.equal(resources.filter(r=>r.endsWith('.glb')).length,1);
+  console.log('Default SVG flight, no model transfer until WebGL Nest entry OK');
+  resources.length=0;
   await page.goto('/?xiaoman=2d&weather=clear');
   await mode('vector');
   await page.keyboard.press('Alt+Shift+n');
@@ -213,7 +231,7 @@ try{
     await delay;
     await route.fulfill({response}).catch(()=>{}); // aborted by the watchdog
   });
-  await page.goto('/?xiaoman=auto&weather=clear');
+  await page.goto('/?xiaoman=3d&weather=clear');
   await mode('loading');
   await el('dialog[data-arriving]').waitFor({state:'attached'});
   await mode('fallback');
@@ -228,7 +246,7 @@ try{
   let rejectModel;
   const pending=new Promise(resolve=>{rejectModel=resolve});
   await page.route('**/models/xiaoman/*.glb',async route=>{await pending;await route.abort()});
-  await page.goto('/?xiaoman=auto',{waitUntil:'domcontentloaded'});
+  await page.goto('/?xiaoman=3d',{waitUntil:'domcontentloaded'});
   await mode('loading');
   await el('#messenger').press('Shift+F10');
   await el('#wheel:not([inert])').waitFor();

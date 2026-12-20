@@ -8,15 +8,15 @@ import {part,vec,cream,white,gold,blend,sin,cos,PI,ramp,ovalField,union} from '.
 // the two rails still catches the window light as the ear rotates.
 function crest(fan,d,rows,samples,shade) {
   const rail=points=>new CatmullRomCurve3(points.map(([x,y,z])=>vec(d*x,y,z)));
-  const inside=rail([[.474,2.918,1.164],[.519,3.26,1.027],[.692,3.473,.937],
-    [.846,3.694,.858],[.881,3.896,.789],[.797,4.064,.737],[.59,4.18,.697]]);
-  const outside=rail([[.474,2.918,1.164],[1.05,3.168,1.007],[1.268,3.502,.874],
-    [1.249,3.824,.792],[1.116,4.033,.736],[.879,4.159,.702],[.59,4.18,.697]]);
+  const inside=rail([[.474,2.918,1.164],[.508,3.28,1.064],[.665,3.508,.961],
+    [.838,3.675,.876],[.864,3.881,.816],[.757,4.035,.779],[.601,4.128,.73]]);
+  const outside=rail([[.474,2.918,1.164],[1.066,3.188,1.021],[1.29,3.518,.898],
+    [1.289,3.805,.814],[1.146,4.043,.777],[.888,4.144,.754],[.601,4.128,.73]]);
   fan.grid(rows,10,(t,v)=>{
     const angle=samples[Math.round(v*10)]*2*PI;
     const u=.5+.5*cos(angle);
     const point=inside.getPoint(t).lerp(outside.getPoint(t),u);
-    point.z+=.152*sin(angle)*sin(PI*t)*(1.32-.67*t);
+    point.z+=.184*sin(angle)*sin(PI*t)*(1.27-.55*t);
     return [point,shade(t,v),undefined,[u,t]];
   },true,d<0);
 }
@@ -26,14 +26,14 @@ export function ears(model) {
   // Stagger the vanes in depth as well as in height. The innermost plume
   // rolls back towards the brow, the lower tips turn out at the silhouette.
   const feathers=[
-    [[.985,3.344],[1.173,3.637],[1.151,3.893],[1.017,4.029],.151],
-    [[1.058,3.31],[1.339,3.555],[1.445,3.79],[1.364,4.063],.191],
-    [[1.137,3.173],[1.44,3.328],[1.494,3.517],[1.463,3.705],.162],
-    [[1.098,3.045],[1.432,3.09],[1.615,3.252],[1.703,3.592],.165],
-    [[1.052,2.99],[1.301,2.887],[1.536,2.935],[1.671,3.125],.136]
+    [[.925,3.333],[1.128,3.572],[1.186,3.802],[1.112,3.991],.18],
+    [[1.012,3.24],[1.287,3.455],[1.421,3.693],[1.356,3.998],.208],
+    [[1.086,3.117],[1.386,3.269],[1.493,3.477],[1.465,3.684],.177],
+    [[1.021,3.005],[1.339,3.064],[1.587,3.214],[1.669,3.571],.187],
+    [[.932,2.94],[1.207,2.827],[1.479,2.879],[1.657,3.15],.149]
   ];
   // Concentrate samples along the returning arc and the outer silhouette.
-  const sections=[24,16,16,11,14,11];
+  const sections=[26,15,17,13,16,13];
   const samples=[0,.104,.187,.25,.332,.398,.5,.638,.75,.862];
   const roots=[];
   for(const d of [-1,1]) {
@@ -47,21 +47,27 @@ export function ears(model) {
     feathers.forEach(([mid,bow,hook,end,radius],index)=>{
       const i=index+1;
       // Alternating coverts cast a narrow seam on the next vane.
-      const z=.802+.055*i;
-      const path=[p(.474,2.918-.012*i,1.164),p(...mid,z),p(...bow,z-.182),
-        p(...hook,z-.352),p(...end,z-.414+.042*i)];
+      const z=.878+.054*i;
+      const path=[p(.474,2.918-.012*i,1.164),p(...mid,z),p(...bow,z-.112),
+        p(...hook,z-.246),p(...end,z-.383+.036*i)];
       fan.sweep(path,t=>{
-        const width=Math.sqrt(sin(PI*t))*(1.16-.24*t)*ramp(1,.506,t)**(i<2?.41:.55);
-        return [radius*width,(.143-.007*i)*width*(1-.58*ramp(.32,.93,t))];
+        // Hold the rounded shoulder past the bend, then sweep into
+        // a short point. Vary the overlap to keep the fan loose.
+        const width=sin(PI*t)**.46*(1.11-.19*t)*ramp(1,.584-.018*i,t)**.393;
+        return [radius*width,(.164-.006*i)*width*(1-.49*ramp(.39,.93,t))];
       },[0,0,1],shade(i),sections[i],10,v=>samples[Math.round(v*10)]);
     });
     const start=fan.count;
-    fan.lock([p(.425,2.878,1.172),p(.616,3.172,1.26),p(.576,3.368,1.18),
-      p(.384,3.528,1.016)],.128,.101,[0,0,1],t=>blend(0xffddb0,white,t));
-    fan.lock([p(.533,2.904,1.26),p(.91,3.017,1.323),p(1.205,2.891,1.203),
-      p(1.484,3.041,1.017)],.129,.105,[0,0,1],t=>blend(white,gold,ramp(.32,1,t)));
-    fan.lock([p(.527,2.972,1.199),p(.674,3.193,1.281),p(.731,3.303,1.203),
-      p(.927,3.438,1.074)],.122,.087,[0,0,1],t=>blend(cream,white,t),8,7);
+    // Curl the warm inner down out over the blue fan. Each return is
+    // rooted below the previous vane so a flick cannot open a gap.
+    fan.lock([p(.435,2.875,1.172),p(.521,3.161,1.298),p(.531,3.39,1.224),
+      p(.758,3.592,1.073)],.14,.115,[0,0,1],t=>blend(0xffd8ae,white,t),13,8);
+    fan.lock([p(.488,2.956,1.23),p(.663,3.17,1.319),p(.751,3.315,1.268),
+      p(.977,3.399,1.139)],.127,.093,[0,0,1],t=>blend(cream,white,t),10,8);
+    fan.lock([p(.582,2.962,1.228),p(.903,3.034,1.36),p(1.196,2.812,1.285),
+      p(1.488,2.919,1.135)],.153,.117,[0,0,1],t=>blend(white,gold,ramp(.47,1,t)),12,8);
+    fan.lock([p(.762,2.928,1.21),p(.959,2.861,1.319),p(1.12,2.727,1.228),
+      p(1.378,2.803,1.146)],.12,.094,[0,0,1],t=>blend(cream,gold,ramp(.59,1,t)));
     roots.push([start,fan.count]);
   }
   const mesh=fan.finish();
@@ -90,10 +96,10 @@ export const tailAxis=t=>spine.getPoint(axisTime(t));
 // also locate the enamel inlay so it follows the lobes on both faces.
 function cloud(x,y,z) {
   // A full, rounded central puff sits behind the two side rolls.
-  let f=ovalField(x,y-.489,z,.554,.456,.523);
-  f=union(f,ovalField(x+.281,y-.547,z+.048,.398,.414,.399),.038);
-  f=union(f,ovalField(x-.331,y-.477,z-.06,.388,.414,.413),.041);
-  return union(f,ovalField(x-.041,y-.72,z+.144,.386,.354,.373),.032);
+  let f=ovalField(x,y-.489,z,.526,.431,.497);
+  f=union(f,ovalField(x+.296,y-.515,z+.048,.384,.369,.39),.053);
+  f=union(f,ovalField(x-.322,y-.449,z-.06,.379,.363,.406),.055);
+  return union(f,ovalField(x+.012,y-.748,z+.128,.388,.342,.377),.046);
 }
 function cloudPoint(t,a) {
   const latitude=PI*(t-.5);
@@ -118,7 +124,7 @@ function cloudPoint(t,a) {
 // corresponding surface parameters. Uniform angle steps on a lobed cap
 // would kink the gold line every time it crossed a ridge.
 function enamelPoint(d,u,v) {
-  const facing=d>0?.451*PI:-.323*PI;
+  const facing=d>0?.279*PI:-.323*PI;
   const normal=across.clone().multiplyScalar(cos(facing)).addScaledVector(pole,sin(facing));
   const acrossView=vec(normal.z,0,-normal.x);
   const center=cap(.571,facing);
@@ -144,10 +150,10 @@ function curls(brush) {
   for(const d of [-1,1]){
     const curl=[];
     for(let i=0;i<=40;i++) {
-      const t=i/40,a=t*PI*2.54+2.13,r=.006+.279*t;
+      const t=i/40,a=t*PI*2.54+2.13,r=.008+.278*t;
       curl.push(enamelPoint(d,r*Math.cos(a),r*Math.sin(a)));
     }
-    brush.line(curl,t=>.003+.026*sin(PI*t)**.71,pole.toArray(),
+    brush.line(curl,t=>.003+.031*sin(PI*t)**.7,pole.toArray(),
       t=>blend(0xe98622,0xffc153,ramp(.3,.94,t)),40,6);
   }
 }

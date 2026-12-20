@@ -1,5 +1,5 @@
 import {comb,silkTip,mantle} from './fur.mjs';
-import {part,ovalField as ball,union,surface,blend,ramp,cream,white,sin,vec} from './geometry.mjs';
+import {part,ovalField as ball,union,surface,blend,ramp,cream,white,sin,cos,PI,vec} from './geometry.mjs';
 
 // Y up, +Z forward. The left and right halves share the same chest,
 // pelvis and floor. The hind hock folds back behind the stifle.
@@ -21,7 +21,7 @@ function bodyCore(x,y,z) {
   join(a-.384,y-.586,z+.751-.7*(y-.586),.192,.266,.174,.13);
   join(a-.395,y-.348,z+.907+.16*(y-.348),.150,.241,.165,.12);
   // Paws slightly adjusted
-  for(const paw of [.889,-.796]) join(a-.39,y-.162,z-paw,.208,.156,.258,.082);
+  for(const paw of [.889,-.796]) join(a-.39,y-.162,z-paw,.196,.151,.241,.082);
   return Math.max(.006-y,d);
 }
 // Gradually fan the bib out from under the kerchief. Its volume is
@@ -97,11 +97,17 @@ export function body(model) {
   const toes=part(model,'Paws');
   for(const side of [-1,1]) {
     for(const sole of [.889,-.796]) {
-      for(const i of [-1,0,1]) {
-        const x=side*.39+i*.138;
-        toes.oval([x,.108,sole+.194-.029*Math.abs(i)],[.093,.108,.116],
-          t=>blend(0x38292c,0x705246,t),12,6,[0,i*.17,0]);
-      }
+      // A single rounded pad. Short grooves open at the front, then
+      // disappear into the cuff without splitting the supporting sole.
+      toes.grid(9,24,(t,v)=>{
+        const a=(t-.5)*PI, b=2*PI*v;
+        const u=cos(a)*cos(b), front=cos(a)*sin(b);
+        const seam=ramp(.19,0,Math.abs(Math.abs(u)-.34))*ramp(.36,.83,front)*ramp(.92,.51,t);
+        const y=.135*(1+sin(a))*(1-.065*seam);
+        const p=vec(side*.39+.188*u,y,sole+.163+.178*front-.028*seam);
+        const tone=blend(0x312937,0x735853,ramp(.07,.95,t));
+        return [p,tone.multiplyScalar(1-.81*seam)];
+      });
     }
     const tuft=(path,w,h)=>silkTip(ruff,path.map(([x,y,z])=>[side*x,y,z]),w,h,[0,0,1]);
     tuft([[.152,1.317,1.242],[.202,1.13,1.362],[.135,.868,1.353],[.182,.771,1.279]],.148,.093);

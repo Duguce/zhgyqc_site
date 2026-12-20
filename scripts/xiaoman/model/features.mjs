@@ -22,15 +22,15 @@ function eye(group,d,name,project) {
   const lash=part(group,'Lashes'+side);
   const [upper,lower,y0,tilt,brow,slope]=eyes[name];
   const arch=t=>t<=0||t>=1?0:sin(PI*t)**.61;
-  const x=t=>.181+.531*t;
+  const x=t=>.188+.5*t;
   const open=ramp(.008,.366,upper-lower);
   // Lower the inner corner, keep a shallow lower rim, and turn it
   // upwards only at the outer lash. Closed poses retain a shared arc.
-  const corner=t=>y0+tilt*t+open*(-.042+.018*t);
+  const corner=t=>y0+tilt*t+open*(-.036+.052*t);
   const top=t=>corner(t)+(upper+open*(.024+.036*(t-.5)))*arch(t);
   const base=t=>{
-    const rim=y0-.042+.021*sin(PI*t)+.68*(lower+.127)*arch(t)
-      +(tilt+.018)*t**4-.046*sin(PI*t**3);
+    const rim=y0-.036+.025*sin(PI*t)+.68*(lower+.127)*arch(t)
+      +(tilt+.052)*t**4-.035*sin(PI*t**3);
     return (y0+tilt*t+lower*arch(t))*(1-open)+rim*open;
   };
   const attach=(a,b,offset=.03)=>[d*a,b,project(a,b)+offset];
@@ -41,14 +41,14 @@ function eye(group,d,name,project) {
   },false,d<0);
   const outline=(curve,h)=>Array.from({length:23},(_,i)=>attach(x(i/22),curve(i/22),h));
   lash.sweep(outline(top,.031),t=>{
-    const width=(.011+.071*ramp(.047,.728,t))*(.67+.33*open)*ramp(1,.91,t)**.45;
+    const width=(.009+.062*ramp(.052,.747,t))*(.67+.33*open)*ramp(1,.91,t)**.45;
     return [width,width*.63];
   },[0,0,1],0x2a1c25,30,8);
   // Each flick travels with the outer third of the upper lid.
-  for(const [t,lift,w] of [[.602,.096,.038],[.754,.039,.057]]) {
+  for(const [t,lift,w] of [[.584,.104,.043],[.754,.045,.059]]) {
     const a=x(t),b=top(t);
-    lash.lock([attach(a,b),attach(a+.077,b-.021),attach(a+.156,b+.004),
-      attach(a+.245,b+lift+.033*(1-open))],w*(.72+.28*open),.027,[0,0,1],0x291b24,10,6);
+    lash.lock([attach(a,b),attach(a+.079,b-.02),attach(a+.172,b-.018),
+      attach(a+.241,b+lift+.021*(1-open))],w*(.72+.28*open),.027,[0,0,1],0x291b24,10,6);
   }
   const level=brow+(name==='Curious'?d*.031:0);
   lash.line([attach(.272,level-.035-slope*.5),attach(.401,level+.006),attach(.543,level-.011+slope*.5)],
@@ -60,7 +60,7 @@ function eye(group,d,name,project) {
 
 const lips={
   // half width, opening, smile, tongue
-  Calm:[.094,.149,.047,.66], Happy:[.125,.168,.071,.59],
+  Calm:[.103,.146,.052,.63], Happy:[.125,.168,.071,.59],
   Curious:[.066,.077,.027,.23], Shy:[.082,.011,.032,.02],
   Drowsy:[.074,.052,.005,.1], Surprised:[.063,.119,-.006,.03],
   Sad:[.089,.012,-.065,.01]
@@ -92,7 +92,7 @@ function mouth(group,name,project) {
       const t=i/9*(round?1:1.68);
       return attach(w*t*d,contour(t),.03);
     });
-    mesh.line(ridge,t=>.01+.004*sin(PI*t),[0,0,1],0x371e24,12,6);
+    mesh.line(ridge,t=>.011+.005*sin(PI*t),[0,0,1],0x371e24,12,6);
   }
   mesh.finish();
 }

@@ -64,7 +64,10 @@ export function bind(model) {
     }
     if(mesh.name==='Cheeks') {
       // Keep the mask rigid. The mantle and its wisps share these weights.
-      const flex=ramp(.815,1.211,Math.abs(x))*ramp(1.55,1.899,y)*ramp(2.85,2.389,y);
+      // Fade the cheek follow-through into the fixed nape. Neighbours
+      // on the shell and the overlapping locks use the same falloff.
+      const flex=ramp(.815,1.211,Math.abs(x))*ramp(1.55,1.899,y)*
+        ramp(2.85,2.389,y)*ramp(.27,.96,z);
       return [[head,1-flex],[sideBone(fringe,x),flex]];
     }
     if(mesh.name==='Kerchief') {

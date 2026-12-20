@@ -70,9 +70,9 @@ export function comb(mesh,field,amount,tint,start=0,end=mesh.geometry.attributes
   }
 }
 
-export function silkTip(mesh,path,width,depth,axis,rows=6) {
+export function silkTip(mesh,path,width,depth,axis,rows=6,cols=6) {
   mesh.sweep(path,t=>{
     const r=sin(PI*t)**.66*(1.48-1.14*t);
     return [width*r,depth*r];
-  },axis,white,rows,6,undefined,true);
+  },axis,white,rows,cols,undefined,true);
 }

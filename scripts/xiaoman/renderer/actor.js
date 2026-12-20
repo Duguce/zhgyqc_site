@@ -17,21 +17,21 @@ const noShot={paw:0,wink:0,eyes:0,nod:0,roll:0,ear:0,lids:0,joy:0,x:0,y:0};
 
 export function resident(model) {
   const rig=postureRig(model),paint=expressionPainter(model).paint;
-  // Broaden the facial disc around the skull joint, leaving the muzzle
+  // Shape the facial disc around the skull joint, leaving the muzzle
   // depth and the limb solver's world-space contact targets intact.
-  rig.head.scale.set(1.115,1.008,1);
-  for(const fringe of rig.fringe) fringe.scale.set(1.13,1.065,1.06);
+  rig.head.scale.set(1.087,1.016,1);
+  for(const fringe of rig.fringe) fringe.scale.set(1.09,1.051,1.04);
   for(const leg of rig.legs) leg.toe.scale.x=1.085;
-  for(const wing of rig.wings) wing.scale.set(1.085,1.06,1.045);
+  for(const wing of rig.wings) wing.scale.set(1.123,1.123,1.065);
   const travel=model.getObjectByName('Travel');
   const mouth=model.getObjectByName('ExpressionMouth').geometry.attributes.position;
   const lips=mouth.clone();
   const dress=drape(model);
   const state={time:0,mode:'Stand',speed:1.15,mood:'Calm',route:null,loc:{x:0,z:0,yaw:-.48},
     target:null,head:zero(),eye:zero(),body:{...upright},idle:0,grab:0,height:0,lift:0,
-    gesture:'',gait:null,weights:moods.map(()=>0),contacts:[],rig,travel};
+    gesture:'',gait:null,weights:moods.map(()=>0),contacts:[],cradle:0,rig,travel};
   let start=state.body,age=4,next=4.3,glance=zero(),blinkTime=2.45,blink=-1,breath=0;
-  let cradle=0,attentionLag=0,soften=0,pupil=1,previousIdle;
+  let attentionLag=0,soften=0,pupil=1,previousIdle;
   let trailingLid=0,closure=0,curl=0,queue=[],gestures=[],jump=0,landing=0,floorSpeed=0,drop=0;
   const swish=new Float64Array(rig.tail.length);
   const lag=[0,0,0],gust=[0,0],previous={pitch:0,roll:0};
@@ -207,8 +207,8 @@ export function resident(model) {
     // Gather the forepaws after the rear pads take the weight. Release
     // them gradually for a drag, wave, meal or grooming reach.
     const gather=plume*ramp(.57,1,body.fold)*(1-Math.max(Wave,shot.paw,Wash,Lick,Feed));
-    cradle=follow(cradle,gather,flightPose?23:10,dt);
-    mood.flap+=.29*plume+.36*(flightPose?.spread||0)+.17*(flightPose?.beat||0);
+    const cradle=state.cradle=follow(state.cradle,gather,flightPose?23:10,dt);
+    mood.flap+=.103*plume+.36*(flightPose?.spread||0)+.17*(flightPose?.beat||0);
     mood.ear-=.106+.041*plume;
     mood.tail+=.029*(env.wind||0)*sin(t*2.1);
     mood.turn+=.045*soften*side;
@@ -251,7 +251,7 @@ export function resident(model) {
       // toes keep their world-space support through a lean or long rest.
       const settle=ledge*(env.rest||0), lean=ledge*(env.lean||0);
       rig.hips.position.y-=landing+.405*ledge+.09*settle;
-      rig.neck.position.y-=.046*ledge+.052*settle+.034*lean;
+      rig.neck.position.y-=.102*ledge+.052*settle+.034*lean;
       rig.neck.position.z+=.052*lean;
       // Bring the muzzle down first. Lift one pad to meet it while the
       // other three stay planted, including when washing from a sit.
@@ -266,9 +266,9 @@ export function resident(model) {
         const high=active?Math.max(wave,lick):0;
         if(leg.front) {
           const hold=cradle*(1-high);
-          g.p.y+=hold*(.76+.016*body.breath);
-          g.p.z+=.515*hold;
-          g.p.x+=leg.side*.088*hold;
+          g.p.y+=hold*(.824+.016*body.breath);
+          g.p.z+=.601*hold;
+          g.p.x+=leg.side*.079*hold;
           g.roll-=.37*hold;
           g.yaw-=leg.side*.25*hold;
         } else if(env.site) {
@@ -306,7 +306,10 @@ export function resident(model) {
     }
     rig.neck.position.y+=.022*plume;
     for(const leg of rig.legs) if(leg.front) {
-      leg.toe.scale.set(1.085+.09*ledge,1+.21*ledge,1);
+      // Ease the pad into contact independently of the arm lift.
+      const touch=env.grip?.[leg.side>0?1:0];
+      const pressure=ledge*(touch?.land??1)*(1-Math.max(touch?.lift||0,leg.side<0?shot.paw:0));
+      leg.toe.scale.set(1.085+.065*pressure,1+.188*ledge-.061*pressure,1+.052*pressure);
     }
     emote(rig,mood,state.head.x,state.head.y);
     // A damped cascade carries impulses through the ear, down and end plume.

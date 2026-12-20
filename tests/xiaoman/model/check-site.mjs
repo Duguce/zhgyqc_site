@@ -2,6 +2,7 @@
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {readModel} from './read-model.mjs';
+import {letter} from '../../../scripts/xiaoman/renderer/letter.js';
 import {director} from '../../../scripts/xiaoman/renderer/bridge.js';
 import {resident,holds,actions,responses} from '../../../scripts/xiaoman/renderer/actor.js';
 import {moods} from '../../../scripts/xiaoman/model/feeling.mjs';
@@ -19,6 +20,8 @@ const file=new URL('../../../assets/models/xiaoman/companion.glb',import.meta.ur
 const {scene,animations}=await readModel(await readFile(file));
 assert.equal(animations.length,0);
 const actor=resident(scene.getObjectByName('Xiaoman'));
+const carry=letter(actor);
+const envelope=actor.travel.getObjectByName('Letter');
 const flags=new Set(),properties={};
 const host={classList:{contains:k=>flags.has(k)},closest:()=>null,style:{getPropertyValue:k=>properties[k]}};
 const tick=director(actor,host);
@@ -42,6 +45,8 @@ let frames=0;
 function draw(walk){
   s.time+=1/60;
   tick(s,controls(),walk);
+  carry(0);
+  if(envelope.visible)assert.ok(Number.isFinite(envelope.position.length()),s.action);
   frames++;
   for(const leg of actor.rig.legs){
     const p=leg.toe.getWorldPosition(vec());
@@ -69,13 +74,18 @@ for(let j=0;j<110;j++){
     }
   }
 }
+assert.ok(envelope.visible && envelope.scale.x>1,'the seated messenger holds the letter');
+const wrists=actor.rig.legs.filter(l=>l.front).map(l=>l.toe.getWorldPosition(vec()));
+assert.ok(envelope.getWorldPosition(vec()).distanceTo(wrists[0].lerp(wrists[1],.5))<.1);
 s.action='fly';s.turn++;
 for(let j=90;j>0;j--){
   s.start=s.time-j/60;
   const {dt}=tick(s,controls());
+  carry(1);
   if(j<90)assert.ok(dt>0,'return flight springs stalled');
 }
 assert.ok(actor.body.fold<.01);
+assert.ok(!envelope.visible,'the letter is stowed on departure');
 const gestures=new Set([...actions,...Object.values(responses)]);
 for(const [action,{gesture,pose,mood}] of Object.entries(repertoire)){
   assert.ok(!gesture||gestures.has(gesture),action);

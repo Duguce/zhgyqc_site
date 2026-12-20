@@ -68,21 +68,25 @@ function feather(u,t,grain,ear) {
     const seam=ramp(.74,.97,edge)*ramp(.19,.66,t);
     const line=sin(PI*t)*ramp(.034,.008,Math.abs(edge-.78));
     const honey=mix([255,246,224],[225,157,108],seam);
-    return honey.map(c=>c+light+quill*28+line*26-13*ramp(.28,.01,t));
+    return honey.map(c=>c+light+quill*33+line*27-27*ramp(.38,.01,t)-13*seam);
   }
-  const flow=t+.126*edge+.002*barb*comb+.004*brush;
+  const flow=t+.137*edge+.001*barb*comb+.003*brush;
   const base=mix([255,248,234],[255,212,148],ramp(.21,.401,flow));
   const blue=mix([93,142,222],[24,46,108],.68*ramp(.49,.995,t)+.21*edge);
   const ink=mix(base,blue,ramp(.358,.435,flow));
-  const width=.016+.124*ramp(.669,.29,t);
-  const vein=ramp(width+.016,width*.5,Math.abs(axis))*ramp(.14,.31,t)*ramp(.662,.508,t);
+  const width=.009+.156*ramp(.687,.29,t);
+  const vein=ramp(width+.016,width*.5,Math.abs(axis))*ramp(.14,.31,t)*ramp(.697,.509,t);
   const branch=Math.abs(axis-.53-.18*sin(t*7));
-  const split=ramp(.058,.009,branch)*ramp(.33,.44,t)*ramp(.555,.418,t);
-  const shade=mix(ink,[255,159+51*t,43],Math.max(vein*.99,split*.62));
+  const split=ramp(.081,.008,branch)*ramp(.282,.417,t)*ramp(.567,.427,t);
+  const shade=mix(ink,[255,159+51*t,43],Math.max(vein*.99,split*.83));
   // Taper the pale barbs before the navy tips; paint in atlas space
   // so distant feathers use the same filtered highlights as close-ups.
-  const glint=ramp(.074,.004,Math.abs(axis+.36-.13*sin(5*t)))*ramp(.44,.62,t)*ramp(.94,.68,t);
-  return shade.map(c=>c+light+quill*8+glint*46-18*edge**4*ramp(.3,.56,t));
+  const glint=ramp(.117,.012,Math.abs(axis+.41-.19*sin(5*t)))*ramp(.4,.59,t)*ramp(.97,.68,t);
+  // A second, offset brush mark catches the rolled edge of the vane.
+  const roll=axis-.581+.145*sin(7*t);
+  const sweep=ramp(.108,.012,Math.abs(roll))*ramp(.49,.69,t)*ramp(.986,.821,t);
+  const hollow=ramp(.258,.022,Math.abs(roll+.188))*ramp(.365,.68,t)*ramp(1,.847,t);
+  return shade.map(c=>c+light+quill*8+glint*49+58*sweep-24*hollow-21*edge**4*ramp(.3,.56,t));
 }
 
 // Keep the full collar resolution in the upper half. The lower two
@@ -108,8 +112,11 @@ function linen(){
       const stitch=picket(u*26+.08*sin(13*x),hem-.021);
       const lip=ramp(.02,.001,Math.abs(hem-.063));
       const lap=t+.46*x*Math.sqrt(Math.max(0,1-x*x))*sin(PI*t);
-      const valley=ramp(.065,.006,Math.abs(lap-.432));
-      const light=nap+17*lip-38*fold-54*seam-31*valley;
+      // Let the upper fold cast a tapering shadow across the bias.
+      const valley=ramp(.103,.008,Math.abs(lap-.432));
+      const ridge=ramp(.07,.014,Math.abs(lap-.561))*ramp(.75,.21,Math.abs(x));
+      const tuck=ramp(.65,.34,lap)*ramp(.03,.36,t);
+      const light=nap+17*lip-38*fold-54*seam-39*valley+28*ridge-22*tuck;
       return [243+light+53*stitch,231+light+78*stitch,222+light+65*stitch];
     }
     const edge=Math.abs(x),gather=1-ramp(.08,loop?.92:.64,t);
@@ -179,10 +186,10 @@ function cloudPaint() {
       }
     }
   }
-  // Raised, offset locks with pointed ends, rather than a uniform zigzag.
+  // Broad, swept locks meet under the gold spiral.
   const locks=[
-    [.052,.121,.496],[.212,.148,.579],[.354,.12,.498],
-    [.491,.092,.421],[.663,.098,.41],[.796,.086,.465],[.93,.083,.537]
+    [.053,.133,.511],[.224,.144,.428],[.381,.128,.541],
+    [.602,.156,.438],[.787,.132,.522],[.943,.101,.444]
   ];
   return png(n,(u,v)=>{
     const f=(v-stemFraction)/(1-stemFraction);
@@ -208,26 +215,26 @@ function cloudPaint() {
       tuft*(21*ramp(.34,1,band)-13*ramp(-.2,-1,band));
     const tip=ramp(.04,.544,f);
     const blue=mix([31,62,131],[123,151,220],.23+.54*tip+.074*wave);
-    const gold=mix([250,189,130],[253,234,213],ramp(.31,.591,f));
+    const gold=mix([250,211,179],[253,236,215],ramp(.31,.591,f));
     const root=(v/stemFraction)+.037*wave+.036*cos(x*7)+grain*.0016;
     let color=mix([255,230,199],blue,ramp(.185,.31,root));
     if(f>0) {
-      let edge=.334+.013*wave-.021*(x-.4);
+      let edge=.334+.006*wave-.021*(x-.4);
       for(const [center,width,height] of locks) {
         const turn=(center<.45?.045:-.028)*sin(14*(f-height));
         const distance=Math.abs(x-center+turn)/width;
-        const tuft=height-(.12+.165*distance)*distance;
+        const tuft=height-.177*distance*distance;
         edge=Math.max(edge,tuft);
       }
-      const cut=f-edge+.0014*grain+.006*sin(94*x+7*f);
+      const cut=f-edge+.0008*grain+.003*sin(94*x+7*f);
       const under=mix(color,[173,178,208],ramp(-.152,.037,cut)*.66);
-      color=mix(under,gold,ramp(-.023,.049,cut));
+      color=mix(under,gold,ramp(-.066,.071,cut));
       // Honey-colored rim and a soft curl over the crown.
       const ridge=f-.754+.72*(u-.448)**2;
       const crown=ramp(.0,.078,ridge)*ramp(.13,.063,ridge)*ramp(.5,.19,Math.abs(u-.46));
       const curl=f-.625+.66*(u-.68)**2;
       const shade=ramp(-.008,.021,curl)*ramp(.061,.02,curl)*ramp(.32,.079,Math.abs(u-.68));
-      color=mix(color,[240,150,65],.72*crown+.204*shade);
+      color=mix(color,[240,150,65],.43*crown+.155*shade);
     }
     const fade=ramp(.012,.07,v)*ramp(.988,.935,v);
     return color.map((c,i)=>255+fade*(c-255+light*(i===0?.49:.77)));
