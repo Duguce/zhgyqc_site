@@ -1,70 +1,87 @@
 import assert from 'node:assert/strict';
 
-// Hold each GPU asset independently. Only a real first paint can unlock
-// entry, even on a direct desk return with a viewport change in flight.
-export async function preflight(browser,baseURL) {
-  const page = await browser.newPage({baseURL,viewport:{width:1280,height:800}});
-  page.setDefaultTimeout(14000);
-  const errors=[];
-  page.on('pageerror',e=>errors.push(e.message));
-  const glb='**/models/xiaoman/*.glb', camera='**/nest/qy35.*.glb';
-  const inspect = () => page.evaluate(()=>{
-    const veil=document.querySelector('#arrival');
-    return [getComputedStyle(veil).opacity, document.querySelector('main').inert,
-      +veil.querySelector('[role=progressbar]').getAttribute('aria-valuenow') < 100];
-  });
-  const hold = async path => {
-    let release;
-    const gate=new Promise(resolve=>{release=resolve});
-    await page.route(path,async route=>{
-      await gate;
-      await route.continue().catch(()=>{});
-    },{times:1});
-    return release;
-  };
-  const releaseActor=await hold(glb), releaseCamera=await hold(camera);
-  try {
+export async function fallback(browser,baseURL) {
+  const page=await browser.newPage({baseURL,viewport:{width:390,height:760}});
+  try{
     await page.addInitScript(()=>{
-      const samples=window.preflight=[];
-      function sample() {
-        const veil=document.querySelector('#arrival');
-        const room=document.querySelector('.room');
-        const root=document.querySelector('#resident')?.shadowRoot;
-        if(room && (!veil || veil.classList.contains('leaving'))) {
-          const model=root?.querySelector('dialog')?.dataset.renderer;
-          const lens=!!room.querySelector('.lens.rendered canvas');
-          const plate=room.querySelector('.surface');
-          samples.push([model,lens,plate.complete && plate.naturalWidth>2000]);
-        }
-        if (!room?.classList.contains('ready')) requestAnimationFrame(sample);
-      }
-      requestAnimationFrame(sample);
+      const get=HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext=function(type,...args){
+        return type==='webgl2'?null:get.call(this,type,...args);
+      };
     });
-    const requests = [glb,camera].map(path=>page.waitForRequest(path));
+    await page.goto('/nest/cascade/?weather=snow&period=night#desk');
+    await page.waitForURL('**/nest/?weather=snow&period=night#desk');
+    await page.locator('.arr-links').waitFor();
+    assert.deepEqual(await page.locator('.arr-links a').allTextContents(),
+      ['Home','Research','Blog','Moments','Photos']);
+    assert.equal(await page.locator('.arr-track:visible,.arr-actions:visible').count(),0);
+    await page.locator('.arr-links a').first().click();
+    await page.waitForURL(baseURL+'/');
+  }finally{await page.close()}
+}
+
+// Hold both required models. A resize while loading must not reveal a partial scene.
+export async function preflight(browser,baseURL) {
+  const page=await browser.newPage({baseURL,reducedMotion:'reduce'});
+  try{
+    const actor='**/models/xiaoman/companion.*.glb',camera='**/nest/qy35.*.glb';
+    const pending=[actor,camera].map(pattern=>{
+      const received=page.waitForRequest(pattern);
+      let release;
+      const gate=new Promise(resolve=>release=resolve);
+      return {received,release,setup:page.route(pattern,async route=>{
+        await gate;
+        await route.continue();
+      })};
+    });
+    await Promise.all(pending.map(item=>item.setup));
     await page.goto('/nest/?weather=clear&period=day#desk',{waitUntil:'domcontentloaded'});
-    await Promise.all(requests);
-    await page.waitForFunction(()=>performance.getEntriesByName('nest:decoded').length);
-    assert.deepEqual(await inspect(),['1',true,true]);
-    releaseActor();
-    await page.setViewportSize({width:1140,height:780});
-    await page.waitForFunction(()=>+document.querySelector('[role=progressbar]').getAttribute('aria-valuenow')>=87);
-    assert.deepEqual(await inspect(),['1',true,true]);
-    releaseCamera();
+    await Promise.all(pending.map(item=>item.received));
+    await page.setViewportSize({width:840,height:510});
+    for(const item of pending){
+      await page.locator('#arrival .arr-track').waitFor();
+      assert.equal(await page.locator('main').evaluate(m=>m.inert),true);
+      const reply=page.waitForResponse((await item.received).url());
+      item.release();
+      await (await reply).finished();
+    }
     await page.locator('main[data-stage=desk]:not([inert])').waitFor();
-    const frames=await page.evaluate(()=>window.preflight);
-    assert.ok(frames.length && frames.every(([m,c,p])=>m==='webgl'&&c&&p),JSON.stringify(frames));
-    assert.ok(await page.locator('#resident').evaluate(host=>host.shadowRoot.companionPortrait()?.eyes.length===2));
-    // A failed actor must open in a stable 2D pose without disabling the desk.
-    await page.route(glb,r=>r.abort(),{times:1});
-    await page.goto('/nest/?weather=snow&period=night&temp=-5');
+    assert.equal(await page.locator('#arrival').count(),0);
+    await page.evaluate(()=>retreat.renderer.getContext().getExtension('WEBGL_lose_context').loseContext());
+    await page.locator('.arr-links').waitFor();
+    assert.equal(await page.locator('main').evaluate(m=>m.inert),true);
+  }finally{await page.close()}
+}
+
+// Cover transient failures separately from unsupported graphics. A retry
+// must replace only the missing texture, leaving both models intact.
+export async function recovery(browser,baseURL){
+  const page=await browser.newPage({baseURL,reducedMotion:'reduce',viewport:{width:840,height:510}});
+  const pattern='**/nest/cascade/gorge.*.webp';
+  let count=0,models=0;
+  page.on('request',r=>{if(r.url().endsWith('.glb'))models++});
+  try{
+    page.setDefaultTimeout(60000);
+    await page.route(pattern,route=>++count===1?route.fulfill({status:503,body:''}):route.continue());
+    await page.addInitScript(()=>{
+      const original=HTMLImageElement.prototype.decode;
+      HTMLImageElement.prototype.decode=function(){
+        if(this.src.startsWith('blob:'))return Promise.reject(new Error('Decode rejected'));
+        return original.call(this);
+      };
+    });
+    await page.goto('/nest/?period=night&weather=clear');
     await page.locator('main[data-stage=room]:not([inert])').waitFor();
-    assert.equal(await page.locator('#resident dialog[data-renderer=fallback]').count(),1);
-    assert.equal(await page.locator('.companion-model').count(),0);
-    assert.deepEqual(errors,[]);
-    console.log('Deferred actor, camera, direct desk, resize and 2D recovery OK');
-  } finally {
-    releaseActor();
-    releaseCamera();
-    await page.close();
-  }
+    assert.equal(count,2);
+    assert.equal(models,2);
+    assert.equal(await page.locator('#arrival').count(),0);
+    await page.unroute(pattern);
+    count=0;
+    await page.route(pattern,route=>{count++;return route.fulfill({status:503,body:''})});
+    await page.reload();
+    await page.locator('.arr-links').waitFor();
+    assert.equal(count,2);
+    assert.equal(await page.locator('.arr-track:visible,.arr-caption:visible').count(),0);
+    assert.equal(await page.getByText(/classic nest/i).count(),0);
+  }finally{await page.close()}
 }

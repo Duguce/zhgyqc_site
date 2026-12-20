@@ -179,8 +179,7 @@ export async function inspection(opts,ui){
     print.replaceChildren(image);print.hidden=false;link.href=item.path;
   }
   const [{mount}]=await Promise.all([import(files.inspect),import(files.capture),import(files.lab),album()]);
-  const ready=await mount(main,link,reduced,ui.project,catalog.photos,controller.signal);
-  ready();
+  await mount(main,link,reduced,ui.project,catalog.photos,controller.signal);
   addEventListener('storage',()=>album().catch(()=>{}));
   addEventListener('pageshow',()=>album().catch(()=>{}));
   return {sync,visit:()=>location.assign(link.href),open(){

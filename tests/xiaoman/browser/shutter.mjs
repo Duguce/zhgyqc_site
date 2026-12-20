@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-export async function shutter(browser,baseURL,cascade=false) {
+export async function shutter(browser,baseURL) {
   const page = await browser.newPage({baseURL,viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
   const errors = [];
   page.on('pageerror',error=>errors.push(error.message));
@@ -23,14 +23,9 @@ export async function shutter(browser,baseURL,cascade=false) {
   },[name,id]);
   const active = attrs=>el('#inspect[open]'+attrs).waitFor();
   async function lift() {
-    if(cascade){
-      await page.waitForFunction(()=>window.retreat?.tour.view==='desk');
-      await press('h');
-      await el('#list button').filter({hasText:'Inspect camera'}).tap();
-    }else{
-      await el('.lens.rendered').waitFor();
-      await el('.camera').tap();
-    }
+    await page.waitForFunction(()=>window.retreat?.tour.view==='desk');
+    await press('h');
+    await el('#list button').filter({hasText:'Inspect camera'}).tap();
     await active('[data-mode=live]');
     await el('main[data-stage=shooting]').waitFor();
   }
@@ -40,7 +35,7 @@ export async function shutter(browser,baseURL,cascade=false) {
     return inspect.getAttribute('data-photo');
   };
   try {
-    await page.goto(cascade?'/nest/cascade/?weather=snow&period=day&view=desk':'/nest/?weather=snow&period=day#desk');
+    await page.goto('/nest/?weather=snow&period=day&view=desk');
     if (!await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'))) return;
     // Simulate a v1 roll with seven negatives. A grid may migrate only
     // the six thumbnails on the visible page. New shots use the v2 store.

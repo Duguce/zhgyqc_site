@@ -38,7 +38,7 @@ try{
   });
   await page.goto('/?weather=clear&period=dusk');
   await key('Alt+Shift+N');
-  await page.waitForURL('**/nest/cascade/**');
+  await page.waitForURL('**/nest/**');
   await page.waitForSelector('main[data-stage=entry]:not([inert])');
   assert.equal(await page.locator('#arrival,#skip').count(),0);
   assert.ok(await page.evaluate(()=>retreat.camera.position.z < -9));
@@ -93,7 +93,16 @@ try{
   await escape();
   await click(.501,.236,'window');await ready('outside');await shot('valley');
   await escape();await ready('room');
-  await page.mouse.wheel(0,-155);await ready('desk');await shot('desk');
+  await page.mouse.wheel(0,-155);
+  await page.waitForFunction(()=>retreat.tour.view==='desk');
+  // A menu selection made before the dolly stops must run once on arrival.
+  await command('Inspect camera');
+  await ready('desk');
+  await page.waitForSelector('#inspect[open][data-mode=live]');
+  await page.waitForFunction(()=>document.querySelector('#inspect').style.getPropertyValue('--lift')==='1');
+  await escape();
+  await page.locator('#inspect').waitFor({state:'hidden'});
+  await shot('desk');
   // A tiny camera shift used to flip the depth test for most of the
   // lamplight. Sample a fixed patch rather than comparing the moving pet.
   const flicker=await page.evaluate(()=>{
@@ -242,7 +251,7 @@ try{
   await page.evaluate(()=>sessionStorage.removeItem('xm.retreat.arrived.v1'));
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({reducedMotion:'reduce'});
-  await page.goto('/nest/cascade/?weather=snow&temp=-9&period=night');
+  await page.goto('/nest/?weather=snow&temp=-9&period=night');
   await page.waitForFunction(()=>!!window.retreat);
   assert.equal(await page.evaluate(()=>retreat.tour.view),'room');
   await page.waitForTimeout(220);await shot('mobile');
@@ -265,8 +274,8 @@ try{
   await page.waitForURL(new URL(note,baseURL).href);
   assert.deepEqual(errors,[]);
   console.log('Rug, replay, silent camera, portrait layout and reduced motion OK');
-  await viewfinder(browser,baseURL,true);
-  await shutter(browser,baseURL,true);
+  await viewfinder(browser,baseURL);
+  await shutter(browser,baseURL);
   console.log('Original finder and shutter suites passed in the 3D room');
 } catch(err){
   console.error(errors.slice(0,3));

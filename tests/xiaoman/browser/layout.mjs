@@ -11,7 +11,7 @@ export async function journey(openPage, width, sky, period) {
   await page.clock.setFixedTime(new Date('2026-07-05T14:00:00Z'));
   const requests = [];
   page.on('request', req => requests.push(new URL(req.url()).pathname));
-  await page.goto('/?nest=classic&weather=' + sky + '&period=' + period);
+  await page.goto('/?weather=' + sky + '&period=' + period);
   await page.evaluate(() => document.fonts.ready);
   const feather = page.locator('#xm > button');
   const pet = page.locator('#messenger');
@@ -78,15 +78,22 @@ export async function journey(openPage, width, sky, period) {
     await press(pet);
     const select = el => mobile ? el.tap() : el.click();
     await select(wheel.locator('[data-pick=Nest]'));
-    // Keep asset decode and the first WebKit paint out of the click
-    // deadline. Still require a real, unobstructed mouse/touch target.
-    await page.locator('main:not([inert]) .room.ready').waitFor({timeout:15000});
-    await page.locator('#arrival').waitFor({state:'detached'});
-    await select(page.locator('.folder'));
-    await page.locator('#papers[open]').waitFor();
-    await select(page.locator('#papers form button'));
-    await select(page.locator('.outlook'));
-    await page.waitForURL(url);
+    await page.waitForURL(url=>url.pathname==='/nest/');
+    await page.locator('#world').waitFor({state:'attached'});
+    const target = new URL(page.url());
+    assert.equal(target.searchParams.get('weather'),sky);
+    assert.equal(target.searchParams.get('period'),period);
+    assert.ok(target.hash.includes('from=home'));
+    // Leaving while WebKit is decoding creates spurious load errors. Check
+    // the real return path after either a complete frame or a link-only visit.
+    await page.locator('main[data-stage=room]:not([inert]), [data-unavailable] .arr-links').waitFor({timeout:90000});
+    if(await page.locator('[data-unavailable]').count()){
+      assert.equal(await page.evaluate(()=>!!document.getElementById('world').getContext('webgl2')),false);
+      await page.goBack();
+    }else{
+      await page.keyboard.press('Escape');
+    }
+    await page.waitForURL(url,{timeout:15000});
   }
   await page.close();
   console.log(width, sky, period, 'OK');

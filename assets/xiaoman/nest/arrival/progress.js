@@ -1,4 +1,4 @@
-// Both Nest renderers use the same progress easing, labels and final dissolve.
+// Reserve the final five points for the first composited frame.
 export function arrival(veil,reduced,demo) {
   const track=veil.querySelector('.arr-track');
   const label=veil.querySelector('.arr-phase');

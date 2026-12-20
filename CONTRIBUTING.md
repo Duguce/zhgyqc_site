@@ -43,13 +43,13 @@ starter’s `scripts/` directory.
 [Xiaoman](assets/xiaoman/) belongs to the personal site and stays outside
 the Qinglan starter. Run `make studio` to preview the [Studio](http://127.0.0.1:1313/xiaoman-studio/),
 [2D and 3D side by side](http://127.0.0.1:1313/xiaoman-compare/) or the
-[2D Nest](http://127.0.0.1:1313/nest/?xiaoman=2d). Use `PORT=1413` if needed.
+[3D Nest](http://127.0.0.1:1313/nest/). Use `PORT=1413` if needed.
 
 The [2D artwork](assets/xiaoman/art/xiaoman.svg) supplies the fallback and the
 3D palette. Hugo uses prebuilt assets. To edit the [3D sources](scripts/xiaoman/),
 run `npm ci --prefix scripts/xiaoman` once, then `make build-xiaoman` and
-`make check-xiaoman-assets`. Keep the two files in `assets/models/xiaoman/`,
-the camera's `qy35.glb` and `assets/vendor/three-rangefinder.js` in sync with
+`make check-xiaoman-assets`. Keep the files in `assets/models/xiaoman/`
+and the camera's `qy35.glb` in sync with
 their sources. Keep local studies, captures and build copies under `.audit/`.
 
 Use `make test-xiaoman` for unit tests. With Playwright set up as described
@@ -59,38 +59,41 @@ motion, first appearance and fallback. This also needs the 3D dependencies.
 
 The personal site includes [Xiaoman’s Nest](http://127.0.0.1:1313/nest/) when
 the companion is enabled. Choose **Nest** on Xiaoman’s wheel or press
-**Alt + Shift + N** on any site page. The door or Escape returns to the previous
+**Alt + Shift + N** on any site page. Press **H** for controls. Escape from the room returns to the previous
 page and scroll position. Direct visits return home. Only the local Hugo
 server includes Studio and accepts weather previews.
 
 The [site script](assets/xiaoman/site/nest.js) saves the last blog bookmark,
 one Moment and two photo IDs locally. Open the book to resume reading, the
 letter to revisit a Moment or a print to view its photo. The room uses the
-first two gallery photos until you open others. The basket puts Xiaoman to
-sleep. Tap Xiaoman to wake up or pet them to build affection.
+first two gallery photos until you open others. Choose **Rest on the rug** to let Xiaoman sleep. Tap Xiaoman to wake up.
 
 Give each paper a unique, stable `id` in [publications.yaml](data/publications.yaml)
-to include it in the folder. Select a title to jump to the homepage card,
-or a bookmark to save it on this device. The folder remembers the last
-paper opened from either page. Escape closes the folder first.
+to include it on the tablet. Select a title to jump to the homepage card,
+or a bookmark to save it on this device. The tablet remembers the last
+paper opened from either page. Escape closes the list first.
 
 **Visit Nest** uses the configured city's weather and the site's saved theme.
 Run `python3.11 api/weather.py` alongside Hugo for live local observations.
-The desk lamp switches on in low light. Click it to override the lighting
-until it matches the automatic setting again. **Preview in Nest** opens a
-scene using Studio's environment controls, without changing site preferences.
+The desk lamp remembers your choice locally. The first visit in a tab
+plays the full approach unless the visitor prefers reduced motion. The old
+`/nest/cascade/` address forwards the query and fragment to `/nest/`.
+Visitors without WebGL 2 can still follow the site links.
 
 Try [spring dawn](http://127.0.0.1:1313/nest/?weather=clear&period=dawn&season=spring),
 [summer rain](http://127.0.0.1:1313/nest/?weather=rain&temp=28&wind=-0.6&season=summer),
 [autumn dusk](http://127.0.0.1:1313/nest/?weather=clear&period=dusk&season=autumn)
 or [winter snow](http://127.0.0.1:1313/nest/?weather=snow&temp=-9&period=night&season=winter).
-Add `phase=0.5` to a clear night preview for a full moon.
 
-[Room art](assets/xiaoman/nest/art/) loads only inside the Nest. Keep the
-window transparent in all three compositions. Check the sill, lamp, chime,
-book and rug against their CSS positions after replacing a plate. The
-[environment](assets/xiaoman/nest/environment/) uses Qinglan's weather
-cache and solar clock. Only the Nest renders rain and snow behind the frame.
+The [scene](scripts/xiaoman/cascade/) owns the camera path, weather and
+lighting. It uses [room textures](assets/xiaoman/nest/cascade/) and the
+[desk artwork](assets/xiaoman/nest/art/). Keep the cup crop in the Hugo
+partial aligned with the UV coordinates in `ceramics.js`. The [camera](assets/xiaoman/nest/rangefinder/)
+reads the live scene for its viewfinder and saved photographs.
+
+Run `make test-nest` against a running Studio server with WebGL 2 for
+the full journey, desk, camera, prints and mobile checks. To test
+loading interruptions and texture recovery, run `make compare-xiaoman`.
 
 In Studio, filter clips by group or name and use **Add clip** to build a
 loop. Pause to mark a pose, then select its diamond to return to that frame.
@@ -169,8 +172,8 @@ Preserve [third-party notices](themes/qinglan/THIRD_PARTY_NOTICES.md).
 ### Companion regression checks
 
 Run `make verify-xiaoman EXTRA_BROWSERS="webkit firefox"` with the corresponding
-Playwright engines installed. Chromium runs the full interaction suite and the
-Studio snapshots. WebKit and Firefox check the main user journeys. The Linux
+Playwright engines installed. Chromium checks Studio snapshots, the homepage, the 3D desk and camera.
+The software GPU uses reduced motion for the desk test. WebKit and Firefox check the main user journeys. The Linux
 headless Chromium references in `tests/xiaoman/frames/linux/` come from run
 [49973434546](https://github.com/Duguce/zhgyqc_site/actions/runs/49973434546)
 on the pre-refactor revision. The original Chrome references stay in the parent

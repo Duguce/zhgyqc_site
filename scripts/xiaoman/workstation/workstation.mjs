@@ -1,8 +1,6 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
-// Scene units are millimetres. A common orthographic rig keeps the two
-// lighting passes pixel aligned and the hinge fixed on the leather pad.
+// Scene units are millimetres.
 const PI=Math.PI;
 function shape(w,d,r){
  const q=new T.Shape(),x=-w/2,y=-d/2
@@ -63,80 +61,4 @@ export function mini(p){
  knob(p,rim,1.45,.7,21,25,63.45,true)
  knob(p,led,.93,1,21,25,63.56,true)
  p.rotation.y=-.105
-}
-function lamp(p,lit) {
- slab(p,black,106,4,71,18,0,2,0,.9)
- slab(p,bronze,111,2.1,76,20,0,5,0,.45)
- slab(p,slate,112,12,77,20,0,11,0,2)
- slab(p,edge,109,1.1,74,19,0,16.6,0,.45)
- slab(p,slate,108,1.5,73,18,0,17.1,0,.5)
- for (const [m,y,r,h] of [[black,18,11.2,2],[gold,23,9.6,8],[bronze,27,9,.45],[gold,27.4,8.5,.45]])knob(p,m,r,h,26,y,10)
- for(let i=0;i<44;i++)knob(p,bronze,.32,7.3,26+9.57*Math.sin(i*PI/22),23,10+9.57*Math.cos(i*PI/22))
- box(p,black,.8,.3,4,26,27.8,15)
- knob(p,lit?led:ash,1.3,.45,7,18,10)
- knob(p,black,15,3,-21,19,-6);knob(p,gold,14.3,2,-21,21,-6);knob(p,slate,13,13,-21,28,-6)
- const joint=(x,y,r,z)=>{
-   knob(p,slate,r,18,x,y,z,true)
-   knob(p,edge,r-.6,1,x,y,z+9,true)
-   knob(p,black,r-1,1,x,y,z+9.6,true)
-   knob(p,gold,r-2.4,2,x,y,z+10,true)
-   band(p,bronze,r-3,.5,x,y,z+11)
-   knob(p,bronze,r*.26,.4,x,y,z+11.15,true)
-   box(p,black,r*.32,.6,.6,x,y,z+11.34).rotateZ(.38)
- }
- function arm(a,b,w,z) {
-   const h=Math.hypot(b[0]-a[0],b[1]-a[1]), t=Math.atan2(a[0]-b[0],b[1]-a[1])
-   const q=new T.Group();q.rotation.z=t;q.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,z);p.add(q)
-   box(q,slate,w,h,13,0,0,0,2.4)
-   box(q,edge,1.2,h-8,1,-w*.38,0,6.15)
-   box(q,black,w*.45,h-14,1.4,0,0,6.32)
-   box(q,bronze,1.4,h-16,1,0,0,6.95)
- }
- arm([-21,34],[-51,125],15,-6)
- arm([-51,125],[28,219],13,-6)
- joint(-21,34,11,-6);joint(-51,125,12,-6);joint(28,219,10,-6)
- const head=new T.Group();p.add(head);head.position.set(29,219,-6);head.rotation.z=-.07;head.rotation.x=-.58
- slab(head,slate,150,12,40,15,78,0,0,2.9)
- slab(head,bronze,146,2,37,14,78,-5,0,.55)
- slab(head,black,144,3,36,13,78,-6.7,0,.7)
- slab(head,lit?new T.MeshBasicMaterial({color:0xfff5d9}):material(0xded9c7,.1),133,2,29,12,78,-8,0,.8)
-}
-// Bake both states together. The room can then blend them even on devices
-// without WebGL, without changing the painted silhouette during a dolly.
-export function render() {
-  const renderer = new T.WebGLRenderer({alpha:true,antialias:true});
-  const pm = new T.PMREMGenerator(renderer);
-  const environment = pm.fromScene(new RoomEnvironment(),.065);
-  const output = {};
-  for (const computer of [false,true]) {
-    const w = computer ? 162 : 280, h = computer ? 116 : 240;
-    const cx = computer ? 0 : 70, base = computer ? -21 : -14;
-    const camera = new T.OrthographicCamera(cx-w/2,cx+w/2,h+base,base,.01,2000);
-    camera.position.z = 600;
-    renderer.setSize(w*6,h*6);
-    for (const lit of [false,true]) {
-      const scene = new T.Scene(), body = new T.Group();
-      scene.environment = environment.texture;
-      scene.environmentIntensity = lit ? .69 : .87;
-      scene.add(body);
-      if (computer) mini(body);
-      else lamp(body,lit);
-      body.rotation.x = computer ? .318 : .258;
-      function light(x,y,z,color,intensity) {
-        const source = new T.DirectionalLight(color,intensity);
-        source.position.set(x,y,z);
-        scene.add(source);
-      }
-      light(1,3,-1,lit ? 0x9dbfff : 0xffebcf,lit ? 1.24 : 1.95);
-      light(-3,2,1,lit ? 0xffc889 : 0xffebd5,lit ? 3.6 : 1.6);
-      light(.5,1,2,lit ? 0xa6befc : 0xd9edff,lit ? .56 : .75);
-      light(3,.7,-2,0xffddac,.62);
-      renderer.render(scene,camera);
-      output[(computer ? 'mini' : 'arm')+(lit ? '-lit' : '')] = renderer.domElement.toDataURL().split(',')[1];
-    }
-  }
-  environment.dispose();
-  pm.dispose();
-  renderer.dispose();
-  return output;
 }

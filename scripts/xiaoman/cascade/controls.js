@@ -46,13 +46,13 @@ export function controls(opts){
   const ui=panels(opts),pick=picking(scene,camera,pet);
   const hints=el('hint'),site=document.body.dataset.home;
   const dialog=()=>document.querySelector('dialog[open]');
-  let follow=false,old,drag,hover,elapsed=0,pending='';
+  let follow=false,old,drag,hover,elapsed=0,pending=null;
   function hint(text,seconds=0){
     hints.textContent=text;elapsed=seconds;
   }
   function go(view,after=''){
     if(tour.moving)return;
-    pending=after;
+    pending=after?()=>invoke(after):null;
     hover=null;hint('');delete canvas.dataset.target;
     tour.go(view);
   }
@@ -102,21 +102,29 @@ export function controls(opts){
       default:if(tour.view!=='room')back();
     }
   }
+  // The menu can open while the camera is still travelling. Apply the
+  // last explicit selection once the view arrives, never mid-flight.
+  function select(label,action){
+    ui.row(label,()=>{
+      pending=null;
+      if(tour.moving)pending=action;
+      else action();
+    });
+  }
   function menu(){
     ui.page('Explore the retreat');
-    ui.row('Return to the centre',()=>go('room'));
-    if(tour.view!=='desk')ui.row('Approach the desk',()=>go('desk'));
+    select('Return to the centre',()=>go('room'));
+    if(tour.view!=='desk')select('Approach the desk',()=>go('desk'));
     for(const id of ['window','pet','rest','mac','journal','moments','papers','photo','camera','lamp','cup']){
       if(id==='papers'&&!el('papers'))continue;
-      ui.row(id==='rest'&&pet.asleep?'Wake Xiaoman':labels[id],()=>{
+      select(id==='rest'&&pet.asleep?'Wake Xiaoman':labels[id],()=>{
         if(id==='moments'||id==='journal')return ui.reading(id==='journal'?'blogs':'moments');
         if((id==='camera'||id==='cup')&&tour.view!=='desk')return go('desk',id);
         invoke(id);
       });
     }
-    ui.row(env.paused?'Resume ambient motion':'Pause ambient motion',()=>{env.paused=!env.paused});
-    ui.row('Replay arrival',()=>go('entry'));
-    ui.row('Classic Nest','../');
+    select(env.paused?'Resume ambient motion':'Pause ambient motion',()=>{env.paused=!env.paused});
+    select('Replay arrival',()=>go('entry'));
     ui.row('Back to the site',site);
   }
   function eventPoint(e){return {x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2}}
@@ -191,7 +199,7 @@ export function controls(opts){
       if(!dialog()&&tour.view==='room')go('rest');
     }
     if(pending&&!dialog()&&!tour.moving){
-      const action=pending;pending='';invoke(action);
+      const action=pending;pending=null;action();
       hover=null;
     }
     if(hover&&!dialog()&&!tour.moving){

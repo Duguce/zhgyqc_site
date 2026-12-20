@@ -7,17 +7,6 @@ import { trackViewer } from './gallery.js';
 // Personal site only. No visible controls or room assets on site pages.
 const door = document.querySelector('script[data-nest]').dataset;
 const {section, entry, preview} = door;
-// Keep the wheel's prefetch and the site-wide shortcut on the same route.
-// Hugo preview can pin the classic room in one tab for comparisons.
-let classic = false;
-if (preview !== undefined) {
-  const choice = new URLSearchParams(location.search).get('nest');
-  try {
-    if (choice === 'classic' || choice === 'cascade') sessionStorage.setItem('xm.retreat.preview', choice);
-    classic = sessionStorage.getItem('xm.retreat.preview') === 'classic';
-  } catch { classic = choice === 'classic'; }
-}
-if (!classic) door.nest += 'cascade/';
 // Hugo preview only. Keep reading pages and the projected site quiet.
 if (MODE === 'preview' && !window.frameElement?.hasAttribute('data-projected') &&
     ['auto','2d','3d'].includes(new URLSearchParams(location.search).get('xiaoman'))) {
@@ -76,8 +65,6 @@ function visit() {
   // Forward only development overrides, never arbitrary page parameters.
   const params = new URLSearchParams(location.search);
   const destination = new URL(door.nest, location.href);
-  const renderer = params.get('xiaoman');
-  if (preview !== undefined && ['2d','3d','auto'].includes(renderer)) destination.searchParams.set('xiaoman',renderer);
   if (preview !== undefined && params.has('weather')) {
     for (const key of ['weather','period','temp','wind','season','intensity']) {
       if (params.has(key)) destination.searchParams.set(key, params.get(key));

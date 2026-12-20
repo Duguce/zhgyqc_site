@@ -11,11 +11,17 @@
 {{ if .weather.enabled }}<meta name="site-weather"{{ if .preview }} data-preview{{ end }} content="{{ .source }}" data-refresh="{{ .weather.refreshMinutes }}">{{ end }}
 <script>{{ .palette | safeJS }}</script>
 <style>{{ .critical | safeCSS }}</style>
-<link rel="stylesheet" href="{{ .style }}">
-<link rel="modulepreload" href="{{ .files.world }}">
+<script>
+  // Keep navigation usable even when the scene module itself cannot load.
+  addEventListener('error',event=>{
+    if(event.target?.hasAttribute?.('data-essential')) document.documentElement.dataset.unavailable='';
+  },true);
+</script>
+<link rel="stylesheet" data-essential href="{{ .style }}">
+<noscript><style>.arr-track,.arr-caption{display:none}#arrival .arr-links{display:flex}</style></noscript>
 </head>
 <body data-home="{{ .home }}" data-view="loading" {{ if .preview }}data-preview{{ end }}>
-{{ .arrival | safeHTML }}
+{{ partial "xiaoman/arrival.html" . }}
 <main data-silent class="room" aria-label="Xiaoman’s Nest" inert>
 <h1 hidden>Xiaoman’s Nest</h1>
 <canvas id="world" tabindex="0" aria-label="Xiaoman’s Nest. Drag to look around, scroll to approach the desk, or press H for controls."></canvas>
@@ -40,7 +46,19 @@
 <dialog id="projector" aria-label="Mac mini" data-home="{{ .home }}">{{ .screen | safeHTML }}</dialog>
 <script type="application/json" id="files">{{ .files | jsonify | safeJS }}</script>
 <script type="application/json" id="catalog">{{ .catalog | jsonify | safeJS }}</script>
-<script type="module" src="{{ .files.world }}"></script>
+<script type="module">
+  const root=document.documentElement;
+  const files=JSON.parse(document.getElementById('files').textContent);
+  // Request the renderer only when the actual scene canvas is usable.
+  const unavailable=()=>{root.dataset.unavailable=''};
+  try{
+    if(!root.hasAttribute('data-unavailable') && document.getElementById('world').getContext(
+        'webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'})){
+      const timer=setTimeout(unavailable,45000);
+      import(files.world).catch(unavailable).finally(()=>clearTimeout(timer));
+    }else unavailable();
+  }catch{unavailable()}
+</script>
 
 </body>
 </html>

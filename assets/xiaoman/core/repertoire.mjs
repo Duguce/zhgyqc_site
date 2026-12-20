@@ -29,13 +29,7 @@ const groups = [
 ];
 export const repertoire = Object.fromEntries(groups.flatMap(([pose,gesture,mood,names]) =>
   names.split(' ').map(name=>[name,{pose,gesture,mood}])));
-// Keep the supporting paws at the rail. A floor grooming reach puts
-// the wrist behind the lip and leaves only the toes visible at the nose.
-const seated = new Map([['Jump',''],['Lick','Swish'],['Wash','Nuzzle'],['Groom','Nuzzle']]);
-export function response(state, desk, walking) {
-  const cue = repertoire[state.action];
-  if (walking) return {pose:'Stand',gesture:'',mood:'Calm'};
-  if (desk) return {pose:'Stand',gesture:seated.get(cue?.gesture)??cue?.gesture,mood:cue?.mood||'Calm'};
-  if (cue) return cue;
-  return {pose:state.rest>.85?'Sit':'Stand',mood:'Calm'};
+
+export function response(state) {
+  return repertoire[state.action] ?? {pose:state.rest>.85?'Sit':'Stand',mood:'Calm'};
 }

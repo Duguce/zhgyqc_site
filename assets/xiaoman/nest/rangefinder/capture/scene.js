@@ -1,4 +1,3 @@
-import {portrait} from './portrait.js';
 import {track,crop,framed} from './tracking.mjs';
 import {rack,focusPlane,meter} from './optics.mjs';
 
@@ -9,150 +8,6 @@ export function canvas(w=width,h=height) {
   c.width = w;
   c.height = h;
   return c;
-}
-
-function plate(ctx,img,x,y,w,h) {
-  if (!img || img.hidden || !(img.naturalWidth ?? img.width)) return;
-  ctx.drawImage(img,x,y,w,h ?? w*img.naturalHeight/img.naturalWidth);
-}
-function glow(ctx,x,y,r,color) {
-  const g = ctx.createRadialGradient(x,y,0,x,y,r);
-  g.addColorStop(0,color);
-  g.addColorStop(1,'transparent');
-  ctx.fillStyle = g;
-  ctx.fillRect(x-r,y-r,r*2,r*2);
-}
-function windowView(ctx,room,night) {
-  const style = getComputedStyle(room);
-  const sky = ctx.createLinearGradient(0,45,0,rim);
-  sky.addColorStop(0,style.getPropertyValue('--zenith').trim() || '#77aadf');
-  sky.addColorStop(1,style.getPropertyValue('--horizon').trim() || '#fff0d6');
-  ctx.fillStyle = sky;
-  ctx.fillRect(-pad,-pad,span+2*pad,1500+2*pad);
-  const vista = room.querySelector('.vista');
-  ctx.save();
-  for (const star of vista.querySelectorAll('.stars i')) {
-    ctx.globalAlpha = Number(style.getPropertyValue('--star-light'))*.72;
-    ctx.fillStyle = 'ivory';
-    ctx.fillRect(parseFloat(star.style.left)*26,parseFloat(star.style.top)*8,2,2);
-  }
-  const orb = vista.querySelector(night?'.moon':'.sun');
-  const light = getComputedStyle(orb);
-  ctx.globalAlpha = Number(light.opacity);
-  const x = parseFloat(light.left)/vista.clientWidth*span;
-  const y = parseFloat(light.top)/vista.clientHeight*rim;
-  glow(ctx,x,y,170,'#fff2b57a');
-  ctx.fillStyle='#fff6d6';
-  ctx.translate(x,y);
-  ctx.scale(2.4,2.4);
-  if (night) ctx.fill(new Path2D(orb.querySelector('path').getAttribute('d') || ''));
-  else { ctx.beginPath(); ctx.arc(0,0,16,0,2*Math.PI); ctx.fill(); }
-  ctx.restore();
-  const hills = vista.querySelector('.hills');
-  ctx.save();
-  ctx.filter = getComputedStyle(hills.parentNode).filter+' '+getComputedStyle(hills).filter;
-  plate(ctx,hills,0,215,span,590);
-  const snow = vista.querySelector('.snowcap');
-  if (snow) {
-    ctx.globalAlpha = +getComputedStyle(snow).opacity;
-    plate(ctx,snow,0,215,span,590);
-  }
-  ctx.restore();
-  if (night) {
-    ctx.fillStyle = '#18346175';
-    ctx.fillRect(-pad,-pad,span+2*pad,2*rim);
-  }
-  // In the bottom corners the desk tapers away. Fade the landscape into
-  // the room colour before reaching the lower edge of the mountain plate.
-  const edge=ctx.createLinearGradient(0,rim-22,0,rim+44);
-  const base=night?'#203b61':'#a3bfce';
-  edge.addColorStop(0,base+'00');
-  edge.addColorStop(1,base);
-  ctx.fillStyle=edge;
-  ctx.fillRect(-pad,rim-22,span+2*pad,rim);
-}
-function precipitation(ctx,weather,x,y,seconds) {
-  if (weather.hidden) return;
-  const field = weather.particles?.();
-  if (!field?.weather) return;
-  const {flakes,drops,time,drying,fading} = field;
-  const {sky,wind,intensity,temperature} = field.weather;
-  const rain = sky==='rain';
-  const strength = drying ? Math.max(0,1-(drying-1)/1.5) : 1-fading;
-  ctx.save();
-  ctx.translate(-x,-y);
-  ctx.beginPath();
-  ctx.rect(0,0,span,rim);
-  ctx.clip();
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = rain ? '#d7efff' : temperature < -3 ? '#dcf3ff' : '#fffdf6';
-  // Integrate each moving particle along its own tangent, not the static
-  // glass or desk. Short exposures freeze the current particle positions.
-  for (const p of flakes) {
-    const drift = rain ? wind*.7 : wind*.17+.04*Math.cos(time*1.65+p.phase);
-    const fall = rain ? 1.8+intensity : .13+.03*intensity;
-    const dx = drift*span*p.z*seconds, dy = fall*rim*p.z*seconds;
-    ctx.lineWidth = rain ? 1+p.z : 1.2+5*p.z*p.z;
-    ctx.globalAlpha = strength*(.16+.79*p.z)/Math.sqrt(1+dy/16);
-    ctx.beginPath();
-    ctx.moveTo(p.x*span,p.y*rim);
-    ctx.lineTo(p.x*span-dx,p.y*rim-dy);
-    ctx.stroke();
-  }
-  for (const p of drops) {
-    ctx.globalAlpha = .35*p.z;
-    ctx.beginPath();
-    ctx.arc(p.x*span,p.y*rim,4*p.z,0,Math.PI);
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-function table(ctx,room,lit) {
-  const get = s=>room.querySelector(s);
-  ctx.save();
-  ctx.filter = getComputedStyle(get('.furniture > .surface')).filter;
-  plate(ctx,get('.furniture > .surface'),0,rim-.21*depth,span,1.3*depth);
-  ctx.filter = getComputedStyle(get('.spread')).filter;
-  plate(ctx,get('.spread'),.395*span,rim-.085*depth,.29*span,.86*depth);
-  ctx.restore();
-  ctx.save();
-  ctx.globalCompositeOperation='source-atop';
-  if (lit) glow(ctx,702,996,605,'#ffba6059');
-  // Soft occlusion sits under the feet, not under the lamp's long arm.
-  for (const [x,y,r] of [[814,978,162],[543,975,120],[421,1311,164],[2160,982,130]]) {
-    ctx.save();
-    ctx.translate(x,y);
-    ctx.scale(1,.21);
-    glow(ctx,0,0,r,'#100a09c2');
-    ctx.restore();
-  }
-  ctx.restore();
-}
-function props(ctx,room,lit) {
-  const get = s=>room.querySelector(s);
-  function prop(name,x,y,w) {
-    const img = get('.'+name+(lit?' img+img':' img'));
-    ctx.save();
-    ctx.filter = getComputedStyle(img.parentNode).filter;
-    plate(ctx,img,x*span-w/2,rim+y-w*img.naturalHeight/img.naturalWidth,w);
-    ctx.restore();
-  }
-  prop('mini',.313,.31*depth,.111*span);
-  prop('brass',.2325,.27*depth+26,.2352*span);
-  tile(ctx,room,'maple',.83,.32,442,427,1.85,0,3.8884);
-}
-
-function tile(ctx,room,name,x,y,w,h,left,top,scale) {
-  const img = room.querySelector('.'+name+' img');
-  ctx.save();
-  ctx.translate(x*span-w/2,rim+y*depth-h);
-  ctx.beginPath();
-  ctx.rect(0,0,w,h);
-  ctx.clip();
-  ctx.filter = getComputedStyle(img.parentNode).filter;
-  plate(ctx,img,-left*w,-top*h,w*scale);
-  ctx.restore();
 }
 
 // Cache the complete field, not one crop per drag event. The source mask
@@ -259,13 +114,9 @@ function steam(ctx,x,y,strength,now,radius) {
 
 export function scene(room,light,reduced) {
   const pull=rack();
-  const subject=room.querySelector('#resident');
   const source=room.cameraStage;
-  const samplePose=source?.portrait ?? portrait(subject);
-  const weather=room.querySelector('.vista canvas');
-  const sky=plane(0,source?1460:820,0), desk=plane(source?610:rim-14,1460,2);
-  const objects=source?plane(0,1460,1.6):plane(320,1040,1.6);
-  const cup=source?plane(480,1460,2.35,0,670):plane(1040,1350,2.35,260,570);
+  const sky=plane(0,1460,0),desk=plane(610,1460,2);
+  const objects=plane(0,1460,1.6),cup=plane(480,1460,2.35,0,670);
   const frame=canvas(),ctx=frame.getContext('2d');
   const filters='filter' in ctx;
   const head=canvas(935,570);
@@ -297,7 +148,7 @@ export function scene(room,light,reduced) {
     const style=document.documentElement.style;
     const key=[period,sky,lit,style.getPropertyValue('--light'),style.getPropertyValue('--gold')].join('/');
     const outside=[key,style.getPropertyValue('--zenith'),style.getPropertyValue('--horizon'),
-      Math.round(25*Number(room.style.getPropertyValue('--snow'))),room.querySelector('.snowcap')?.naturalWidth].join('/');
+      Math.round(25*Number(room.style.getPropertyValue('--snow')))].join('/');
     return {key,outside,style};
   }
   // Let the lift keep painting between full-resolution GPU transfers.
@@ -327,10 +178,10 @@ export function scene(room,light,reduced) {
     const blur=z=>Math.abs(z-lens.depth)*(z===2?7:11)*lens.aperture;
     if (seconds===undefined || !climate) {
       const {key,outside,style}=lighting();
-      sky.rebuild(outside,blur(0),source?.outside ?? (c=>windowView(c,room,night)),lens.moving);
-      desk.rebuild(key,blur(2),source?.table ?? (c=>table(c,room,lit)),lens.moving);
-      objects.rebuild(key,blur(1.6),source?.props ?? (c=>props(c,room,lit)),lens.moving);
-      cup.rebuild(key,blur(2.35),source?.cup ?? (c=>tile(c,room,'cup',.16,.79,291,282,1.48,.31,5.225)),lens.moving);
+      sky.rebuild(outside,blur(0),source.outside,lens.moving);
+      desk.rebuild(key,blur(2),source.table,lens.moving);
+      objects.rebuild(key,blur(1.6),source.props,lens.moving);
+      cup.rebuild(key,blur(2.35),source.cup,lens.moving);
       climate={night,lit,steam:Number(style.getPropertyValue('--steam'))};
     }
     ctx.fillStyle=climate.night?'#203b61':'#a3bfce';
@@ -339,7 +190,6 @@ export function scene(room,light,reduced) {
     if (z!==1) ctx.imageSmoothingQuality='high';
     ctx.scale(z,z);
     sky.draw(ctx,x,y);
-    if(weather)precipitation(ctx,weather,x,y,seconds ?? 1/exposure.denominator);
     desk.draw(ctx,x,y);
     if (pose.img) {
       ctx.save();
@@ -366,17 +216,17 @@ export function scene(room,light,reduced) {
     return {frame,framed:framed(view,pose.eyes),exposure,sensor:exposure,meter:locked?null:light,moving:lens.moving,view:{...view},period,weather:weatherName,lit};
   }
   // Sample the last completed desk frame synchronously at release.
-  // Never let a pending SVG decode replace a newer WebGL exposure.
+  // Never let a pending preview replace a newer WebGL exposure.
   function freeze(){
-    const current=source?.portrait() ?? subject?.shadowRoot?.companionPortrait?.();
+    const current=source.portrait();
     if(!current)return false;
     ++generation;
     pose=current;
     return true;
   }
-  return {view,focus,resetFocus,paint,lock,freeze,prepare:source?prepare:null,async sample(preview=false){
+  return {view,focus,resetFocus,paint,lock,freeze,prepare,async sample(preview=false){
     const id=++generation;
-    const value=await samplePose(preview);
+    const value=await source.portrait(preview);
     if (id!==generation) return;
     pose=value;
     follow();

@@ -1,11 +1,4 @@
 {{/* Personal site only. Resolve URLs here, offer URL hints to the wheel only on intent. */}}
-{{- $options := dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/room.js"
-    "defines" (dict "MODEL_DRIVER" .defines.MODEL_DRIVER "WEATHER_PROPS" .weather "STYLES" (jsonify (resources.Get "xiaoman/ui/pet.css" | minify).Content)) -}}
-{{- $js := resources.Get "xiaoman/nest/room.js" | js.Build $options | fingerprint -}}
-{{- $input := resources.Get "xiaoman/nest/camera/input.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/input.js") | fingerprint -}}
-{{- $folio := resources.Get "xiaoman/nest/desk/folio.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/folio.js") | fingerprint -}}
-{{- $roam := resources.Get "xiaoman/nest/roam.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/roam.js") | fingerprint -}}
-{{- $engine := resources.Get "vendor/three-rangefinder.js" | resources.Copy "nest/three.js" | fingerprint -}}
 {{- $glb := resources.Get "xiaoman/nest/rangefinder/qy35.glb" | resources.Copy "nest/qy35.glb" | fingerprint -}}
 {{- $catalog := partial "xiaoman/catalog.html" . -}}
 {{- $lab := resources.Get "xiaoman/nest/rangefinder/capture/lab.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/lab.js") | fingerprint -}}
@@ -13,48 +6,27 @@
 {{- $controls := resources.Get "xiaoman/nest/rangefinder/controls.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/controls.js"
     "defines" (dict "LAB" (jsonify $lab.RelPermalink) "CAPTURE" (jsonify $capture.RelPermalink) "FILM" (jsonify (jsonify $catalog.film)))) | fingerprint -}}
 {{- $inspect := resources.Get "xiaoman/nest/rangefinder/index.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/inspect.js"
-    "defines" (dict "CONTROLS" (jsonify $controls.RelPermalink) "ENGINE" (jsonify $engine.RelPermalink) "MODEL" (jsonify $glb.RelPermalink) "PREVIEW" (cond hugo.IsServer "true" "false"))) | fingerprint -}}
-{{- $desk := resources.Get "xiaoman/nest/desk/index.js" | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" "nest/table.js" "defines" (dict "INSPECT" (jsonify $inspect.RelPermalink) "SCREEN" (jsonify (resources.Get "xiaoman/nest/workstation/screen.html").Content) "PAWS" (jsonify (resources.Get "xiaoman/nest/desk/paws.html").Content))) | fingerprint -}}
-{{- $deskCSS := slice (resources.Get "xiaoman/nest/desk/view.css") (resources.Get "xiaoman/nest/desk/finish.css") (resources.Get "xiaoman/nest/rangefinder/view.css") (resources.Get "xiaoman/nest/workstation/screen.css") | resources.Concat "nest/table.css" | minify | fingerprint -}}
-{{- $style := slice (resources.Get "xiaoman/nest/desk/materials.css") (resources.Get "xiaoman/nest/room.css") (resources.Get "xiaoman/nest/papers.css") (resources.Get "xiaoman/nest/environment/window.css") (resources.Get "xiaoman/nest/environment/ambience.css") (resources.Get "xiaoman/nest/desk/projection.css") (resources.Get "xiaoman/nest/workstation/fixtures.css") | resources.Concat "nest/room.css" | minify | fingerprint -}}
-{{- $critical := slice (resources.Get "xiaoman/nest/arrival/screen.css") (resources.Get "xiaoman/nest/environment/desk-light.css") | resources.Concat "nest/inline.css" | minify -}}
+    "defines" (dict "CONTROLS" (jsonify $controls.RelPermalink) "PREVIEW" (cond hugo.IsServer "true" "false"))) | fingerprint -}}
+{{- $critical := resources.Get "xiaoman/nest/arrival/screen.css" | minify -}}
 {{- $palette := resources.Get "xiaoman/nest/arrival/palette.js" | js.Build (dict "target" "es2020" "minify" true) -}}
-{{- $boot := resources.Get "xiaoman/nest/arrival/boot.js" | js.Build (dict "target" "es2020" "minify" true "defines" (dict "DRAWING" (jsonify .drawing) "PREVIEW" (cond hugo.IsServer "true" "false"))) -}}
 {{- $weather := site.Params.weather -}}
-{{- $location := printf "%s/%s" (upper (trim ($weather.country | default "") " ")) (lower (trim ($weather.city | default "") " ")) -}}
-{{- $wall := eq (index site.Data.qinglan.landmarks $location) "great-wall" -}}
 {{- $art := dict -}}
-{{- $plates := slice "study" "loft" "square" "blossoms" "branch" "fixtures" "qy35-rest" "surface" -}}
-{{- $plates = $plates | append (cond $wall (slice "ridge" "snow") (slice "mountains")) -}}
-{{- range $plates -}}
+{{- range slice "fixtures" "surface" -}}
   {{- $source := resources.Get (printf "xiaoman/nest/art/%s.png" .) -}}
   {{- if eq . "fixtures" -}}
-    {{- /* Keep atlas coordinates, omit obsolete lamp and camera artwork. */ -}}
-    {{- $props := ($source.Crop "1228x421 TopLeft").Crop "758x421 Right" -}}
-    {{- $source = ($source.Crop "1672x520 Bottom").Filter (images.Padding 421 0 0 0 "#00000000") (images.Overlay $props 470 0) -}}
+    {{- /* Cup glaze and handle sample this unscaled patch, including mip gutters. */ -}}
+    {{- $source = ($source.Crop "768x368 TopLeft").Crop "208x208 BottomRight" -}}
   {{- end -}}
   {{- $image := $source.Process "webp q97" | resources.Copy (printf "nest/%s.webp" .) | fingerprint -}}
   {{- $art = merge $art (dict . $image.RelPermalink) -}}
 {{- end -}}
-{{- range slice "mini" "mini-lit" "arm" "arm-lit" -}}
-  {{- $plate := resources.Get (printf "xiaoman/nest/workstation/%s.webp" .) | resources.Copy (printf "nest/%s.webp" .) | fingerprint -}}
-  {{- $art = merge $art (dict . $plate.RelPermalink) -}}
-{{- end -}}
-{{- $small := (resources.Get "xiaoman/nest/art/surface.png").Resize "1440x webp q97" | resources.Copy "nest/worktop.webp" | fingerprint -}}
-{{- $art = merge $art (dict "worktop" $small.RelPermalink) -}}
-{{- range $file := slice "feather" "cover" -}}
-  {{- $vector := resources.Get (printf "xiaoman/nest/art/%s.svg" $file) | resources.Copy (printf "nest/%s.svg" $file) | fingerprint -}}
-  {{- $art = merge $art (dict $file $vector.RelPermalink) -}}
-{{- end -}}
-{{- $view := dict "js" $js.RelPermalink "input" $input.RelPermalink "folio" $folio.RelPermalink "css" $style.RelPermalink "home" site.Home.RelPermalink "art" $art "wall" $wall
-    "arrival" (partial "xiaoman/arrival.html" site.Home | replaceRE ">\\s+<" "><") "critical" $critical.Content "boot" $boot.Content "palette" $palette.Content
+{{- $feather := resources.Get "xiaoman/nest/art/feather.svg" | resources.Copy "nest/feather.svg" | fingerprint -}}
+{{- $art = merge $art (dict "feather" $feather.RelPermalink) -}}
+{{- $view := dict "home" site.Home.RelPermalink "art" $art
+    "critical" $critical.Content "palette" $palette.Content
     "papers" (partial "xiaoman/papers.html" site.Home) "preview" hugo.IsServer "weather" $weather "source" (partial "site/weather-url.html" site.Home)
     "defaultTheme" (site.Params.appearance.theme | default "auto") "theme" (partial "site/theme-bootstrap.html" site.Home) "catalog" $catalog.sections -}}
-{{- $page := resources.Get "xiaoman/nest/room.html" | resources.ExecuteAsTemplate "nest/index.html" (merge $view (dict "roam" $roam.RelPermalink "desk" $desk.RelPermalink "deskCSS" $deskCSS.RelPermalink)) -}}
-{{- $page.Publish -}}
 {{- $cascade := partial "xiaoman/cascade.html" (merge $view (dict "camera" $glb.RelPermalink "inspect" $inspect.RelPermalink "capture" $capture.RelPermalink "lab" $lab.RelPermalink)) -}}
-{{- $classic := dict "style" $style.RelPermalink "module" $js.RelPermalink
-  "ridge" (cond $wall $art.ridge $art.mountains)
-  "fixtures" $art.fixtures "worktop" $art.worktop
-  "wide" $art.study "square" $art.square "tall" $art.loft -}}
-{{- return (cond hugo.IsServer (merge $cascade (dict "classic" $classic)) $cascade) -}}
+{{- $redirect := resources.Get "xiaoman/nest/redirect.html" | resources.ExecuteAsTemplate "nest/cascade/index.html" $view -}}
+{{- $redirect.Publish -}}
+{{- return $cascade -}}

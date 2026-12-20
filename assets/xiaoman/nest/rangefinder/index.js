@@ -7,10 +7,7 @@ export async function mount(room,link,reduced,project,catalog,signal) {
   const panel = document.getElementById('inspect');
   const canvas = panel.querySelector('canvas');
   const desk = link.closest('#desk');
-  const lens = room.querySelector('.lens');
   const stage = room.cameraStage;
-  const plate = document.createElement('canvas');
-  const print = document.createElement('a');
   const model = await rig(canvas,room,signal);
   if (signal.aborted) return model.dispose();
   const {camera,controls} = model.controls;
@@ -20,7 +17,7 @@ export async function mount(room,link,reduced,project,catalog,signal) {
     model.preview(image);
     if (panel.open) queue();
   },putDown);
-  let active = false, refreshTimer, frame, hold = 0;
+  let frame, hold = 0;
   let lift = 0, goal = 0, last = 0, yaw, pitch, zoom;
   let dx, dy, scale, targetZoom, destination, returning;
   let wheel = 0, detent = 0;
@@ -50,79 +47,22 @@ export async function mount(room,link,reduced,project,catalog,signal) {
     wheel = detent = 0;
     model.preview(null);
     room.classList.remove('holding');
-    stage?.hold(false);
+    stage.hold(false);
     if (panel.open) panel.close();
-    // The desk uses its own small plate. Retire the large MSAA buffer.
+    // Retire the inspection buffer when the camera returns to the 3D desk.
     if (!scope.signal.aborted) model.size(1);
   }
 
   function fallback() {
     scope.abort();
-    clearTimeout(refreshTimer);
-    observer.disconnect();
     stop();
-    plate.remove();
-    print.remove();
-    lens?.classList.remove('rendered');
     link.removeAttribute('aria-haspopup');
     link.removeAttribute('aria-controls');
-    if (active && !stage) link.setAttribute('aria-label',print.getAttribute('aria-label'));
     model.dispose();
   }
 
-  // Only commit a decoded frame at rest. Keep the old plate throughout
-  // a dolly, even if loading or a weather update finishes mid-flight.
-  const observer = new MutationObserver(records => {
-    if (records.some(r => r.target === link)) syncPhoto();
-    if (records.some(r => r.target !== link)) schedule();
-  });
-  function syncPhoto() {
-    const label = link.getAttribute('aria-label');
-    if (label !== 'Inspect camera') {
-      print.setAttribute('aria-label',label);
-      link.setAttribute('aria-label','Inspect camera');
-    }
-    print.href = link.href;
-    print.hidden = room.querySelector('.snapshot')?.hidden ?? true;
-  }
-  function refresh(prime = false) {
-    if (scope.signal.aborted || panel.open || room.hasAttribute('data-moving') ||
-        (!prime && (document.hidden || (!active && desk.inert)))) return;
-    if (stage) {
-      if (!active) {
-        active = true;
-        link.setAttribute('aria-haspopup','dialog');
-        link.setAttribute('aria-controls','inspect');
-        on(link,'click',pickUp);
-      }
-      return;
-    }
-    if (!plate.isConnected) lens.append(plate);
-    if (!plate.clientWidth) return;
-    try { model.snapshot(plate); } catch { fallback(); return; }
-    if (active) return;
-    active = true;
-    lens.classList.add('rendered');
-    if (!prime && !reduced.matches) {
-      // Retain a complete silhouette while the original plate fades out.
-      lens.querySelector('img').animate([{visibility:'visible',opacity:1},
-        {visibility:'visible',opacity:0}],{duration:230,easing:'ease-out'});
-    }
-    link.setAttribute('aria-haspopup','dialog');
-    link.setAttribute('aria-controls','inspect');
-    print.className = 'print-link';
-    link.after(print);
-    syncPhoto();
-    observer.observe(link,{attributeFilter:['href','aria-label']});
-    on(link,'click',pickUp);
-  }
-  function schedule() {
-    clearTimeout(refreshTimer);
-    refreshTimer = setTimeout(refresh,140);
-  }
-
   function measure() {
-    const rect = stage?.bounds() ?? lens.getBoundingClientRect();
+    const rect = stage.bounds();
     dx = rect.left + rect.width/2 - panel.clientWidth/2;
     dy = rect.top + rect.height/2 - panel.clientHeight*.49;
     scale = rect.width / canvas.clientWidth;
@@ -142,7 +82,7 @@ export async function mount(room,link,reduced,project,catalog,signal) {
       paint(performance.now());
       if (!panel.open) return;
       room.classList.add('holding');
-      stage?.hold(true);
+      stage.hold(true);
       e.preventDefault();
     } catch { fallback(); }
   }
@@ -240,19 +180,14 @@ export async function mount(room,link,reduced,project,catalog,signal) {
   });
   on(panel,'cancel',e => { e.preventDefault(); if (!goal || !photos.escape()) putDown(); });
   on(panel,'click',e => { if (e.target===panel) putDown(); });
-  on(panel,'close',() => { if (!panel.open) { stop(); schedule(); } });
+  on(panel,'close',() => { if (!panel.open) stop(); });
   on(canvas,'webglcontextlost',fallback);
   on(window,'pagehide',stop);
-  on(window,'pageshow',schedule);
   on(window,'resize',() => {
-    if (!panel.open) return schedule();
+    if (!panel.open) return;
     try { measure(); queue(); } catch { fallback(); }
   });
-  on(room,'settled',schedule);
-  on(document,'visibilitychange',schedule);
-  observer.observe(room,{attributeFilter:['class']});
-  observer.observe(document.documentElement,{attributeFilter:['data-period','data-sky','style']});
-  plate.setAttribute('aria-hidden','true');
-  if (room.classList.contains('ready')) refresh();
-  return () => refresh(true);
+  link.setAttribute('aria-haspopup','dialog');
+  link.setAttribute('aria-controls','inspect');
+  on(link,'click',pickUp);
 }

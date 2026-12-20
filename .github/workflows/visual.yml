@@ -23,6 +23,13 @@ jobs:
           node-version: 22
       - name: Test site and template tooling
         run: make test
+      - name: Verify Xiaoman models and the 3D room
+        run: |
+          npm ci --prefix scripts/xiaoman
+          # Test the shipped GLB directly. Re-encoding its embedded PNGs
+          # can produce different compressed bytes across Node builds.
+          node tests/xiaoman/model/check-site.mjs
+          node scripts/xiaoman/cascade/build.mjs --check
       - name: Build the Beijing weather fixture
         env:
           HUGO_PARAMS_WEATHER_ENABLED: "true"

@@ -5,12 +5,7 @@ import { createRequire } from 'node:module';
 import { mkdir, readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { continuity } from './continuity.mjs';
-import { arrival } from './arrival.mjs';
 import { nest } from './nest.mjs';
-import { roaming } from './roam.mjs';
-import { desk } from './desk.mjs';
-import { deskMemory } from './desk-memory.mjs';
 import { frames, interrupt, soak, workbench, layouts, homepage } from './studio.mjs';
 
 const build = process.argv[2] || 'public';
@@ -30,31 +25,31 @@ for (const section of ['','blogs','moments','photos','features/city-spots']) {
   const script = html.match(/<script\b[^>]*\bdata-nest=[^>]*>/)?.[0];
   assert.ok(script && !script.includes('data-preview'),section);
 }
-// Budgets refer to the Beijing build. Count the heaviest selected plate
-// and seasonal branch, never the sum of mutually exclusive crops.
+// Charge the only room for the entire cold scene, including its shared
+// companion and camera. Never count the compatibility redirect as a room.
 const nestDir = join(build,'nest');
-const bytes = {};
-const retreat = await readFile(join(nestDir,'cascade','index.html'),'utf8');
-assert.ok(retreat.includes('id="world"') && retreat.includes('noindex') && !/<(?:meta|body)\b[^>]*\bdata-preview/.test(retreat));
-for (const file of await readdir(nestDir)) {
-  // The alternative room has its own assets and never loads on the classic path.
-  if (file === 'cascade') continue;
-  const source = await readFile(join(nestDir,file));
-  const size = /\.(js|css|html)$/.test(file) ? gzipSync(source).length : source.length;
-  bytes[file.split('.')[0] + (file.endsWith('.css') ? 'CSS' : '')] = size;
+const redirect = await readFile(join(nestDir,'cascade','index.html'),'utf8');
+assert.ok(redirect.includes('location.replace') && !redirect.includes('id="world"'));
+assert.match(room,/id=["']?world/);
+assert.doesNotMatch(room,/<body[^>]*data-preview|Classic Nest|id="resident"/);
+const bytes={};
+for(const dir of [nestDir,join(nestDir,'cascade'),join(build,'models','xiaoman')]){
+  for(const file of await readdir(dir,{withFileTypes:true})){
+    if(!file.isFile() || (dir!==nestDir && file.name==='index.html'))continue;
+    const name=file.name.split('.')[0];
+    if(dir.endsWith('xiaoman') && name!=='cascade' && !file.name.endsWith('.glb'))continue;
+    const source=await readFile(join(dir,file.name));
+    bytes[name]=/\.(js|css|html)$/.test(file.name)?gzipSync(source).length:source.length;
+  }
 }
-const background = branch => Math.max(bytes.loft,bytes.square + branch,bytes.study) + (bytes.ridge ?? bytes.mountains);
-const winter = background(bytes.branch) + (bytes.snow ?? 0);
-assert.ok(winter <= 2600*1024, 'Winter plate budget '+winter);
-assert.ok(background(bytes.blossoms) <= 2060*1024, 'Bloom plate budget');
-// Allow 3 KiB for the curved leaf renderer and scene coordination.
-assert.ok(bytes.index < 20*1024 && bytes.room + bytes.roomCSS < 53*1024, 'Room markup and code budgets');
-assert.ok(bytes.roam <= 5*1024, 'Post-arrival movement budget');
-assert.ok(bytes.worktop + bytes.fixtures + bytes["qy35-rest"] < 800*1024, 'Shared desk layers budget');
-assert.ok(bytes.three < 160*1024 && bytes.inspect < 9*1024 && bytes.controls < 8*1024 && bytes.qy35 < 1024*1024, "On-demand 3D camera budget");
-assert.ok(bytes.lab < 10*1024, 'On-demand film and viewfinder budget');
-assert.ok(bytes.capture < 12*1024, 'On-demand capture budget');
-assert.ok(bytes.surface < 600*1024, 'On-demand desk plate budget');
+assert.ok(bytes.index<20*1024 && bytes.cascade+bytes.world<250*1024,'Room code budget');
+assert.ok(bytes.companion<8*1024*1024 && bytes.qy35<1024*1024,'Model budget');
+assert.ok(bytes.inspect<9*1024 && bytes.controls<8*1024 && bytes.lab<10*1024 && bytes.capture<12*1024,'Camera code budget');
+assert.ok(bytes.surface<600*1024 && bytes.fixtures<40*1024,'Desk textures');
+assert.ok(!['room','table','roam','three','worktop','loft','study'].some(name=>name in bytes));
+const total=Object.values(bytes).reduce((a,b)=>a+b,0);
+assert.ok(total<21*1024*1024,'Cold Nest assets: '+total);
+console.log('Nest budget including models and textures',total);
 const files = await readdir(join(build,'xiaoman'));
 assert.ok(!files.some(name => name.includes('studio')));
 const sizes = {};
@@ -63,17 +58,17 @@ for (const file of files) {
   sizes[name] = gzipSync(await readFile(join(build,'xiaoman',file))).length;
 }
 assert.ok(sizes.motion < 5120 && sizes.extras <= 5*1024 && sizes.hover < 2560);
-// Charge the shared vector drawing to both cold paths, even though a
-// visitor who opens Nest from the site downloads it only once.
 const initial = sizes.pet + sizes.motion + sizes.drawing;
 assert.ok(initial <= 19*1024, 'Initial rig and controller size '+initial);
-assert.ok(bytes.room + bytes.roomCSS + sizes.drawing < 53*1024, 'Cold room size');
 const summon = ['pet','motion','drawing','life','days'].reduce((n,k)=>n+sizes[k],0);
 assert.ok(summon <= 36*1024, 'Summon size '+summon);
 console.log('Production excludes Studio. Summon and discoveries (gzip bytes)',summon,sizes.extras);
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const browser = await chromium.launch({channel:process.env.UI_CHANNEL});
+const browser = await chromium.launch({
+  channel:process.env.UI_CHANNEL,
+  args:process.env.CI && process.platform==='linux' ? ['--use-angle=swiftshader','--enable-unsafe-swiftshader'] : []
+});
 const errors = [];
 const baseURL = 'http://127.0.0.1:' + (process.env.XIAOMAN_PORT || 1313);
 const page = await browser.newPage({baseURL,viewport:{width:1280,height:840}});
@@ -89,12 +84,8 @@ try {
   await workbench(page);
   await layouts(page);
   await homepage(page);
-  await arrival(browser,baseURL);
-  await continuity(browser,baseURL);
-  await roaming(browser,baseURL);
-  await desk(browser,baseURL);
-  await deskMemory(browser,baseURL);
-  await nest(page);
+  await page.close();
+  await nest(browser,baseURL);
   assert.deepEqual(errors,[]);
   console.log('Studio keyframes, controls, device/sky matrix and homepage OK');
 } finally {

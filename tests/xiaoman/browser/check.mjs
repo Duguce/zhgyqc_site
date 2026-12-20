@@ -1,13 +1,6 @@
 // Run against a local Hugo server with params.companion.enabled set to true.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { workstation } from './workstation.mjs';
-import { viewfinder } from './viewfinder.mjs';
-import { photography } from './photography.mjs';
-import { shutter } from './shutter.mjs';
-import { rangefinder } from './rangefinder.mjs';
-import { camera } from './camera.mjs';
-import { scene } from './scene.mjs';
 import { journey, avoidance } from './layout.mjs';
 import { drag, touchCompanion, gestures } from './input.mjs';
 import { motion, actions, personality } from './actions.mjs';
@@ -27,13 +20,6 @@ async function openPage(options) {
 
 async function check() {
   await optionalSiteElements(openPage);
-  await camera(browser,baseURL);
-  await rangefinder(browser,baseURL);
-  await shutter(browser,baseURL);
-  await photography(browser,baseURL);
-  await viewfinder(browser,baseURL);
-  await scene(browser,baseURL);
-  await workstation(browser,baseURL);
   if (browser.browserType().name() !== 'chromium') {
     await journey(openPage, 1280, 'clear', 'day');
     await motion(openPage);

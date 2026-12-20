@@ -5,16 +5,11 @@ import { finishes, vertexShader, fragmentShader, lettering } from './optics.js';
 export async function rig(canvas,room,signal) {
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});
   if (!gl) throw new Error('WebGL 2 unavailable');
-  const shared=room.cameraStage?.engine ?? room.querySelector('#resident')?.shadowRoot?.companionEngine;
-  const standalone=()=>import(new URL(ENGINE,location.href).href);
-  const [T,controls,file]=await Promise.all([
-    shared ? shared.catch(standalone) : standalone(),
-    import(new URL(CONTROLS,location.href).href),
-    room.cameraStage?.file ?? fetch(MODEL,{signal}).then(response=>{
-      if (!response.ok) throw new Error('Model unavailable');
-      return response.arrayBuffer();
-    })
+  const [T,controls]=await Promise.all([
+    room.cameraStage.engine,
+    import(new URL(CONTROLS,location.href).href)
   ]);
+  const file=room.cameraStage.file;
   if (signal.aborted) throw new Error('Inspection cancelled');
   const {scene:body}=await new T.GLTFLoader().parseAsync(file,'');
   const scene=new T.Scene();
@@ -139,35 +134,11 @@ export async function rig(canvas,room,signal) {
     camera.updateProjectionMatrix();
     renderer.render(scene,camera);
   }
-  // The 3D desk has its own model, so no snapshot uploads the inspection
-  // geometry before the first lift. Warm it while the room is still covered.
-  if (room.cameraStage) {
-    illuminate();
-    size(16);
-    draw(0,.12,1,0);
-  }
-  // Cache the actual WebGL output on the painted plane. The room can
-  // composite this at 60 Hz without rendering another scene every frame.
-  let cached;
-  function snapshot(plate) {
-    illuminate();
-    const width=Math.ceil(plate.clientWidth*devicePixelRatio);
-    if (!width) return;
-    const key=[width,...sky.toArray(),...light.toArray()].join('/');
-    if (cached===key) return;
-    size(width);
-    draw(0,.12,1);
-    if (gl.isContextLost()) throw new Error('Context lost');
-    const dest=plate.getContext('2d',{willReadFrequently:true});
-    plate.width=canvas.width;
-    plate.height=Math.round(plate.width*280/390);
-    dest.drawImage(canvas,0,(canvas.height-plate.height)/2,plate.width,plate.height,
-      0,0,plate.width,plate.height);
-    if (!cached && !dest.getImageData(plate.width>>1,plate.height>>1,1,1).data[3])
-      throw new Error('No rendered frame');
-    cached=key;
-  }
-  return {controls,caps,shutter,rings,pupil,travel,draw,pick,dial,preview,size,snapshot,illuminate,dispose(){
+  // Compile inspection shaders before the loading veil lifts.
+  illuminate();
+  size(16);
+  draw(0,.12,1,0);
+  return {controls,caps,shutter,rings,pupil,travel,draw,pick,dial,preview,size,illuminate,dispose(){
     body.traverse(mesh=>{ if(mesh.isMesh){mesh.geometry.dispose();mesh.material.dispose();} });
     label.dispose();
     playback.value?.dispose();

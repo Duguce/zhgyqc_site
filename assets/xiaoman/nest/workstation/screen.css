@@ -1,9 +1,3 @@
-#resident.at-desk.beside-screen {
-  left:81%!important; --size:min(14cqw,25dvh);
-}
-@media (max-aspect-ratio:4/3), (max-width:900px) {
-  #resident.at-desk.beside-screen {left:70%!important; --size:min(19cqw,17dvh)}
-}
 #projector {
   position:fixed; inset:0; margin:0; padding:0; border:0; max-width:none; max-height:none;
   width:100%; height:100%; overflow:hidden; background:none; color:#e9faff;

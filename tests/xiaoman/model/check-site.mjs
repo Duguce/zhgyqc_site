@@ -13,18 +13,14 @@ import {createSampler} from '../../../assets/xiaoman/core/pose.mjs';
 import {baseExpression} from '../../../assets/xiaoman/core/expression.mjs';
 import {createController} from '../../../assets/xiaoman/core/controller.mjs';
 import {duration} from '../../../assets/xiaoman/core/actions.mjs';
-import {path} from '../../../assets/xiaoman/nest/floor.mjs';
-import {travelPose} from '../../../assets/xiaoman/nest/desk/travel.mjs';
-
+import {inks} from '../../../scripts/xiaoman/model/palette.mjs';
 const file=new URL('../../../assets/models/xiaoman/companion.glb',import.meta.url);
 const {scene,animations}=await readModel(await readFile(file));
 assert.equal(animations.length,0);
 const actor=resident(scene.getObjectByName('Xiaoman'));
 const carry=letter(actor);
 const envelope=actor.travel.getObjectByName('Letter');
-const flags=new Set(),properties={};
-const host={classList:{contains:k=>flags.has(k)},closest:()=>null,style:{getPropertyValue:k=>properties[k]}};
-const tick=director(actor,host);
+const tick=director(actor);
 // Exercise every cue without a document, vector pose or menu.
 const {state:s}=createController();
 s.dx=s.dy=0;
@@ -32,19 +28,17 @@ s.weather.wind=.33;
 s.weather.light=.3;
 const sample=createSampler();
 const personality=character(()=>[.3,.2,.4,.1,.5],new AbortController().signal);
-let paw=0;
 function controls() {
   const expression=baseExpression(s,'calm',s.weather);
   personality.pose(s,expression,'',2);
-  expression.detail.portraitPaw=paw;
   const {cues}=sample(s,expression);
   assert(Object.values(cues).every(Number.isFinite),s.action);
   return cues;
 }
 let frames=0;
-function draw(walk){
+function draw(){
   s.time+=1/60;
-  tick(s,controls(),walk);
+  tick(s,controls());
   carry(0);
   if(envelope.visible)assert.ok(Number.isFinite(envelope.position.length()),s.action);
   frames++;
@@ -95,26 +89,25 @@ for(const [action,{gesture,pose,mood}] of Object.entries(repertoire)){
   for(let j=0;j<Math.min(5,duration[action])*60;j++)draw();
   s.turn++;s.action='';draw();
 }
-for(const sign of [1,-1]){
-  const route=path([20,90,1],[20+sign*30,89,1],1.6,.1,false,false);
-  for(let t=0;t<route.duration;t+=1/60)draw(route.sample(t));
-  for(let j=0;j<=120;j++){
-    const t=sign>0?j/120:1-j/120;
-    const pose=travelPose(t);
-    if(t>=.52) flags.add('at-desk'); else flags.delete('at-desk');
-    for(const key of ['left','right'])properties['--'+key+'-paw']=pose[key];
-    properties['--peek']=pose.peek;
-    draw({phase:pose.run*4*Math.PI,dir:sign,...pose});
-    if(t===1){
-      for(let k=0;k<110;k++){
-        paw=Math.sin(k*Math.PI/110);
-        properties['--grip-rest']=paw;
-        properties['--grip-lean']=1-paw;
-        draw();
-        const support=actor.rig.legs.find(l=>l.front&&l.side>0);
-        assert.ok(Math.abs(support.toe.getWorldPosition(vec()).y-.828)<.004);
-      }
-    }
+// Run the real 3D journey without depending on the machine's frame rate.
+globalThis.XIAOMAN_INKS=inks(await readFile(new URL('../../../assets/xiaoman/art/xiaoman.svg',import.meta.url),'utf8'));
+const {friend}=await import('../../../scripts/xiaoman/cascade/friend.js');
+const next=await readModel(await readFile(file));
+const pet=friend(scene,next.scene,null);
+const env={alive:true,scene:'Room',lamp:1,holo:0,temp:18,cold:0,sky:'Clear',wind:.2,
+  cloud:.1,light:.7,snow:false,night:false,intensity:.6};
+for(const [goal,jump,height] of [['sleep','down',.012],['table','up',.872]]){
+  pet.rest();
+  const phases=new Set();
+  for(let i=0;i<1200&&pet.phase!==goal;i++){
+    pet.tick(1/60,env);
+    phases.add(pet.phase);
+    assert.ok(pet.root.position.y>=.012-1e-6);
+    for(const leg of pet.actor.rig.legs)assert.ok(leg.toe.matrixWorld.elements.every(Number.isFinite));
+    frames++;
   }
+  assert.ok(phases.has(jump),[...phases].join(','));
+  assert.equal(pet.phase,goal);
+  assert.ok(Math.abs(pet.root.position.y-height)<1e-5);
 }
-console.log(Object.keys(repertoire).length,'live cues, both desk directions and paw support verified in',frames,'frames');
+console.log(Object.keys(repertoire).length,'live cues and round trip to the rug verified in',frames,'frames');

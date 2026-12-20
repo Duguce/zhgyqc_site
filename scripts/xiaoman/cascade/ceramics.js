@@ -26,14 +26,14 @@ export function ceramics(cup,m,soft){
   ring(cup,cork,0,.016,0,.157,.003,true);
   const body=turn([[0,0],[.089,0],[.099,.002],[.107,.009],[.113,.026],[.116,.058],
     [.116,.211],[.115,.225],[.11,.229]]);
-  mesh(cup,swatch(body,m.fixtures,594,192,132,135),glaze,0,.018,0);
+  mesh(cup,swatch(body,m.fixtures,34,32,132,135),glaze,0,.018,0);
   mesh(cup,turn([[.11,.229],[.105,.228],[.104,.219],[.104,.174],[0,.174]]),porcelain,0,.018,0);
   ring(cup,m.gold,0,.245,0,.111,.004,true);
   post(cup,liquid,0,.207,0,.104,.104,.002,64);
   ring(cup,liquid,0,.208,0,.102,.002,true);
   const handle=new T.CatmullRomCurve3([V(-.107,.202,0),V(-.161,.201,0),
     V(-.192,.163,0),V(-.191,.099,0),V(-.154,.06,0),V(-.106,.061,0)]);
-  mesh(cup,swatch(new T.TubeGeometry(handle,32,.015,12),m.fixtures,607,199,112,95),glaze);
+  mesh(cup,swatch(new T.TubeGeometry(handle,32,.015,12),m.fixtures,47,39,112,95),glaze);
   cup.rotation.y=.22;
   contact(cup,soft,0,.001,0,.29,.27,.62);
 }

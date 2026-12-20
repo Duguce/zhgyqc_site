@@ -7,11 +7,6 @@
   #eye_L,#eye_R,#sleeve_L,#sleeve_R,#hand_L,#hand_R,#bendL,#bendR,#blanket,#letter,#flushed),
 [data-model] #faceBase > :is(path,ellipse,circle,use),
 [data-model] .paws { display:none!important; }
-:host(.at-desk) [data-model] #messenger { clip-path:none; }
-:host(.at-desk) [data-model] #pet { translate:none; scale:none; }
-:host(#resident) [data-model] #pet { filter:none; }
-:host(#resident) [data-model] #shade,
-:host(#resident) [data-model] .perch::before { display:none; }
 /* Hold the drawing at the feather until one complete frame is ready. */
 [data-arriving] :is(.perch,#dismiss) { opacity:0; pointer-events:none; }
 .left[data-model] .companion-model { transform:scaleX(-1); }

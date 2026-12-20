@@ -1,8 +1,3 @@
-.lens canvas {position:absolute;z-index:0;inset:0;width:100%;height:100%;pointer-events:none}
-.lens.rendered > img {z-index:1;visibility:hidden}
-.lens.rendered::before {visibility:hidden}
-#desk .camera[aria-haspopup] {cursor:grab}
-#desk .table .print-link {left:74%;top:52%;width:5%;height:23%;min-width:0;rotate:-9deg}
 #inspect {
   margin:0; padding:0; border:0; inset:0; width:100%; max-width:none; max-height:none; height:100%;
   background:transparent; color:#fff2dd; overflow:hidden; user-select:none; -webkit-user-select:none;
@@ -16,12 +11,6 @@
 #inspect > canvas:active {cursor:grabbing}
 #inspect output {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #inspect > canvas:focus-visible {outline:1px solid #ffe4ac77;outline-offset:-2px;border-radius:12px}
-.room.holding .lens {opacity:0;visibility:hidden}
-@media (prefers-reduced-motion:no-preference) {
-  .room:not([data-moving]) .cast :is(.footprints,.shadows) > span + span {transition:opacity .14s ease-out}
-}
-.room.holding :is(.shadows,.footprints) > span + span {opacity:0}
-
 /* The matte is opaque only after the underlying live feed is ready. */
 #inspect .eyepiece {
   position:absolute; inset:0; display:grid; place-items:center; touch-action:none;

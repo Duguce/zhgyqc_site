@@ -58,9 +58,15 @@
       <div class="arr-fill"><svg class="arr-feather" viewBox="0 0 32 30" aria-hidden="true"><path d="M14 25Q3 4 30 1Q30 12 25 16L20 17L23 19Q21 23 14 25Z" fill="var(--gold)"/><path d="M11 30Q16 14 27 5" fill="none" stroke="var(--paper)" stroke-width="1.4"/></svg></div>
     </div>
     <div class="arr-caption"><span class="arr-phase" aria-live="polite">Opening the window</span><span class="arr-count">0%</span></div>
-    <div class="arr-actions" hidden>
-      <a href="{{ .RelPermalink }}">Back to site</a>
-    </div>
-    <noscript>Enable JavaScript to visit the Nest. <a href="{{ .RelPermalink }}">Back to site</a></noscript>
+    <nav class="arr-links" aria-label="Site links">
+      <span role="status">The 3D room is unavailable. Explore the site instead.</span>
+      <a href="{{ .home }}">Home</a>
+      {{ with and (ne site.Params.features.publications false) site.Data.publications }}
+        {{ with where . "id" "!=" nil }}<a href="{{ site.Home.RelPermalink }}#paper-{{ (index . 0).id }}">Research</a>{{ end }}
+      {{ end }}
+      {{ with .catalog.blogs }}<a href="{{ .path }}">Blog</a>{{ end }}
+      {{ with .catalog.moments }}<a href="{{ .path }}">Moments</a>{{ end }}
+      {{ with .catalog.photos }}<a href="{{ .path }}">Photos</a>{{ end }}
+    </nav>
   </div>
 </div>

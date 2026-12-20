@@ -1,7 +1,7 @@
 // Run against a local Hugo preview with WebGL 2. No screenshots or mock
 // clocks are needed to exercise the live renderer and its fallback.
 import assert from 'node:assert/strict';
-import {preflight} from './preflight.mjs';
+import {preflight,recovery} from './preflight.mjs';
 import {createRequire} from 'node:module';
 
 const pw=createRequire(import.meta.url)('playwright');
@@ -21,7 +21,7 @@ const snap=async name=>{
 };
 try{
   await page.route('**/api/weather*',r=>r.fulfill({json:{sky:'clear',temperature:19,day:true}}));
-  await page.goto('/?nest=classic&weather=clear');
+  await page.goto('/?weather=clear');
   assert.deepEqual(resources,[]);
   // Opt into a cold 3D flight after page load to observe the entire launch.
   await page.evaluate(()=>{
@@ -98,59 +98,24 @@ try{
   await el('#messenger').press('Shift+F10');
   await el('#wheel:not([inert]) [data-pick=Nest]').click();
   await page.waitForURL('**/nest/**');
-  await active();
-  assert.equal(new Set(resources.filter(r=>r.includes('/driver.'))).size,1,
-    'Home and Nest must load the same model driver. Restart Hugo after regenerating assets.');
-  const first=await el('.companion-model').elementHandle();
-  await el('main[data-stage=room]:not([inert])').waitFor();
+  const stage=name=>el('main[data-stage='+name+']:not([inert])').waitFor({timeout:45000});
+  await stage('room');
   await snap('Homecoming');
-  const stage=name=>el('main[data-stage='+name+']').waitFor();
+  const first=await el('#world').elementHandle();
   await page.mouse.move(680,420);
   await page.mouse.wheel(0,-140);
   await stage('desk');
-  await page.mouse.wheel(0,140);
-  await stage('room');
-  assert.ok(await first.evaluate(c=>c.isConnected));
-  await el('#sit').click();
-  await stage('desk');
-  assert.ok(await first.evaluate(c=>c.isConnected));
-  const shot=await el('#resident').evaluate(r=>{
-    const v=r.shadowRoot.companionPortrait();
+  await page.waitForFunction(()=>!retreat.tour.moving);
+  const shot=await el('main').evaluate(r=>{
+    const v=r.cameraStage.portrait();
     return [v.img.width,v.img.height,v.eyes];
   });
   assert.ok(shot[0]>=935&&shot[1]>=570);
   assert.equal(shot[2].length,2);
-  assert.ok(shot[2].every(p=>p.x>930&&p.x<1510&&p.y>340&&p.y<760));
-  assert.ok(shot[2].every(p=>Number.isFinite(p.depth)));
-  await el('.task-light').click();
-  await page.waitForTimeout(800);
-  await snap('Lamplight');
-  await el('.lens.rendered').waitFor();
-  await el('.camera').click();
-  await el('#inspect[open][data-mode=live]').waitFor();
-  await page.waitForFunction(()=>document.querySelector('#inspect').style.getPropertyValue('--lift')==='1');
-  await page.keyboard.press('v');
-  await el('#inspect[data-finder=open]').waitFor();
-  await page.waitForFunction(()=>document.querySelector('#resident').dataset.sitting==='portrait');
-  await snap('Portrait');
-  await page.keyboard.press('Space');
-  await el('#inspect[data-review=saved]').waitFor();
-  await active();
+  assert.ok(shot[2].every(p=>Number.isFinite(p.depth)&&p.x>930&&p.x<1510&&p.y>340&&p.y<760));
+  await page.mouse.wheel(0,140);
+  await stage('room');
   assert.ok(await first.evaluate(c=>c.isConnected));
-  await page.goto('/nest/?weather=snow&period=night&temp=-6');
-  await page.setViewportSize({width:390,height:844});
-  await active();
-  await page.waitForTimeout(2800);
-  await snap('Snow');
-  await page.emulateMedia({reducedMotion:'reduce'});
-  await mode('vector');
-  assert.equal(await el('.companion-model').count(),0);
-  await page.emulateMedia({reducedMotion:'no-preference'});
-  // A visible fallback never changes silhouette halfway through a visit.
-  await page.waitForTimeout(400);
-  assert.equal(await el('#resident dialog[data-renderer=vector]').count(),1);
-  await page.reload();
-  await active();
   // Lists use the real pet and door in local preview. Reading surfaces
   // must never create an actor or a second copy of the model.
   const quiet=['/photos/'];
@@ -162,8 +127,7 @@ try{
     assert.equal(await el('.companion-model').count(),1);
     await page.keyboard.press('Alt+Shift+n');
     await page.waitForURL('**/nest/**');
-    assert.equal(new URL(page.url()).searchParams.get('xiaoman'),'3d');
-    await active();
+    assert.equal(new URL(page.url()).pathname,'/nest/');
     await stage('room');
   }
   for(const path of quiet){
@@ -187,7 +151,6 @@ try{
   await page.waitForURL('**/nest/**');
   assert.equal(new URL(page.url()).searchParams.has('xiaoman'),false);
   await el('main[data-stage=room]:not([inert])').waitFor();
-  await active();
   assert.equal(resources.filter(r=>r.endsWith('.glb')).length,1);
   console.log('Default SVG flight, no model transfer until WebGL Nest entry OK');
   resources.length=0;
@@ -196,8 +159,7 @@ try{
   await page.keyboard.press('Alt+Shift+n');
   await page.waitForURL('**/nest/**');
   await stage('room');
-  await mode('vector');
-  assert.deepEqual(resources,[]);
+  assert.equal(await el('#world').count(),1);
   await page.goto('/?xiaoman=3d&weather=clear');
   await active();
   await el('dialog[data-action=idle][data-model]').waitFor({state:'attached'});
@@ -209,11 +171,11 @@ try{
   await el('#xm > button').click();
   await mode('vector');
   assert.ok(!resources.some(r=>r.includes('/companion.')));
-  await page.goto('/xiaoman-compare/?scene=desk&weather=clear&period=day');
+  await page.goto('/xiaoman-compare/?scene=home&weather=clear&period=day');
   const panels=page.frames().filter(f=>f.parentFrame()===page.mainFrame());
   assert.equal(panels.length,2);
   for(const [i,renderer] of ['vector','webgl'].entries()){
-    await panels[i].locator('main[data-stage=desk] dialog[data-renderer='+renderer+']').waitFor({state:'attached'});
+    await panels[i].locator('dialog[data-renderer='+renderer+']').waitFor({state:'attached'});
   }
   await page.waitForFunction(()=>[...document.querySelectorAll('output')].map(o=>o.value).join('/')==='SVG/WebGL');
   await snap('Comparison');
@@ -257,5 +219,6 @@ try{
   await el('dialog[data-action=feed]').waitFor({state:'attached'});
   assert.deepEqual(errors,[]);
   await preflight(browser,baseURL);
+  await recovery(browser,baseURL);
   console.log('Site entry points, quiet pages, 2D comparison, desk, eye AF, shutter, data saving and fallbacks OK');
 }finally{await browser.close()}

@@ -150,13 +150,15 @@ main[inert] { position: fixed; inset: 0; overflow: hidden; }
 @keyframes arr-wisp{from{transform:translateX(-3px)}to{transform:translateX(6px)}}
 @keyframes arr-sway{from{transform:rotate(-5deg)}to{transform:rotate(5deg)}}
 
-.arr-actions { margin-top: 18px; font: 500 14px/1.45 system-ui,sans-serif; }
-.arr-actions a {
-  display: inline-block; padding: 12px 18px; font: inherit; border-radius: 24px;
-  border: none; color: var(--ink); cursor: pointer; text-underline-offset: .2em;
+.arr-links {
+  display:none; justify-content:center; flex-wrap:wrap;
+  font:500 15px/1.5 system-ui,sans-serif;
 }
-#arrival noscript { margin: 16px 0; font: 14px/1.5 system-ui,sans-serif; }
-#arrival noscript a { color: inherit; }
+.arr-links span { width:100%; margin-bottom:12px }
+.arr-links a { padding:11px; color:inherit; text-underline-offset:.23em }
+[data-unavailable] .arr-links { display:flex }
+[data-unavailable] :is(.arr-track,.arr-caption) { display:none }
+[data-unavailable] #arrival { opacity:1; transition:none }
 
 .arr-rain, .arr-snow, .arr-night { display: none; }
 [data-arrival-period=night] .arr-night,

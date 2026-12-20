@@ -17,7 +17,7 @@ ifeq ($(DRAFTS),true)
 DRAFT_FLAGS = --buildDrafts --buildFuture --buildExpired
 endif
 
-.PHONY: build-xiaoman check-xiaoman-assets studio test-xiaoman verify-xiaoman browser-xiaoman compare-xiaoman
+.PHONY: build-xiaoman check-xiaoman-assets studio test-xiaoman verify-xiaoman browser-xiaoman compare-xiaoman test-nest
 .PHONY: help check doctor demo init template verify-template release-check build verify test ui ui-update serve preview clean publish deploy
 
 help:
@@ -31,6 +31,7 @@ help:
 	@echo "  make build-xiaoman   Rebuild Xiaoman and camera assets."
 	@echo "  make check-xiaoman-assets  Verify the generated models and renderers."
 	@echo "  make compare-xiaoman  Check the 3D model against a running local Studio server."
+	@echo "  make test-nest       Test the 3D room against a running Studio server."
 	@echo "  make test-xiaoman    Run the companion unit tests."
 	@echo "  make verify-xiaoman  Build and check the companion with Playwright."
 	@echo "  make ui       Compare browser screenshots (make ui-update sets references)."
@@ -72,6 +73,9 @@ check-xiaoman-assets:
 	npm --prefix scripts/xiaoman run check
 
 # Requires WebGL 2, Playwright and a running local server on PORT.
+test-nest:
+	XIAOMAN_PORT="$(PORT)" "$(NODE)" tests/xiaoman/browser/cascade.mjs
+
 compare-xiaoman:
 	"$(NODE)" tests/xiaoman/model/check-site.mjs
 	XIAOMAN_PORT="$(PORT)" "$(NODE)" tests/xiaoman/browser/model.mjs

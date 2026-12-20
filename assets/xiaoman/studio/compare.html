@@ -39,7 +39,6 @@
   <div><small>Local preview</small><h1>Xiaoman</h1></div>
   <form>
     <label>Scene<select name="scene">
-      <option value="desk">Desk</option><option value="room">Room</option>
       <option value="face">Face close-up</option>
       <option value="home">Home</option><option value="moments">Moments</option>
       <option value="blogs">Blog</option><option value="missing">404</option>
@@ -64,7 +63,7 @@
 </footer>
 <script>
   const form=document.querySelector('form');
-  const scenes={desk:'nest/',room:'nest/',face:'',home:'',moments:'moments/',blogs:'blogs/',missing:'404.html'};
+  const scenes={face:'',home:'',moments:'moments/',blogs:'blogs/',missing:'404.html'};
   const degrees={clear:22,snow:-6,rain:8,fog:12,overcast:16,clouds:30};
   const initial=new URLSearchParams(location.search);
   for(const field of form.querySelectorAll('select')){
@@ -82,7 +81,6 @@
     for(const {mode,frame,link,status} of views){
       const url=new URL('../'+scenes[scene],location.href);
       url.search=new URLSearchParams({xiaoman:mode,weather,period,temp:degrees[weather]});
-      if(scene==='desk')url.hash='desk';
       if(scene==='face')url.searchParams.set('portrait','face');
       link.href=url.href;
       status.value='Loading';
@@ -97,7 +95,7 @@
     if(document.hidden)return;
     for(const {frame,status} of views){
       const doc=frame.contentDocument;
-      const host=doc?.querySelector('#resident') || doc?.querySelector('#xm > button + div');
+      const host=doc?.querySelector('#xm > button + div');
       const renderer=host?.shadowRoot?.querySelector('dialog')?.dataset.renderer;
       const state=({loading:'Loading model',vector:'SVG',webgl:'WebGL',fallback:'SVG fallback'})[renderer] || 'Waiting';
       if(status.value!==state)status.value=state;

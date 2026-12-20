@@ -1,10 +1,10 @@
 import {arrival} from '../../../assets/xiaoman/nest/arrival/progress.js';
 import {inspection} from './inspection.js';
 import * as T from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {loadRoom} from './resources.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {paints,softMap} from './studio.js';
-import {finishes,reliefs} from './finishes.js';
+import {finishes} from './finishes.js';
 import {valley} from './valley.js';
 import {lodge} from './lodge.js';
 import {study} from './study.js';
@@ -23,28 +23,28 @@ const main=document.querySelector('main');
 const reduced=matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
 const demo=preview&&params.get('arrival')==='slow';
 const {progress,reveal,stop,settled}=arrival(screen,reduced,demo);
-const actions=screen.querySelector('.arr-actions'),status=screen.querySelector('.arr-phase');
-const classic=actions.querySelector('a');
-classic.href='../';classic.textContent='Open the classic Nest';
-const slow=setTimeout(()=>{actions.hidden=false;status.textContent='Still preparing the room'},9000);
-let failed=false;
+const status=screen.querySelector('.arr-phase');
+const slow=setTimeout(()=>{status.textContent='Still preparing the room'},9000);
+const loading=new AbortController();
+let failed=false,warmup;
 function fallback(error){
-  console.error(error);
-  failed=true;stop();clearTimeout(slow);
+  if(failed)return;
+  console.warn('Nest unavailable',error);
+  failed=true;loading.abort();stop();clearTimeout(slow);clearTimeout(warmup);
   main.inert=true;
   document.querySelector('dialog[open]')?.close();
   screen.classList.remove('leaving');
   document.body.prepend(screen);
-  status.textContent='3D unavailable · Please try the classic Nest';
-  actions.hidden=false;
+  document.documentElement.dataset.unavailable='';
 }
 async function start(){
+  if(document.documentElement.hasAttribute('data-unavailable'))return;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(47,1,.036,245);
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback('Graphics context lost')});
-  canvas.addEventListener('webglcontextrestored',()=>location.reload());
+  // A lost context leaves static links available without a reload loop.
   function resize(){
     renderer.setPixelRatio(devicePixelRatio);
     renderer.setSize(innerWidth,innerHeight,false);
@@ -54,36 +54,9 @@ async function start(){
   // including while the loading card is fading or the device rotates.
   let paint;
   addEventListener('resize',()=>{resize();if(!failed)paint?.()});resize();
-  const loader=new T.TextureLoader(),gltf=new GLTFLoader(),maps={};
   const env=climate(scene,params,preview);
-  const resources=['actor','camera','sky','gorge','crag','ledge','penjing','cabinet','doors','carpet','joinery','rock','wood','clay','rug','feather','fixtures','surface'];
-  resources.push(...reliefs);
-  let loaded=0;
-  await Promise.all(resources.map(async key=>{
-    if(key==='camera'){
-      const response=await fetch(files.camera);
-      if(!response.ok)throw new Error('Camera unavailable');
-      maps.file=await response.arrayBuffer();
-      maps.camera=(await gltf.parseAsync(maps.file,'')).scene;
-    }else if(key==='actor')maps.actor=(await gltf.loadAsync(files.actor)).scene;
-    else{
-      let texture=await loader.loadAsync(files[key]);
-      if(key==='feather'){
-        const sheet=document.createElement('canvas');
-        sheet.width=540;sheet.height=340;
-        sheet.getContext('2d').drawImage(texture.image,0,0,540,340);
-        texture.dispose();texture=new T.CanvasTexture(sheet);
-      }
-      await texture.image.decode?.();
-      texture.colorSpace=reliefs.includes(key)?T.NoColorSpace:T.SRGBColorSpace;
-      texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-      maps[key]=texture;
-    }
-    // Reserve the last 28% for the scene, inspector, GPU and dissolve.
-    progress(Math.floor(72*(loaded+1)/resources.length)-Math.floor(72*loaded/resources.length));
-    loaded++;
-  }));
-
+  const maps=await loadRoom(files,renderer,progress,loading.signal);
+  if(failed)return;
   await frame();
   const room=new RoomEnvironment(),baker=new T.PMREMGenerator(renderer);
   scene.environment=baker.fromScene(room,.035).texture;
@@ -111,7 +84,9 @@ async function start(){
   const opts={el,canvas,camera,renderer,scene,desk,pet,tour,catalog,env,files,reduced,main,file:maps.file};
   const ui=controls(opts);
   progress(8);
+  warmup=setTimeout(()=>fallback(Error('Room initialization timed out')),90000);
   opts.inspector=await inspection(opts,ui);
+  if(failed)return;
   progress(8);
   let time=0,last=0,ambient=0;
   function update(dt,warm=false){
@@ -127,7 +102,17 @@ async function start(){
     opts.inspector?.sync();
   }
   update(0,true);
+  // Distribute unique texture uploads over loading frames. Clones share
+  // sources and all sampler modes have been set by the room builders.
+  let slice=performance.now();
+  for(const texture of Object.values(maps)){
+    if(failed)return;
+    if(!texture?.isTexture)continue;
+    renderer.initTexture(texture);
+    if(performance.now()-slice>6){await frame();slice=performance.now()}
+  }
   await renderer.compileAsync(scene,camera);
+  if(renderer.getContext().isContextLost())throw Error('Context lost during warm-up');
   progress(7);
   // Keep the real camera on its start pose throughout the dissolve.
   const indoor=camera.clone();
@@ -143,7 +128,7 @@ async function start(){
   await frame();await frame();
   if(failed)return;
   clearTimeout(slow);
-  actions.hidden=true;
+  clearTimeout(warmup);
   await reveal(!reduced.matches);
   if(failed)return;
   main.inert=false;

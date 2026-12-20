@@ -19,6 +19,6 @@
 {{- end -}}
 {{- $style := slice (resources.Get "xiaoman/nest/rangefinder/view.css") (resources.Get "xiaoman/nest/papers.css") (resources.Get "xiaoman/nest/workstation/screen.css") (resources.Get "xiaoman/nest/cascade/world.css") | resources.Concat "nest/cascade/world.css" | minify | fingerprint -}}
 {{- $view := merge . (dict "files" $assets "style" $style.RelPermalink "screen" (resources.Get "xiaoman/nest/workstation/screen.html").Content) -}}
-{{- $html := resources.Get "xiaoman/nest/cascade/world.html" | resources.ExecuteAsTemplate "nest/cascade/index.html" $view -}}
+{{- $html := resources.Get "xiaoman/nest/cascade/world.html" | resources.ExecuteAsTemplate "nest/index.html" $view -}}
 {{- $html.Publish -}}
 {{- return (dict "module" $assets.world "style" $style.RelPermalink "sky" $assets.sky "gorge" $assets.gorge) -}}

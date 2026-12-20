@@ -102,7 +102,7 @@ export function journey(camera,scene,soft,m,door,options){
       // Only the final frame can complete a journey, including a replay.
       if(view==='entry')return;
       if(next==='entry'){
-        if(reduced.matches)next='room';
+        if(reduced.matches)next=options.desk?'desk':'room';
       }else if(!Object.hasOwn(positions,next))return;
       through=(view==='outside')!==(next==='outside');
       outbound=next==='outside';
@@ -137,6 +137,7 @@ export function journey(camera,scene,soft,m,door,options){
         flight(u,t);
         if(progress===1){
           view='room';remember();options.arrived();
+          if(options.desk)api.go('desk');
         }
       }else{
         door(0);

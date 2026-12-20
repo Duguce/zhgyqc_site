@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-export async function viewfinder(browser,baseURL,cascade=false) {
+export async function viewfinder(browser,baseURL) {
   const page=await browser.newPage({baseURL,viewport:{width:1280,height:820},hasTouch:true});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -10,15 +10,10 @@ export async function viewfinder(browser,baseURL,cascade=false) {
   const open=()=>active('[data-finder=open]');
   const back=()=>active(':not([data-finder])');
   try {
-    await page.goto(cascade?'/nest/cascade/?weather=snow&period=day&view=desk':'/nest/?xiaoman=2d&weather=snow&period=day#desk');
+    await page.goto('/nest/?weather=snow&period=day&view=desk');
     if (!await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'))) return;
-    if(cascade){
-      await page.waitForFunction(()=>window.retreat?.tour.view==='desk');
-      await page.mouse.click(1114,523);
-    }else{
-      await page.locator('.lens.rendered').waitFor();
-      await page.locator('.camera').click();
-    }
+    await page.waitForFunction(()=>window.retreat?.tour.view==='desk');
+    await page.mouse.click(1114,523);
     await page.waitForFunction(()=>document.querySelector('#inspect').style.getPropertyValue('--lift')==='1');
     await active('[data-mode=live]');
     const rear=await page.locator('#inspect > canvas').boundingBox();

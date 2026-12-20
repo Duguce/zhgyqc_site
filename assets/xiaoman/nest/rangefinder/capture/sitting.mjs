@@ -1,4 +1,7 @@
-import {smooth} from '../../floor.mjs';
+function smooth(t) {
+  t = Math.min(1,Math.max(0,t));
+  return t*t*(3-2*t);
+}
 
 // Time runs on the resident's clock. Each sitting belongs to one camera
 // pickup. A shot is acknowledged only on the first live frames after review.
