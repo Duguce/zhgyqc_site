@@ -33,7 +33,19 @@ export async function nest(browser,baseURL) {
     await command('Moments');
     assert.ok(await page.locator('#list a').count()>1);
     await page.keyboard.press('Escape');
-    await rangefinder(page);
+    try {
+      await rangefinder(page);
+    } catch(error) {
+      console.error('Camera failure',errors,await page.evaluate(()=>{
+        const panel=document.querySelector('#inspect');
+        return {
+          stage:document.querySelector('main')?.dataset.stage, visibility:document.visibilityState,
+          open:panel?.open, lift:panel?.style.getPropertyValue('--lift'), ...panel?.dataset,
+          status:panel?.querySelector('output')?.value, unavailable:document.documentElement.hasAttribute('data-unavailable')
+        };
+      }).catch(()=>page.url()));
+      throw error;
+    }
     assert.equal(models.length,2,'Inspection must reuse both loaded models');
     assert.deepEqual(errors,[]);
     console.log('WebGL Nest, weather, papers, journal, live camera, shutter and fallback OK');
