@@ -12,7 +12,7 @@ export async function deskMemory(browser,baseURL) {
   const press = selector => el(selector).click();
   const seated = () => el('.seated .room.ready #desk:not([inert]) .journal').waitFor();
   try {
-    await page.goto('/nest/?weather=clear&period=day');
+    await page.goto('/nest/?xiaoman=2d&weather=clear&period=day');
     await el('.room.ready').waitFor();
     assert.ok(await el('.snapshot').isHidden());
     const catalog = await el('#catalog').evaluate(e => JSON.parse(e.textContent));

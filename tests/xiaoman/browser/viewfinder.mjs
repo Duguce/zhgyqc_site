@@ -10,7 +10,7 @@ export async function viewfinder(browser,baseURL,cascade=false) {
   const open=()=>active('[data-finder=open]');
   const back=()=>active(':not([data-finder])');
   try {
-    await page.goto(cascade?'/nest/cascade/?weather=snow&period=day&view=desk':'/nest/?weather=snow&period=day#desk');
+    await page.goto(cascade?'/nest/cascade/?weather=snow&period=day&view=desk':'/nest/?xiaoman=2d&weather=snow&period=day#desk');
     if (!await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'))) return;
     if(cascade){
       await page.waitForFunction(()=>window.retreat?.tour.view==='desk');

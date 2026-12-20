@@ -16,7 +16,7 @@ export async function rangefinder(browser,baseURL) {
     });
   };
   try {
-    await page.goto('/nest/?weather=clear&period=day');
+    await page.goto('/nest/?xiaoman=2d&weather=clear&period=day');
     await el('main[data-controls=ready]:not([inert]) .room.ready').waitFor();
     const supported = await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'));
     if (supported) {

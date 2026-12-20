@@ -8,7 +8,7 @@ export async function camera(browser,baseURL) {
   page.on('pageerror',e=>errors.push(e.message));
   const wait = mode => page.locator('main[data-stage='+mode+']').waitFor();
   try {
-    await page.goto('/nest/?weather=clear&period=day');
+    await page.goto('/nest/?xiaoman=2d&weather=clear&period=day');
     await page.locator('main[data-controls=ready]:not([inert])').waitFor();
     assert.equal(await page.locator('#exit').count(),0);
     const pet = await page.locator('#resident').elementHandle();

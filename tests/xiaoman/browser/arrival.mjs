@@ -100,8 +100,19 @@ export async function arrival(browser, baseURL) {
     assert.equal(await cold.locator('#arrival button').count(),0);
     assert.equal(await cold.locator('.arr-actions a').getAttribute('href'),'/');
     await cold.unroute('**/nest/room.*.js');
+    // Exercise the default renderer on a real browser clock, independently
+    // of the deterministic walking and page-turn suites. Allow the actual
+    // model preparation and first-frame watchdogs to finish on software GL.
+    const model=cold.waitForResponse('**/models/xiaoman/*.glb',{timeout:15000});
     await cold.reload();
-    await cold.locator('.room.ready').waitFor();
+    assert.ok((await model).ok(),'The resident model must be served');
+    await cold.locator('main:not([inert]) .room.ready').waitFor({timeout:45000});
+    const actor=cold.locator('#resident dialog');
+    const renderer=await actor.getAttribute('data-renderer');
+    assert.ok(['webgl','fallback'].includes(renderer),'Unsettled resident: '+renderer);
+    assert.equal(await actor.locator('.companion-model').count(),renderer==='webgl'?1:0);
+    assert.ok(await actor.locator('#messenger').isVisible());
+    console.log('Classic Nest cold start:',renderer);
   } finally {
     await cold.close();
   }

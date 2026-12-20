@@ -18,7 +18,7 @@ export async function workstation(browser,baseURL) {
     assert.equal(await el('main').getAttribute('data-stage'),'desk');
   };
   try {
-    await page.goto('/nest/?weather=clear&period=night&theme=dark');
+    await page.goto('/nest/?xiaoman=2d&weather=clear&period=night&theme=dark');
     await el('.room.ready').waitFor();
     assert.equal(await control('iframe').count(),0);
     await el('.remote .computer').click();

@@ -30,7 +30,7 @@ export async function scene(browser,baseURL) {
         json:{sky:'rain',day:false,temperature:5,wind:.28,intensity:.65,clouds:.8}});
     });
     await page.route('**/nest/study.*.webp',async route=>{await gate;await route.continue();});
-    await page.goto('/?nest=classic');
+    await page.goto('/?nest=classic&xiaoman=2d');
     await page.evaluate(()=>window.dispatchEvent(new Event('xiaoman:visit-nest')));
     await page.waitForURL('**/nest/**',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>document.documentElement.dataset.period==='night');
@@ -79,7 +79,7 @@ async function turnFrames(page) {
       }
     };
   });
-  await page.goto('/nest/?weather=clear&period=day&turn=demo');
+  await page.goto('/nest/?xiaoman=2d&weather=clear&period=day&turn=demo');
   await page.locator('main[data-stage=room]').waitFor({state:'attached'});
   // Allow the optional module to resolve before advancing two synthetic
   // seconds in a single task. The paper itself still comes from the room.
@@ -197,7 +197,7 @@ async function turnFrames(page) {
   // A different query forces a fresh greeting even if the prior dolly
   // already put #desk on this history entry.
   // This check samples the SVG pupil matrix. The WebGL renderer leaves
-  // those joints untouched. The preceding dolly uses the default renderer.
+  // those joints untouched.
   await page.goto('/nest/?xiaoman=2d&weather=clear&period=day&temp=20&turn=demo#desk');
   await page.locator('main[data-stage=desk]').waitFor({state:'attached'});
   await spread.evaluate(async el=>{ await import(new URL(el.dataset.ink,location.href).href); });
@@ -216,7 +216,7 @@ async function turnFrames(page) {
   await page.locator('main[data-stage=room] .floor #resident').waitFor({state:'attached'});
   assert.ok(await leaf.isHidden(),'A motion preference change settles the desk and the page');
   await page.emulateMedia({reducedMotion:'no-preference'});
-  await page.goto('/nest/?weather=snow&period=night&turn=demo');
+  await page.goto('/nest/?xiaoman=2d&weather=snow&period=night&turn=demo');
   await page.locator('main[data-stage=room]').waitFor({state:'attached'});
   await step(55);
   assert.ok(await leaf.isHidden(),'Snowy nights keep the page still');
@@ -226,7 +226,7 @@ async function turnFrames(page) {
       const id = Object.keys(catalog.blogs.items)[0];
       localStorage.setItem('xiaoman.nest.v1.blogs',JSON.stringify({id,progress}));
     },progress);
-    await page.goto('/nest/?weather=clear&period=day&turn=demo');
+    await page.goto('/nest/?xiaoman=2d&weather=clear&period=day&turn=demo');
     await page.locator('main[data-stage=room]').waitFor({state:'attached'});
     await step(55);
     assert.ok(await page.locator(progress===1 ? '.book .cover' : '.book .bookmark').isVisible());

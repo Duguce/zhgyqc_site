@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 
 // Step the existing visible-time clock, including slow frames. Keep network
 // and CSS loading on real time so the optional import can finish normally.
+// Explicitly use the vector actor for the simulated clock. SwiftShader
+// otherwise queues thousands of GPU draws in a single browser task.
+// Preflight and the Cascade suite exercise the real WebGL actor separately.
 export async function roaming(browser,baseURL) {
   const page = await browser.newPage({baseURL,viewport:{width:1280,height:800},reducedMotion:'no-preference'});
   page.setDefaultTimeout(7000);
@@ -35,7 +38,7 @@ export async function roaming(browser,baseURL) {
   const action = ()=>actor.locator('dialog').getAttribute('data-action');
   const pane = page.locator('.vista canvas');
   try {
-    await page.goto('/nest/?weather=rain&period=day&to=clear');
+    await page.goto('/nest/?xiaoman=2d&weather=rain&period=day&to=clear');
     await page.locator('.room.ready #resident[data-spot=rug]').waitFor({state:'attached'});
     await advance(150);
     assert.equal(await spot(),'window');
@@ -83,7 +86,7 @@ export async function roaming(browser,baseURL) {
     await press('#messenger');
     assert.equal(await spot(),'rug');
     await page.emulateMedia({reducedMotion:'no-preference'});
-    await page.goto('/nest/?weather=clear&period=dusk&to=night&temp=24');
+    await page.goto('/nest/?xiaoman=2d&weather=clear&period=dusk&to=night&temp=24');
     await page.locator('.room.ready #resident[data-spot=rug]').waitFor({state:'attached'});
     await advance(150);
     assert.equal(await spot(),'sun');
@@ -91,7 +94,7 @@ export async function roaming(browser,baseURL) {
     await advance(60);
     assert.equal(await page.getAttribute('html','data-period'),'night');
     assert.equal(await actor.evaluate(el=>el.style.left),x,'No skating at sunset');
-    await page.goto('/nest/?weather=snow&temp=-9&period=night&to=clear&endTemp=10');
+    await page.goto('/nest/?xiaoman=2d&weather=snow&temp=-9&period=night&to=clear&endTemp=10');
     await page.locator('.room.ready #resident[data-spot=bed]').waitFor({state:'attached'});
     assert.equal(await action(),'sleep');
     await press('.bell');
