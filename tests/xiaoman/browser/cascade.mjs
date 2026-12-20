@@ -206,7 +206,14 @@ try{
     }
     if(!passed||widest<1.827||Math.abs(lastGap)>1e-5)throw Error('Incomplete entry');
     for(const view of ['room','desk','rest'])for(const side of [-1,1])for(const tilt of [-1,1]){
-      tour.go(view,true);tour.drag(side,tilt);tour.update(1,0);
+      tour.go(view,true);tour.drag(side*2,tilt*2);tour.update(1,0);
+      if(view!=='rest'){
+        const dir=camera.getWorldDirection(camera.position.clone());
+        const angle=Math.atan2(-dir.x,-dir.z)*side;
+        if(angle<(view==='room'?1.44:.86))throw Error('Restricted orbit '+view);
+        if(view==='room'&&(Math.abs(camera.position.x)>3.8||camera.position.z<2.65||
+          -tilt*dir.y<.39))throw Error('Unsafe or restricted room view');
+      }
       for(const destination of ['outside',view]){
         tour.go(destination);
         for(let i=0;i<145;i++){

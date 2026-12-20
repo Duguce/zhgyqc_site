@@ -28,6 +28,13 @@ const positions={
   outside:[[.29,2.21,-2.87],[3.4,.28,-29],59],
   rest:[[-2.32,.721,5.17],[-1.723,.262,3.55],40]
 };
+// Drag limits in radians. The room can look up at the beams and down at
+// the rug. At the desk the elevation moves the eye around the work surface.
+const limits={
+  room:[1.46,-.49,.54],
+  desk:[.88,-.29,.66],
+  outside:[1.28,-.31,.4]
+};
 
 function guide(scene,soft,m){
   const feather=group(scene);
@@ -39,7 +46,7 @@ function guide(scene,soft,m){
 }
 
 export function journey(camera,scene,soft,m,door,options){
-  const feather=guide(scene,soft,m),target=V(),ahead=V(),from=V(),focus=V();
+  const feather=guide(scene,soft,m),target=V(),ahead=V(),from=V();
   // A straight line from an oblique orbit crosses the wall or the lamp.
   // Bend into the clear space above the desk before crossing the moon gate.
   const inside=V(),outside=V(),direction=V(),endDirection=V();
@@ -102,10 +109,14 @@ export function journey(camera,scene,soft,m,door,options){
       if(through){
         (outbound?inside:outside).copy(camera.position);
         (outbound?outside:inside).set(...positions[next][0]);
-        direction.subVectors(target,camera.position).normalize();
-        endDirection.set(...positions[next][1]).sub(outbound?outside:inside).normalize();
       }
-      from.copy(camera.position);focus.copy(target);startFov=camera.fov-Math.max(0,1.48-camera.aspect)*26;
+      if(next!=='entry'){
+        // Blend unit sight lines so the longer room sight line cannot
+        // delay the turn until the last part of a move to the desk.
+        direction.subVectors(target,camera.position).normalize();
+        endDirection.set(...positions[next][1]).sub(ahead.set(...positions[next][0])).normalize();
+      }
+      from.copy(camera.position);startFov=camera.fov-Math.max(0,1.48-camera.aspect)*26;
       duration=next==='entry'?10.6:instant||reduced.matches?0:
         through?2.36:1.23;
       elapsed=0;view=next;
@@ -113,9 +124,9 @@ export function journey(camera,scene,soft,m,door,options){
     },
     drag(x,y){
       if(api.moving)return;
-      const span=view==='outside'?1.28:view==='desk'?.5:.76;
+      const [span,low,high]=limits[view]??[.76,-.31,.4];
       pan=T.MathUtils.clamp(pan+x,-span,span);
-      tilt=T.MathUtils.clamp(tilt+y,view==='desk'?-.18:-.31,.4);
+      tilt=T.MathUtils.clamp(tilt+y*(view==='room'?.64:1),low,high);
     },
     update(dt,t){
       elapsed=Math.min(duration,elapsed+dt);
@@ -133,26 +144,38 @@ export function journey(camera,scene,soft,m,door,options){
         camera.position.set(...pos);target.set(...look);
         if(k<1){
           camera.fov=startFov+(fov-startFov)*k;
-          if(through){
-            passage.getPoint(outbound?k:1-k,camera.position);
-            target.lerpVectors(direction,endDirection,k).normalize().add(camera.position);
-          }else{
-            camera.position.lerp(from,1-k);
-            target.lerp(focus,1-k);
-          }
+          if(through)passage.getPoint(outbound?k:1-k,camera.position);
+          else camera.position.lerp(from,1-k);
+          target.lerpVectors(direction,endDirection,k).normalize().add(camera.position);
         }else{
           camera.fov=fov;
           const speed=reduced.matches?1:1-Math.exp(-dt*12);
           yaw+=(pan-yaw)*speed;pitch+=(tilt-pitch)*speed;
-          if(view==='outside'||view==='door'){
+          if(view==='room'){
+            // Orbit just in front of the desk rather than the window.
+            // This shorter arc stays inside both walls and below the lantern.
+            const radius=3.55;
+            const down=Math.atan2(pos[1]-look[1],pos[2]-look[2])+pitch;
+            camera.position.x+=radius*sin(yaw);
+            camera.position.z-=radius*(1-Math.cos(yaw));
+            camera.position.y+=pitch*.74;
+            target.set(-sin(yaw),-Math.tan(down),-Math.cos(yaw)).add(camera.position);
+          }else if(view==='outside'||view==='door'){
             target.sub(camera.position).applyEuler(new T.Euler(pitch,yaw,0,'YXZ')).add(camera.position);
           }else{
             const arm=ahead.subVectors(camera.position,target);
+            // Ease the centre towards the front edge to keep the nearest
+            // camera or cup within reach when looking along the desk.
+            if(view==='desk'){
+              const side=sin(yaw)**2;
+              target.z+=.38*side;
+              target.y-=.11*side;
+            }
             const angle= Math.atan2(arm.x,arm.z)+yaw;
             const radius=Math.hypot(arm.x,arm.z);
             camera.position.x=target.x+sin(angle)*radius;
             camera.position.z=target.z+Math.cos(angle)*radius;
-            camera.position.y+=pitch*(view==='room'?2:1.3);
+            camera.position.y+=pitch*1.3;
           }
         }
       }
