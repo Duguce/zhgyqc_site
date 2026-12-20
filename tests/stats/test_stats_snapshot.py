@@ -10,10 +10,11 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
-from stats_snapshot import (GoatCounter, SnapshotError, catalog_from_build, collect,
-                            main, public_path, source_name, validate_snapshot, write_snapshot)
-from verify_stats_snapshot import verify
+from scripts.stats.snapshot import (
+    GoatCounter, SnapshotError, catalog_from_build, collect, main, public_path,
+    source_name, validate_snapshot, write_snapshot,
+)
+from scripts.stats.verify import verify
 
 
 CATALOG = {'/': {'title': 'Home', 'kind': 'home'},
@@ -91,17 +92,17 @@ class StatisticsTests(unittest.TestCase):
         site = 'https://site.example.org/stats/data.json'
         fresh = b'new snapshot'
         expected = hashlib.sha256(fresh).hexdigest()
-        with patch('verify_stats_snapshot.urlopen', side_effect=[io.BytesIO(body) for body in (b'old', fresh, fresh)]) as request, \
-                patch('verify_stats_snapshot.time.sleep'), redirect_stdout(io.StringIO()):
+        with patch('scripts.stats.verify.urlopen', side_effect=[io.BytesIO(body) for body in (b'old', fresh, fresh)]) as request, \
+                patch('scripts.stats.verify.time.sleep'), redirect_stdout(io.StringIO()):
             self.assertEqual(verify([pages, site], expected), [])
         self.assertEqual([call.args[0].full_url for call in request.call_args_list], [pages, site, pages])
 
     def test_publish_reports_endpoints_still_serving_the_old_snapshot(self):
         site = 'https://site.example.org/stats/data.json'
         expected = hashlib.sha256(b'new snapshot').hexdigest()
-        with patch('verify_stats_snapshot.urlopen', return_value=io.BytesIO(b'old')), \
-                patch('verify_stats_snapshot.time.monotonic', side_effect=[0, 0, 0, 1, 1]), \
-                patch('verify_stats_snapshot.time.sleep'):
+        with patch('scripts.stats.verify.urlopen', return_value=io.BytesIO(b'old')), \
+                patch('scripts.stats.verify.time.monotonic', side_effect=[0, 0, 0, 1, 1]), \
+                patch('scripts.stats.verify.time.sleep'):
             self.assertEqual(verify([site], expected, timeout=1), [site])
 
     def test_beijing_midnight_and_completed_hour(self):
@@ -194,7 +195,7 @@ class StatisticsTests(unittest.TestCase):
         unavailable = HTTPError(client.site, 404, 'Not Found', {}, io.BytesIO(b'private response'))
         response = io.BytesIO(b'{"hits":null,"more":false}')
         with patch.object(client.opener, 'open', side_effect=[unavailable, response]) as request, \
-                patch('stats_snapshot.time.sleep'):
+                patch('scripts.stats.snapshot.time.sleep'):
             self.assertEqual(client.hits(NOW - timedelta(days=1), NOW), [])
             self.assertEqual(request.call_count, 2)
 
@@ -212,7 +213,7 @@ class StatisticsTests(unittest.TestCase):
             root = Path(directory); (root/'stats').mkdir()
             (root/'stats/index.html').write_text('<meta name="stats-enabled" content="false">')
             output = root/'saved.json'; output.write_text('keep previous output')
-            with patch.object(sys, 'argv', ['stats_snapshot.py', str(root), str(output), '--strict']), \
+            with patch.object(sys, 'argv', ['snapshot.py', str(root), str(output), '--strict']), \
                     patch.dict('os.environ', {}, clear=True), redirect_stderr(io.StringIO()):
                 self.assertEqual(main(), 1)
             self.assertEqual(output.read_text(), 'keep previous output')
@@ -224,10 +225,10 @@ class StatisticsTests(unittest.TestCase):
                 '<meta name="stats-provider-site" content="https://example.goatcounter.com">'
                 '<meta name="stats-started-at" content="2026-11-07">')
             prior = example(); output = root/'saved.json'
-            with patch.object(sys, 'argv', ['stats_snapshot.py', str(root), str(output)]), \
+            with patch.object(sys, 'argv', ['snapshot.py', str(root), str(output)]), \
                     patch.dict('os.environ', {'GOATCOUNTER_API_KEY': 'not-a-real-secret'}, clear=True), \
-                    patch('stats_snapshot.GoatCounter.get', side_effect=SnapshotError('API temporarily unavailable')), \
-                    patch('stats_snapshot.previous_snapshot', return_value=prior), \
+                    patch('scripts.stats.snapshot.GoatCounter.get', side_effect=SnapshotError('API temporarily unavailable')), \
+                    patch('scripts.stats.snapshot.previous_snapshot', return_value=prior), \
                     redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
                 self.assertEqual(main(), 0)
             self.assertEqual(json.loads(output.read_text()), prior)

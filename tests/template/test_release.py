@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from scripts.release_notes import release_notes
+from scripts.template.release_notes import release_notes
 
 
 class ReleaseTests(unittest.TestCase):

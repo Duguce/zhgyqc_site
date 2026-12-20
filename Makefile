@@ -46,17 +46,17 @@ help:
 	@echo "  make deploy   Verify locally, then publish source changes."
 
 check:
-	@sh scripts/check-hugo.sh "$(HUGO)"
+	@sh scripts/site/check-hugo.sh "$(HUGO)"
 
 doctor:
-	"$(PYTHON)" scripts/doctor.py --hugo "$(HUGO)" --frameless features/city-spots/index.html --frameless nest/index.html
+	"$(PYTHON)" scripts/site/doctor.py --hugo "$(HUGO)" --frameless features/city-spots/index.html --frameless nest/index.html
 
 build: check
 	"$(HUGO)" --gc --minify --cleanDestinationDir --printPathWarnings --panicOnWarning \
 		--environment "$(ENV)" --destination "$(BUILD_DIR)" $(BASE_URL_FLAG)
 
 verify: build
-	"$(PYTHON)" scripts/check-site.py "$(BUILD_DIR)" $(VERIFY_URL_FLAG)
+	"$(PYTHON)" -m scripts.site.check_site "$(BUILD_DIR)" $(VERIFY_URL_FLAG)
 
 test:
 	"$(PYTHON)" -m unittest discover -s tests -p 'test_*.py'
@@ -73,7 +73,7 @@ check-xiaoman-assets:
 
 # Requires WebGL 2, Playwright and a running local server on PORT.
 compare-xiaoman:
-	"$(NODE)" scripts/xiaoman/check-site.mjs
+	"$(NODE)" tests/xiaoman/model/check-site.mjs
 	XIAOMAN_PORT="$(PORT)" "$(NODE)" tests/xiaoman/browser/model.mjs
 
 studio: check
@@ -97,15 +97,15 @@ browser-xiaoman: check
 	trap 'exit 1' HUP INT TERM; \
 	curl -fsS --retry 10 --retry-delay 1 --retry-connrefused "http://127.0.0.1:$(PORT)/xiaoman-studio/" -o /dev/null; \
 	kill -0 "$$server"; \
-	"$(NODE)" scripts/check-xiaoman-studio.mjs "$(BUILD_DIR)"; \
-	"$(NODE)" scripts/check-xiaoman.mjs; \
+	"$(NODE)" tests/xiaoman/browser/check-studio.mjs "$(BUILD_DIR)"; \
+	"$(NODE)" tests/xiaoman/browser/check.mjs; \
 	for engine in $(EXTRA_BROWSERS); do \
-		UI_CHANNEL= UI_BROWSER="$$engine" "$(NODE)" scripts/check-xiaoman.mjs; \
+		UI_CHANNEL= UI_BROWSER="$$engine" "$(NODE)" tests/xiaoman/browser/check.mjs; \
 	done
 
 # Optional, requires Playwright and the selected browser.
 ui ui-update: build
-	"$(NODE)" scripts/check-ui.mjs "$(BUILD_DIR)" $(if $(filter ui-update,$@),--update)
+	"$(NODE)" tests/ui/check.mjs "$(BUILD_DIR)" $(if $(filter ui-update,$@),--update)
 
 demo: check
 	"$(HUGO)" server --source starter --themesDir "$(CURDIR)/themes" --bind 127.0.0.1 --port "$(PORT)"
@@ -113,18 +113,18 @@ demo: check
 # Pass names and URLs as data, including spaces and quotes.
 init: export QINGLAN_NAME := $(if $(filter command line,$(origin NAME)),$(value NAME))
 init:
-	"$(PYTHON)" scripts/export_template.py --init "$${SITE:-../my-site}" \
+	"$(PYTHON)" scripts/template/export_template.py --init "$${SITE:-../my-site}" \
 		--name="$$QINGLAN_NAME" --base-url="$$BASE_URL" \
 		--city="$$CITY" --country="$$COUNTRY"
 
 template:
-	"$(PYTHON)" scripts/export_template.py
+	"$(PYTHON)" scripts/template/export_template.py
 
 verify-template: check
-	"$(PYTHON)" scripts/export_template.py --verify --hugo "$(HUGO)"
+	"$(PYTHON)" scripts/template/export_template.py --verify --hugo "$(HUGO)"
 
 release-check: test verify verify-template
-	"$(PYTHON)" scripts/release_notes.py
+	"$(PYTHON)" scripts/template/release_notes.py
 
 serve: check
 	"$(HUGO)" server $(DRAFT_FLAGS) --bind 0.0.0.0 --port "$(PORT)"

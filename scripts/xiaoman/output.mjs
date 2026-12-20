@@ -1,7 +1,7 @@
 // Only asset authors need Three.js and esbuild. Hugo consumes the four outputs directly.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
-import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { GLTFExporter } from './model/gltf.mjs';
 
 const check = process.argv.includes('--check');
 const license = await readFile(new URL('./node_modules/three/LICENSE', import.meta.url), 'utf8');

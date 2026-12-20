@@ -71,9 +71,9 @@ jobs:
           GOATCOUNTER_API_KEY: ${{ secrets.GOATCOUNTER_API_KEY }}
         run: |
           if [ "$GITHUB_EVENT_NAME" != push ]; then
-            python3 scripts/stats_snapshot.py "${{ runner.temp }}/site-root" "${{ runner.temp }}/stats-data.json" --strict
+            python3 scripts/stats/snapshot.py "${{ runner.temp }}/site-root" "${{ runner.temp }}/stats-data.json" --strict
           else
-            python3 scripts/stats_snapshot.py "${{ runner.temp }}/site-root" "${{ runner.temp }}/stats-data.json"
+            python3 scripts/stats/snapshot.py "${{ runner.temp }}/site-root" "${{ runner.temp }}/stats-data.json"
           fi
       - name: Build and verify Pages deployment
         id: snapshot
@@ -84,7 +84,7 @@ jobs:
           make verify BASE_URL="${{ steps.pages.outputs.base_url }}/"
           mkdir -p public/stats
           cp "${{ runner.temp }}/stats-data.json" public/stats/data.json
-          python3 scripts/check-site.py public --base-url "${{ steps.pages.outputs.base_url }}/" --require-stats-data
+          python3 -m scripts.site.check_site public --base-url "${{ steps.pages.outputs.base_url }}/" --require-stats-data
           sha256sum public/stats/data.json | awk '{print "sha256=" $1}' >> "$GITHUB_OUTPUT"
           printf 'source_sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Upload artifact
@@ -120,7 +120,7 @@ jobs:
           PAGES_URL: ${{ steps.deployment.outputs.page_url }}
           SNAPSHOT_SHA256: ${{ needs.build.outputs.snapshot_sha256 }}
         run: |
-          python3 scripts/verify_stats_snapshot.py "$SNAPSHOT_SHA256" \
+          python3 -m scripts.stats.verify "$SNAPSHOT_SHA256" \
             "${PAGES_URL%/}/stats/data.json" https://zhgyqc.site/stats/data.json
       - name: Remove temporary deployment artifact
         if: success() && needs.build.outputs.artifact_id != ''

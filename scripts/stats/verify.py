@@ -8,7 +8,7 @@ import sys
 import time
 from urllib.request import Request, urlopen
 
-from stats_snapshot import MAX_BYTES
+from .snapshot import MAX_BYTES
 
 
 def verify(urls, expected, timeout=960, interval=20):

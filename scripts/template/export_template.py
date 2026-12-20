@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 THEME = Path("themes/qinglan")
 OUTPUT = ROOT / "dist/qinglan.zip"
 STARTER_FILES = (
@@ -32,8 +32,10 @@ THEME_TYPES = {
 def sources():
     files = {Path(name): ROOT / "starter" / name for name in STARTER_FILES}
     files[Path("LICENSE")] = ROOT / THEME / "LICENSE"
-    for name in (".hugo-version", "scripts/doctor.py", "scripts/site_checks.py",
-                 "api/weather.py", "archetypes/default.md",
+    # Keep the standalone project's paths independent of our maintenance tools.
+    for name in ("doctor.py", "site_checks.py"):
+        files[Path("scripts") / name] = ROOT / "scripts/site" / name
+    for name in (".hugo-version", "api/weather.py", "archetypes/default.md",
                  "archetypes/moments/index.md", "archetypes/moments/images/.gitkeep",
                  "archetypes/photo/index.md"):
         files[Path(name)] = ROOT / name

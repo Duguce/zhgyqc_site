@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { keyframes } from '../../../assets/xiaoman/studio/keyframes.mjs';
-import { pixelDifference } from '../../../scripts/pixel-difference.mjs';
+import { pixelDifference } from '../../shared/pixel-difference.mjs';
 
 export async function frames(page, { refs, update, errors, output }) {
   // A fixed panel removes font metrics and OS-dependent control height.

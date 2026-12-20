@@ -1,8 +1,8 @@
 // Optional offline browser checks. Run "make ui-update" once for reference
 // images, then "make ui" on the same machine. Set UI_BROWSER=webkit for WebKit.
 // --ci uses the committed, text-free landscape crops. Refresh only after review
-// with: node scripts/check-ui.mjs public --ci --update (Chromium).
-import { pixelDifference } from './pixel-difference.mjs';
+// with: node tests/ui/check.mjs public --ci --update (Chromium).
+import { pixelDifference } from '../shared/pixel-difference.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';

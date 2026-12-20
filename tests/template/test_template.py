@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from zipfile import ZipFile
 
-from scripts.export_template import initialize, package
+from scripts.template.export_template import initialize, package
 
 
 class StarterTests(unittest.TestCase):
@@ -80,8 +80,10 @@ class StarterTests(unittest.TestCase):
             self.assertIn("themes/qinglan/static/fonts/README.txt", names)
             for font in ("fontawesome", "sourceserif4", "jetbrainsmono", "notosanssc", "notoserifsc"):
                 self.assertIn(f"themes/qinglan/static/fonts/{font}-OFL.txt", names)
-            self.assertTrue({"Makefile", "themes/qinglan/VERSION", "scripts/doctor.py",
-                             "scripts/site_checks.py"}.issubset(names))
+            self.assertTrue({"Makefile", "themes/qinglan/VERSION"}.issubset(names))
+            self.assertEqual({n for n in names if n.startswith("scripts/")},
+                             {"scripts/doctor.py", "scripts/site_checks.py"})
+            self.assertFalse(any(n.startswith((".audit/", "tests/", "node_modules/")) for n in names))
             for asset in ("seasons.svg", "desktop.png", "mobile.png"):
                 self.assertIn("themes/qinglan/images/" + asset, names)
             for path in names:

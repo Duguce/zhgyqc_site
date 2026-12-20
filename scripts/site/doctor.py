@@ -10,7 +10,8 @@ from urllib.parse import urlsplit
 
 from site_checks import inspect_site
 
-ROOT = Path(__file__).resolve().parents[1]
+# The starter ships this file one level closer to the project root.
+ROOT = next(p.parent for p in Path(__file__).resolve().parents if p.name == "scripts")
 
 
 def diagnose(hugo, frameless):

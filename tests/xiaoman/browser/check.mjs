@@ -1,18 +1,18 @@
 // Run against a local Hugo server with params.companion.enabled set to true.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { workstation } from '../tests/xiaoman/browser/workstation.mjs';
-import { viewfinder } from '../tests/xiaoman/browser/viewfinder.mjs';
-import { photography } from '../tests/xiaoman/browser/photography.mjs';
-import { shutter } from '../tests/xiaoman/browser/shutter.mjs';
-import { rangefinder } from '../tests/xiaoman/browser/rangefinder.mjs';
-import { camera } from '../tests/xiaoman/browser/camera.mjs';
-import { scene } from '../tests/xiaoman/browser/scene.mjs';
-import { journey, avoidance } from '../tests/xiaoman/browser/layout.mjs';
-import { drag, touchCompanion, gestures } from '../tests/xiaoman/browser/input.mjs';
-import { motion, actions, personality } from '../tests/xiaoman/browser/actions.mjs';
-import { calendar, sleepCycle, environment } from '../tests/xiaoman/browser/lifecycle.mjs';
-import { pageReactions, recovery, optionalSiteElements } from '../tests/xiaoman/browser/page.mjs';
+import { workstation } from './workstation.mjs';
+import { viewfinder } from './viewfinder.mjs';
+import { photography } from './photography.mjs';
+import { shutter } from './shutter.mjs';
+import { rangefinder } from './rangefinder.mjs';
+import { camera } from './camera.mjs';
+import { scene } from './scene.mjs';
+import { journey, avoidance } from './layout.mjs';
+import { drag, touchCompanion, gestures } from './input.mjs';
+import { motion, actions, personality } from './actions.mjs';
+import { calendar, sleepCycle, environment } from './lifecycle.mjs';
+import { pageReactions, recovery, optionalSiteElements } from './page.mjs';
 
 const playwright = createRequire(import.meta.url)('playwright');
 const browser = await playwright[process.env.UI_BROWSER || 'chromium'].launch({ channel: process.env.UI_CHANNEL });

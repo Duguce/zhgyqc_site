@@ -44,7 +44,7 @@ jobs:
           RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: |
           make verify-template HUGO="$RUNNER_TEMP/hugo"
-          python3 scripts/release_notes.py --tag "$RELEASE_TAG" > dist/notes.md
+          python3 scripts/template/release_notes.py --tag "$RELEASE_TAG" > dist/notes.md
           make init SITE="$RUNNER_TEMP/starter" NAME="Morgan Lee" \
             BASE_URL=https://example.org/project/ CITY=London COUNTRY=GB
           make -C "$RUNNER_TEMP/starter" doctor HUGO="$RUNNER_TEMP/hugo"
@@ -79,9 +79,9 @@ jobs:
           export UI_STARTER="$RUNNER_TEMP/starter/public"
           export UI_OUTPUT="$RUNNER_TEMP/ui-results"
           export NODE_PATH="$RUNNER_TEMP/ui/node_modules"
-          UI_A11Y=1 UI_BROWSER=chromium node scripts/check-ui.mjs public --ci
-          UI_BROWSER=webkit node scripts/check-ui.mjs public --ci
-          UI_BROWSER=firefox node scripts/check-ui.mjs public --starter-only
+          UI_A11Y=1 UI_BROWSER=chromium node tests/ui/check.mjs public --ci
+          UI_BROWSER=webkit node tests/ui/check.mjs public --ci
+          UI_BROWSER=firefox node tests/ui/check.mjs public --starter-only
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

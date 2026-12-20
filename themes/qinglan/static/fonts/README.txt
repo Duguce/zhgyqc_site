@@ -26,7 +26,7 @@ Chinese and arrows
 ------------------
 
 FontTools generated these subsets from the Google Fonts variable fonts.
-The site repository records source hashes and rules in scripts/subset_fonts.py.
+The site repository records source hashes and rules in scripts/site/subset_fonts.py.
 
 https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notosanssc
 https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/notoserifsc

@@ -6,7 +6,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 import re
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 THEME = ROOT / "themes/qinglan"
 FONTS = THEME / "assets/fonts"
 # Match the revisions of the original Google Fonts CSS. Keep the entire

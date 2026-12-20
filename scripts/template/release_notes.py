@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 from zipfile import ZipFile
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def release_notes(root, tag=None):

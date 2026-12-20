@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 
-CHECK_SITE = Path(__file__).with_name("check-site.py").resolve()
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def verify(site, hugo):
@@ -60,8 +60,8 @@ def verify(site, hugo):
 
     def build(url="https://example.org/project/", **params):
         render(url, **params)
-        subprocess.run([sys.executable, str(CHECK_SITE), "public", "--base-url", url, "--starter"],
-                       cwd=site, check=True)
+        subprocess.run([sys.executable, "-m", "scripts.site.check_site", str(public.resolve()),
+                        "--base-url", url, "--starter"], cwd=ROOT, check=True)
 
     def expect(section, text, count):
         html = (public / section / "index.html").read_text(encoding="utf-8")

@@ -10,9 +10,11 @@ import sys
 from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 
-from site_checks import inspect_site, local_checker
-from stats_snapshot import SnapshotError, validate_snapshot
-from subset_fonts import FONTS, characters
+from scripts.stats.snapshot import MAX_BYTES, SnapshotError, validate_snapshot
+from .site_checks import inspect_site, local_checker
+from .subset_fonts import FONTS, characters
+
+PROJECT = Path(__file__).resolve().parents[2]
 
 
 def main():
@@ -23,8 +25,7 @@ def main():
     parser.add_argument("--require-stats-data", action="store_true", help="Require the public Pages statistics snapshot.")
     args = parser.parse_args()
     root = args.directory.resolve()
-    project = Path(__file__).resolve().parents[1]
-    config = project / "config.toml"
+    config = PROJECT / "config.toml"
     configured_url = re.search(r'^baseURL\s*=\s*"([^"]+)"', config.read_text(), re.M)
     base_url = (args.base_url or configured_url.group(1)).rstrip("/") + "/"
     base = urlsplit(base_url)
@@ -60,7 +61,7 @@ def main():
     stats_path = root / "stats/data.json"
     if stats_path.is_file():
         try:
-            if stats_path.stat().st_size > 100000:
+            if stats_path.stat().st_size > MAX_BYTES:
                 raise SnapshotError("Public snapshot is too large")
             validate_snapshot(json.loads(stats_path.read_text()))
         except (SnapshotError, ValueError, KeyError, TypeError) as exc:
@@ -85,15 +86,15 @@ def main():
     # Historical raw media must remain available after source files move.
     manifest = {"shared": {}, "static": {}, "bundles": []}
     if not args.starter:
-        manifest = json.loads((project / "data/legacy_media.json").read_text())
+        manifest = json.loads((PROJECT / "data/legacy_media.json").read_text())
     legacy_sources = {
-        name: project / "assets" / src for name, src in manifest["shared"].items()
+        name: PROJECT / "assets" / src for name, src in manifest["shared"].items()
     }
     legacy_sources.update({
-        name: project / "static" / src for name, src in manifest["static"].items()
+        name: PROJECT / "static" / src for name, src in manifest["static"].items()
     })
     for bundle in manifest["bundles"]:
-        images = project / "content" / bundle.lstrip("/") / "images"
+        images = PROJECT / "content" / bundle.lstrip("/") / "images"
         if not images.is_dir():
             errors.add("Missing legacy media bundle: " + bundle)
         for source in images.glob("*"):
@@ -116,7 +117,7 @@ def main():
     known = set((FONTS / "characters.txt").read_text(encoding="utf-8"))
     additional = set.union(*characters(root).values()) - known
     if additional:
-        print("New characters may use system fallback fonts. Refresh with scripts/subset_fonts.py:",
+        print("New characters may use system fallback fonts. Refresh with scripts/site/subset_fonts.py:",
               "".join(sorted(additional)), file=sys.stderr)
     print("Verified {} HTML pages and {} legacy media URLs: links, resources, sitemap, structure, anchors, language and pagination.".format(len(documents), len(legacy_sources)))
     return 0

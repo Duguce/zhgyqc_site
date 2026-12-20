@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import {inflateSync} from 'node:zlib';
-import {Texture} from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {GLTFLoader,Texture} from '../../../scripts/xiaoman/model/gltf.mjs';
 
 export async function readModel(buffer) {
   const decoded=new Set();

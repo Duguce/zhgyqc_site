@@ -17,10 +17,26 @@ Edit shared layouts and assets in [themes/qinglan](themes/qinglan/).
 Keep site-specific overrides under the root `layouts/` and `assets/`.
 Keep city map and analytics assets in [city-spots](assets/city-spots/) and
 [stats](assets/stats/). The shared feature styles stay in [assets/css](assets/css/).
-Group tests by feature under [tests](tests/). Add an `__init__.py` to each
-new Python test directory so that `make test` discovers it.
-When adding example files, update the explicit export list in
-[scripts/export_template.py](scripts/export_template.py).
+
+## Repository tools
+
+Run Make targets from the repository root. Keep build tools in `scripts/` and
+group tests by feature in `tests/`. Use snake_case for Python files and
+kebab-case for JavaScript and shell scripts.
+
+| Directory | Responsibility |
+| --- | --- |
+| [scripts/site](scripts/site/) | Hugo version, site diagnostics, built pages and fonts |
+| [scripts/stats](scripts/stats/) | Collect and verify public statistics snapshots |
+| [scripts/template](scripts/template/) | Export, validate and release Qinglan |
+| [scripts/xiaoman](scripts/xiaoman/) | Build character, camera and workstation assets |
+| [tests/ui](tests/ui/) · [tests/shared](tests/shared/) | Site visuals and shared image comparison |
+| [tests/xiaoman](tests/xiaoman/) | Unit, browser and 3D model tests |
+
+Add `__init__.py` to new Python test directories for discovery. Update the
+[export list](scripts/template/export_template.py) when adding starter files.
+Only `doctor.py` and `site_checks.py` from `scripts/site/` ship under the
+starter’s `scripts/` directory.
 
 ## Xiaoman
 
@@ -110,13 +126,13 @@ Install them in a disposable directory and set `NODE_PATH` to its `node_modules`
 Run the following from the repository root after `make verify`.
 
 ```sh
-UI_A11Y=1 UI_BROWSER=chromium node scripts/check-ui.mjs public --ci
-UI_BROWSER=webkit node scripts/check-ui.mjs public --ci
+UI_A11Y=1 UI_BROWSER=chromium node tests/ui/check.mjs public --ci
+UI_BROWSER=webkit node tests/ui/check.mjs public --ci
 ```
 
 To include the starter, follow the workflow’s build step and set `UI_STARTER`
 to the resulting `public/` directory. CI uses a dark default and jade accent.
-Run `UI_BROWSER=firefox node scripts/check-ui.mjs public --starter-only` to check the
+Run `UI_BROWSER=firefox node tests/ui/check.mjs public --starter-only` to check the
 standalone site at five viewport widths without comparing rasterized artwork.
 
 The offline rain fixture measures a cold Chromium homepage at 1280 × 720 and
@@ -138,7 +154,7 @@ before refreshing any screenshot references.
 
 Keep `themes/qinglan/VERSION` and the matching `## X.Y.Z` heading in `CHANGELOG.md` in sync.
 Run `make release-check` before tagging. It rebuilds the site and starter, verifies the ZIP checksum and prints the release notes without pushing or creating tags.
-For a local tag check, run `python3 scripts/release_notes.py --tag v1.0.0` with the intended version.
+For a local tag check, run `python3 scripts/template/release_notes.py --tag v1.0.0` with the intended version.
 
 ## Pull requests
 
