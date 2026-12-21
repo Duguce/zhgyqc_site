@@ -21,6 +21,12 @@ export async function fallback(browser,baseURL) {
     assert.equal(await page.locator('.arr-track:visible,.arr-actions:visible').count(),0);
     await page.locator('.arr-links a').first().click();
     await page.waitForURL(baseURL+'/');
+    await page.goto('/nest/#from=home&sky=snow&temperature=-5&period=night');
+    assert.equal(page.url(),baseURL+'/nest/');
+    await page.reload();
+    assert.deepEqual(await page.evaluate(()=>history.state.visit),
+      {from:'home',sky:'snow',temperature:'-5',period:'night'});
+    assert.equal(await page.locator('html').getAttribute('data-arrival-period'),'night');
   }finally{await page.close()}
 }
 

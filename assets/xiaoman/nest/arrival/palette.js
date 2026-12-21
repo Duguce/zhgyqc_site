@@ -1,8 +1,10 @@
+import { receiveVisit } from '../../core/nest-visit.mjs';
+
 // Inline in the head, before the first paint. The loading screen owns its
 // palette for its entire lifetime, even if a newer observation arrives.
 const root = document.documentElement;
 const config = document.querySelector('meta[name="site-weather"]');
-const hints = history.state?.visit || Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+const hints = receiveVisit();
 const params = config?.hasAttribute('data-preview') && new URLSearchParams(location.search);
 let {sky, period} = hints;
 if (params && params.has('weather')) {

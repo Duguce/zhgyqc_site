@@ -1,4 +1,5 @@
 import { arrival } from './arrival.js';
+import { sendVisit } from '../core/nest-visit.mjs';
 import { tabState } from '../core/continuity.mjs';
 import { localKeepsakes } from '../core/keepsakes.mjs';
 import { trackReading } from './reading.js';
@@ -70,7 +71,7 @@ function visit() {
       if (params.has(key)) destination.searchParams.set(key, params.get(key));
     }
   }
-  destination.hash = hints;
+  sendVisit(destination, hints);
   location.assign(destination);
 }
 window.addEventListener('xiaoman:visit-nest', visit);

@@ -58,7 +58,7 @@ export function controls(opts){
   }
   function back(){
     if(tour.view!=='room')go('room');
-    else if(location.hash.includes('from=')&&document.referrer.startsWith(location.origin+'/')&&history.length>1)history.back();
+    else if(history.state?.visit?.from&&document.referrer.startsWith(location.origin+'/')&&history.length>1)history.back();
     else location.assign(site);
   }
   function invoke(id){

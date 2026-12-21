@@ -48,7 +48,7 @@ function weatherField(scene){
 }
 
 export function climate(scene,params,preview){
-  const hints=new URLSearchParams(location.hash.slice(1)),month=new Date().getMonth();
+  const hints=new URLSearchParams(history.state?.visit || location.hash.slice(1)),month=new Date().getMonth();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const season=(preview&&params.get('season'))||hints.get('season')||['Winter','Spring','Summer','Autumn'][Math.floor(((month+1)%12)/3)];
   const env={alive:true,scene:'Room',lamp:1,holo:0,temp:18,cold:0,sky:'Clear',wind:.2,cloud:.1,

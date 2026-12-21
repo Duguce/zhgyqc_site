@@ -87,7 +87,8 @@ export async function journey(openPage, width, sky, period) {
     const target = new URL(page.url());
     assert.equal(target.searchParams.get('weather'),sky);
     assert.equal(target.searchParams.get('period'),period);
-    assert.ok(target.hash.includes('from=home'));
+    assert.equal(target.hash,'');
+    assert.equal(await page.evaluate(()=>history.state?.visit?.from),'home');
     await page.locator('[data-unavailable] .arr-links').waitFor();
     assert.ok(!requests.some(path=>path.endsWith('.glb')), 'Fallback must not fetch 3D models');
     await page.goBack();
