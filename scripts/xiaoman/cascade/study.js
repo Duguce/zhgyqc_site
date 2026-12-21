@@ -88,37 +88,32 @@ function shelving(scene,m,soft){
   for(const x of [1.88,3.38])contact(scene,soft,x,.014,.74,.59,.43);
 }
 
-// One silk mounting spans the two posts. Reuse the valley panorama at
-// its native aspect, translating sky brightness into ink density on paper.
+// Shen Zhou, Twelve Views of Tiger Hill, Suzhou, leaf 1 (CMA 1964.371.1).
+// Preserve the entire sheet, seal and margins in a single curved surface.
 function hangingScroll(scene,m){
   const mount=group(scene,4.239,1.737,3.18,'photo');
   mount.rotation.y=-PI/2;
-  const map=m.scroll.clone();
-  map.repeat.set(1,1);map.offset.set(0,0);
-  // The weave stores porosity in blue, not the Z component of a normal.
+  const map=m.scroll,halfHeight=.69,halfWidth=halfHeight*map.image.width/map.image.height;
   const wash=surface(0xffffff,{map,roughness:.97});
   wash.onBeforeCompile=shader=>{
     shader.uniforms.weave={value:m.doorPaper.normalMap};
-    shader.fragmentShader='uniform sampler2D weave;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-      // Mat, silk and ink share a single curved sheet. Separate faces
-      // a millimetre apart shimmer when seen from across the bridge.
-      vec2 xy=(vMapUv-.5)*vec2(2.41,1.726)+vec2(0.,.049);
-      vec2 landscape=xy*vec2(.223,.43)+vec2(.5,.31);
-      vec3 photo=texture2D(map,landscape).rgb;
-      float tone=dot(photo,vec3(.21,.66,.13));
-      float fog=smoothstep(.31,.56,landscape.y);
-      float tooth=texture2D(weave,vMapUv*2.).b-.5;
-      vec3 fibre=vec3(.773,.691,.526);
-      vec3 ink=mix(vec3(.025,.061,.065),fibre,mix(smoothstep(.015,.48,tone),1.,fog));
-      vec2 edge=abs(xy);
-      vec3 silk=vec3(.17,.19,.141);
-      float border=abs(edge.y-.727);
-      vec3 mat=mix(silk,vec3(.56,.352,.14),1.-smoothstep(.002,.006,border));
-      if(edge.x<1.078 && edge.y<.677) mat=fibre;
-      if(edge.x<1.041 && edge.y<.615) mat=ink;
-      diffuseColor.rgb=mat*(1.+.2*tooth);`);
+    shader.uniforms.printSize={value:new T.Vector2(halfWidth,halfHeight)};
+    shader.fragmentShader='uniform sampler2D weave; uniform vec2 printSize;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      vec2 xy=(vMapUv-.5)*vec2(2.06,1.72)-vec2(0.,.018);
+      vec2 edge=abs(xy)-printSize;
+      vec2 imageUv=xy/(2.*printSize)+.5;
+      vec3 painting=texture2D(map,imageUv).rgb;
+      float tooth=texture2D(weave,vMapUv*vec2(3.,2.)).b-.5;
+      float rim=max(edge.x,edge.y);
+      float width=max(fwidth(rim),.0006);
+      vec3 silk=vec3(.103,.125,.101)*(1.+.63*tooth);
+      float piping=1.-smoothstep(.002,.002+width,abs(rim-.048));
+      silk=mix(silk,vec3(.45,.277,.102),piping);
+      vec3 lining=mix(vec3(.68,.557,.377)*(1.+.13*tooth),silk,smoothstep(.031,.031+width,rim));
+      float roll=smoothstep(.75,.862,abs(xy.y+.018));
+      diffuseColor.rgb=mix(painting,lining,smoothstep(-width,width,rim))*(1.-.29*roll);`);
   };
-  const sheet=new T.PlaneGeometry(2.41,1.72,1,32);
+  const sheet=new T.PlaneGeometry(2.06,1.72,1,32);
   const pos=sheet.attributes.position;
   for(let i=0;i<pos.count;i++){
     const h=pos.getY(i);
@@ -127,11 +122,12 @@ function hangingScroll(scene,m){
   sheet.computeVertexNormals();
   mesh(mount,sheet,wash);
   for(const s of [-1,1]){
-    branch(mount,m.oak,[-1.245,s*.86,0],[1.245,s*.86,0],.024,.024,18);
-    branch(mount,m.brass,[s*1.016,.882,0],[s*.768,1.161,-.066],.005,.005);
-    box(mount,m.brass,s*.768,1.162,-.066,.034,.033,.111,.004);
-    branch(mount,m.brass,[s*1.239,-.86,0],[s*1.27,-.86,0],.029,.029,16);
-    branch(mount,m.oak,[s*1.27,-.86,0],[s*1.30,-.86,0],.024,.021,16);
+    const r=s<0?.031:.019;
+    branch(mount,m.oak,[-1.063,s*.86,0],[1.063,s*.86,0],r,r,24);
+    branch(mount,m.brass,[s*.897,.873,0],[s*.71,1.162,-.066],.004,.004);
+    box(mount,m.brass,s*.71,1.162,-.066,.034,.033,.111,.004);
+    branch(mount,m.brass,[s*1.06,-.86,0],[s*1.083,-.86,0],.033,.033,18);
+    branch(mount,m.oak,[s*1.083,-.86,0],[s*1.124,-.86,0],.031,.025,18);
   }
   batch(mount);
 }
@@ -233,6 +229,7 @@ export function study(scene,m,soft,qy){
   desk.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true});
   const bookmark=mesh(book,new T.PlaneGeometry(.205,.129),
     new T.MeshBasicMaterial({map:m.feather,transparent:true,depthWrite:false}),.211,.074,.076);
+  bookmark.name='PageBookmark';
   bookmark.rotation.x=-PI/2;bookmark.visible=false;
   const photo=group(desk,.789,.8745,.154,'print');
   photo.rotation.y=.157;
@@ -276,7 +273,7 @@ export function study(scene,m,soft,qy){
   lightshaft.shadow.needsUpdate=true;
 
   let steep=0;
-  return {mac:chassis,camera,table:desk,cupStand,props:[lamp,mac],remember,
+  return {mac:chassis,camera,bookmark,table:desk,cupStand,props:[lamp,mac],remember,
     tea(){steep=1.8},
     sheen(){sweep.value=0},
     saved(value){tab.visible=value},

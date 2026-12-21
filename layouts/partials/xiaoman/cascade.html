@@ -12,6 +12,9 @@
   {{- $file := resources.Get (printf "xiaoman/nest/cascade/%s.png" $key) | resources.Copy (printf "nest/cascade/%s.png" $key) | fingerprint -}}
   {{- $assets = merge $assets (dict $key $file.RelPermalink) -}}
 {{- end -}}
+{{- $painting := resources.Get "xiaoman/nest/cascade/tiger-hill.jpg" -}}
+{{- $scroll := $painting.Process "webp q96" | resources.Copy "nest/cascade/scroll.webp" | fingerprint -}}
+{{- $assets = merge $assets (dict "scroll" $scroll.RelPermalink) -}}
 {{- $atlas := resources.Get "xiaoman/nest/cascade/materials.png" -}}
 {{- range $name,$anchor := dict "wood" "TopLeft" "rock" "TopRight" "clay" "BottomLeft" "rug" "BottomRight" -}}
   {{- $map := $atlas.Crop (printf "%dx%d %s webp q96" (div $atlas.Width 2) (div $atlas.Height 2) $anchor) | resources.Copy (printf "nest/cascade/%s.webp" $name) | fingerprint -}}

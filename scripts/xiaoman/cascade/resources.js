@@ -78,7 +78,7 @@ async function load(key,url,signal){
 
 export async function loadRoom(files,renderer,progress,signal){
   const keys=['actor','camera','sky','gorge','crag','ledge','penjing','cabinet','doors',
-    'carpet','joinery','rock','wood','clay','rug','feather','fixtures','surface',...reliefs];
+    'carpet','joinery','scroll','rock','wood','clay','rug','feather','fixtures','surface',...reliefs];
   const maps={},anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   let next=0,loaded=0;
   async function worker(){

@@ -71,14 +71,14 @@ async function start(){
   const outside=baker.fromEquirectangular(sky).texture;
   sky.dispose();room.dispose();baker.dispose();
   const soft=softMap(),m=finishes(paints(maps),maps);
-  Object.assign(m,{carpet:maps.carpet,joinery:maps.joinery,doors:maps.doors,cabinet:maps.cabinet,scroll:maps.sky,feather:maps.feather,fixtures:maps.fixtures,surface:maps.surface});
+  Object.assign(m,{carpet:maps.carpet,joinery:maps.joinery,doors:maps.doors,cabinet:maps.cabinet,scroll:maps.scroll,feather:maps.feather,fixtures:maps.fixtures,surface:maps.surface});
   m.pine=new T.MeshBasicMaterial({map:maps.penjing,alphaTest:.23,transparent:true,forceSinglePass:true,side:T.DoubleSide});
   const valleyTick=valley(scene,m,maps,soft,env.weights),house=lodge(scene,m,soft);
   for(const mat of m.openAir)mat.envMap=outside;
   const desk=study(scene,m,soft,maps.camera);
   const pet=friend(scene,maps.actor,soft);
   const tour=journey(camera,scene,soft,m,house.slide,{
-    env,reduced,direct:preview&&params.get('view'),desk:location.hash==='#desk',replay:params.has('replay'),
+    env,reduced,bookmark:desk.bookmark,direct:preview&&params.get('view'),desk:location.hash==='#desk',replay:params.has('replay'),
     arrived(){pet.react('Wave')}
   });
   const opts={el,canvas,camera,renderer,scene,desk,pet,tour,catalog,env,files,reduced,main,file:maps.file};

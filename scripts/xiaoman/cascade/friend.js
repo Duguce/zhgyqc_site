@@ -82,9 +82,10 @@ export function friend(scene,asset,soft){
     if(t<5.85)return;
     const follow=T.MathUtils.smoothstep(t,5.85,6.65);
     const turn=T.MathUtils.smoothstep(t,6.7,7.33);
-    const visitor=T.MathUtils.smoothstep(t,7.3,8.48);
-    gaze.x=follow*T.MathUtils.lerp(-.92+.63*turn,Math.tanh(eye.x*.51),visitor);
-    gaze.y=follow*T.MathUtils.lerp(.28*turn-.09,.08,visitor);
+    const visitor=T.MathUtils.smoothstep(t,9.05,10.27);
+    const page=T.MathUtils.smoothstep(t,7.3,8.94);
+    gaze.x=follow*T.MathUtils.lerp(-.92+.63*turn+.55*page,Math.tanh(eye.x*.51),visitor);
+    gaze.y=follow*T.MathUtils.lerp(.28*turn-.09-.59*page,.08,visitor);
     actor.target=gaze;
     if(!listened&&t>=7.31){actor.act('Listen');listened=true}
   }

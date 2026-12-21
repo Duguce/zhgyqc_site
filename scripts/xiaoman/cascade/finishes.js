@@ -115,12 +115,31 @@ export function finishes(m,maps){
         vec2 cell=vec2(mod(bay,2.),floor(bay*.5));
         vec3 light=texture2D(baked,(vec2(2.5)+clamp(uv,0.,1.)*vec2(507.,251.)+cell*vec2(512.,256.))/1024.).rgb;
         diffuseColor.rgb*=light.r;
+        ${plane==='inside'||plane==='outside'||plane==='window'?`
+          // Lime plaster is applied in overlapping passes. Use metres
+          // across bays so staining doesn't start over at every stile.
+          vec2 wall=uv*vec2(8.,4.5);
+          float wash=texture2D(normalMap,wall*.36).b-.5;
+          float grain=texture2D(normalMap,wall*2.26+wash*.052).b-.5;
+          float wear=clamp(.47+1.35*wash+.63*grain+.5*patina,0.,1.);
+          diffuseColor.rgb*=mix(vec3(.78,.694,.584),vec3(1.07,1.04,1.),wear);
+          float eave=smoothstep(3.01,3.88,housePos.y);
+          diffuseColor.rgb*=1.-.23*eave;
+        `:''}
         ${plane==='bridge'?'diffuseColor.rgb*=.64+.55*light.g;':''}
         ${plane==='window'||plane==='outside'?`
           float outer=${plane==='window'?'float(outwards)':'1.'};
           float damp=1.-smoothstep(.15,.86,housePos.y+.32*patina);
           diffuseColor.rgb*=mix(vec3(1.),vec3(.62,.69,.58),outer*damp);
           diffuseColor.rgb*=1.-outer*.19;
+          ${plane==='outside'?`
+            float z=housePos.z;
+            float pier=min(min(abs(z-.755),abs(z-4.825)),abs(z-6.197));
+            float lintel=max(abs(z-2.8)-2.08,abs(housePos.y-3.12)-.084);
+            float trim=min(pier-.052,min(lintel,abs(housePos.y-3.47)-.035));
+            float seam=max(0.,trim+.018*grain);
+            diffuseColor.rgb*=1.-.32*exp(-18.*seam)-.13*exp(-4.2*seam);
+          `:''}
           // Long rain stains on porous limewash. Leave the plaster under
           // the eaves and the inner face of the moon window dry.
           float streak=texture2D(normalMap,vNormalMapUv*vec2(1.84,.23)).b-.5;
@@ -136,7 +155,7 @@ export function finishes(m,maps){
           // The warm lamp by the door never reaches the opposite wall.
           if(housePos.x>4.) {
             light.b=0.;
-            vec2 mounting=abs(housePos.zy-vec2(3.23,1.68))-vec2(1.21,.87);
+            vec2 mounting=abs(housePos.zy-vec2(3.22,1.69))-vec2(1.03,.86);
             diffuseColor.rgb*=.99-.32*exp(-13.*length(max(mounting,0.)));
           }
           diffuseColor.rgb*=mix(vec3(.74,.72,.71),vec3(.94,.98,1.),light.g);

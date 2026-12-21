@@ -3,7 +3,7 @@ import {footing,bridge} from './structure.js';
 import {interior} from './interior.js';
 import {entrance} from './entrance.js';
 import * as T from 'three';
-import {PI,mesh,group,post,box,ring,batch,glow} from './studio.js';
+import {PI,mesh,group,post,box,beam,ring,batch,glow} from './studio.js';
 
 // Metres. The threshold is (-4.5,0,2.8), the cliff faces -Z. The moon
 // window is a hole in the wall, not a second view rendered to a texture.
@@ -79,6 +79,29 @@ export function lodge(scene,m,soft){
       box(house,m.brass,side*4.598,.492,z,.104,.017,.149);
     }
     box(house,m.exterior,side*4.598,3.47,3.75,.099,.081,7.5);
+  }
+  // The long gallery beam on the valley side bears on the post caps.
+  // Keep both sides of the moon opening clear of braces and lanterns.
+  box(house,m.externalOak,0,3.664,-.168,9.18,.156,.17,.008);
+  for(const side of [-1,1]){
+    for(const x of [1.92,3.34,4.34]){
+      const axis=side*x;
+      box(house,m.exterior,axis,1.954,-.154,.161,3.36,.136,.007);
+      box(house,m.sill,axis,.154,-.142,.225,.305,.216,.012);
+      box(house,m.externalOak,axis,.315,-.161,.206,.072,.177,.005);
+      box(house,m.externalOak,axis,3.536,-.169,.26,.105,.176,.006);
+      for(const dir of [-1,1]){
+        if((x<2&&dir<0)||(x>4&&dir>0))continue;
+        beam(house,m.exterior,[axis,3.147,-.16],[axis+dir*side*.39,3.612,-.16],.085,.092);
+      }
+    }
+    // A weathered stone toe and a projecting cap shed water clear
+    // of the plaster at both ends of the entrance elevation.
+    for(const z of [.08,5.01,7.39]){
+      box(house,m.sill,side*4.585,.168,z,.237,.327,.242,.013);
+      box(house,m.externalOak,side*4.585,.353,z,.219,.052,.226,.005);
+      box(house,m.exterior,side*4.611,3.67,z,.176,.124,.288,.006);
+    }
   }
   const tiles=roof(house,m),walk=bridge(house,m);
   for(const [x,y,z] of [[-5.018,2.32,1.52],[-5.018,2.32,4.08],[3,3.12,-.45],[-3,3.12,-.45],[2.65,2.69,5.58]]){

@@ -42,7 +42,7 @@ const limits={
 };
 
 export function journey(camera,scene,soft,m,door,options){
-  const {feather,fly}=guide(scene,soft,m),target=V(),ahead=V(),from=V();
+  const {feather,fly}=guide(scene,soft,m,options.bookmark),target=V(),ahead=V(),from=V();
   // A straight line from an oblique orbit crosses the wall or the lamp.
   // Bend into the clear space above the desk before crossing the moon gate.
   const inside=V(),outside=V(),direction=V(),endDirection=V();

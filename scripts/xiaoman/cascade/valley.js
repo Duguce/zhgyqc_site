@@ -77,29 +77,34 @@ function bank(scene,maps,landscape){
     mat.customProgramCacheKey=()=>pine?'pine':'cliff';
     mat.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,landscape,{breeze});
-      shader.vertexShader=stands+'uniform vec2 breeze;varying float elevation;\n'+shader.vertexShader.replace(
+      shader.vertexShader=stands+'uniform vec2 breeze;varying vec3 place;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>',`#include <begin_vertex>
         vec3 root=(modelMatrix*vec4(position,1.)).xyz;
         stand=woodland(root);
-        elevation=root.y;
+        place=root;
         ${pine?`
           float sway=smoothstep(.36,1.,uv.y)*(.19+abs(breeze.y));
           float phase=position.x*.57+position.y*1.12+breeze.x*1.54;
           transformed.x+=sway*(.038*breeze.y+.018*sin(phase)+.006*sin(2.2*phase));
         `:''}`);
-      shader.fragmentShader=canopy+'varying float elevation;\n'+shader.fragmentShader.replace(
+      shader.fragmentShader=canopy+clouds+shader.fragmentShader.replace(
         '#include <map_fragment>',`#include <map_fragment>
         diffuseColor.rgb=diffuse*landscape(sampledDiffuseColor.rgb,${pine?'mix(.13,.97,step(.46,vMapUv.x))':'.96-.73*smoothstep(.72,.93,vMapUv.y)'});`);
-      if(!pine)shader.fragmentShader=shader.fragmentShader.replace(
+      shader.fragmentShader=shader.fragmentShader.replace(
         '#include <fog_fragment>',`#include <fog_fragment>
-        gl_FragColor.rgb=mix(fogColor,gl_FragColor.rgb,smoothstep(-10.,-.7,elevation));
-        float edge=min(vMapUv.x,1.-vMapUv.x);
-        float fringe=mix(.093,.005,smoothstep(-7.,1.5,elevation));
-        gl_FragColor.a*=smoothstep(-8.,-.7,elevation)*smoothstep(0.,fringe,edge);`);
+        if(place.y<-.45){
+          float wave=stratus();
+          float density=1.-smoothstep(-8.,-.45,place.y-wave*1.53);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*(1.+.19*wave),density);
+          ${pine?'':`
+            float hem=min(vMapUv.x,1.-vMapUv.x);
+            gl_FragColor.a*=smoothstep(0.,.004+.16*density,hem);
+          `}
+        }`);
     };
   }
-  // Draw the inner spurs first within the batch. The alpha fringe of
-  // the nearer pine needles must blend against rock, not bright sky.
+  // Keep the anti-aliased foliage edges. Only a narrow outer fringe
+  // below the cloud line blends into the mist, never the cliff face.
   outcrop(land,granite,-12.45,16.1,-26.9,14.7,33,.15,1.1);
   outcrop(land,granite,16.25,13.4,-26.5,14.8,29,-.24,1.3,true);
   outcrop(land,granite,-17.2,13.8,-18.2,22,34,.47,1.4,true);
@@ -110,7 +115,6 @@ function bank(scene,maps,landscape){
   outcrop(land,granite,-12.2,17,14.2,16,39,-2.94,3.1,true);
   // The foundation extends underneath the floor and down into the mist.
   outcrop(land,granite,8.1,3.5,3.3,11.2,21,-2.41,1.5,true);
-  outcrop(land,granite,1,-.49,2.22,15.5,20,-2.94,2.22);
   outcrop(land,granite,-7.25,-.23,2.56,11,16,-2.84,2.3,true);
   outcrop(land,granite,-12.2,.65,7.4,18,29,Math.PI,3.1);
   outcrop(land,granite,-2,5.5,10.6,17,30,-2.85,1.6,true);
@@ -126,7 +130,6 @@ function bank(scene,maps,landscape){
   outcrop(land,granite,-10.35,-1.95,.27,12,14,-2.42,1.49,true);
   outcrop(land,granite,-8.43,-.87,.64,6.8,13,-2.59,.94);
   outcrop(land,granite,4.82,-1.76,.06,9.3,15,-2.47,1.4);
-  outcrop(land,granite,-1.6,-2.13,.08,7.4,14,-2.8,1.26);
   // Stagger shrubs below the gallery and on the opposite ledge. Their
   // roots sit behind the rock relief, away from the bridge and flight path.
   grove(land,pines,-4.93,-3.46,.41,3.72,-2.93,true);
@@ -136,14 +139,8 @@ function bank(scene,maps,landscape){
   grove(land,pines,10.62,.32,-19.16,5.4,-.84,true,true);
   grove(land,pines,-9.17,-1.84,-17.5,5.1,.61,true);
   batch(land);
-  // Blend the base of the cliffs over the moving cloud deck. Drawing
-  // clouds last would let even a zero-alpha cliff edge cut into the fog.
-  for(const part of land.children){
-    const mat=part.material;
-    mat.transparent=true;
-    mat.forceSinglePass=true;
-    part.renderOrder=mat===granite?-2:-1;
-  }
+  for(const mat of [granite,pines])mat.transparent=mat.forceSinglePass=true;
+  for(const part of land.children)part.renderOrder=part.material===granite?-2:-1;
   return (light,t,e,k)=>{
     if(!e.paused)breeze.value.set(t,breeze.value.y+(e.wind-breeze.value.y)*k);
     granite.color.copy(light).multiplyScalar(.99);
@@ -167,10 +164,10 @@ function waterfall(parent,plate,landscape){
   const gust={value:0},runoff={value:0},time={value:0},frost={value:0},shade={value:0},haze={value:0};
   const flow=new T.ShaderMaterial({
     transparent:true,depthWrite:false,
-    uniforms:{...landscape,gust,runoff,time,frost,shade,haze,plate:{value:plate},grain:{value:turbulence()}},
-    vertexShader:stands+`varying vec2 v;
-      void main(){stand=woodland((modelMatrix*vec4(position,1.)).xyz);v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:canopy+`uniform sampler2D plate,grain; uniform float gust,runoff,time,frost,shade,haze; varying vec2 v;
+    uniforms:{...landscape,lowSky:{value:parent.fog.color},gust,runoff,time,frost,shade,haze,plate:{value:plate}},
+    vertexShader:stands+`varying vec2 v; varying vec3 place;
+      void main(){place=(modelMatrix*vec4(position,1.)).xyz;stand=woodland(place);v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:canopy+clouds+`uniform sampler2D plate; uniform vec3 lowSky; uniform float gust,runoff,time,frost,shade,haze; varying vec2 v;
       float noiseAt(vec2 p){return texture2D(grain,p).r-.5;}
       // Advect two overlapping samples of the water. Each fades out
       // before wrapping, so the rock shelf and the river lip stay fixed.
@@ -232,8 +229,13 @@ function waterfall(parent,plate,landscape){
         col*=mix(vec3(.51,.59,.69),vec3(1.02),sunlight);
         col*=1.-.19*conditions.z;
         col=mix(col,vec3(.51,.66,.81),haze+.28*pool);
-        float coverage=smoothstep(.0,.13,v.y)*smoothstep(.0,.068,min(v.x,1.-v.x));
-        gl_FragColor=vec4(col*mix(vec3(1.),vec3(.105,.195,.37),shade),pixel.a*coverage);
+        float coverage=smoothstep(.0,.068,min(v.x,1.-v.x));
+        col*=mix(vec3(1.),vec3(.105,.195,.37),shade);
+        if(v.y<.24){
+          float wave=stratus();
+          col=mix(lowSky*(1.+.39*wave),col,smoothstep(.055,.207,v.y-.04*wave));
+        }
+        gl_FragColor=vec4(col,pixel.a*coverage);
         #include <colorspace_fragment>
       }`
   });
@@ -259,10 +261,28 @@ function waterfall(parent,plate,landscape){
   };
 }
 
+// Sample the same moving cloud field along each view ray. Blending
+// into the surfaces avoids a hard plane cutting across trees and rock.
+const clouds=`
+  uniform sampler2D grain;
+  uniform float mistTime;
+  varying vec3 place;
+  float layer(vec2 p){
+    vec2 f=fract(p);
+    return texture2D(grain,(floor(p)+f*f*(3.-2.*f)+.5)/256.).r-.5;
+  }
+  float stratus(){
+    vec3 ray=place-cameraPosition;
+    vec2 bank=cameraPosition.xz+ray.xz*((cameraPosition.y+4.)/max(-ray.y,.001));
+    vec2 drift=bank*vec2(.12,.21)-mistTime*vec2(.013,.01);
+    return layer(drift)+.48*layer(drift*2.53)+.21*layer(drift*6.7)+.09*layer(drift*16.);
+  }
+`;
+
 // All billboards have the same scattering colour and no depth writes.
 // Their alpha blends commute, so the cloud deck can use one draw and
 // fixed offsets instead of sorting and uploading 39 transforms each frame.
-function mist(scene,soft){
+function mist(scene,soft,clock){
   const rand=random(93),centres=[],count=39;
   for(let i=0;i<count;i++){
     const spray=i<8;
@@ -273,7 +293,6 @@ function mist(scene,soft){
   for(const [key,a] of Object.entries(plane.attributes))geo.setAttribute(key,a);
   geo.setAttribute('centre',new T.InstancedBufferAttribute(new Float32Array(centres),4));
   geo.instanceCount=count;
-  const clock={value:0};
   const mat=new T.MeshBasicMaterial({map:soft,transparent:true,depthWrite:false,fog:false,opacity:.42});
   mat.color=scene.fog.color;
   mat.onBeforeCompile=shader=>{
@@ -300,7 +319,8 @@ function mist(scene,soft){
 }
 
 export function valley(scene,m,maps,soft,weights){
-  const landscape={seasons:{value:weights},conditions:{value:m.weather}};
+  const grain=turbulence(),clock={value:0};
+  const landscape={grain:{value:grain},mistTime:clock,seasons:{value:weights},conditions:{value:m.weather}};
   const cloudCover={value:0};
   maps.sky.wrapS=T.MirroredRepeatWrapping;
   maps.sky.repeat.set(2,1);maps.sky.offset.x=.32;
@@ -309,11 +329,14 @@ export function valley(scene,m,maps,soft,weights){
   // In daylight use the same cloud detail against clear blue sky.
   const daylight={value:0};
   horizon.onBeforeCompile=shader=>{
-    shader.uniforms.conditions=landscape.conditions;
+    Object.assign(shader.uniforms,landscape);
+    shader.vertexShader='varying vec3 place;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>',`#include <begin_vertex>
+      place=(modelMatrix*vec4(position,1.)).xyz;`);
     shader.uniforms.cloudCover=cloudCover;
     shader.uniforms.daylight=daylight;
     shader.uniforms.lowSky={value:scene.fog.color};
-    shader.fragmentShader='uniform vec4 conditions;uniform float daylight,cloudCover;uniform vec3 lowSky;\n'+shader.fragmentShader.replace(
+    shader.fragmentShader=clouds+'uniform vec4 conditions;uniform float daylight,cloudCover;uniform vec3 lowSky;\n'+shader.fragmentShader.replace(
       '#include <map_fragment>',`#include <map_fragment>
       vec3 sky=sampledDiffuseColor.rgb;
       float cloud=smoothstep(-.28,.92,sky.r-sky.b);
@@ -328,7 +351,9 @@ export function valley(scene,m,maps,soft,weights){
       ridge=mix(ridge,luminance*vec3(.91,.98,1.09),cloudCover*.84*smoothstep(.32,.57,vMapUv.y));
       // End in valley mist instead of stretching the last row of texels
       // down the dome. Grazing anisotropic samples sparkle on WebKit.
-      diffuseColor.rgb=mix(lowSky,ridge,smoothstep(.012,.16,vMapUv.y));`);
+      vec3 mist=lowSky;
+      if(vMapUv.y<.32)mist*=1.+.39*stratus();
+      diffuseColor.rgb=mix(mist,ridge,smoothstep(.08,.32,vMapUv.y));`);
   };
   const dome=new T.SphereGeometry(174,112,64);
   const uv=dome.attributes.uv;
@@ -339,7 +364,7 @@ export function valley(scene,m,maps,soft,weights){
   const terrain=bank(scene,maps,landscape);
   foundation(scene,m);
   const fall=waterfall(scene,maps.gorge,landscape);
-  const fog=mist(scene,soft);
+  const fog=mist(scene,soft,clock);
   const white=new T.Color(),night=new T.Color(0x40547d),rain=new T.Color(0x9eacbb);
   const beige=new T.Color(0xe3d7c2),blue=new T.Color(0xb6cadc),dark=new T.Color(0x243756);
   const color=new T.Color();

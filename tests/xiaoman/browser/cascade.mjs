@@ -229,6 +229,9 @@ try{
     const {tour,scene,camera}=retreat;
     const left=scene.getObjectByName('DoorLeft'),right=scene.getObjectByName('DoorRight');
     const guide=scene.getObjectByName('ArrivalFeather');
+    const bookmark=scene.getObjectByName('PageBookmark');
+    const saved=bookmark.visible;
+    bookmark.visible=false;
     const portrait=camera.clone();
     portrait.aspect=390/844;
     tour.go('entry');
@@ -239,8 +242,13 @@ try{
       const {x,y,z}=camera.position,gap=right.position.z-left.position.z-.92;
       const t=(i+1)/60;
       if(i+1<frames&&tour.view!=='entry')throw Error('Entry ended early at '+t);
-      if(t>1.5&&t<8.19&&!guide.visible)throw Error('Guide disappeared at '+t);
-      if((t<1.4||t>8.22)&&guide.visible)throw Error('Unexpected guide at '+t);
+      if(t>1.5&&t<11.86&&!guide.visible)throw Error('Guide disappeared at '+t);
+      if((t<1.4||t>11.9)&&guide.visible)throw Error('Unexpected guide at '+t);
+      if(t>10.65&&guide.visible){
+        if(guide.position.distanceTo(bookmark.getWorldPosition(camera.position.clone()))>.001||
+           guide.quaternion.angleTo(bookmark.getWorldQuaternion(camera.quaternion.clone()))>.001)
+          throw Error('Feather moved after landing at '+t);
+      }
       if(guide.visible){
         portrait.matrixWorldInverse.copy(camera.matrixWorldInverse);
         portrait.fov=camera.fov+(1.48-portrait.aspect)*26;
@@ -274,6 +282,18 @@ try{
     }
     if(tour.view!=='room'||guide.visible)throw Error('Entry did not settle');
     if(!passed||!guidePassed||widest<1.827||Math.abs(lastGap)>1e-5)throw Error('Incomplete entry');
+    // A returning reader gets one feather at the saved page position.
+    bookmark.visible=true;
+    tour.go('entry');
+    tour.update(10.63,10.63);
+    if(!guide.visible||bookmark.material.visible||
+       guide.position.distanceTo(bookmark.getWorldPosition(camera.position.clone()))>.001||
+       guide.quaternion.angleTo(bookmark.getWorldQuaternion(camera.quaternion.clone()))>.001)
+      throw Error('Guide did not match the bookmark before handoff');
+    tour.update(.04,10.67);
+    if(guide.visible||!bookmark.material.visible)throw Error('Bookmark handoff failed');
+    tour.update(2,12.67);
+    bookmark.visible=saved;
     for(const view of ['room','desk','rest'])for(const side of [-1,1])for(const tilt of [-1,1]){
       tour.go(view,true);tour.drag(side*2,tilt*2);tour.update(1,0);
       if(view!=='rest'){

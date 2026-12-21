@@ -104,6 +104,8 @@ Pushing a `vX.Y.Z` tag publishes the verified starter and checksum after CI pass
 
 [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
+The scroll in the Nest features [Shen Zhou’s *Distant View of Tiger Hill from the Canal Mooring*](https://www.clevelandart.org/art/1964.371.1), from *Twelve Views of Tiger Hill, Suzhou*. The Cleveland Museum of Art, Leonard C. Hanna Jr. Fund, 1964.371.1 (CC0).
+
 The [MIT License](themes/qinglan/LICENSE) covers the theme, starter, examples, archetypes, and weather API.
 
 </details>

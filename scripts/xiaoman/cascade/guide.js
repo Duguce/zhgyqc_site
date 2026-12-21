@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {V,group,mesh,glow,sin} from './studio.js';
+import {V,group,mesh,glow,contact,sin} from './studio.js';
 
 const smooth=T.MathUtils.smoothstep;
 
@@ -11,7 +11,17 @@ const drift=new T.CatmullRomCurve3([
   V(-.31,.18,-2.65),V(.02,.016,-2.55)
 ],false,'catmullrom',.43);
 
-export function guide(scene,soft,m){
+// The last gust dies at the threshold. Stay clear of the lamp, sweep
+// over the cup, then bleed horizontal speed above the open journal.
+// Control points use room metres at 0.35 cue-second intervals.
+const glide=new T.CatmullRomCurve3([
+  V(-4.67,1.53,2.67),V(-3.68,1.48,2.57),V(-2.59,1.57,2.31),
+  V(-1.64,1.47,2.36),V(-.78,1.33,2.365),V(-.31,1.209,2.196),
+  V(-.062,1.13,2.137),V(.095,1.143,2.049),V(.226,1.039,1.997),
+  V(.211,.976,1.985)
+],false,'catmullrom',.43);
+
+export function guide(scene,soft,m,bookmark){
   const feather=group(scene);
   feather.name='ArrivalFeather';
   const geometry=new T.PlaneGeometry(.26,.164,12,5);
@@ -22,18 +32,27 @@ export function guide(scene,soft,m){
   // Blend the light behind the vane even when it banks away from the eye.
   vane.renderOrder=1;
   const {position,uv}=geometry.attributes;
-  const local=V(),front=V(),right=V(),up=V();
+  const local=V(),front=V(),right=V(),up=V(),landing=V(),path=V();
+  const flat=new T.Quaternion();
+  const shade=contact(scene,soft,0,0,0,.22,.099);
+  shade.visible=false;
   return {feather,fly(camera,target,ahead,t,wind,seconds){
-    feather.visible=seconds>1.45&&t<7.13;
+    // A saved reading position already has a feather. Transfer it at
+    // precisely the same pose and size, never draw a second copy.
+    bookmark.material.visible=t>=9.25;
+    feather.visible=seconds>1.45&&t<(bookmark.visible?9.25:10.32);
+    shade.visible=t>8.65&&feather.visible;
     if(!feather.visible)return;
     const sway=Math.min(1,Math.max(-1,wind));
-    const indoor=smooth(t,6.1,7.13);
+    const indoor=smooth(t,6.1,6.65);
+    const rest=smooth(t,8.45,9.25);
+    const settle=smooth(t,7.84,9.23);
     const air=1-smooth(t,4.13,4.88);
     const phase=t*3.47+.35*sin(t*2.05)+air*sway*.5;
-    const fade=smooth(seconds,1.45,1.98)*(1-smooth(t,6.51,7.13));
+    const fade=smooth(seconds,1.45,1.98)*(1-smooth(t,9.74,10.32));
     const point=feather.position.copy(ahead);
-    point.y+=.108*sin(phase)-.045+.39*indoor;
-    point.z+=.155*sin(phase*.85)-indoor*1.42;
+    point.y+=.108*sin(phase)-.045;
+    point.z+=.155*sin(phase*.85);
     if(air){
       front.subVectors(target,camera.position).normalize();
       right.set(-front.z,0,front.x).normalize();
@@ -48,20 +67,36 @@ export function guide(scene,soft,m){
       front.multiplyScalar(local.z).addScaledVector(right,local.x).addScaledVector(up,local.y);
       point.lerp(front.add(camera.position),air);
     }
+    if(indoor){
+      glide.getPoint(Math.min(1,(t-6.1)/3.15),path);
+      bookmark.getWorldPosition(landing);
+      bookmark.getWorldQuaternion(flat);
+      path.lerp(landing,rest);
+      point.lerp(path,indoor);
+      if(shade.visible){
+        const height=Math.max(0,point.y-landing.y);
+        shade.position.set(point.x,landing.y-.001,point.z);
+        shade.quaternion.copy(flat);
+        shade.scale.setScalar(1+height*2.9);
+        shade.material.opacity=.32*fade*(1-smooth(height,.003,.111))*(1-smooth(t,9.1,9.25));
+      }
+    }
     feather.lookAt(camera.position);
     feather.rotateZ(.26*sin(phase)+.17*sin(t*2.1)-.34*air*sin(phase*.61));
-    vane.rotation.x=.49*sin(phase-.5);
-    vane.rotation.y=.34*sin(phase*.74);
+    if(settle)feather.quaternion.slerp(flat,settle);
+    vane.rotation.x=.49*sin(phase-.5)*(1-settle);
+    vane.rotation.y=.34*sin(phase*.74)*(1-settle);
     // Quill at bottom right, flexible tip at upper left. The tip lags.
     for(let i=0;i<position.count;i++){
       const tip=1-uv.getX(i),edge=uv.getY(i)-.5;
-      position.setZ(i,tip*tip*.042*sin(phase*1.3-tip*1.12)-edge*edge*.039);
+      position.setZ(i,(1-rest)*(tip*tip*.042*sin(phase*1.3-tip*1.12)-edge*edge*.039));
     }
     position.needsUpdate=true;
     vane.material.opacity=fade;
-    feather.scale.setScalar(.78+.22*fade);
+    const span=.78+.22*fade;
+    feather.scale.set(T.MathUtils.lerp(span,.205/.26,settle),T.MathUtils.lerp(span,.129/.164,settle),1);
     const glint=sin(phase-.5)**4;
-    vane.material.color.setScalar(.96+.35*glint);
+    vane.material.color.setScalar(1+(.35*glint-.04)*(1-settle));
     halo.material.opacity=fade*(.1+.14*glint+.11*(m.weather?.y||0))*(1-indoor);
   }};
 }
