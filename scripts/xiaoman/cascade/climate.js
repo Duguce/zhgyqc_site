@@ -107,14 +107,17 @@ export function climate(scene,params,preview){
     m.weather.lerp(weather.set(level,env.night?1:.04+.71*low+.19*env.cloud,
       wet?.55+.45*env.intensity:0,env.snow?.63+.34*env.intensity:rime),k);
     dampness(m.film,dt,weather.z,env.night?0:level*(1-env.cloud));
-    const refresh=env.daylight.update(m,env,k,level,low,target);
+    const refresh=env.daylight.update(m,env,k,level,low,target,dt,camera);
     for(const mat of m.openAir)mat.envMapIntensity=.12+.81*m.weather.x;
     // Indirect skylight is cooler above snow. The low sun catches the
     // timber at the threshold before the viewer reaches the warm interior.
-    fill.color.lerp(hue.setRGB(.69+.18*low,.81+.07*spring,.97-.23*low+.12*m.weather.w),k);
+    // A cool vault remains above the warm horizon at sunset. Let the
+    // lamp and reflected sun, rather than uniform fill, warm the walls.
+    const dusk=env.daylight.bounce.value.x;
+    fill.color.lerp(hue.setRGB(.69-.17*dusk,.81+.07*spring-.16*dusk,.97+.12*m.weather.w),k);
     fill.groundColor.lerp(hue.setRGB(.30+.056*autumn,.163+.045*summer,.10+.108*m.weather.w),k);
     fill.intensity+=((.15+.49*level+.1*indoor)-fill.intensity)*k;
-    scene.environmentIntensity+=((.066+.156*level+.046*indoor)-scene.environmentIntensity)*k;
+    scene.environmentIntensity+=((.066+.156*level+(.046-.031*dusk)*indoor)-scene.environmentIntensity)*k;
     const theme=env.night?'dark':'light';
     if(document.documentElement.dataset.theme!==theme)document.documentElement.dataset.theme=theme;
     return refresh;

@@ -1,4 +1,67 @@
 import * as T from 'three';
+import {random} from './studio.js';
+import {sunVisibility} from './atmosphere.js';
+
+// A single depth-tested batch, clipped to the column of air behind the
+// moon window. Sample the existing packed shadow depth once per mote.
+function dust(scene,bind){
+  const rand=random(141),points=new Float32Array(288*3);
+  for(let i=0;i<points.length;i+=3){
+    points[i]=4.9*rand()-1.95;
+    points[i+1]=.21+rand()*3;
+    points[i+2]=.25+rand()*3.78;
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.BufferAttribute(points,3));
+  const uniforms={time:{value:0},fade:{value:0},sunlight:{value:null},ratio:{value:1}};
+  const mat=new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`
+      #include <packing>
+      uniform float time,ratio,fade;
+      uniform vec3 sunlight;
+      uniform sampler2D windowDepth;
+      uniform mat4 windowProjection;
+      varying float intensity;
+      void main(){
+        float seed=dot(position,vec3(11.3,17.4,37.1));
+        float size=fract(seed);
+        float phase=time*(.32+.19*size)+seed;
+        vec3 p=position+vec3(.095*sin(phase),.124*cos(.79*phase),.064*sin(.51*phase));
+        vec4 eye=viewMatrix*vec4(p,1.);
+        vec2 projected=p.xy+p.z*vec2(-sunlight.x,sunlight.y)-vec2(0.,2.17);
+        float beam=1.-smoothstep(.83,1.43,length(projected));
+        vec3 q=(windowProjection*vec4(p,1.)).xyz;
+        float clearance=unpackRGBAToDepth(texture2D(windowDepth,q.xy))-q.z;
+        float lit=smoothstep(.001,.014,clearance)*smoothstep(.42,1.42,-eye.z);
+        intensity=fade*beam*lit*sunlight.z*(.17+.34*size)*(.84+.16*sin(phase*1.8));
+        gl_PointSize=ratio*clamp((3.9+size*5.4)/max(.5,-eye.z),1.3,4.1);
+        gl_Position=projectionMatrix*eye;
+      }`,
+    fragmentShader:`
+      varying float intensity;
+      uniform vec3 sunlight;
+      void main(){
+        vec2 d=gl_PointCoord-.5;
+        vec3 tint=mix(vec3(1.,.71,.39),vec3(1.,.92,.76),smoothstep(.41,.87,sunlight.y));
+        gl_FragColor=vec4(tint,intensity*(1.-smoothstep(.0,.245,dot(d,d))));
+      }`
+  });
+  bind(mat);
+  const field=new T.Points(g,mat);
+  field.name='SunlitDust';
+  scene.add(field);
+  return (beam,time,env,camera)=>{
+    uniforms.sunlight.value=beam;
+    uniforms.time.value=time;
+    uniforms.ratio.value=devicePixelRatio;
+    // Fade at the doorway and window instead of switching on a whole
+    // layer as the viewer crosses the threshold.
+    const eye=camera.position;
+    uniforms.fade.value=T.MathUtils.smoothstep(eye.x,-4.58,-2.73)*T.MathUtils.smoothstep(eye.z,.12,1.37);
+    field.visible=beam.z>.012&&!env.paused&&uniforms.fade.value>0;
+  };
+}
 
 // The large shadow camera covers the gallery. The second, tighter one
 // resolves the muntins, desk and lamp through the same opening. Aim both
@@ -26,13 +89,16 @@ export function daylight(scene){
   // The existing depth buffer is also the visibility mask for the soft
   // patch on leather, boards and carpet. No additional render pass.
   const depth={value:null},matrix={value:shaft.shadow.matrix};
-  function bind(material,shader){
+  function bind(material,shader=material){
     shader.uniforms.windowDepth=depth;
     shader.uniforms.windowProjection=matrix;
     material.onBeforeRender=()=>{depth.value=shaft.shadow.map?.texture||null};
   }
   const bounce={value:new T.Vector3()},target=new T.Vector3();
-  function update(m,env,k,level,low,calendar){
+  const flutter={value:new T.Vector2()};
+  const motes=dust(scene,bind);
+  let time=0;
+  function update(m,env,k,level,low,calendar,dt,camera){
     // A seasonal colour blend lasts many frames. Resolve its solar angle
     // once per observation rather than redrawing the maps during the blend.
     const {x:winter,z:summer}=calendar;
@@ -49,20 +115,26 @@ export function daylight(scene){
       shaft.position.copy(shaft.target.position).addScaledVector(ray,8);
       sun.shadow.needsUpdate=shaft.shadow.needsUpdate=true;
     }
-    const clear=level*(1-env.cloud);
+    const visibility=sunVisibility(env.sky,env.cloud);
+    const clear=level*visibility;
     beam.z+=((env.night?0:clear)-beam.z)*k;
     // Low sun picks out the wall opposite the incoming light. Overcast
     // weather and the night arc cannot produce a sunset reflection.
-    const warmth=env.night?0:low*(1-env.cloud);
+    const warmth=env.night?0:low*visibility;
+    if(!env.paused)time+=dt;
+    const breeze=.0015+.005*Math.abs(env.wind);
+    flutter.value.set(breeze*(Math.sin(.68*time)+.34*Math.sin(1.23*time)),.54*breeze*Math.cos(.57*time));
+    motes(beam,time,env,camera);
     bounce.value.lerp(target.set(warmth,(1-2*env.sun)*warmth,env.night?1:0),k);
     mood.copy(noon).lerp(env.light<0?morning:evening,low);
     sun.color.lerp(env.night?moon:mood,k);
     shaft.color.lerp(env.night?moon:mood,k);
-    sun.intensity+=((env.night?.115:1.32*clear)-sun.intensity)*k;
+    // Under cloud the broad key remains, without a second hard beam.
+    sun.intensity+=((env.night?.115:1.32*level*(1-env.cloud))-sun.intensity)*k;
     shaft.intensity+=((env.night?.045:.61*clear)-shaft.intensity)*k;
     return refresh;
   }
-  return {update,bind,bounce};
+  return {update,bind,bounce,flutter};
 }
 
 // Evaluate visibility on the receiver plane. Move the depth reference with

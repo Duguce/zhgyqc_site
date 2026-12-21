@@ -1,0 +1,91 @@
+// Direct light is distinct from the diffuse sky. Keep warm reflections
+// under a light cloud but lose the narrow shafts as the sky closes in.
+export function sunVisibility(sky,cloud){
+  if(sky==='Rain'||sky==='Snow'||sky==='Fog'||sky==='Overcast')return 0;
+  const t=Math.max(0,Math.min(1,(cloud-.25)/.6));
+  return (1-t*t*(3-2*t))*(1-cloud);
+}
+
+// Project the existing pine silhouette in world space. Sample a soft mip
+// of its coverage, not the sRGB colour. The projection is continuous over
+// the plaster, posts, two independently sliding paper leaves and bridge.
+export const branches=`
+  uniform sampler2D crown;
+  uniform vec2 flutter;
+  float pineShade(vec3 p){
+    if(sunlight.z<.002||p.y>3.85||p.y<-.3)return 0.;
+    float run=p.z+1.48;
+    vec2 at=p.xy+run*vec2(-sunlight.x,sunlight.y);
+    vec2 uv=vec2((abs(at.x)-2.35)*.183,at.y*.174+.135-.19*smoothstep(0.,2.7,p.z));
+    if(uv.x<0.||uv.x>1.||uv.y>1.)return 0.;
+    float tip=smoothstep(.17,.93,uv.y);
+    uv+=flutter*tip;
+    float shade=textureLod(crown,uv,3.74+.31*max(0.,run)).a;
+    vec2 hem=smoothstep(vec2(0.),vec2(.09),min(uv,1.-uv));
+    return shade*hem.x*hem.y*sunlight.z*(1.-smoothstep(2.9,3.85,p.y));
+  }
+`;
+
+// The alcove pine is behind the lamp and stands 44 cm off the plaster.
+// Its soft occlusion is tied to the pot, not to the camera or the breeze.
+export const alcove=`
+  if(!outwards&&housePos.x< -1.6){
+    vec2 needle=(housePos.xy-vec2(-2.74,.987))/vec2(1.25,1.48)+vec2(.32,0.);
+    vec2 delta=needle-vec2(.41,.52);
+    float ambient=textureLod(crown,needle+vec2(.045,.025),5.62).a;
+    float lampShade=textureLod(crown,needle*vec2(.86,.91)+vec2(.27,.056),5.35).a;
+    float occluded=(.36*ambient+.44*lampShade*lampBounce)*(1.-smoothstep(.39,1.1,length(delta)));
+    diffuseColor.rgb*=1.-occluded;
+  }
+`;
+
+// Two soft sources meet at the edge of the roof. Sky reaches the exposed
+// edge, while pale plaster reflects into the underside of the rafters.
+export const soffit=`
+  float under=max(0.,-normalize(upNormal).y);
+  float lip=max(abs(housePos.x)-4.58,abs(housePos.z-3.75)-3.85);
+  float rim=smoothstep(.04,.87,lip);
+  float high=smoothstep(3.04,3.92,housePos.y);
+  float visor=high*(.19+.81*under)*smoothstep(-.4,.02,lip);
+  vec3 returnTint=mix(vec3(.47,.324,.20),vec3(.154,.213,.31),rim);
+  returnTint+=bounceLight.x*vec3(.96,.36,.079)*(1.-.63*rim);
+  totalEmissiveRadiance+=diffuseColor.rgb*visor*climate.x*returnTint;
+`;
+
+// The paper glows in transmitted sky light. Slats are 15 mm in front
+// of each sheet. Feather their shadow, including the inner return rails.
+export const paperLight=`
+  float upright=min(q.x,abs(q.x-.135));
+  float middle=max(.164-q.y,q.y-.569);
+  float ends=.644-q.y;
+  seam=min(seam,max(upright,min(middle,ends)));
+  seam=min(seam,max(abs(q.x-.154),q.y-.155));
+  seam=min(seam,max(abs(q.x-.095),q.y-.088));
+  seam=min(seam,max(abs(q.y-.095),q.x-.102));
+  float openPaper=smoothstep(.005,.045,seam);
+  float reveal=1.-smoothstep(.72,1.01,abs(housePos.z-2.8));
+  float canopy=pineShade(housePos);
+  float fibre=(.70+.30*openPaper)*(1.+.42*patina);
+  float skylight=climate.x*reveal*(1.-.73*canopy);
+  float warm=max(0.,bounceLight.y);
+  vec3 through=mix(vec3(.20,.225,.24),vec3(.71,.361,.117),warm);
+  float upper=smoothstep(1.06,2.81,housePos.y);
+  diffuseColor.rgb*=fibre*(.78+.19*reveal-.39*canopy);
+  totalEmissiveRadiance*=fibre*(1.-.28*smoothstep(.34,.83,q.y))*(1.-.19*bounceLight.x);
+  totalEmissiveRadiance+=fibre*through*skylight*(.33+.67*upper);
+`;
+
+// A broad source at the paper doors. The lower solid panels block the
+// near strip. The opening slides the paper away from the centre line.
+export const paperSpill=`
+  float depth=housePos.x+4.7;
+  float spread=.12+.29*depth;
+  float along=abs(housePos.z-2.8);
+  float paper=1.-smoothstep(.8-spread,.91+spread,along);
+  paper*=smoothstep(.12,.83,depth)*(1.-smoothstep(.91,3.74,depth));
+  float part=.914*opening;
+  float gap=opening*(1.-smoothstep(part-spread,part+spread,along));
+  vec3 tone=mix(vec3(.31,.30,.265),vec3(.79,.37,.116),max(0.,bounceLight.y));
+  totalEmissiveRadiance+=diffuseColor.rgb*light.r*climate.x*paper*
+    (tone*(1.-gap)+gap*vec3(.72,.84,1.));
+`;

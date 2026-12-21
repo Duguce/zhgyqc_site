@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { sunVisibility } from '../../../scripts/xiaoman/cascade/atmosphere.js';
 import { dampness } from '../../../scripts/xiaoman/cascade/patina.js';
 import { previewWeather } from '../../../themes/qinglan/assets/js/weather/source.mjs';
 
@@ -31,4 +32,18 @@ test('Changing frame rate or pausing does not change the drying curve', () => {
   for (let i=0; i<480; i++) dampness(sample, 1/60, 0, .8);
   assert.ok(Math.abs(sample.x-film.x) < 1e-10);
   assert.ok(Math.abs(sample.y-film.y) < 1e-10);
+});
+
+test('Only unobstructed sun produces shafts, pine shadows and lit dust', () => {
+  assert.equal(sunVisibility('Clear', .1), .9);
+  let previous = 1;
+  for (let i=0; i<=100; i++) {
+    const direct = sunVisibility('Clouds', i / 100);
+    assert.ok(direct >= 0 && direct <= previous);
+    previous = direct;
+  }
+  assert.equal(previous, 0);
+  for (const sky of ['Rain', 'Snow', 'Fog', 'Overcast']) {
+    assert.equal(sunVisibility(sky, .3), 0);
+  }
 });
