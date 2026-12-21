@@ -49,7 +49,11 @@ try{
   assert.equal(await page.locator('dialog[open]').count(),0);
   assert.equal(await page.evaluate(()=>retreat.tour.view),'entry');
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('xm.retreat.arrived.v1')),null);
+  await page.waitForFunction(()=>retreat.tour.entryTime>=7.32&&retreat.pet.actor.gesture==='Listen',
+    null,{timeout:30000});
+  assert.ok(await page.evaluate(()=>retreat.pet.actor.target?.x<0),'Xiaoman follows the arriving feather');
   await page.waitForFunction(()=>retreat.tour.view==='room',null,{timeout:35000});
+  assert.equal(await page.evaluate(()=>retreat.pet.actor.target),null);
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('xm.retreat.arrived.v1')),'1');
   await page.reload();
   await page.waitForFunction(()=>!!window.retreat);
@@ -195,11 +199,34 @@ try{
   await page.evaluate(()=>{
     const {tour,scene,camera}=retreat;
     const left=scene.getObjectByName('DoorLeft'),right=scene.getObjectByName('DoorRight');
+    const guide=scene.getObjectByName('ArrivalFeather');
+    const portrait=camera.clone();
+    portrait.aspect=390/844;
     tour.go('entry');
-    let lastGap=0,widest=0,passed=false,previous;
+    let lastGap=0,widest=0,passed=false,previous,priorPoint,guidePassed=false;
     for(let i=0;i<650;i++){
       tour.update(1/60,i/60);
       const {x,y,z}=camera.position,gap=right.position.z-left.position.z-.92;
+      const t=(i+1)/60;
+      if(t>1.5&&t<7.1&&!guide.visible)throw Error('Guide disappeared at '+t);
+      if((t<1.4||t>7.15)&&guide.visible)throw Error('Unexpected guide at '+t);
+      if(guide.visible){
+        portrait.matrixWorldInverse.copy(camera.matrixWorldInverse);
+        portrait.fov=camera.fov+(1.48-portrait.aspect)*26;
+        portrait.updateProjectionMatrix();
+        for(const lens of [camera,portrait]){
+          const p=guide.position.clone().project(lens);
+          if(!(Math.abs(p.x)<.87&&Math.abs(p.y)<.87&&p.z>0&&p.z<1))throw Error('Guide out of frame at '+t);
+          if(lens===camera){
+            if(priorPoint&&p.distanceTo(priorPoint)>.04)throw Error('Abrupt feather turn at '+t);
+            priorPoint=p;
+          }
+        }
+        if(Math.abs(guide.position.x+4.7)<.16){
+          if(Math.abs(guide.position.z-2.8)+.13>gap/2)throw Error('Guide clipped door at '+t);
+          guidePassed=true;
+        }
+      }
       if(previous&&previous.angleTo(camera.quaternion)>.02)throw Error('Abrupt camera turn '+i);
       previous=camera.quaternion.clone();
       if(x>-4.4&&Math.abs(x)<1.69&&z<2.4&&y<1.88)throw Error('Entry clipped the desk');
@@ -214,7 +241,7 @@ try{
         if(Math.abs(z-2.8)+.15>gap/2||y<=.15||y>2.66)throw Error('Entry clipped the door '+[x,y,z,gap]);
       }
     }
-    if(!passed||widest<1.827||Math.abs(lastGap)>1e-5)throw Error('Incomplete entry');
+    if(!passed||!guidePassed||widest<1.827||Math.abs(lastGap)>1e-5)throw Error('Incomplete entry');
     for(const view of ['room','desk','rest'])for(const side of [-1,1])for(const tilt of [-1,1]){
       tour.go(view,true);tour.drag(side*2,tilt*2);tour.update(1,0);
       if(view!=='rest'){

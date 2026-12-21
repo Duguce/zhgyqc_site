@@ -1,3 +1,4 @@
+import * as T from 'three';
 import {V,group,contact} from './studio.js';
 import {resident} from '../renderer/actor.js';
 import {lighting} from '../renderer/lighting.js';
@@ -68,15 +69,34 @@ export function friend(scene,asset,soft){
       offset=arc*u*(1-u);
     }
   }
-  let subject;
+  const gaze={x:0,y:0};
+  let subject,listened=false;
+  function greet(t,eye){
+    if(t===null||phase!=='table'){
+      if(actor.target===gaze)actor.target=null;
+      listened=false;
+      return;
+    }
+    // Do not start a random idle gesture while the visitor is arriving.
+    actor.idle=0;
+    if(t<5.85)return;
+    const follow=T.MathUtils.smoothstep(t,5.85,6.65);
+    const turn=T.MathUtils.smoothstep(t,6.7,7.33);
+    const visitor=T.MathUtils.smoothstep(t,7.3,8.48);
+    gaze.x=follow*T.MathUtils.lerp(-.92+.63*turn,Math.tanh(eye.x*.51),visitor);
+    gaze.y=follow*T.MathUtils.lerp(.28*turn-.09,.08,visitor);
+    actor.target=gaze;
+    if(!listened&&t>=7.31){actor.act('Listen');listened=true}
+  }
   return {
     root,model,actor,rest,pose(session){subject=session},get phase(){return phase},get asleep(){return phase==='sleep'},
     react(action){
       if(phase==='sleep'&&action==='Pet')rest();
       else if(phase==='table')actor.act(action);
     },
-    tick(dt,e){
+    tick(dt,e,entryTime=null,eye){
       travel(dt);
+      greet(entryTime,eye);
       // The IK solver measures world coordinates in native rig units.
       // Isolate it from the lodge's metre scale until skinning and drawing.
       const parent=model.parent;

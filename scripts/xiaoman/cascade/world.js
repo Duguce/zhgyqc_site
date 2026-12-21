@@ -78,7 +78,7 @@ async function start(){
   const desk=study(scene,m,soft,maps.camera);
   const pet=friend(scene,maps.actor,soft);
   const tour=journey(camera,scene,soft,m,house.slide,{
-    reduced,direct:preview&&params.get('view'),desk:location.hash==='#desk',replay:params.has('replay'),
+    env,reduced,direct:preview&&params.get('view'),desk:location.hash==='#desk',replay:params.has('replay'),
     arrived(){pet.react('Wave')}
   });
   const opts={el,canvas,camera,renderer,scene,desk,pet,tour,catalog,env,files,reduced,main,file:maps.file};
@@ -98,7 +98,7 @@ async function start(){
     house.light(camera,warm);
     valleyTick(warm?5:dt,ambient,env);
     desk.update(warm?5:dt,ambient,env);
-    pet.tick(dt,env);ui.tick(dt);
+    pet.tick(dt,env,tour.entryTime,camera.position);ui.tick(dt);
     opts.inspector?.sync();
   }
   update(0,true);

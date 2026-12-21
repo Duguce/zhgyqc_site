@@ -81,26 +81,58 @@ function shelving(scene,m,soft){
   pine.rotation.y=.245;
   pine.renderOrder=-1;
   batch(alcove);
-  // One landscape wash split across three mounted scrolls on the side wall.
-  const scrolls=group(scene,4.234,1.76,3.18,'photo');
-  scrolls.rotation.y=-PI/2;
-  for(let i=-1;i<=1;i++){
-    const offset=i*.876;
-    const map=m.scroll.clone();
-    map.repeat.set(.16,.98);map.offset.set(.418+i*.168,.01);
-    // Bronze hangers seat the rollers in front of the wall posts.
-    for(const side of [-1,1])box(scrolls,m.brass,offset+side*.318,1.086,-.032,.024,.18,.088);
-    box(scrolls,m.paper,offset,0,0,.793,1.99,.032);
-    mesh(scrolls,new T.PlaneGeometry(.738,1.636),surface(0xffe8b4,{map}),offset,0,.019);
-    for(const y of [-1,1]){
-      branch(scrolls,m.oak,[offset-.436,y,0],[offset+.436,y,0],.034,.034,12);
-      for(const side of [-1,1])box(scrolls,m.gold,offset+side*.433,y,0,.029,.066,.066);
-    }
-  }
-  batch(scrolls);
+  hangingScroll(scene,m);
   contact(scene,soft,-2.74,.014,.58,2,1.23);
   contact(scene,soft,2.63,.014,.58,2.83,1.43);
   for(const x of [1.88,3.38])contact(scene,soft,x,.014,.74,.59,.43);
+}
+
+// One silk mounting spans the two posts. Reuse the valley panorama at
+// its native aspect, translating sky brightness into ink density on paper.
+function hangingScroll(scene,m){
+  const mount=group(scene,4.239,1.737,3.18,'photo');
+  mount.rotation.y=-PI/2;
+  const map=m.scroll.clone();
+  map.repeat.set(1,1);map.offset.set(0,0);
+  // The weave stores porosity in blue, not the Z component of a normal.
+  const wash=surface(0xffffff,{map,roughness:.97});
+  wash.onBeforeCompile=shader=>{
+    shader.uniforms.weave={value:m.doorPaper.normalMap};
+    shader.fragmentShader='uniform sampler2D weave;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      // Mat, silk and ink share a single curved sheet. Separate faces
+      // a millimetre apart shimmer when seen from across the bridge.
+      vec2 xy=(vMapUv-.5)*vec2(2.41,1.726)+vec2(0.,.049);
+      vec2 landscape=xy*vec2(.223,.43)+vec2(.5,.31);
+      vec3 photo=texture2D(map,landscape).rgb;
+      float tone=dot(photo,vec3(.21,.66,.13));
+      float fog=smoothstep(.31,.56,landscape.y);
+      float tooth=texture2D(weave,vMapUv*2.).b-.5;
+      vec3 fibre=vec3(.773,.691,.526);
+      vec3 ink=mix(vec3(.025,.061,.065),fibre,mix(smoothstep(.015,.48,tone),1.,fog));
+      vec2 edge=abs(xy);
+      vec3 silk=vec3(.17,.19,.141);
+      float border=abs(edge.y-.727);
+      vec3 mat=mix(silk,vec3(.56,.352,.14),1.-smoothstep(.002,.006,border));
+      if(edge.x<1.078 && edge.y<.677) mat=fibre;
+      if(edge.x<1.041 && edge.y<.615) mat=ink;
+      diffuseColor.rgb=mat*(1.+.2*tooth);`);
+  };
+  const sheet=new T.PlaneGeometry(2.41,1.72,1,32);
+  const pos=sheet.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const h=pos.getY(i);
+    pos.setZ(i,.009*sin(h*PI/.86)+.016*Math.exp((Math.abs(h)-.86)*32));
+  }
+  sheet.computeVertexNormals();
+  mesh(mount,sheet,wash);
+  for(const s of [-1,1]){
+    branch(mount,m.oak,[-1.245,s*.86,0],[1.245,s*.86,0],.024,.024,18);
+    branch(mount,m.brass,[s*1.016,.882,0],[s*.768,1.161,-.066],.005,.005);
+    box(mount,m.brass,s*.768,1.162,-.066,.034,.033,.111,.004);
+    branch(mount,m.brass,[s*1.239,-.86,0],[s*1.27,-.86,0],.029,.029,16);
+    branch(mount,m.oak,[s*1.27,-.86,0],[s*1.30,-.86,0],.024,.021,16);
+  }
+  batch(mount);
 }
 
 // Bake the footprint into the leather's own fragment pass. A translucent

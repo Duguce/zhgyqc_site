@@ -45,6 +45,8 @@ function walls(house,m,{inlay,plaster}){
       for(const y of [.24,.286,2.83])box(p,m.brass,x,y,.003,.231,.018,.252);
     }
     box(p,m.oak,0,2.961,.033,width+.24,.206,.246,.008);
+    // Narrow shadow steps above the rail keep the plaster set back.
+    box(p,m.oak,0,2.837,.081,width,.037,.128);
     box(p,m.wood,0,3.1,.045,width+.26,.08,.275);
     box(p,m.brass,0,3.048,.16,width+.218,.009,.008);
     box(p,m.oak,0,3.76,.015,width+.27,.224,.306);
@@ -74,6 +76,11 @@ function walls(house,m,{inlay,plaster}){
           for(const d of [-1,1])box(p,m.oak,a,.372+.231*d,.107,w/2-.048,.026,.036);
         }
         plaster(p,x,1.777,.026,w,2.16);
+      }
+      for(const side of [-1,1]){
+        const edge=x+side*(w/2-.022);
+        box(p,m.oak,edge,3.39,.057,.045,.51,.068);
+        if(!doorway)box(p,m.oak,edge,1.764,.053,.044,2.12,.063);
       }
       // A narrow clerestory is centred over the entrance. Other bays
       // remain lime plaster so the room doesn't turn into a grid of lights.
@@ -110,6 +117,10 @@ function ceiling(p,m,{inlay}){
   // each end. Shallow coffer recesses keep the outside roof intact.
   for(const z of bays){
     box(p,m.wood,0,3.833,z,8.88,.265,.212,.012);
+    for(const side of [-1,1]){
+      box(p,m.oak,0,3.749,z+side*.108,8.64,.026,.022);
+      box(p,m.oak,0,3.93,z+side*.108,8.64,.038,.032);
+    }
     box(p,m.oak,0,3.703,z,8.58,.045,.161,.005);
     for(const s of [-1,1]){
       for(let i=0;i<3;i++){
@@ -155,6 +166,8 @@ function carpet(p,m){
   // fine repeating fibre relief independent of the painted medallion.
   const w=4.63,d=3.81;
   const wool=m.finish(surface(0xfff8ed,{map:m.carpet,roughness:1}),'nap',.63,.31,'floor');
+  // A darker bound edge under the rolled wool, clear of the floor.
+  box(p,m.oak,0,.003,2.54,w+.009,.005,d+.009,.002);
   const cloth=box(p,wool,0,.006,2.54,w,.012,d,.0055);
   const {uv,position}=cloth.geometry.attributes;
   const fibres=[];

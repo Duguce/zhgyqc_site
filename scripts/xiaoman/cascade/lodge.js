@@ -55,7 +55,7 @@ export function lodge(scene,m,soft){
   // The door jambs sit behind the exterior sliding track.
   for(const [z,w] of [[.94,1.88],[5.61,3.78]])box(house,m.facade,-4.5,2.04,z,.17,4.08,w);
   box(house,m.facade,-4.5,3.48,2.8,.17,1.22,1.86);
-  footing(house,m);
+  const supports=footing(house,m);
   box(house,m.oak,0,4.12,3.75,9.8,.16,8.25);
   // Tie the exterior casing into the roof, clear of the sliding leaves.
   for(const s of [-1,1]){
@@ -99,7 +99,7 @@ export function lodge(scene,m,soft){
     // Render both during the shadow bake, even on a direct room visit.
     const {x,z}=camera.position;
     const behindWall=!warm&&x>-3.2&&z>.9;
-    tiles.visible=walk.visible=!behindWall;
+    tiles.visible=walk.visible=supports.visible=!behindWall;
     const lit=m.weather.y;
     lantern.intensity=.15+lit*2.4;
     m.bulb.color.setRGB(.52+lit*.99,.42+lit*.59,.26+lit*.23);

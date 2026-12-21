@@ -15,7 +15,15 @@ export function entrance(scene,m){
   box(frame,m.wood,0,.024,0,3.87,.048,.21,.008);
   box(frame,m.brass,0,.052,0,3.75,.008,.034);
   box(frame,m.oak,0,2.94,0,4.06,.19,.27,.012);
+  // Layer the head casing and lintel outside the 76 mm sliding channel.
+  box(frame,m.exterior,0,3.07,.103,4.22,.083,.126,.006);
+  box(frame,m.externalOak,0,3.018,.132,4.14,.026,.047);
   for(const s of [-1,1]){
+    box(frame,m.exterior,s*1.895,1.505,.094,.063,2.691,.034,.006);
+    box(frame,m.sill,s*1.895,.083,.004,.187,.166,.246,.008);
+    for(let k=0;k<3;k++){
+      box(frame,m.externalOak,s*(1.894-.037*k),2.697+.058*k,.118,.131+.084*k,.057,.068);
+    }
     box(frame,m.wood,0,2.837,s*.076,3.87,.06,.043,.004);
     box(frame,m.brass,0,2.868,s*.136,3.99,.011,.007);
     box(frame,m.wood,s*.93,1.43,-.134,.137,2.86,.115,.006);
@@ -69,6 +77,11 @@ export function entrance(scene,m){
         bar(side*.2,mid,.074,.016);
       }
       face(0,950,512,1536,.031,timber);
+      // Recessed lower panel, fine bead on the raised lip of the carving.
+      for(const side of [-1,1]){
+        box(leaf,m.wood,side*.389,.576,a*.036,.022,.922,.014);
+        box(leaf,m.wood,0,.576+side*.45,a*.036,.758,.022,.014);
+      }
       for(const x of [0,494])face(x,0,x+18,1536,.039,timber);
       for(const [v,b] of [[0,18],[939,976],[1516,1536]]){
         const cy=(y(v)+y(b))/2;
@@ -83,7 +96,9 @@ export function entrance(scene,m){
   }
   batch(frame);
   return t=>{
-    const distance=t*.914;
+    // Smooth the last centimetres, preserving the release and clear times.
+    const distance=.914*t*(1+.36*(1-t)*(2*t-1));
+    m.opening.value=distance/.914;
     leaves[0].position.z=2.8-(.46+distance);
     leaves[1].position.z=2.8+(.46+distance);
   };

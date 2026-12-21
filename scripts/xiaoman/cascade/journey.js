@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {V,group,mesh,glow,PI,sin} from './studio.js';
+import {guide} from './guide.js';
+import {V,PI,sin} from './studio.js';
 
 const curve=points=>new T.CatmullRomCurve3(points.map(p=>V(...p)),false,'catmullrom',.42);
 export const clamp=x=>Math.min(1,Math.max(0,x));
@@ -36,17 +37,8 @@ const limits={
   outside:[1.28,-.31,.4]
 };
 
-function guide(scene,soft,m){
-  const feather=group(scene);
-  mesh(feather,new T.PlaneGeometry(.246,.155),new T.MeshBasicMaterial({
-    map:m.feather,transparent:true,depthWrite:false,side:T.DoubleSide
-  }));
-  glow(feather,soft,0,0,0,.69,.46);
-  return feather;
-}
-
 export function journey(camera,scene,soft,m,door,options){
-  const feather=guide(scene,soft,m),target=V(),ahead=V(),from=V();
+  const {feather,fly}=guide(scene,soft,m),target=V(),ahead=V(),from=V();
   // A straight line from an oblique orbit crosses the wall or the lamp.
   // Bend into the clear space above the desk before crossing the moon gate.
   const inside=V(),outside=V(),direction=V(),endDirection=V();
@@ -72,30 +64,23 @@ export function journey(camera,scene,soft,m,door,options){
       +.108*ease((u-.61)/.185)-(.108-.31/5.29)*ease((u-.795)/.205);
     target.set(Math.cos(turn),-down,sin(turn)).add(camera.position);
     camera.fov=58-9*ease((u-.68)/.32);
-    door(ease((u-.518)/.112)*(1-ease((u-.77)/.17)));
-    feather.visible=u>.362&&u<.714;
-    if(feather.visible){
-      approach(u+.078,ahead);
-      feather.position.copy(ahead);
-      feather.position.y+=.14*sin(t*3)-.12;
-      feather.position.z+=.142*sin(t*3.5);
-      feather.lookAt(camera.position);
-      feather.rotateZ(.32*sin(t*3.6)+.09*sin(t*2.1));
-      feather.scale.setScalar(ease((u-.362)/.08)*ease((.714-u)/.078));
-    }
+    door(ease((u-.51)/.13)*(1-ease((u-.77)/.17)));
+    approach(clamp(u+.078),ahead);
+    fly(camera,target,ahead,t,options.env?.wind??0);
   }
   function orient(){
     camera.fov+=Math.max(0,1.48-camera.aspect)*26;
     camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld();
   }
   const api={
-    get view(){return view},get moving(){return elapsed<duration||view==='entry'},
+    get view(){return view},get entryTime(){return view==='entry'?elapsed:null},
+    get moving(){return elapsed<duration||view==='entry'},
     // Upload the facade, entrance and guide behind the loading veil. The
     // caller restores the opening pose before the first visible paint.
     prime(render){
       if(view!=='entry')return;
-      for(const u of [.264,.575]){
-        flight(u,0);orient();render();
+      for(const t of [2.65,5.9]){
+        flight(travel(t/duration),t);orient();render();
       }
     },
     go(next,instant=false){
@@ -134,7 +119,7 @@ export function journey(camera,scene,soft,m,door,options){
       feather.visible=false;
       if(view==='entry'){
         u=travel(progress);
-        flight(u,t);
+        flight(u,elapsed);
         if(progress===1){
           view='room';remember();options.arrived();
           if(options.desk)api.go('desk');

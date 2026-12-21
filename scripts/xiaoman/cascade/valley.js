@@ -68,6 +68,22 @@ function bank(scene,maps){
   const land=group(scene);
   const leaves=map=>new T.MeshBasicMaterial({map,side:T.DoubleSide,alphaTest:.21});
   const granite=leaves(maps.crag),pines=leaves(maps.ledge);
+  const breeze={value:new T.Vector2()},foliage={value:new T.Color()};
+  // Batching retains the height of each tree in UV.y. Anchor the roots
+  // and let the two silhouettes react differently to the same breeze.
+  pines.onBeforeCompile=shader=>{
+    shader.uniforms.breeze=breeze;
+    shader.uniforms.foliage=foliage;
+    shader.vertexShader='uniform vec2 breeze;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>',`#include <begin_vertex>
+      float sway=smoothstep(.36,1.,uv.y)*(.19+abs(breeze.y));
+      float phase=position.x*.57+position.y*1.12+breeze.x*1.54;
+      transformed.x+=sway*(.038*breeze.y+.018*sin(phase)+.006*sin(2.2*phase));`);
+    shader.fragmentShader='uniform vec3 foliage;\n'+shader.fragmentShader.replace(
+      '#include <map_fragment>',`#include <map_fragment>
+      float tips=smoothstep(.38,.9,vMapUv.y)*smoothstep(.018,.16,sampledDiffuseColor.g);
+      diffuseColor.rgb*=mix(vec3(1.),foliage,tips);`);
+  };
   // Distance fog alone leaves a sharp silhouette where the rock meets
   // the cloud layer. Blend toward the local sky colour below the treeline.
   granite.onBeforeCompile=shader=>{
@@ -75,8 +91,8 @@ function bank(scene,maps){
       '#include <begin_vertex>','#include <begin_vertex>\nelevation=(modelMatrix*vec4(position,1.)).y;');
     shader.fragmentShader='varying float elevation;\n'+shader.fragmentShader.replace(
       '#include <fog_fragment>',`#include <fog_fragment>
-      gl_FragColor.rgb=mix(fogColor,gl_FragColor.rgb,smoothstep(-17.,-3.,elevation));
-      gl_FragColor.a*=smoothstep(-15.,-2.8,elevation);`);
+      gl_FragColor.rgb=mix(fogColor,gl_FragColor.rgb,smoothstep(-13.,-1.3,elevation));
+      gl_FragColor.a*=smoothstep(-11.,-1.4,elevation);`);
   };
   // Draw the inner spurs first within the batch. The alpha fringe of
   // the nearer pine needles must blend against rock, not bright sky.
@@ -116,7 +132,11 @@ function bank(scene,maps){
     mat.forceSinglePass=true;
     part.renderOrder=mat===granite?-2:-1;
   }
-  return light=>{
+  const seasons={spring:0xf4ffb0,summer:0xcfffdb,autumn:0xffb36a,winter:0xc7dbff};
+  const tint=new T.Color();
+  return (light,t,e,k)=>{
+    if(!e.paused)breeze.value.set(t,breeze.value.y+(e.wind-breeze.value.y)*k);
+    foliage.value.lerp(tint.setHex(seasons[e.season.toLowerCase()]??0xffffff),k);
     granite.color.copy(light).multiplyScalar(.99);
     pines.color.copy(light);
   };
@@ -176,6 +196,10 @@ function waterfall(parent,plate){
         vec2 impact=vec2(x-.005*gust,(drop-.293)*1.95);
         impact/=1.+.21*runoff+.055*sin(time*4.3+eddy);
         float plume=1.-smoothstep(.009,.077,length(impact)+.016*eddy);
+        // Fast fine spray drifts sideways after striking the shelf.
+        vec2 driftUV=impact*vec2(1.7,1.)-vec2(.039*gust,-.088)*time;
+        float flecks=smoothstep(.17,.43,noiseAt(driftUV));
+        plume*=.89+.32*flecks;
         float spray=noiseAt(impact*vec2(.62,.54)+vec2(-time*.022,time*.071));
         col=mix(col,vec3(.84,.92,1.),plume*(.24+.23*spray+.17*runoff));
         return mix(col,mix(base,vec3(.74,.83,.89),mask*.55),frost);
@@ -227,7 +251,8 @@ export function valley(scene,m,maps,soft){
   const daylight={value:0};
   horizon.onBeforeCompile=shader=>{
     shader.uniforms.daylight=daylight;
-    shader.fragmentShader='uniform float daylight;\n'+shader.fragmentShader.replace(
+    shader.uniforms.lowSky={value:scene.fog.color};
+    shader.fragmentShader='uniform float daylight;uniform vec3 lowSky;\n'+shader.fragmentShader.replace(
       '#include <map_fragment>',`#include <map_fragment>
       vec3 sky=sampledDiffuseColor.rgb;
       float cloud=smoothstep(-.28,.92,sky.r-sky.b);
@@ -235,7 +260,10 @@ export function valley(scene,m,maps,soft){
       clear*=.62+.84*sky.g;
       float horizon=smoothstep(.46,.61,vMapUv.y);
       float warm=smoothstep(-.02,.29,sky.r-sky.b)*smoothstep(.39,.49,vMapUv.y);
-      diffuseColor.rgb=mix(sky,clear,daylight*max(horizon,warm))*diffuse;`);
+      vec3 ridge=mix(sky,clear,daylight*max(horizon,warm))*diffuse;
+      // End in valley mist instead of stretching the last row of texels
+      // down the dome. Grazing anisotropic samples sparkle on WebKit.
+      diffuseColor.rgb=mix(lowSky,ridge,smoothstep(.012,.16,vMapUv.y));`);
   };
   const dome=new T.SphereGeometry(174,112,64);
   const uv=dome.attributes.uv;
@@ -261,7 +289,7 @@ export function valley(scene,m,maps,soft){
     const alpha=1-Math.exp(-dt*2);
     daylight.value+=((e.night?0:1-Math.abs(e.light))-daylight.value)*alpha;
     horizon.color.lerp(color.copy(white).lerp(rain,e.cloud).lerp(night,+e.night),alpha);
-    terrain(horizon.color);
+    terrain(horizon.color,t,e,alpha);
     scene.fog.color.lerp(color.copy(blue).lerp(beige,Math.abs(e.light)*.7).lerp(dark,+e.night),alpha);
     scene.fog.density+=(.008+e.cloud*.014+(e.sky==='Fog'?.027:0)-scene.fog.density)*alpha;
     fog.opacity+=((e.sky==='Fog'?.55:.34+.12*e.cloud)-fog.opacity)*alpha;

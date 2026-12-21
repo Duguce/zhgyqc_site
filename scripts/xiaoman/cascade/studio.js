@@ -113,12 +113,20 @@ export function batch(root){
   }
 }
 export function softMap(){
-  const c=document.createElement('canvas');
-  c.width=c.height=128;
-  const ctx=c.getContext('2d'),g=ctx.createRadialGradient(64,64,0,64,64,64);
-  for(const [k,a] of [[0,1],[.25,.64],[.59,.21],[1,0]])g.addColorStop(k,'rgba(255,255,255,'+a+')');
-  ctx.fillStyle=g;ctx.fillRect(0,0,128,128);
-  return new T.CanvasTexture(c);
+  // A canvas gradient can acquire RGB noise in nearly transparent
+  // texels on WebKit. Use a neutral, unpremultiplied coverage texture:
+  // the same profile serves metre-wide halos and the 44 m mist layers.
+  const size=128,pixels=new Uint8Array(size*size*4).fill(255);
+  for(let i=0;i<size*size;i++){
+    const r=Math.hypot(i%size-63.5,Math.floor(i/size)-63.5)/64;
+    const alpha=r<.25?1-.36*r/.25:r<.59?.64-.43*(r-.25)/.34:.21*(1-r)/.41;
+    pixels[i*4+3]=Math.round(255*Math.max(0,alpha));
+  }
+  const map=new T.DataTexture(pixels,size,size);
+  map.magFilter=T.LinearFilter;
+  map.minFilter=T.LinearMipmapLinearFilter;
+  map.generateMipmaps=map.needsUpdate=true;
+  return map;
 }
 export function contact(p,map,x,y,z,w,d,opacity=.67){
   const mat=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,opacity,color:0x160e16});

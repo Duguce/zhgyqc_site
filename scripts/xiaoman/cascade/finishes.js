@@ -20,6 +20,7 @@ const projection={
 export function finishes(m,maps){
   const climate={value:new T.Vector4(1,0,0,0)};
   const sunlight={value:new T.Vector3()};
+  const opening={value:0};
   m.openAir=[];
   for(const key of reliefs){
     maps[key].name=key;
@@ -34,7 +35,7 @@ export function finishes(m,maps){
     mat.normalScale.setScalar(scale);
     mat.customProgramCacheKey=()=>['craft',plane,exposed,kind].join('/');
     mat.onBeforeCompile=shader=>{
-      Object.assign(shader.uniforms,{climate,sunlight,variation:{value:contrast},baked:{value:maps.irradiance}});
+      Object.assign(shader.uniforms,{climate,sunlight,opening,variation:{value:contrast},baked:{value:maps.irradiance}});
       shader.vertexShader='varying vec3 housePos;varying vec3 upNormal;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>',`#include <begin_vertex>
           housePos=(modelMatrix*vec4(position,1.)).xyz;
@@ -44,6 +45,7 @@ export function finishes(m,maps){
         varying vec3 upNormal;
         uniform vec4 climate;
         uniform vec3 sunlight;
+        uniform float opening;
         uniform float variation;
         uniform sampler2D baked;
       `+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
@@ -53,6 +55,19 @@ export function finishes(m,maps){
         diffuseColor.rgb*=1.+variation*patina;
         ${kind==='elm'?`float grey=dot(diffuseColor.rgb,vec3(.26,.65,.09));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(grey),.29);`:''}
+        ${kind==='elm'&&exposed?`
+          // Sun bleaches the top grain, rain darkens timber near its footing.
+          float facing=clamp(upNormal.y,0.,1.);
+          float worn=smoothstep(.34,.96,facing)*(.7+patina);
+          float soak=1.-smoothstep(-.43,.46,housePos.y+.28*patina);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(grey*1.62),.34*worn);
+          diffuseColor.rgb*=1.-.23*soak;
+          roughnessFactor=min(1.,roughnessFactor+.12*worn);
+        `:''}
+        ${kind==='granite'?`
+          float moss=smoothstep(.08,.32,-patina)*(1.-smoothstep(-1.2,.6,housePos.y));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.076,.102,.046),moss*.56);
+        `:''}
         ${plane?`
         ${projection[plane]}
         vec2 cell=vec2(mod(bay,2.),floor(bay*.5));
@@ -67,14 +82,32 @@ export function finishes(m,maps){
           float drip=smoothstep(.0,.16,patina)*smoothstep(2.4,3.96,housePos.y);
           diffuseColor.rgb*=1.-outer*.23*drip;
         `:''}
-        ${plane==='inside'?'if(housePos.x>4.)light.b=0.;':''}
+        ${plane==='inside'?`
+          // The warm lamp by the door never reaches the opposite wall.
+          if(housePos.x>4.) {
+            light.b=0.;
+            vec2 mounting=abs(housePos.zy-vec2(3.23,1.68))-vec2(1.21,.87);
+            diffuseColor.rgb*=.99-.32*exp(-13.*length(max(mounting,0.)));
+          }
+          diffuseColor.rgb*=mix(vec3(.74,.72,.71),vec3(.94,.98,1.),light.g);
+        `:''}
         ${plane==='floor'?`
           // Penumbra from the circular aperture, widened by distance.
           vec2 spot=vec2(housePos.x-sunlight.x*housePos.z,sunlight.y*housePos.z-2.17);
           float spread=.085+.04*max(housePos.z,0.);
           float sun=1.-smoothstep(1.46-spread,1.46+spread,length(spot));
-          float lattice=smoothstep(1.08,1.24,abs(spot.x))*(.43+.17*cos(spot.y*28.56));
-          totalEmissiveRadiance+=diffuseColor.rgb*light.r*sun*(1.-lattice)*sunlight.z*vec3(.49,.37,.23);
+          float pen=.017+.009*housePos.z;
+          float slat=min(abs(abs(spot.x)-1.12),abs(abs(spot.x)-1.32));
+          float crossbar=abs(mod(spot.y+.11,.22)-.11);
+          float lattice=1.-smoothstep(.005,pen,slat);
+          lattice=max(lattice,step(1.12,abs(spot.x))*(1.-smoothstep(.003,pen,crossbar)));
+          // Occlude the patch with the desk top projected along the same ray.
+          vec2 desk=abs(housePos.xz-vec2(0.,1.67)-vec2(sunlight.x,1.)*.86/sunlight.y)-vec2(1.66,.725);
+          float clear=smoothstep(-.045,.055,max(desk.x,desk.y));
+          float shaft=sun*clear*(1.-lattice*.74);
+          float entry=(1.-smoothstep(.58,.96,abs(housePos.z-2.8)))*(1.-smoothstep(-4.55,-1.55,housePos.x));
+          totalEmissiveRadiance+=diffuseColor.rgb*light.r*sunlight.z*
+            (shaft*vec3(.88,.68,.45)+opening*entry*vec3(.39,.43,.49));
         `:''}
         totalEmissiveRadiance+=diffuseColor.rgb*(light.g*climate.x*vec3(.115,.165,.205)
           +light.b*climate.y*vec3(.82,.36,.13));
@@ -105,10 +138,11 @@ export function finishes(m,maps){
   m.finish=finish;
   m.weather=climate.value;
   m.sunlight=sunlight.value;
-  m.lime=finish(clay(0xf2ead8,.94),'chalk',.34,.39,'inside');
-  m.facade=finish(clay(0xe1ded0,.92),'lime',.54,.47,'outside',true);
-  m.window=finish(clay(0xf0eada,.95),'lime',.39,.38,'window');
-  m.roof=finish(clay(0x515862,.76),'fired',.92,.7,'',true);
+  m.opening=opening;
+  m.lime=finish(clay(0xeee9e0,.94),'chalk',.34,.39,'inside');
+  m.facade=finish(clay(0xdadbd5,.92),'lime',.54,.47,'outside',true);
+  m.window=finish(clay(0xe3e2db,.95),'lime',.39,.38,'window');
+  m.roof=finish(clay(0x485364,.76),'fired',.92,.7,'',true);
   m.sill=finish(m.rock.clone(),'granite',1.45,.78,'',true);
   m.exterior=finish(m.wood.clone(),'elm',.84,.54,'',true);
   m.externalOak=finish(m.oak.clone(),'elm',.7,.52,'',true);

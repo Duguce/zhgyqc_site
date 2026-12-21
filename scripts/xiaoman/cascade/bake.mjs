@@ -94,16 +94,19 @@ function field(bay,u,v){
   }
   if(bay===2){
     const dx=abs(z-2.8);
-    const jamb=hypot(max(dx-1.9,0),max(0,y-2.95));
+    const jamb=hypot(max(dx-1.94,0),max(0,y-3.09));
+    const ledge=1-.26*shade(abs(y-3.48)-.03,.16);
+    const screen=1-.21*shade(abs(dx-1.89)-.056,.085)*smooth((3.25-y)*6);
     const beam=distance(z,[.08,.755,4.825,5.01,6.197,7.39])-.06;
-    return [corner*edge(beam)*edge(jamb,.16)*edge(y-.29,.22)*edge(abs(y-3.47)-.04,.07)*(1-.55*shade(3.81-y,.64)),
+    return [corner*edge(beam)*edge(jamb,.16)*screen*ledge*edge(y-.29,.22)*edge(abs(y-3.47)-.04,.07)*(1-.55*shade(3.81-y,.64)),
       .7*smooth((3.72-y)*1.6),glow(dx-1.28,y-2.32,.55)];
   }
   if(bay<=4){
     const rear=bay===4;
     const d=rear?distance(x,[-4.42,-2.652,-.884,.884,2.652,4.42]):posts;
-    const f=edge(d-.104,.14)*edge(distance(y,[.67,2.94,3.75])-.091,.145);
-    return [f*corner,(rear?.19:.85*shade(z,2.8))+.09*v,rear?0:glow(z-2.8,y-1.82,1.16)];
+    const f=edge(d-.137,.18)*edge(distance(y,[.63,2.96,3.75])-.128,.23);
+    const bounce=.84+.16*glow(0,y-1.4,1.45);
+    return [f*corner*bounce,(rear?.19:.85*shade(z,2.8))+.09*v,rear?0:glow(z-2.8,y-1.82,1.16)];
   }
   if(bay===5||bay===6){
     const depth=v*8-.25;
@@ -112,7 +115,9 @@ function field(bay,u,v){
     if(bay===6)return [edge(rim,.6)*edge(distance(depth,[0,1.84,3.76,5.58,7.42])-.094,.18),day*.6,glow(x-2.65,depth-5.58,1.4)];
     const furniture=hypot(max(abs(x)-1.55,0),max(abs(depth-1.67)-.76,0));
     const feet=hypot(abs(x)-1.412,abs(depth-1.67)-.551);
-    return [edge(rim,.38)*(1-.26*shade(furniture,.48))*edge(feet-.08,.06),day,glow(x+4.3,depth-2.8,1.44)];
+    const seam=max(abs(x)-2.315,abs(depth-2.54)-1.905);
+    const carpet=1-.34*shade(abs(seam-.008),.018);
+    return [carpet*edge(rim,.38)*(1-.26*shade(furniture,.48))*edge(feet-.08,.06),day,glow(x+4.3,depth-2.8,1.44)];
   }
   const run=u*16,across=abs(v-.5)*2;
   return [edge(.91-across,.17)*edge(hypot(abs(run-1.315*Math.round(run/1.315)),across-.87)-.064),
