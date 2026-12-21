@@ -6,7 +6,7 @@ import {mesh,random,sin,cos} from './studio.js';
 // into the surfaces avoids a hard plane cutting across trees and rock.
 export const cloudField=`
   uniform sampler2D grain;
-  uniform float mistTime;
+  uniform float mistTime,advection;
   float layer(vec2 p){
     vec2 f=fract(p);
     return texture2D(grain,(floor(p)+f*f*(3.-2.*f)+.5)/256.).r-.5;
@@ -17,8 +17,8 @@ export const cloudField=`
     // the cloud deck. Extrapolating beyond a near ledge makes mist swim.
     float reach=clamp((cameraPosition.y+4.)/max(-ray.y,.001),0.,1.);
     vec2 bank=cameraPosition.xz+ray.xz*reach;
-    vec2 drift=bank*vec2(.12,.21)-mistTime*vec2(.013,.01);
-    return layer(drift)+.48*layer(drift*2.53)+.21*layer(drift*6.7)+.09*layer(drift*16.);
+    vec2 drift=bank*vec2(.12,.21)-vec2(.013*mistTime+advection,.01*mistTime);
+    return layer(drift)+.48*layer(drift*2.53+vec2(.014,-.008)*mistTime)+.21*layer(drift*6.7)+.09*layer(drift*16.);
   }
   // One lower bank for the rock, foliage and the timber footings.
   // Keep the leading edge below the deck, lifting it in wet weather.
@@ -44,7 +44,7 @@ function inMist(mat,landscape){
   const finish=mat.onBeforeCompile;
   mat.onBeforeCompile=shader=>{
     finish(shader);
-    Object.assign(shader.uniforms,{grain:landscape.grain,mistTime:landscape.mistTime});
+    Object.assign(shader.uniforms,{grain:landscape.grain,advection:landscape.advection,mistTime:landscape.mistTime});
     shader.fragmentShader=cloudField+shader.fragmentShader.replace(
       '#include <fog_fragment>',`#include <fog_fragment>
       vec3 place=housePos;
@@ -226,7 +226,12 @@ export function foundation(scene,m,landscape){
   ])block(...args);
   // Back the lower stone shoes with a projecting spur of rock, well
   // below the brace so that the timber is not buried in the hillside.
-  for(let i=1;i<bays;i+=2)block(trestle(i),-3.59,4.23,.81,1.04,.83);
+  for(let i=1;i<bays;i+=2){
+    // Darker toe extends through the mist beneath the outer lip. Keep
+    // its broken upper course below the load-bearing stone.
+    block(trestle(i),-3.59,4.23,.81,1.04,.83);
+    block(trestle(i)+.09,-4.19,3.93,1.07,1.69,1.23);
+  }
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));

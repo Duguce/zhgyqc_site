@@ -68,13 +68,15 @@ export function journey(camera,scene,soft,m,door,options){
     const bend=.247*(1-ease((camera.aspect-.46)/.95))*ease((u-.173)/.105)*(1-ease((u-.278)/.133));
     const turn=bend-1.215+2.192*ease(u/.248)-.977*ease((u-.248)/.194)
       -Math.PI/2*ease((u-.615)/.355);
-    const down=.018+.386*ease(u/.31)-.404*ease((u-.31)/.17)
+    // Hold a little more sky over the roofline until the rail takes over.
+    const reveal=ease((u-.07)/.17)*(1-ease((u-.26)/.19));
+    const down=.018-.036*reveal+.386*ease(u/.31)-.404*ease((u-.31)/.17)
       +.108*ease((u-.61)/.185)-(.108-.31/5.29)*ease((u-.795)/.205);
     target.set(Math.cos(turn),-down,sin(turn)).add(camera.position);
-    camera.fov=58-9*ease((u-.68)/.32);
+    camera.fov=58+2.1*reveal-1.35*ease((u-.34)/.15)*(1-ease((u-.53)/.15))-9*ease((u-.68)/.32);
     door(ease((u-.51)/.13)*(1-ease((u-.77)/.17)));
     approach(clamp(u+.078),ahead);
-    fly(camera,target,ahead,cueAt(seconds),options.env?.wind??0,seconds);
+    fly(camera,target,ahead,cueAt(seconds),options.env?.gust??options.env?.wind??0,seconds);
   }
   function orient(){
     camera.fov+=Math.max(0,1.48-camera.aspect)*26;
@@ -82,6 +84,7 @@ export function journey(camera,scene,soft,m,door,options){
   }
   const api={
     get view(){return view},get entryTime(){return view==='entry'?elapsed:null},
+    get feather(){return feather.visible?feather.position:null},
     get entryCue(){return view==='entry'?cueAt(elapsed):null},
     get moving(){return elapsed<duration||view==='entry'},
     // Upload the facade, entrance and guide behind the loading veil. The

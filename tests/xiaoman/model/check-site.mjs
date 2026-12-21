@@ -2,6 +2,8 @@
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import './check-trail.mjs';
+import {ecology} from '../../../scripts/xiaoman/cascade/ecology.js';
+import {panPitch} from '../../../scripts/xiaoman/cascade/patina.js';
 import {readModel} from './read-model.mjs';
 import {letter} from '../../../scripts/xiaoman/renderer/letter.js';
 import {director} from '../../../scripts/xiaoman/renderer/bridge.js';
@@ -97,6 +99,35 @@ const next=await readModel(await readFile(file));
 const pet=friend(scene,next.scene,null);
 const env={alive:true,scene:'Room',lamp:1,holo:0,temp:18,cold:0,sky:'Clear',wind:.2,
   cloud:.1,light:.7,snow:false,night:false,intensity:.6};
+// A motion pause must not respawn leaves or move their supporting branches.
+const gust=ecology(scene);
+const air={...env,weights:{x:0,w:1},wind:1};
+gust(5,air,{x:1,z:0,w:0});
+const batch=scene.getObjectByName('Windfall and eave water').geometry;
+const positions=batch.attributes.position;
+assert.ok(batch.drawRange.count>0&&positions.array.every(Number.isFinite));
+const fixed=positions.array.slice();
+air.paused=true;
+gust(.05,air,{x:1,z:0,w:0});
+assert.deepEqual(positions.array,fixed);
+air.paused=false;
+air.wind=-1;
+gust(.05,air,{x:1,z:0,w:0});
+assert.ok(air.gust>0,'A reversal must not snap the branches');
+assert.notDeepEqual(positions.array,fixed);
+Object.assign(air,{weights:{x:1,w:0},temp:-9,cold:1});
+gust(5,air,{x:.3,z:0,w:.93});
+assert.ok(air.gust<0);
+let ice=0;
+for(let i=0;i<batch.drawRange.count/12*5;i+=5){
+  // The same batch also carries airborne needles above the roofline.
+  if(Math.abs(Math.abs(positions.getZ(i)-3.75)-4.715)>.001)continue;
+  const centre=(positions.getX(i)+positions.getX(i+2))/(2*panPitch);
+  assert.ok(Math.abs(centre-Math.round(centre))<1e-4);
+  assert.ok(positions.getY(i+4)<positions.getY(i));
+  ice++;
+}
+assert.ok(ice>0);
 for(const [goal,jump,height] of [['sleep','down',.012],['table','up',.872]]){
   pet.rest();
   const phases=new Set();
@@ -111,4 +142,18 @@ for(const [goal,jump,height] of [['sleep','down',.012],['table','up',.872]]){
   assert.equal(pet.phase,goal);
   assert.ok(Math.abs(pet.root.position.y-height)<1e-5);
 }
+// Test directed attention without the actor's random idle gestures.
+const sunny={...env,alive:false,temp:24,leaf:vec(-1,2,-2)};
+for(let i=0;i<1800&&pet.actor.mode!=='Stretch';i++)pet.tick(1/60,sunny);
+assert.equal(pet.actor.mode,'Stretch');
+const pointer={x:.21,y:-.18};
+pet.actor.target=pointer;
+pet.tick(1/60,sunny);
+assert.equal(pet.actor.mode,'Stand');
+assert.equal(pet.actor.target,pointer);
+pet.actor.target=null;
+pet.rest();
+const cold={...env,temp:-9,cold:1,snow:true};
+for(let i=0;i<1200&&!pet.asleep;i++)pet.tick(1/60,cold);
+assert.equal(pet.actor.mode,'Curl');
 console.log(Object.keys(repertoire).length,'live cues and round trip to the rug verified in',frames,'frames');

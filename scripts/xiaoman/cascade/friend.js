@@ -3,6 +3,44 @@ import {V,group,contact} from './studio.js';
 import {resident} from '../renderer/actor.js';
 import {lighting} from '../renderer/lighting.js';
 
+// Local reflected light on the existing hand-painted surfaces. Keep the
+// site portrait and camera inspector independent of the room materials.
+function roomFill(lights){
+  const tint={value:new T.Vector4()},target=new T.Vector4();
+  for(const [part,mat] of lights.meshes){
+    const eye=/^Jade/.test(part.name);
+    if(!eye&&!/^(Coat|Ruff|Cheeks|Cloud_tail|Ear_fans|Paws)$/.test(part.name))continue;
+    const compile=mat.onBeforeCompile;
+    mat.onBeforeCompile=s=>{
+      compile(s);
+      s.uniforms.nestLight=tint;
+      const paint=eye?`
+        float pane=length((glass-vec2(.23,-.38))*vec2(1.,1.44));
+        outgoingLight+=vec3(.41,.58,.72)*nestLight.x*(1.-smoothstep(.052,.098,pane))*irisMask;
+        outgoingLight+=vec3(.34,.17,.047)*nestLight.y*exp(-14.*length(glass+vec2(.47,.18)));
+      `:`
+        vec3 axisN=normalize(normal*mat3(viewMatrix));
+        float downLight=max(0.,-axisN.y);
+        float edgeLight=1.-abs(dot(normal,normalize(vViewPosition)));
+        float windowRim=edgeLight*edgeLight*smoothstep(-.62,.5,axisN.y-.64*axisN.z);
+        vec3 local=vec3(.103,.139,.17)*windowRim*nestLight.x;
+        local+=vec3(.108,.051,.011)*max(0.,-axisN.x)*nestLight.y;
+        local+=mix(vec3(.044,.026,.016),vec3(.015,.021,.032),nestLight.z)*downLight;
+        outgoingLight+=local*sqrt(max(vec3(0.),diffuseColor.rgb));
+        outgoingLight*=1.-.085*nestLight.w*downLight;
+      `;
+      s.fragmentShader='uniform vec4 nestLight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',
+        '{\n'+paint+'\n}\n#include <opaque_fragment>');
+    };
+  }
+  return (dt,e,z)=>{
+    const floor=T.MathUtils.smoothstep(z,1.48,3.35);
+    const light=lights.art.roomLight;
+    tint.value.lerp(target.set((1-light.z)*(.98-.54*light.w)*(1-.57*floor),
+      light.x*(1-.83*floor),floor,e.cold||0),1-Math.exp(-dt*5));
+  };
+}
+
 // Positions are in metres, while the gait solver runs in its original rig units.
 export function friend(scene,asset,soft){
   const model=asset.getObjectByName('Xiaoman'),actor=resident(model);
@@ -10,11 +48,13 @@ export function friend(scene,asset,soft){
   const size=.168;
   stage.scale.setScalar(size);actor.loc.yaw=0;actor.speed=1.72;
   const lights=lighting(stage,model);
+  const bounce=roomFill(lights);
   lights.floor.visible=false;
   // The static sun pass excludes the moving rig. Soft paw shadows follow
   // the skeleton without rebuilding a depth map every frame.
   lights.key.castShadow=false;
   model.traverse(o=>{if(o.isMesh)o.castShadow=false});
+  const tail=contact(root,soft,0,.003,0,.39,.29,.42);
   const paws=actor.rig.legs.map(()=>contact(root,soft,0,.004,0,.123,.11,.81));
   const shade=contact(root,soft,0,.002,0,.915,.622,.79);
   const table=V(0,.872,1.21),edge=V(-.392,.872,1.231),rug=V(-1.723,.012,3.55);
@@ -26,7 +66,43 @@ export function friend(scene,asset,soft){
   root.position.copy(table);
   let phase='table',age=0,offset=0;
   const begin=step=>{phase=step;age=0};
+  let stretch=0,quiet=0,look=0,cycle=0;
+  const interest={x:0,y:0};
+  function release(){
+    if(stretch&&actor.mode==='Stretch')actor.act('Stand');
+    if(actor.target===interest)actor.target=null;
+    stretch=quiet=look=0;
+  }
+  function attend(dt,e,t){
+    if(t!==null||phase!=='table'||subject||e.paused||e.scene!=='Room'||e.holo||
+        (actor.target&&actor.target!==interest)||actor.busy()){
+      release();return;
+    }
+    if(stretch>0){
+      stretch-=dt;
+      if(stretch<=0){stretch=0;actor.act('Stand')}
+      return;
+    }
+    if(look>0){
+      look-=dt;
+      if(look<=0)actor.target=null;
+      return;
+    }
+    quiet+=dt;
+    if(actor.gesture||quiet<5.7||actor.mode!=='Stand')return;
+    quiet=0;cycle++;
+    if(cycle%4===0&&e.temp>=19&&!e.night&&e.cloud<.38){
+      actor.act('Stretch');stretch=1.96;return;
+    }
+    // A glance, never a forced turn. Pointer or shutter input takes over
+    // immediately, even in the middle of an idle cycle.
+    const leaf=e.leaf;
+    interest.x=leaf?Math.tanh(leaf.x)*.73:cycle%2?.56:-.42;
+    interest.y=leaf?.46*(leaf.y-1.28):cycle%2?.17:-.41;
+    look=leaf?1.29:.93;actor.target=interest;
+  }
   function rest(){
+    release();
     if(phase==='table'){
       // Approach along the back edge and clear the desk in a single bound.
       actor.move(edge.x/size,(edge.z-table.z)/size,heading);
@@ -35,7 +111,7 @@ export function friend(scene,asset,soft){
       actor.act('Stand');begin('wake');
     }
   }
-  function travel(dt){
+  function travel(dt,e){
     age+=dt;
     if((phase==='up'||phase==='down')&&actor.jumpProgress>=.98){
       offset=0;
@@ -57,7 +133,7 @@ export function friend(scene,asset,soft){
     }else if(phase==='turn'&&!actor.busy()){
       actor.act('Jump');begin('up');
     }else if(phase==='settle'&&!actor.busy()){
-      actor.act('Sleep');begin('sleep');
+      actor.act(e.cold>.51?'Curl':'Sleep');begin('sleep');
     }else if(phase==='finish'&&!actor.busy())begin('table');
   }
   function flight(){
@@ -71,7 +147,7 @@ export function friend(scene,asset,soft){
   }
   const gaze={x:0,y:0};
   let subject,listened=false;
-  function greet(t,eye){
+  function greet(t,eye,feather){
     if(t===null||phase!=='table'){
       if(actor.target===gaze)actor.target=null;
       listened=false;
@@ -86,18 +162,25 @@ export function friend(scene,asset,soft){
     const page=T.MathUtils.smoothstep(t,7.3,8.94);
     gaze.x=follow*T.MathUtils.lerp(-.92+.63*turn+.55*page,Math.tanh(eye.x*.51),visitor);
     gaze.y=follow*T.MathUtils.lerp(.28*turn-.09-.59*page,.08,visitor);
+    if(feather){
+      const tracking=follow*(1-visitor)*.52;
+      gaze.x=T.MathUtils.lerp(gaze.x,Math.tanh(feather.x*1.34),tracking);
+      gaze.y=T.MathUtils.lerp(gaze.y,Math.tanh((feather.y-1.25)*1.82),tracking);
+    }
     actor.target=gaze;
     if(!listened&&t>=7.31){actor.act('Listen');listened=true}
   }
   return {
-    root,model,actor,rest,pose(session){subject=session},get phase(){return phase},get asleep(){return phase==='sleep'},
+    root,model,actor,rest,pose(session){release();subject=session},get phase(){return phase},get asleep(){return phase==='sleep'},
     react(action){
+      release();
       if(phase==='sleep'&&action==='Pet')rest();
       else if(phase==='table')actor.act(action);
     },
-    tick(dt,e,entryTime=null,eye){
-      travel(dt);
-      greet(entryTime,eye);
+    tick(dt,e,entryTime=null,eye,feather){
+      travel(dt,e);
+      greet(entryTime,eye,feather);
+      attend(dt,e,entryTime);
       // The IK solver measures world coordinates in native rig units.
       // Isolate it from the lodge's metre scale until skinning and drawing.
       const parent=model.parent;
@@ -123,7 +206,14 @@ export function friend(scene,asset,soft){
         pad.position.y=.004;
         pad.visible=offset===0;
       }
-      lights.illuminate(e,actor,actor.time<.05?2:dt);
+      tail.position.setFromMatrixPosition(actor.rig.tail[5].matrixWorld).multiplyScalar(size);
+      tail.material.opacity=.49*(1-T.MathUtils.smoothstep(tail.position.y,.047,.256));
+      tail.visible=offset===0&&tail.material.opacity>.01&&
+        (floor===rug.y||root.position.z+tail.position.z>1.044);
+      tail.position.y=.003;
+      const mixTime=actor.time<.05?2:dt;
+      lights.illuminate(e,actor,mixTime);
+      bounce(mixTime,e,z);
       // Keep shadow and fill directions relative to the rig in the shared scene.
       lights.fill.target=lights.rim.target=lights.key.target;
       const attenuation=e.night?.32:.51;

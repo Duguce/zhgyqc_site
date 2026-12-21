@@ -1,4 +1,4 @@
-import {branches,alcove,soffit,paperLight,paperSpill} from './atmosphere.js';
+import {branches,alcove,lanternSpill,soffit,paperLight,paperSpill} from './atmosphere.js';
 import {firedClay,stone,limewash,seasonedWood,cliffMap,cliffSurface} from './patina.js';
 import {aperture} from './daylight.js';
 import {woodSurface} from './timber.js';
@@ -99,6 +99,13 @@ export function finishes(m,maps,daylight,weights){
         ${timber&&!exposed?`
           // Upward spill on downward-facing timbers, strongest over
           // the rug and at the reveal. Leave the writing surface alone.
+          // Wax is slightly burnished on the rounded writing edge.
+          vec2 border=abs(housePos.xz-vec2(0.,1.67))-vec2(1.64,.702);
+          float deskEdge=smoothstep(-.028,.012,max(border.x,border.y))*
+            (1.-smoothstep(.019,.031,max(border.x,border.y)))*
+            (1.-smoothstep(.034,.046,abs(housePos.y-.822)));
+          roughnessFactor-=.085*deskEdge;
+          diffuseColor.rgb*=1.+deskEdge*(.074+.18*patina);
           float underside=max(0.,-upNormal.y)*smoothstep(2.7,3.72,housePos.y);
           vec2 poolPos=housePos.xz-vec2(.93+2.3*bounceLight.y,2.5);
           float returnLight=underside/(1.+.18*dot(poolPos,poolPos));
@@ -140,6 +147,10 @@ export function finishes(m,maps,daylight,weights){
         `:''}
         ${kind==='fired'?firedClay(mat.vertexColors):''}
         ${kind==='bronze'?`
+          vec2 axis=housePos.xz-vec2(-1.28,1.251);
+          float grain=texture2D(normalMap,vec2(length(axis)*4.7,housePos.y*9.)).b-.5;
+          float lathe=(1.-smoothstep(.2,.27,length(axis)))*smoothstep(.84,.88,housePos.y);
+          roughnessFactor=clamp(roughnessFactor+lathe*(.31*grain-.038),.2,.92);
           float oxide=smoothstep(.079,.26,-patina);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.062,.104,.081),.56*oxide);
           roughnessFactor=mix(roughnessFactor,.92,oxide);
@@ -259,6 +270,13 @@ export function finishes(m,maps,daylight,weights){
         ${plane==='ceiling'?`
           totalEmissiveRadiance+=diffuseColor.rgb*light.g*vec3(.22,.134,.072)*climate.x;
         `:''}
+        ${kind==='nap'&&plane==='floor'?`
+          vec2 foot=abs(abs(housePos.xz-vec2(0.,1.67))-vec2(1.412,.551));
+          float pressure=1.-smoothstep(.074,.128,max(foot.x,foot.y));
+          float napDir=texture2D(normalMap,housePos.xz*vec2(1.3,.36)).b-.5;
+          diffuseColor.rgb*=1.+.29*napDir-.24*pressure;
+          roughnessFactor=clamp(roughnessFactor+.19*napDir-.08*pressure,.57,1.);
+        `:''}
         ${plane==='floor'?`
           // Venetian red and amber bounced off the interior wood soften
           // the boundary between sunlight, reflected sky and shade.
@@ -280,6 +298,7 @@ export function finishes(m,maps,daylight,weights){
           +light.b*climate.y*vec3(.82,.36,.13));
         `:''}
         ${exposed?`
+          ${lanternSpill}
           float up=normalize(upNormal).y;
           // Project the eave footprint. Beam undersides, plinths below
           // the gallery and the recessed doorway don't catch open snow.
@@ -293,6 +312,7 @@ export function finishes(m,maps,daylight,weights){
           ${kind==='fired'?`
             wet*=.72+.28*glaze;
             wet=max(wet,water*channel*(.76+.24*glaze));
+            wet=min(1.,wet+.24*water*lap*channel);
           `:plane==='bridge'?`
             wet=max(wet,water*edge*max(up,0.));
           `:kind==='granite'&&!mat.vertexColors?`

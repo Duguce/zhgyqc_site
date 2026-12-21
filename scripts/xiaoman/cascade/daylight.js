@@ -122,8 +122,8 @@ export function daylight(scene){
     // weather and the night arc cannot produce a sunset reflection.
     const warmth=env.night?0:low*visibility;
     if(!env.paused)time+=dt;
-    const breeze=.0015+.005*Math.abs(env.wind);
-    flutter.value.set(breeze*(Math.sin(.68*time)+.34*Math.sin(1.23*time)),.54*breeze*Math.cos(.57*time));
+    const breeze=(.002+.006*Math.abs(env.gust))*(1+.28*summer);
+    flutter.value.set(.008*env.gust+breeze*(Math.sin(.68*time)+.34*Math.sin(1.23*time)),.54*breeze*Math.cos(.57*time));
     motes(beam,time,env,camera);
     bounce.value.lerp(target.set(warmth,(1-2*env.sun)*warmth,env.night?1:0),k);
     mood.copy(noon).lerp(env.light<0?morning:evening,low);

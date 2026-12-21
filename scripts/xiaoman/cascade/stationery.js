@@ -47,6 +47,15 @@ function tablet(prop,m){
 // painted foreshortening once, before projecting into the room.
 export function stationery(prop,m){
   const ink=new T.MeshBasicMaterial({map:m.surface,side:T.DoubleSide});
+  ink.onBeforeCompile=s=>{
+    s.uniforms.stock={value:m.doorPaper.normalMap};
+    s.fragmentShader='uniform sampler2D stock;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      vec2 pixel=vMapUv*vec2(2172.,-724.)+vec2(0.,724.);
+      float tooth=texture2D(stock,vMapUv*vec2(13.,4.)).b-.5;
+      float paper=1.-smoothstep(1470.,1510.,pixel.x);
+      float seam=(1.-smoothstep(1.,19.,abs(pixel.x-1168.)))*smoothstep(300.,320.,pixel.y);
+      diffuseColor.rgb*=1.+.18*tooth*paper-.18*seam;`);
+  };
   function cutout(parent,material,outline,cx,cy,sx,sz,relief){
     const shape=new T.Shape(outline.map(([x,y])=>new T.Vector2(x,-y)));
     const g=new T.ShapeGeometry(shape);
@@ -135,9 +144,12 @@ export function stationery(prop,m){
     [1547,531],[1541,514],[1504,365]],1536,443,.00181,.00292,
     (x,y)=>.035-.022*T.MathUtils.smoothstep(y,523,551));
   const {tab,face,sweep}=tablet(prop,m);
-  return {book,tab,sweep,tint(env){
-    face.color.setScalar(env.night?.72:1);
+  return {book,tab,sweep,tint(env,k){
+    const value=face.color.r;
+    face.color.setScalar(value+((env.night?.72:1)-value)*k);
     const exposure=.88+.09*env.lamp-(env.lamp?.32:.55)*env.night;
-    ink.color.setRGB(exposure,exposure,exposure+.055*env.night);
+    ink.color.r+=k*(exposure-ink.color.r);
+    ink.color.g=ink.color.r;
+    ink.color.b+=k*(exposure+.055*env.night-ink.color.b);
   }};
 }

@@ -84,7 +84,10 @@ function understory(land,mat,{edge,roots}){
     [-12.37,1,.88,1.45,-.16],[-13.89,2,1.14,1.74,.19],[-16.62,1,2.15,1.82,-.11]
   ];
   const rand=random(794),points=[],uv=[],indices=[];
+  const flex=[];
+  let bend=0;
   function vertex(x,y,z,hue,light){
+    flex.push(bend);
     points.push(x,y,z);
     uv.push(hue,-light);
     return points.length/3-1;
@@ -97,6 +100,7 @@ function understory(land,mat,{edge,roots}){
       let last;
       for(let j=0;j<=steps;j++){
         const t=j/steps;
+        bend=.44*t*t;
         const a=root.x+lean*t+.037*(sin(phase+5*t)-sin(phase));
         const b=root.y-length*t;
         const c=root.z+.055-(.22+.045*cos(phase))*(1-Math.exp(-12*t))+.024*sin(7*t);
@@ -128,13 +132,16 @@ function understory(land,mat,{edge,roots}){
       const angle=2.4*i+.58*rand(),c=cos(angle),s=sin(angle);
       const reach=size*(.33+.68*rand()),height=size*(.77+.54*rand())-.55*reach;
       const width=size*(.033+.069*rand()),light=.075+.108*rand();
+      bend=0;
       const base=vertex(x,y-.025,z,hue,.013);
       for(const t of [.27,.68]){
+        bend=.29*t*t;
         const r=reach*t*t,h=height*(1-(1-t)**3);
         const w=width*(1.15-t);
         vertex(x+c*r-s*w,y+h,z+s*r+c*w,hue,light*t);
         vertex(x+c*r+s*w,y+h,z+s*r-c*w,hue,light*t*1.36);
       }
+      bend=.29;
       vertex(x+reach*c,y+height-.31*reach,z+reach*s,hue,light*.79);
       indices.push(base,base+1,base+2,base+1,base+2,base+3,
         base+2,base+3,base+4,base+3,base+4,base+5);
@@ -144,7 +151,9 @@ function understory(land,mat,{edge,roots}){
   g.setAttribute('position',new T.Float32BufferAttribute(points,3));
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   const light=foliage(g);
-  for(let i=0;i<light.count;i++)light.setXYZ(i,.5,0,1);
+  // Keep each blade fixed at its socket. Neighbouring vertices on a
+  // stem bend together even where the leaf colours are very different.
+  for(let i=0;i<light.count;i++)light.setXYZ(i,.5,flex[i],1);
   g.setIndex(indices);
   g.computeVertexNormals();
   mesh(land,g,mat);
@@ -162,6 +171,11 @@ const airPath=`
     float layer=(vapour(cameraPosition.y)+4.*vapour(.5*(p.y+cameraPosition.y))+vapour(p.y))/6.;
     float d=max(0.,range-5.);
     float tau=d*(.0035+.0057*layer+.008*humidity)+.00049*humidity*d*d;
+    // The first bend rises out of suspended spray. Only the far bank
+    // scatters this light, keeping the near silhouette and the guide crisp.
+    float spray=(1.-smoothstep(-11.,-5.,cameraPosition.z))*
+      (1.-smoothstep(1.7,4.3,cameraPosition.y))*smoothstep(8.,27.,range);
+    tau+=spray*(.061+.083*humidity)*layer;
     return vec2(1.-exp(-tau),layer);
   }
 `;
@@ -193,7 +207,7 @@ function bank(scene,maps,landscape,anchor){
             needles.y*=smoothstep(.07,.36,face);
           }
           float sway=foliage.y*(.19+abs(breeze.y));
-          float phase=position.x*.57+position.y*1.12+breeze.x*1.54;
+          float phase=position.x*.57+position.y*1.12+breeze.x*1.54-.21*root.z;
           transformed.x+=sway*(.038*breeze.y+.018*sin(phase)+.006*sin(2.2*phase));
           transformed.y+=sway*.009*cos(phase*1.36);
         `:''}`);
@@ -299,7 +313,7 @@ function bank(scene,maps,landscape,anchor){
   for(const mat of [granite,pines])mat.transparent=mat.forceSinglePass=true;
   for(const part of land.children)part.renderOrder=part.material===granite?-2:-1;
   return (light,t,e,k)=>{
-    if(!e.paused)breeze.value.set(t,breeze.value.y+(e.wind-breeze.value.y)*k);
+    if(!e.paused)breeze.value.set(t,breeze.value.y+((e.gust??e.wind)-breeze.value.y)*k);
     granite.color.copy(light).multiplyScalar(.99);
     pines.color.copy(light);
   };
@@ -365,12 +379,18 @@ function waterfall(parent,plate,landscape){
         plume*=.89+.32*flecks;
         float spray=noiseAt(impact*vec2(.62,.54)+vec2(-time*.022,time*.071));
         col=mix(col,vec3(.84,.92,1.),plume*(.24+.23*spray+.17*runoff));
+        // Backwash curls upwind from the shelf. Leave a running channel
+        // through the frozen margins of the two drops.
+        vec2 fan=impact-vec2(.024*gust,-.017+.014*spray);
+        float foam=1.-smoothstep(.032,.089,length(fan*vec2(.83,1.71))+.019*eddy);
+        col=mix(col,vec3(.74,.86,.93),foam*(.17+.19*runoff+.16*flecks));
         // A faint arc only in backlit spray, never across the cliff.
         vec2 arc=impact-vec2(-.017,.048);
         float band=(length(arc)-.066)*135.;
         vec3 bow=vec3(1.,.73,.49)-abs(band-vec3(.46,0.,-.46));
         col+=max(bow,vec3(0.))*plume*.096*conditions.x*(1.-conditions.y);
-        return mix(col,mix(base,vec3(.74,.83,.89),mask*.55),frost);
+        float margin=smoothstep(.008,.049,abs(x)+.006*noiseAt(v*2.4));
+        return mix(col,mix(base,vec3(.74,.83,.89),mask*.69),frost*margin);
       }
       void main(){
         vec4 pixel=texture2D(plate,v,-.32);
@@ -412,8 +432,8 @@ function waterfall(parent,plate,landscape){
   ridge.renderOrder=-3;
   return (dt,env)=>{
     const a=1-Math.exp(-dt*2.7);
-    gust.value+=(env.wind-gust.value)*a;
-    const volume=.33*env.weights.z+.16*env.weights.y;
+    gust.value+=((env.gust??env.wind)-gust.value)*a;
+    const volume=.56*env.weights.z+.24*env.weights.y;
     runoff.value+=(volume+(1-volume)*(env.sky==='Rain'?env.intensity:0)-runoff.value)*a;
     frost.value+=(T.MathUtils.clamp((-env.temp-3)/18,0,.85)-frost.value)*a;
     if(!env.paused)time.value+=dt*(1-frost.value)*(.94+.18*runoff.value);
@@ -466,7 +486,8 @@ function mist(scene,soft,clock){
 export function valley(scene,m,maps,soft,weights){
   const grain=turbulence(),clock={value:0};
   const humidity={value:0};
-  const landscape={humidity,grain:{value:grain},mistTime:clock,seasons:{value:weights},conditions:{value:m.weather}};
+  const advection={value:0},stars={value:0};
+  const landscape={humidity,advection,grain:{value:grain},mistTime:clock,seasons:{value:weights},conditions:{value:m.weather}};
   const cloudCover={value:0},valleyFog={value:0};
   maps.sky.wrapS=T.MirroredRepeatWrapping;
   maps.sky.repeat.set(2,1);maps.sky.offset.x=.32;
@@ -479,11 +500,12 @@ export function valley(scene,m,maps,soft,weights){
     shader.vertexShader='varying vec3 place;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>',`#include <begin_vertex>
       place=(modelMatrix*vec4(position,1.)).xyz;`);
+    shader.uniforms.stars=stars;
     shader.uniforms.cloudCover=cloudCover;
     shader.uniforms.valleyFog=valleyFog;
     shader.uniforms.daylight=daylight;
     shader.uniforms.lowSky={value:scene.fog.color};
-    shader.fragmentShader=clouds+'uniform vec4 conditions;uniform float daylight,cloudCover,valleyFog;uniform vec3 lowSky;\n'+shader.fragmentShader.replace(
+    shader.fragmentShader=clouds+'uniform vec4 conditions;uniform float stars,daylight,cloudCover,valleyFog;uniform vec3 lowSky;\n'+shader.fragmentShader.replace(
       '#include <map_fragment>',`#include <map_fragment>
       vec3 sky=sampledDiffuseColor.rgb;
       float cloud=smoothstep(-.28,.92,sky.r-sky.b);
@@ -499,6 +521,20 @@ export function valley(scene,m,maps,soft,weights){
       // End in valley mist instead of stretching the last row of texels
       // down the dome. Grazing anisotropic samples sparkle on WebKit.
       ridge=mix(ridge,lowSky,valleyFog*(.73-.56*smoothstep(.44,.71,vMapUv.y)));
+      if(stars>.001&&vMapUv.y>.595){
+        vec3 dir=normalize(place-cameraPosition);
+        // Map the celestial sphere in angular coordinates so stars
+        // don't stretch into horizontal lines as the camera turns east.
+        vec2 field=vec2(atan(dir.x,-dir.z),asin(clamp(dir.y,-1.,1.)))*63.;
+        float footprint=clamp(fwidth(dir.y)*63.,.02,.26);
+        float seed=textureLod(grain,(floor(field)+.5)/256.,0.).r;
+        float dotSize=length(fract(field)-.18-.62*fract(seed*vec2(73.,97.)));
+        float lustre=smoothstep(.94,.999,seed)*(1.-smoothstep(.006,.065+.57*footprint,dotSize))
+          *min(1.,.086/footprint);
+        float d=length(dir-normalize(vec3(.37,.241,-1.)));
+        float lunar=1.-smoothstep(.023,.026,d)+.33*exp(-24.*d);
+        ridge+=stars*smoothstep(.595,.694,vMapUv.y)*vec3(.85,.91,1.)*(.46*lustre+lunar);
+      }
       vec3 mist=lowSky;
       if(vMapUv.y<.32)mist*=1.+.39*stratus(place);
       diffuseColor.rgb=mix(mist,ridge,smoothstep(.08,.32,vMapUv.y));`);
@@ -520,6 +556,8 @@ export function valley(scene,m,maps,soft,weights){
     const alpha=1-Math.exp(-dt*2);
     daylight.value+=((e.night?0:1-Math.abs(e.light))-daylight.value)*alpha;
     cloudCover.value+=(T.MathUtils.smoothstep(e.cloud,.18,.89)-cloudCover.value)*alpha;
+    if(!e.paused)advection.value+=(e.gust??e.wind)*.043*Math.min(dt,.08);
+    stars.value+=((+e.night*(1-cloudCover.value)*(1-valleyFog.value))-stars.value)*alpha;
     horizon.color.lerp(color.copy(white).lerp(rain,e.cloud).lerp(night,+e.night),alpha);
     terrain(horizon.color,t,e,alpha);
     scene.fog.color.lerp(color.copy(blue).lerp(beige,Math.abs(e.light)*.7).lerp(dark,+e.night),alpha);

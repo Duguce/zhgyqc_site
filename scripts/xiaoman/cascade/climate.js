@@ -1,3 +1,4 @@
+import {ecology} from './ecology.js';
 import {dampness} from './patina.js';
 import {daylight} from './daylight.js';
 import * as T from 'three';
@@ -14,13 +15,13 @@ function weatherField(scene){
     points[i+2]=rand()*38-30.7;
   }
   g.setAttribute('position',new T.BufferAttribute(points,3));
-  const uniforms={clock:{value:0},wind:{value:0},snow:{value:0},strength:{value:0},ratio:{value:1}};
+  const uniforms={clock:{value:0},fall:{value:0},wind:{value:0},snow:{value:0},strength:{value:0},ratio:{value:1}};
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,uniforms,
-    vertexShader:`uniform float clock,wind,snow,ratio;
+    vertexShader:`uniform float clock,fall,wind,snow,ratio;
       void main(){
         vec3 p=position;
-        p.y=mod(p.y-clock*mix(10.,1.14,snow),18.)-10.;
+        p.y=mod(p.y-fall,18.)-10.;
         p.x+=wind*(8.-p.y)*.29+snow*.43*sin(clock+p.z+p.y*.65);
         // Keep the particles outside the window and the covered threshold.
         if(p.z>-.76&&abs(p.x)<5.42&&p.y<5.55){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -44,8 +45,12 @@ function weatherField(scene){
     field.visible=uniforms.strength.value>.005;
     if(!field.visible)return;
     uniforms.ratio.value=devicePixelRatio;
-    if(!env.paused)uniforms.clock.value+=dt;
-    uniforms.wind.value=env.wind;uniforms.snow.value=+env.snow;
+    uniforms.wind.value=env.gust;
+    uniforms.snow.value+=(+env.snow-uniforms.snow.value)*k;
+    if(!env.paused){
+      uniforms.clock.value+=dt;
+      uniforms.fall.value=(uniforms.fall.value+dt*T.MathUtils.lerp(10,1.14,uniforms.snow.value))%18;
+    }
     g.setDrawRange(0,Math.floor(count*(.27+.73*env.intensity)));
   };
 }
@@ -86,14 +91,13 @@ export function climate(scene,params,preview){
     sun:Number(hints.get('sun')??.5),clouds:.3,day:hints.get('period')!=='night',
     wind:T.MathUtils.clamp(Number(hints.get('flow'))||0,-1,1),intensity:T.MathUtils.clamp(Number(hints.get('intensity')??.6)||0,0,1)},true);
   if(meta)watchWeather(meta,observe);
-  const field=weatherField(scene),leaves=new T.Color();
+  const breeze=ecology(scene),field=weatherField(scene),leaves=new T.Color();
   const weather=new T.Vector4();
   const fill=new T.HemisphereLight(0xd9eaff,0x947059,.52);
   scene.add(fill);
   env.daylight=daylight(scene);
   const hue=new T.Color();
   env.update=(dt,t,camera,m)=>{
-    field(dt,env);
     const k=1-Math.exp(-dt*3);
     const weights=env.weights.lerp(target,k);
     const {x:winter,y:spring,z:summer,w:autumn}=weights;
@@ -106,6 +110,8 @@ export function climate(scene,params,preview){
     const rime=wet?0:.32*winter*T.MathUtils.smoothstep(-env.temp,0,9);
     m.weather.lerp(weather.set(level,env.night?1:.04+.71*low+.19*env.cloud,
       wet?.55+.45*env.intensity:0,env.snow?.63+.34*env.intensity:rime),k);
+    breeze(dt,env,m.weather);
+    field(dt,env);
     dampness(m.film,dt,weather.z,env.night?0:level*(1-env.cloud));
     const refresh=env.daylight.update(m,env,k,level,low,target,dt,camera);
     for(const mat of m.openAir)mat.envMapIntensity=.12+.81*m.weather.x;
@@ -116,8 +122,10 @@ export function climate(scene,params,preview){
     const dusk=env.daylight.bounce.value.x;
     fill.color.lerp(hue.setRGB(.69-.17*dusk,.81+.07*spring-.16*dusk,.97+.12*m.weather.w),k);
     fill.groundColor.lerp(hue.setRGB(.30+.056*autumn,.163+.045*summer,.10+.108*m.weather.w),k);
-    fill.intensity+=((.15+.49*level+.1*indoor)-fill.intensity)*k;
-    scene.environmentIntensity+=((.066+.156*level+(.046-.031*dusk)*indoor)-scene.environmentIntensity)*k;
+    // The eye adjusts a little later than the change in sky coverage.
+    const adaptation=1-Math.exp(-dt*(indoor>.5?2.05:3.9));
+    fill.intensity+=((.15+.49*level+(.105+.044*level)*indoor)-fill.intensity)*adaptation;
+    scene.environmentIntensity+=((.066+.156*level+(.046-.031*dusk)*indoor)-scene.environmentIntensity)*adaptation;
     const theme=env.night?'dark':'light';
     if(document.documentElement.dataset.theme!==theme)document.documentElement.dataset.theme=theme;
     return refresh;

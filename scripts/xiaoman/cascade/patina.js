@@ -29,7 +29,7 @@ const rosette=`
 export const firedClay=field=>`
   float panX=housePos.x/${panPitch};
   float spanX=fwidth(panX);
-  float panCentre=abs(fract(panX)-.5);
+  float panCentre=abs(fract(panX+.5)-.5);
   float channel=mix(1.-smoothstep(.05,.43,panCentre),.48,smoothstep(.23,.87,spanX));
   float course=abs(housePos.z-3.75)*${panCourses}.0/4.71;
   float lip=fract(course);
@@ -41,7 +41,7 @@ export const firedClay=field=>`
   float glaze=clamp(channel*.59-patina*1.7+.79*deposit,0.,1.);
   float growth=channel*smoothstep(.053,.24,deposit-.47*patina+.04*lap);
   diffuseColor.rgb*=mix(vec3(1.1,1.06,1.025),vec3(.52,.63,.66),glaze);
-  diffuseColor.rgb*=1.-lap*(.24+.09*channel);
+  diffuseColor.rgb*=1.-lap*(.29+.12*channel);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.049,.068,.032),growth*.56);
   roughnessFactor=clamp(roughnessFactor+.14*glaze+.12*growth-.095,.31,1.);
   ${field?`

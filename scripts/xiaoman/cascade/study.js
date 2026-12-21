@@ -31,7 +31,7 @@ function rangefinder(body){
   const skyTarget=new T.Vector4(),keyTarget=V();
   return (e,k)=>{
     sky.lerp(skyTarget.set(e.lamp,e.cold,e.cloud,+!e.night),k);
-    light.lerp(keyTarget.set(.96+.13*e.lamp-.33*e.night-.07*e.cloud,e.light,.2*e.lamp),k);
+    light.lerp(keyTarget.set(.94+.14*e.lamp-.33*e.night-.09*e.cloud+.054*e.weights.x,e.light,.2*e.lamp+.038*e.holo),k);
   };
 }
 
@@ -134,7 +134,7 @@ function hangingScroll(scene,m){
 
 // Bake the footprint into the leather's own fragment pass. A translucent
 // quad at exactly the mat height competes with it in the depth buffer.
-function deskMat(m,soft,pool){
+function deskMat(m,soft,pool,onDesk){
   const mat=m.finish(m.pad.clone(),'nap',.45,.25);
   const finish=mat.onBeforeCompile;
   mat.customProgramCacheKey=()=>'leather-lamplight';
@@ -142,14 +142,28 @@ function deskMat(m,soft,pool){
     finish(shader);
     shader.uniforms.pool=pool;
     shader.uniforms.falloff={value:soft};
-    shader.fragmentShader='uniform float pool; uniform sampler2D falloff;\n'+
+    shader.uniforms.onDesk=onDesk;
+    shader.fragmentShader=`uniform float pool,onDesk; uniform sampler2D falloff;
+      float contactPatch(vec2 p,vec2 halfSize,float bevel){
+        vec2 d=abs(p)-halfSize+bevel;
+        return 1.-smoothstep(-.009,.041,length(max(d,0.))+min(max(d.x,d.y),0.)-bevel);
+      }
+    `+
       shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+        vec2 p=housePos.xz-vec2(0.,1.67);
+        vec2 body=mat2(.978,.208,-.208,.978)*(p-vec2(1.159,.274));
+        vec2 miniBody=mat2(.9945,.105,-.105,.9945)*(p+vec2(.802,.367));
+        float shade=contactPatch(miniBody,vec2(.171),.051)
+          +contactPatch(p-vec2(-.794,.235),vec2(.222,.328),.026)
+          +contactPatch(p-vec2(0.,.237),vec2(.477,.342),.036)
+          +onDesk*contactPatch(body,vec2(.23,.079),.021);
         float poolLight=windowLight(housePos)*max(0.,upNormal.y);
         totalEmissiveRadiance+=diffuseColor.rgb*.38*sunTint()*poolLight;`
       ).replace('#include <colorspace_fragment>',`#include <colorspace_fragment>
         vec2 lampUV=(housePos.xz-vec2(-1.12,1.51))/vec2(1.47,1.01)+.5;
         float glow=texture2D(falloff,lampUV).a*max(0.,upNormal.y);
-        gl_FragColor.rgb+=vec3(1.,.706,.329)*glow*pool;`);
+        gl_FragColor.rgb+=vec3(1.,.706,.329)*glow*pool;
+        gl_FragColor.rgb*=1.-.29*shade;`);
   };
   return mat;
 }
@@ -170,8 +184,8 @@ export function study(scene,m,soft,qy){
     box(desk,m.gold,0,.682,.612*s,2.67,.012,.005);
   }
   box(desk,m.wood,0,.822,0,3.32,.076,1.449,.017);
-  const pool={value:0};
-  box(desk,deskMat(m,soft,pool),0,.866,0,3.1,.012,1.26,.006);
+  const pool={value:0},onDesk={value:1};
+  box(desk,deskMat(m,soft,pool,onDesk),0,.866,0,3.1,.012,1.26,.006);
   for(const s of [-1,1]){
     box(desk,m.brass,0,.872,.616*s,3.075,.002,.004);
     box(desk,m.brass,1.536*s,.872,0,.004,.002,1.232);
@@ -195,6 +209,15 @@ export function study(scene,m,soft,qy){
   post(lamp,m.gold,0,.312,0,.021,.029,.5);
   const silk=surface(0xffe3b8,{map:m.wall.map,emissiveMap:m.wall.map,
     emissive:0xffb550,roughness:.98});
+  silk.onBeforeCompile=s=>{
+    s.uniforms.weave={value:m.doorPaper.normalMap};
+    s.fragmentShader='uniform sampler2D weave;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      float thread=texture2D(weave,vMapUv*vec2(3.2,.94)).b-.5;
+      float glow=1.-smoothstep(.12,.52,abs(vMapUv.y-.45));
+      diffuseColor.rgb*=1.+.34*thread;
+      totalEmissiveRadiance*=(.71+.39*glow)*(1.+.41*thread);`);
+  };
   post(lamp,silk,0,.696,0,.183,.252,.396,64);
   for(const [y,r] of [[.493,.256],[.516,.251],[.877,.188],[.901,.188]])
     ring(lamp,m.brass,0,y,0,r,.008,true);
@@ -215,6 +238,25 @@ export function study(scene,m,soft,qy){
   // Keep the contact patch in metres while the chassis uses millimetres.
   const chassis=group(mac);
   chassis.scale.setScalar(.0027);mini(chassis);
+  // Only the room chassis uses the writing lamp's reflection. Keep
+  // the shared workstation materials unchanged for other renderers.
+  for(const part of chassis.children){
+    if(part.material?.color.getHex()!==0xb5bbc2)continue;
+    const original=part.material;
+    const skin=part.material=original.clone();
+    skin.onBeforeCompile=s=>{
+      original.onBeforeCompile(s);
+      s.uniforms.lampPool=m.lampBounce;
+      s.fragmentShader='uniform float lampPool;\n'+s.fragmentShader.replace(
+        '#include <opaque_fragment>',`float fade=1.-smoothstep(1.,6.,length(fwidth(mill)));
+        float polish=texture2D(etch,mill.xz*.003+mill.y*.002).b-.5;
+        outgoingLight*=1.+.13*polish*fade;
+        outgoingLight+=lampPool*vec3(.092,.048,.016)*smoothstep(-26.,62.,-mill.x);
+        #include <opaque_fragment>`);
+      s.uniforms.etch={value:m.brass.normalMap};
+      s.fragmentShader='uniform sampler2D etch;\n'+s.fragmentShader;
+    };
+  }
   const holo=new T.PointLight(0x7bdfff,0,2.4);
   holo.position.y=.42;mac.add(holo);
   const {book,tint,tab,sweep}=stationery(prop,m);
@@ -224,7 +266,7 @@ export function study(scene,m,soft,qy){
   qy.position.y-=bounds.min.y;
   const optics=rangefinder(qy);
   camera.rotation.y=-.21;camera.add(qy);
-  ceramics(cupStand,m,soft);
+  const infusion=ceramics(cupStand,m,soft);
   batch(desk);
   desk.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true});
   const bookmark=mesh(book,new T.PlaneGeometry(.205,.129),
@@ -269,9 +311,11 @@ export function study(scene,m,soft,qy){
       sweep.value=e.paused?1:Math.min(1,sweep.value+dt/.8);
       holo.intensity+=(e.holo*.65-holo.intensity)*(1-Math.exp(-dt*3));
       const k=1-Math.exp(-dt*5);
-      optics(e,k);tint(e);
+      optics(e,k);tint(e,k);
+      onDesk.value=+camera.visible;
       steep=Math.max(0,steep-dt);
       const bloom=e.paused?0:sin(PI*steep/1.8);
+      infusion(t,bloom);
       light.intensity+=(1.09*e.lamp-light.intensity)*k;
       silk.emissiveIntensity+=(e.lamp*1.02-silk.emissiveIntensity)*k;
       m.lampBounce.value=light.intensity*(.46+.54*m.weather.y);

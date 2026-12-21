@@ -15,11 +15,13 @@ const ramp=(v)=>T.MathUtils.smoothstep(v,0,1);
 
 export function cabinet(scene,m){
   const shelf=group(scene,2.63,0,.56,'decor');
-  const art=surface(0xfffdf9,{map:m.cabinet,roughness:.92,envMapIntensity:.38});
+  const art=surface(0xfffdf9,{map:m.cabinet,vertexColors:true,roughness:.92,envMapIntensity:.38});
   const y=v=>top-scale*v;
   function panel(x0,y0,x1,y1,items){
     const g=new T.PlaneGeometry((x1-x0)*scale,(y1-y0)*scale,items?72:1,items?18:1);
     const {position,uv}=g.attributes;
+    const tones=new T.BufferAttribute(new Float32Array(uv.count*3).fill(1),3);
+    g.setAttribute('color',tones);
     for(let i=0;i<uv.count;i++){
       const x=x0+(x1-x0)*uv.getX(i),v=y1-(y1-y0)*uv.getY(i);
       uv.setXY(i,x/1024,1-v/1536);
@@ -28,10 +30,16 @@ export function cabinet(scene,m){
       for(const [left,crown,right] of items){
         const span=Math.min(37,(right-left)*.33);
         const f=ramp((x-left+9)/span)*ramp((right-x+9)/span)*ramp((v-crown+8)/30);
-        depth=Math.max(depth,f);
+        const round=right-left<180;
+        const arc=Math.max(0,1-((2*x-left-right)/(right-left))**2);
+        // Convex pottery, flatter spines, and a shadow beneath the shelf above.
+        depth=Math.max(depth,f*(round?.035+.028*arc:.036+.012*Math.sin(left)));
       }
-      position.setZ(i,-.102+.039*depth);
+      position.setZ(i,-.102+depth);
+      const light=1-.18*(1-ramp((v-y0)/49))-.12*(1-ramp((y1-v)/23));
+      tones.setXYZ(i,light,light,light);
     }
+    if(items)g.computeVertexNormals();
     mesh(shelf,g,art,(x0+x1-1024)*scale/2,y((y0+y1)/2),face);
   }
   const rail=22;

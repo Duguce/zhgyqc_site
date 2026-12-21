@@ -98,7 +98,7 @@ async function start(){
     house.light(camera,warm||refresh);
     valleyTick(warm?5:dt,ambient,env);
     desk.update(warm?5:dt,ambient,env);
-    pet.tick(dt,env,tour.entryCue,camera.position);ui.tick(dt);
+    pet.tick(dt,env,tour.entryCue,camera.position,tour.feather);ui.tick(dt);
     opts.inspector?.sync();
   }
   update(0,true);

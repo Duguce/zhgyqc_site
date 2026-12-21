@@ -13,16 +13,20 @@ export const branches=`
   uniform sampler2D crown;
   uniform vec2 flutter;
   float pineShade(vec3 p){
-    if(sunlight.z<.002||p.y>3.85||p.y<-.3)return 0.;
+    if(sunlight.z<.002||p.y>4.72||p.y<-.3)return 0.;
     float run=p.z+1.48;
     vec2 at=p.xy+run*vec2(-sunlight.x,sunlight.y);
+    // Second, taller crown reaches the outer fascia. Compress the
+    // projected height progressively where the boughs arch over the roof.
+    float arch=smoothstep(2.45,4.21,p.y);
+    at.y-=arch*(1.51+.49*max(0.,run));
     vec2 uv=vec2((abs(at.x)-2.35)*.183,at.y*.174+.135-.19*smoothstep(0.,2.7,p.z));
     if(uv.x<0.||uv.x>1.||uv.y>1.)return 0.;
     float tip=smoothstep(.17,.93,uv.y);
-    uv+=flutter*tip;
+    uv+=flutter*tip*(1.+.64*arch+.21*sin(9.*uv.x));
     float shade=textureLod(crown,uv,3.74+.31*max(0.,run)).a;
     vec2 hem=smoothstep(vec2(0.),vec2(.09),min(uv,1.-uv));
-    return shade*hem.x*hem.y*sunlight.z*(1.-smoothstep(2.9,3.85,p.y));
+    return shade*hem.x*hem.y*sunlight.z*(1.-smoothstep(3.81,4.72,p.y));
   }
 `;
 
@@ -47,6 +51,8 @@ export const soffit=`
   float rim=smoothstep(.04,.87,lip);
   float high=smoothstep(3.04,3.92,housePos.y);
   float visor=high*(.19+.81*under)*smoothstep(-.4,.02,lip);
+  float joint=1.-smoothstep(.04,.42,abs(lip));
+  diffuseColor.rgb*=1.-high*joint*(.096+.17*under);
   vec3 returnTint=mix(vec3(.47,.324,.20),vec3(.154,.213,.31),rim);
   returnTint+=bounceLight.x*vec3(.96,.36,.079)*(1.-.63*rim);
   totalEmissiveRadiance+=diffuseColor.rgb*visor*climate.x*returnTint;
@@ -88,4 +94,20 @@ export const paperSpill=`
   vec3 tone=mix(vec3(.31,.30,.265),vec3(.79,.37,.116),max(0.,bounceLight.y));
   totalEmissiveRadiance+=diffuseColor.rgb*light.r*climate.x*paper*
     (tone*(1.-gap)+gap*vec3(.72,.84,1.));
+`;
+
+// Fold the two pairs of paper lanterns about the centre of each facade.
+// The soft footprint extends onto the stone landing, below the paper.
+export const lanternSpill=`
+  if(climate.y>.12&&housePos.y<4.08&&housePos.y>-.8){
+    vec3 side=vec3(housePos.x+5.018,housePos.y-2.32,abs(housePos.z-2.8)-1.28);
+    vec3 front=vec3(abs(housePos.x)-3.,housePos.y-3.12,housePos.z+.45);
+    float shade=smoothstep(.12,.96,climate.y);
+    float sideLight=1./(1.+3.8*dot(side,side));
+    float frontLight=1./(1.+3.6*dot(front,front));
+    float entry=sideLight*(1.-smoothstep(-5.05,-4.53,housePos.x));
+    float porch=frontLight*(1.-smoothstep(-.4,.17,housePos.z));
+    float reach=smoothstep(-.8,-.21,housePos.y)*(1.-smoothstep(3.54,4.08,housePos.y));
+    totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.05,.39,.086)*(entry+porch)*shade*reach;
+  }
 `;
