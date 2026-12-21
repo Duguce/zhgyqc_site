@@ -40,10 +40,6 @@ export function panels({el,catalog,desk,pet,env,camera}){
     list.append(item);
     return item;
   }
-  function picture(src,alt){
-    const pic=document.createElement('img');
-    pic.src=src;pic.alt=alt;list.append(pic);
-  }
   function reading(section){
     const journal=section==='blogs',entry=journal?last.reading:last.note;
     page(journal?'Reading journal':'Letters from the road',section);
@@ -58,14 +54,6 @@ export function panels({el,catalog,desk,pet,env,camera}){
     }
     const archive=row(journal?'All posts':'All moments',catalog[section]?.path);
     if(archive)archive.className='archive';
-  }
-  function prints(){
-    page('Photo wall','photos');
-    for(const item of last.prints){
-      picture(item.src,item.alt);
-      row(item.alt||'View photograph',item.path);
-    }
-    row('All photographs',catalog.photos?.path);
   }
   const web=browser(panel,catalog,close);
   const expand=panel.querySelector('.expand');
@@ -114,7 +102,7 @@ export function panels({el,catalog,desk,pet,env,camera}){
     const path=last.note?.path||catalog.moments?.path;
     if(path)location.assign(path);
   }
-  return {page,row,reading,prints,project,refresh,book,letter,
+  return {page,row,reading,project,refresh,book,letter,
     get bookLabel(){return last.reading?.label||'Read with Xiaoman'},
     get letterLabel(){return last.note?'Revisit · '+last.note.title:'Explore Moments'}
   };

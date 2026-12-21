@@ -5,7 +5,7 @@ import {V} from './studio.js';
 const labels={lamp:'Desk lamp',camera:'Inspect camera',mac:'Mac mini',pet:'Xiaoman',
   rest:'Rest on the rug',journal:'Reading journal',moments:'Moments',papers:'Research papers',
   desk:'Approach the desk',window:'Look outside',cup:'Tea cup',
-  sword:'Follow the feather',photo:'Photo wall'};
+  sword:'Follow the feather'};
 
 // Cast against the small set of interactive props, never the entire forest
 // or animated coat. The pet proxy follows the gait solver and the jump arc.
@@ -67,7 +67,7 @@ export function controls(opts){
     // At room scale the camera and its print link to the wall. Only
     // the close-up lifts the QY35, matching the original two hit areas.
     if(id==='camera'&&tour.view!=='desk'||id==='print')return opts.inspector?.visit();
-    if(tour.view!=='desk'&&['mac','photo'].includes(id))return go('desk',id);
+    if(tour.view!=='desk'&&id==='mac')return go('desk',id);
     switch(id){
       case 'decor':break;
       case 'cup':
@@ -80,7 +80,6 @@ export function controls(opts){
       case 'sword':go('entry');break;
       case 'mac':ui.project();break;
       case 'camera':opts.inspector?.open();break;
-      case 'photo':ui.prints();break;
       case 'journal':
         if(tour.view==='desk')ui.reading('blogs');
         else ui.book();
@@ -115,7 +114,7 @@ export function controls(opts){
     ui.page('Explore the retreat');
     select('Return to the centre',()=>go('room'));
     if(tour.view!=='desk')select('Approach the desk',()=>go('desk'));
-    for(const id of ['window','pet','rest','mac','journal','moments','papers','photo','camera','lamp','cup']){
+    for(const id of ['window','pet','rest','mac','journal','moments','papers','camera','lamp','cup']){
       if(id==='papers'&&!el('papers'))continue;
       select(id==='rest'&&pet.asleep?'Wake Xiaoman':labels[id],()=>{
         if(id==='moments'||id==='journal')return ui.reading(id==='journal'?'blogs':'moments');

@@ -91,7 +91,7 @@ function shelving(scene,m,soft){
 // Shen Zhou, Twelve Views of Tiger Hill, Suzhou, leaf 1 (CMA 1964.371.1).
 // Preserve the entire sheet, seal and margins in a single curved surface.
 function hangingScroll(scene,m){
-  const mount=group(scene,4.239,1.737,3.18,'photo');
+  const mount=group(scene,4.239,1.737,3.18,'decor');
   mount.rotation.y=-PI/2;
   const map=m.scroll,halfHeight=.69,halfWidth=halfHeight*map.image.width/map.image.height;
   const wash=surface(0xffffff,{map,roughness:.97});

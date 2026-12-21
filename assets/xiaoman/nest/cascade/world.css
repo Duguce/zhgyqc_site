@@ -37,7 +37,6 @@ a,button{color:inherit;font:inherit;background:none;border:0;cursor:pointer;text
 }
 #list time{flex:none;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 #list :is(.archive,.resume){color:var(--accent);font-size:14px;font-weight:500}
-#list img{display:block;width:100%;max-height:40vh;object-fit:contain}
 #card button:hover,#list a:hover{color:var(--accent);background:var(--hover)}
 @media(max-width:480px){
   #list a:has(time){flex-direction:column;gap:3px}
