@@ -1,8 +1,8 @@
 import {branches,alcove,soffit,paperLight,paperSpill} from './atmosphere.js';
-import {firedClay,stone,limewash} from './patina.js';
+import {firedClay,stone,limewash,cliffMap,cliffSurface} from './patina.js';
 import {aperture} from './daylight.js';
 import {woodSurface} from './timber.js';
-import {plankPitch,plankStart} from './trail.js';
+import {deck,deckLight,dressedSteps,leafFall} from './trail-light.js';
 import * as T from 'three';
 
 export const reliefs=['lime','chalk','elm','fired','granite','washi','bronze','nap','irradiance'];
@@ -22,7 +22,8 @@ const projection={
   bridge:'vec2 uv=vec2((-housePos.x-5.03)/16.,(housePos.z-2.8)*.5+.5);float bay=7.;'
 };
 
-export function finishes(m,maps,daylight){
+export function finishes(m,maps,daylight,weights){
+  const scatter={value:leafFall()};
   const climate={value:new T.Vector4(1,0,0,0)};
   const film={value:new T.Vector2()};
   const sunlight={value:new T.Vector3()};
@@ -46,11 +47,12 @@ export function finishes(m,maps,daylight){
     mat.customProgramCacheKey=()=>['craft',plane,exposed,kind,mat.vertexColors,mat===m.paving].join('/');
     mat.onBeforeCompile=shader=>{
       const paving=mat===m.paving;
+      const cliff=kind==='granite'&&mat.vertexColors;
       Object.assign(shader.uniforms,{climate,film,sunlight,bounceLight:daylight.bounce,opening,lampBounce,variation:{value:contrast},baked:{value:maps.irradiance}});
       if(shaded)Object.assign(shader.uniforms,{crown:{value:maps.penjing},flutter:daylight.flutter});
       if(plane==='floor'||kind==='nap')daylight.bind(mat,shader);
-      if(plane==='bridge')shader.uniforms.powder={value:maps.granite};
-      shader.vertexShader=(paving?'attribute vec3 paving;varying vec3 course;\n':'')+
+      if(plane==='bridge')Object.assign(shader.uniforms,{powder:{value:maps.granite},scatter,season:{value:weights}});
+      shader.vertexShader=(paving?'attribute vec4 paving;varying vec4 course;\n':'')+
         (timber?'attribute vec4 timber;varying vec4 woodcut;\n':'')+'varying vec3 housePos;varying vec3 upNormal;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>',`#include <begin_vertex>
           ${timber?'woodcut=timber;':''}
@@ -59,7 +61,7 @@ export function finishes(m,maps,daylight){
           upNormal=mat3(modelMatrix)*normal;`);
       shader.fragmentShader=`
         ${timber?'varying vec4 woodcut;':''}
-        ${paving?'varying vec3 course;':''}
+        ${paving?'varying vec4 course;':''}
         varying vec3 housePos;
         varying vec3 upNormal;
         uniform vec4 climate;
@@ -69,10 +71,10 @@ export function finishes(m,maps,daylight){
         uniform float variation;
         uniform sampler2D baked;
         ${shaded?branches:''}
-        ${plane==='bridge'?'uniform sampler2D powder;':''}
+        ${plane==='bridge'?'uniform sampler2D powder,scatter;uniform vec4 season;':''}
       `+shader.fragmentShader.replace('#include <shadowmap_pars_fragment>',`#include <shadowmap_pars_fragment>
         ${plane==='floor'||kind==='nap'?aperture:''}`
-      ).replace('#include <map_fragment>',weathered?`
+      ).replace('#include <map_fragment>',cliff?cliffMap:weathered?`
         // The plank UV runs lengthwise. Bend the fibres around a small
         // knot and filter out its growth rings at oblique viewing angles.
         vec2 timber=vMapUv;
@@ -87,7 +89,7 @@ export function finishes(m,maps,daylight){
         plank*=1.+knotWeight*(.118*ring-.45*heart);
         diffuseColor.rgb*=plank;
       `:'#include <map_fragment>').replace('#include <roughnessmap_fragment>',`
-        vec3 pores=texture2D(normalMap,${weathered?'timber':'vNormalMapUv'}).rgb;
+        ${cliff?'':`vec3 pores=texture2D(normalMap,${weathered?'timber':'vNormalMapUv'}).rgb;`}
         float patina=pores.b-.5;
         float roughnessFactor=clamp(roughness-.22*patina,.18,1.);
         diffuseColor.rgb*=1.+variation*patina;
@@ -118,19 +120,7 @@ export function finishes(m,maps,daylight){
           diffuseColor.rgb*=mix(vec3(.78,.72,.64),vec3(1.2,1.17,1.13),weather);
           diffuseColor.rgb*=1.-.26*soak;
           roughnessFactor=clamp(roughnessFactor+.16*worn+.08*weather-.065*soak,.28,1.);
-          ${plane==='bridge'?`
-            // The walkway is burnished along its centre. Shallow gaps
-            // retain a little more damp than the exposed plank faces.
-            float path=1.-smoothstep(.15,.713,abs(housePos.z-2.8)+.156*fibre);
-            // Measure the footprint before wrapping. Once one pixel
-            // covers a board, use the mean joint coverage instead.
-            float span=fwidth(housePos.x);
-            float joint=abs(mod(housePos.x+${-plankStart},${plankPitch})-${plankPitch/2});
-            float edge=1.-smoothstep(max(0.,.005-.5*span),.024+.5*span,joint);
-            edge=mix(edge,${.029/plankPitch},smoothstep(.04,.18,span));
-            diffuseColor.rgb*=1.+.14*path-.33*edge;
-            roughnessFactor-=.11*path;
-          `:`
+          ${plane==='bridge'?deck:`
             // The gable boards are set back behind the projecting rake.
             float rake=abs(housePos.z-3.75)/4.71;
             // Follow the upsweep of the actual verge. Limit contact
@@ -152,6 +142,17 @@ export function finishes(m,maps,daylight){
           float oxide=smoothstep(.079,.26,-patina);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.062,.104,.081),.56*oxide);
           roughnessFactor=mix(roughnessFactor,.92,oxide);
+          // An exposed copper cap tarnishes under its folded rim.
+          // Leave a narrow burnished line where rain runs off the edge.
+          float blur=fwidth(housePos.y);
+          if(housePos.x< -4.93 && housePos.y>.85){
+            float wash=textureLod(normalMap,housePos.xz*3.4,3.).b-.5;
+            float lip=1.-smoothstep(.002,.009+blur,abs(housePos.y-.909));
+            float bloom=smoothstep(.025,.25,patina+.51*wash+.046*(1.-upNormal.y));
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.046,.104,.081),.78*bloom);
+            diffuseColor.rgb*=.73+.81*lip+.27*wash;
+            roughnessFactor=clamp(.51+.37*bloom-.2*lip,.3,.93);
+          }
           // The lower half of each pull is polished by fingers. Age the
           // rose behind it more heavily, even when the doors slide apart.
           vec2 pull=vec2(abs(housePos.z-2.8)-(.074+.914*opening),housePos.y-1.061);
@@ -172,25 +173,8 @@ export function finishes(m,maps,daylight){
           seam=min(seam,max(rail,q.x-.238));
           ${paperLight}
         `:''}
-        ${kind==='granite'&&mat.vertexColors?`
-          // Keep the shelf's baked cavity shadows underneath the lichen.
-          float ledge=clamp(normalize(upNormal).y,0.,1.);
-          float mineral=texture2D(normalMap,vNormalMapUv*vec2(1.7,.46)).b-.5;
-          float dampRock=smoothstep(-.09,.2,mineral-patina*.61);
-          float lichen=smoothstep(.08,.32,.24*ledge-patina+.11*dampRock);
-          diffuseColor.rgb*=mix(vec3(1.14,1.13,1.09),vec3(.73,.79,.83),dampRock);
-          diffuseColor.rgb*=mix(vec3(1.),vec3(.77,.91,.43),lichen);
-        `:kind==='granite'?stone:''}
-        ${paving?`
-          // The worn strip turns with the stairs. Leave a mossy margin
-          // below the kerbs and a soft occlusion at the foot of each riser.
-          float border=smoothstep(.35,.78,abs(course.x)+.1*grain);
-          float recess=1.-smoothstep(0.,.074+fwidth(course.y),course.y);
-          float stain=smoothstep(.03,.34,.31*grain+.38*seep-patina)*border;
-          diffuseColor.rgb*=course.z*(.87+.44*ledge-.16*border-.33*ledge*recess);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.058,.072,.029),stain*.56);
-          roughnessFactor=clamp(roughnessFactor-.13*ledge*(1.-border)+.1*stain,.44,.97);
-        `:''}
+        ${cliff?cliffSurface:kind==='granite'?stone:''}
+        ${paving?dressedSteps:''}
         ${plane?`
         ${projection[plane]}
         vec2 cell=vec2(mod(bay,2.),floor(bay*.5));
@@ -336,8 +320,11 @@ export function finishes(m,maps,daylight){
           `:''}
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.79,.85,.94),snow);
           roughnessFactor=mix(roughnessFactor,.94,snow);
+          ${plane==='bridge'?deckLight:''}
         `:''}
-      `).replace('#include <normal_fragment_maps>',`
+      `).replace('#include <normal_fragment_maps>',cliff?`
+        vec3 detail=slope3-faceN*dot(slope3,faceN);
+        normal=normalize(normal+mat3(viewMatrix)*detail*normalScale.x);`:`
         vec2 slope=(pores.xy*2.-1.)*normalScale;
         ${timber?'slope*=1.-.47*endFace-.29*rubbed-.21*polish;':''}
         normal=normalize(tbn*vec3(slope,1.));`);

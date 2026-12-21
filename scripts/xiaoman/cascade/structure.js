@@ -2,7 +2,7 @@ import {polished} from './timber.js';
 import * as T from 'three';
 import {box,beam,group,post,random} from './studio.js';
 import {piers} from './bedrock.js';
-import {bays,boards,landing,plankPitch,plankStart,trail,trestle} from './trail.js';
+import {bays,bayPitch,boards,landing,plankPitch,plankStart,trail,trestle} from './trail.js';
 
 // Split stone bearing with a timber shoe. The tail of the stone is let
 // into the shelf so the diagonal terminates on a level seat.
@@ -42,20 +42,30 @@ export function footing(house,m){
 }
 
 export function bridge(house,m){
-  const p=group(house),rand=random(90);
+  const p=group(house),rand=random(90),stock=random(419);
   trail(p,m);
   for(let i=0;i<boards;i++){
     const x=plankStart-i*plankPitch;
     const top=rand()*.002;
     const board=box(p,m.walk,x,top-.065,2.8,.238+rand()*.004,.13,1.98,.005);
-    const pos=board.geometry.attributes.position,tones=[],base=.76+rand()*.34;
+    const {position:pos,uv}=board.geometry.attributes,tones=[],base=.7+rand()*.46;
+    // Take a different cut from the timber for each board. Continue
+    // lengthwise around the bevel, turning the grain only at the ends.
+    const start=stock()*9,layer=stock()*7,scale=.45+.21*stock(),bow=stock()*.025-.012;
     for(let j=0;j<pos.count;j++){
+      const face=Math.floor(3*j/pos.count);
+      const u=pos.getX(j),v=pos.getY(j),z=pos.getZ(j);
+      uv.setXY(j,start+(face===2?u:z)*scale,layer+(face===1?u:v)+bow*z);
       const wear=1-Math.min(1,Math.abs(pos.getZ(j))/.82);
-      const v=base*(.84+.16*pos.getY(j)/.065)*(.94+.23*wear);
-      tones.push(v,v,v);
+      const tone=base*(.84+.16*v/.065)*(.94+.23*wear);
+      tones.push(tone,tone,tone);
     }
     board.geometry.setAttribute('color',new T.Float32BufferAttribute(tones,3));
-    for(const side of [-1,1])post(p,m.brass,x,top+.0005,2.8+.703*side,.012,.017,.009,10);
+    // Fasten directly into the joists, clear of the post shoes.
+    const offset=x-trestle(Math.round((trestle(0)-x)/bayPitch));
+    if(Math.abs(offset)>.098){
+      for(const side of [-1,1])post(p,m.brass,x,top-.001,2.8+.826*side,.011,.016,.008,10);
+    }
   }
   for(const s of [-1,1]){
     const z=2.8+s*.87;
@@ -68,8 +78,12 @@ export function bridge(house,m){
       const x=trestle(i);
       box(p,m.exterior,x,.32,z,.119,1.18,.119,.005);
       box(p,m.externalOak,x,.066,z,.154,.13,.154,.006);
-      box(p,m.brass,x,.896,z,.153,.036,.153,.006);
-      post(p,m.brass,x,.937,z,.057,.092,.046,4).rotation.y=Math.PI/4;
+      // The cap overlaps a dark timber fillet, with a thin folded lip
+      // to shed water rather than a solid block of bright metal.
+      box(p,m.externalOak,x,.876,z,.145,.032,.145,.004);
+      box(p,m.brass,x,.9,z,.16,.022,.16,.004);
+      post(p,m.brass,x,.93,z,.058,.108,.043,4).rotation.y=Math.PI/4;
+      post(p,m.brass,x,.953,z,.03,.058,.009,4).rotation.y=Math.PI/4;
       for(const h of [.33,.718])box(p,m.externalOak,x,h,z,.134,.053,.135,.005);
       for(const h of [.31,.795]){
         const bolt=post(p,m.brass,x,h,z-s*.061,.014,.014,.009,8);

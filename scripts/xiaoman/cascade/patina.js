@@ -90,3 +90,41 @@ export const limewash=`
   diffuseColor.rgb*=mix(vec3(1.),plaster,outer);
   roughnessFactor=mix(roughnessFactor,clamp(.91+.08*sand-.12*rising*film.y,.61,1.),outer);
 `;
+
+// A vertical seam in the shelf may turn nearly parallel to either axis.
+// Sample all three faces in metres so the grain never smears into stripes.
+// Use the same frame for the micro-relief as for the mineral colour.
+export const cliffMap=`
+  vec3 faceN=normalize(upNormal);
+  vec3 weight=faceN*faceN;
+  weight*=weight;
+  weight/=dot(weight,vec3(1.));
+  vec3 rockUV=housePos*vec3(.53,.41,.53);
+  rockUV.y+=.113*rockUV.x-.062*rockUV.z;
+  diffuseColor.rgb*=weight.x*texture2D(map,rockUV.zy).rgb
+    +weight.y*texture2D(map,rockUV.xz).rgb
+    +weight.z*texture2D(map,rockUV.xy).rgb;
+  vec3 yz=texture2D(normalMap,rockUV.zy).rgb;
+  vec3 xz=texture2D(normalMap,rockUV.xz).rgb;
+  vec3 xy=texture2D(normalMap,rockUV.xy).rgb;
+  vec3 slope3=(vec3(0.,yz.g-.5,yz.r-.5)*weight.x+
+    vec3(xz.r-.5,0.,xz.g-.5)*weight.y+
+    vec3(xy.r-.5,xy.g-.5,0.)*weight.z)*2.;
+  vec3 pores=weight.x*yz+weight.y*xz+weight.z*xy;
+`;
+
+export const cliffSurface=`
+  float ledge=max(0.,faceN.y);
+  float vein=texture2D(normalMap,vNormalMapUv).b-.5;
+  float moisture=smoothstep(-.12,.22,vein-.52*patina);
+  float pocket=texture2D(normalMap,housePos.xz*vec2(.32,.48)).b-.5;
+  float lichen=smoothstep(.05,.38,.21*ledge-patina+.14*moisture+.55*pocket);
+  float seam=abs(fract(rockUV.y*1.82+.29*vein+.17*patina)-.5);
+  float split=1.-smoothstep(.009,.046+fwidth(seam),seam);
+  float fault=split*(1.-ledge)*smoothstep(-.16,.07,pocket);
+  diffuseColor.rgb*=mix(vec3(1.26,1.19,1.04),vec3(.67,.74,.8),moisture);
+  diffuseColor.rgb*=1.-.51*fault;
+  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.76,.99,.38)
+    +vec3(.013,.021,.004)*ledge,lichen);
+  roughnessFactor=clamp(roughnessFactor+.2*lichen-.115*moisture,.55,.99);
+`;

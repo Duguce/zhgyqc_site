@@ -67,7 +67,7 @@ function grove(parent,mat,x,y,z,h,yaw,shrub=false,flip=false,rootScale=1){
 
 // Trailing vines share the pine draw. Below the atlas (negative V),
 // U stores the leaf hue and -V the light on each side of the fold.
-function understory(land,mat,anchor){
+function understory(land,mat,{edge,roots}){
   const patches=[
     [-4.45,1,1.12,.76,.23],[-3.14,3,.95,.77,-.11],[-2.52,3,1.28,.94,.15],
     [-1.8,8,.66,.75,-.13],[-.23,1,1.43,1.11,-.1],[.47,2,.77,.54,.32],
@@ -84,7 +84,7 @@ function understory(land,mat,anchor){
   }
   for(const [x,row,w,h,angle] of patches){
     for(let k=0;k<Math.ceil(w*5);k++){
-      const root=anchor(x+(rand()-.5)*w*.8,row);
+      const root=edge(x+(rand()-.5)*w*.8,row);
       const length=h*(.46+.66*rand()),steps=Math.ceil(length/.083);
       const lean=angle+.37*(rand()-.5),hue=.08+.34*rand(),phase=rand()*6.28;
       let last;
@@ -110,6 +110,27 @@ function understory(land,mat,anchor){
         }
         last=stem;
       }
+    }
+  }
+  // Clumps of arching blades grow out of the broken lips of the rock.
+  // They share the vine batch, including its seasonal and mist response.
+  for(const [x,y,z] of roots){
+    if(rand()<.43)continue;
+    const size=.08+.16*rand(),hue=.16+.31*rand();
+    for(let i=0;i<13;i++){
+      const angle=2.4*i+.58*rand(),c=cos(angle),s=sin(angle);
+      const reach=size*(.33+.68*rand()),height=size*(.77+.54*rand())-.55*reach;
+      const width=size*(.033+.069*rand()),light=.075+.108*rand();
+      const base=vertex(x,y-.025,z,hue,.013);
+      for(const t of [.27,.68]){
+        const r=reach*t*t,h=height*(1-(1-t)**3);
+        const w=width*(1.15-t);
+        vertex(x+c*r-s*w,y+h,z+s*r+c*w,hue,light*t);
+        vertex(x+c*r+s*w,y+h,z+s*r-c*w,hue,light*t*1.36);
+      }
+      vertex(x+reach*c,y+height-.31*reach,z+reach*s,hue,light*.79);
+      indices.push(base,base+1,base+2,base+1,base+2,base+3,
+        base+2,base+3,base+4,base+3,base+4,base+5);
     }
   }
   const g=new T.BufferGeometry();

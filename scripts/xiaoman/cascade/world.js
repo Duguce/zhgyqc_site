@@ -70,7 +70,7 @@ async function start(){
   sky.colorSpace=T.SRGBColorSpace;
   const outside=baker.fromEquirectangular(sky).texture;
   sky.dispose();room.dispose();baker.dispose();
-  const soft=softMap(),m=finishes(paints(maps),maps,env.daylight);
+  const soft=softMap(),m=finishes(paints(maps),maps,env.daylight,env.weights);
   Object.assign(m,{carpet:maps.carpet,coffer:maps.coffer,fanlight:maps.transom,cabinet:maps.cabinet,scroll:maps.scroll,feather:maps.feather,fixtures:maps.fixtures,surface:maps.surface});
   m.pine=new T.MeshBasicMaterial({map:maps.penjing,alphaTest:.23,transparent:true,forceSinglePass:true,side:T.DoubleSide});
   const valleyTick=valley(scene,m,maps,soft,env.weights),house=lodge(scene,m,soft,maps);

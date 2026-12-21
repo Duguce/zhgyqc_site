@@ -5,7 +5,7 @@ import {polished} from './timber.js';
 
 // World metres. The joists, bearing stones, paving and rails all use
 // the same survey, starting at the outer face of the door sill.
-export const bays=5,trestle=i=>-5.03-i*1.315;
+export const bays=5,bayPitch=1.315,trestle=i=>-5.03-i*bayPitch;
 export const plankPitch=.246,plankStart=-5.078;
 export const boards=Math.ceil((plankStart-trestle(bays))/plankPitch)+1;
 export const landing=plankStart-(boards-.5)*plankPitch;
@@ -46,7 +46,7 @@ export function nearestPath(x,z){
 // A bevel follows both edges of a wedge, including the short inner arc.
 // Pack the lateral offset, distance to the riser and colour variation
 // into the stone mesh, leaving the walking line continuous across joints.
-function slab(p,m,a,b,left,right,top,depth,bevel,tone){
+function slab(p,m,a,b,left,right,top,depth,bevel,tone,station=0){
   const run=Math.hypot(a.x-b.x,a.z-b.z),width=right-left;
   const g=new RoundedBoxGeometry(run,depth,width,1,bevel);
   const {position,uv}=g.attributes;
@@ -64,9 +64,11 @@ function slab(p,m,a,b,left,right,top,depth,bevel,tone){
     const face=Math.floor(3*i/position.count);
     const along=face===0?across:u*run;
     uv.setXY(i,along*1.46+tone*7,(face===1?v:y)*1.31+a.x);
-    paving.push(v,run*(1-u),tone);
+    // Retain the position between uprights after batching. The shaded
+    // footprint of the shoe follows the turn even on the inner arc.
+    paving.push(v,run*(1-u),tone,station+u);
   }
-  g.setAttribute('paving',new T.Float32BufferAttribute(paving,3));
+  g.setAttribute('paving',new T.Float32BufferAttribute(paving,4));
   g.computeVertexNormals();
   mesh(p,g,m.paving);
 }
@@ -91,7 +93,9 @@ function handrail(p,m,side){
     box(p,m.sill,x,y+.138,z,.216,.258,.216,.012).rotation.y=yaw;
     box(p,m.externalOak,x,y+.523,z,.114,.536,.114,.005).rotation.y=yaw;
     box(p,m.exterior,x,y+.296,z,.14,.066,.14,.005).rotation.y=yaw;
-    box(p,m.exterior,x,y+.819,z,.15,.071,.15,.009).rotation.y=yaw;
+    box(p,m.externalOak,x,y+.799,z,.132,.029,.132,.004).rotation.y=yaw;
+    box(p,m.exterior,x,y+.826,z,.156,.032,.156,.005).rotation.y=yaw;
+    post(p,m.exterior,x,y+.851,z,.063,.104,.024,4).rotation.y=yaw+Math.PI/4;
     const end=[x,y+.746,z];
     polished(rail(p,m.exterior,previous,end,0,.076,.091));
     rail(p,m.externalOak,previous,end,.37,.05,.062);
@@ -105,11 +109,11 @@ export function trail(p,m){
     const a=steps[i-1],b=steps[i];
     // Recess the retaining course under the nosing. It runs down to
     // bedrock and covers the joints without coincident vertical faces.
-    slab(p,m,a,b,-.96,.96,b.y-.182,.83,.011,.63+rand()*.12);
-    slab(p,m,a,b,-.766,.766,b.y,.19,.014,.94+rand()*.19);
+    slab(p,m,a,b,-.96,.96,b.y-.182,.83,.011,.63+rand()*.12,i-1);
+    slab(p,m,a,b,-.766,.766,b.y,.19,.014,.94+rand()*.19,i-1);
     for(const side of [-1,1]){
       const mid=side*.884;
-      slab(p,m,a,b,mid-.118,mid+.118,b.y+.062+rand()*.016,.273,.017,.78+rand()*.16);
+      slab(p,m,a,b,mid-.118,mid+.118,b.y+.062+rand()*.016,.273,.017,.78+rand()*.16,i-1);
     }
   }
   // Four staggered courses turn the last riser into a level landing.
@@ -119,7 +123,7 @@ export function trail(p,m){
     const b=section(T.MathUtils.lerp(landing,bend,i/4),0,2.8,0);
     const split=(i%2?.31:-.23)+rand()*.13;
     for(const [left,right] of [[-1.05,split],[split,1.05]]){
-      slab(p,m,a,b,left,right,rand()*.003,.19,.01,.94+rand()*.14);
+      slab(p,m,a,b,left,right,rand()*.003,.19,.01,.94+rand()*.14,i-5);
     }
     a=b;
   }

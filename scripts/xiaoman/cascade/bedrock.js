@@ -61,7 +61,7 @@ const bearings=piers.concat(Array.from({length:Math.floor(bays/2)},(_,i)=>trestl
 // Projecting beds break along slanted joints. The dark underside and the
 // narrow top of each ledge share vertices with the continuous shelf.
 export function foundation(scene,m,landscape){
-  const rand=random(911),positions=[],colors=[],uv=[],indices=[];
+  const rand=random(911),positions=[],colors=[],indices=[];
   const count=214,columns=count+1;
   const beds=[[0,0,.68],[.27,.03,.55],[.63,-.02,.8],[.92,-.06,.9],
     [1,.01,.66],[1.46,.08,.69],[1.84,.045,.75],[1.88,.03,.83,.43],[2.07,-.14,1,.48],
@@ -138,9 +138,6 @@ export function foundation(scene,m,landscape){
       const cut=seatRock(x,ridge,z);
       const y=row<0?shoulder(x,cut,z):cut;
       positions.push(x,y,z);
-      // Texture coordinates follow the change of plane, including the
-      // exposed horizontal caps and return faces at the joints.
-      uv.push(x*.47+z*.14,(y+(row<0?z-lip:0))*.51);
       const shelter=(1-smooth(depth,0,2.44))*house*(1-smooth(x,4.1,5));
       const shadow=1-.47*seat*(1-smooth(Math.abs(y-foot-.15),.16,.61));
       const value=(1+(tone-1)*Math.min(1,relief))*(.94-.44*shelter)*(1-.97*crack)*shadow;
@@ -151,16 +148,27 @@ export function foundation(scene,m,landscape){
       }
     }
   }
-  // Fractured blocks share the shelf draw and its weather shader.
-  // Flatten their beds and darken the joints where they meet the cliff.
+  // Preserve the seated vertices. Break only the exposed planes, using
+  // a separate sequence so existing tree roots stay on their ledges.
+  const chip=random(386),roots=[];
   function block(x,y,z,w,h,d){
     const n=9,lean=rand()*.29-.14;
     const buttress=z<3.1||x<-18;
-    // Unwrap around the perimeter to keep the granite grain from
-    // streaking across the return faces. Hide the seam against the bank.
-    let rim;
-    for(const [level,radius,light] of [[-.94,.83,.21],[-.21,1,.78],[.36,.74,1.14]]){
+    let rim,previous;
+    function course(layer){
       const start=positions.length/3;
+      for(let j=0;j<n;j++){
+        const [px,py,pz,tone]=layer[j];
+        positions.push(px,py,pz);
+        colors.push(tone,tone,tone*.93);
+        if(previous!==undefined){
+          const k=(j+1)%n;
+          indices.push(previous+j,start+j,previous+k,previous+k,start+j,start+k);
+        }
+      }
+      previous=start;
+    }
+    for(const [level,radius,light] of [[-.94,.83,.21],[-.21,1,.78],[.36,.74,1.14]]){
       const foot=buttress&&level<-.9;
       const layer=[];
       for(let j=0;j<n;j++){
@@ -171,23 +179,36 @@ export function foundation(scene,m,landscape){
         const py=foot?-7.3+dy*.37:seatRock(x+dx,y+dy,z+dz);
         layer.push([x+dx,py,z+dz,light*(.71+.38*rand())]);
       }
-      for(let j=0;j<=n;j++){
-        const [px,py,pz,tone]=layer[j%n];
-        positions.push(px,py,pz);
-        colors.push(tone,tone,tone*.93);
-        uv.push(x+j/n*Math.PI*(w+d)*.59,py*.56);
-        const i=start+j;
-        if(rim&&j)indices.push(i-n-2,i-1,i,i,i-n-1,i-n-2);
+      if(rim){
+        // A narrow darker band beneath each projecting lip suggests
+        // a softer seam eroded between two harder layers.
+        const split=layer.map(([px,py,pz],j)=>{
+          const [ax,ay,az]=rim[j],u=.58+.19*chip();
+          const r=.86+.14*chip();
+          const bx=T.MathUtils.lerp(ax,px,u),bz=T.MathUtils.lerp(az,pz,u);
+          return [x+(bx-x)*r,T.MathUtils.lerp(ay,py,u),z+(bz-z)*r,.32+.24*chip()];
+        });
+        course(split);
+        course(split.map(([px,py,pz],j)=>{
+          const r=1.05+.17*chip();
+          return [x+(px-x)*r,py+.12*(layer[j][1]-py),z+(pz-z)*r,.71+.25*chip()];
+        }));
       }
+      course(layer);
       rim=layer;
     }
-    const cap=positions.length/3;
-    for(const [px,py,pz,tone] of rim){
-      positions.push(px,py,pz);
-      colors.push(tone,tone,tone*.93);
-      uv.push(px*.54,pz*.54);
-    }
-    for(let j=1;j<n-1;j++)indices.push(cap,cap+j+1,cap+j);
+    course(rim.map(([px,py,pz,tone])=>{
+      const r=.68+.23*chip();
+      const a=x+(px-x)*r,b=z+(pz-z)*r;
+      const height=seatRock(a,py+.08*h*chip(),b);
+      // Use exact rim vertices. Keep the full spread of the leaves
+      // outside the steps, the bridge and the building footprint.
+      if(a<-5.3 && height> -3.3 && (a<landing?nearestPath(a,b).distance>1.31:Math.abs(b-2.8)>1.36)){
+        roots.push([a,height,b]);
+      }
+      return [a,height,b,tone*.95];
+    }));
+    for(let j=1;j<n-1;j++)indices.push(previous,previous+j+1,previous+j);
   }
   for(const args of [
     [-12.39,-.85,1.55,.92,1.47,.71],[-13.56,-.81,1.28,.85,.94,.85],
@@ -198,12 +219,25 @@ export function foundation(scene,m,landscape){
     [-14.32,-2.81,.95,1.35,2.72,1.11],[-16.35,-2.26,.48,1.04,3.14,1.19],
     [-8.64,-.94,5.16,1.04,1.38,.89],[-7.45,-.76,5.54,.83,1.51,.91],
     [-6.56,-2.66,.03,1.43,2.24,1.37],[-6.19,-2.89,.99,1.75,2.44,1.31],
-    [-6.76,-2.75,-.62,.72,1.48,.87]
+    [-6.76,-2.75,-.62,.72,1.48,.87],
+    [-6.06,-3.49,-.57,.86,2.05,.72],[-7.14,-3.43,-.34,.84,1.7,.87],
+    [-5.14,-2.85,.39,1.14,2.92,1.1],[-4.13,-3.61,.22,1.17,2.55,1.08],
+    [-8.91,-1.3,5.4,1.61,2.44,1.25],[-6.43,-1.04,5.23,.93,1.53,.87]
   ])block(...args);
+  // Back the lower stone shoes with a projecting spur of rock, well
+  // below the brace so that the timber is not buried in the hillside.
+  for(let i=1;i<bays;i+=2)block(trestle(i),-3.59,4.23,.81,1.04,.83);
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  // Runoff continues vertically across ledges and separately cut
+  // blocks, independent of the three projections used for the grain.
+  const runoff=new T.BufferAttribute(new Float32Array(positions.length/3*2),2);
+  for(let i=0;i<runoff.count;i++){
+    const j=i*3;
+    runoff.setXY(i,.45*(positions[j]-.72*positions[j+2]),.084*positions[j+1]);
+  }
+  g.setAttribute('uv',runoff);
   g.setIndex(indices);g.computeVertexNormals();
   const granite=m.finish(m.rock.clone(),'granite',1.27,.56,'',true);
   granite.vertexColors=true;
@@ -212,9 +246,10 @@ export function foundation(scene,m,landscape){
 
   // Sample the built shelf, including its faults and socket clearances.
   // Each plant is rooted in the same edge that is visible in the mesh.
-  return (x,row)=>{
+  function edge(x,row){
     const j=Math.round((x+22)*count/34);
     const i=(row+capRows)*columns+j;
     return new T.Vector3().fromBufferAttribute(g.attributes.position,i);
-  };
+  }
+  return {edge,roots};
 }

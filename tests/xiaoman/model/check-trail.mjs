@@ -1,25 +1,29 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {foundation} from '../../../scripts/xiaoman/cascade/bedrock.js';
-import {steps,trail} from '../../../scripts/xiaoman/cascade/trail.js';
-import {group,surface,V} from '../../../scripts/xiaoman/cascade/studio.js';
+import {steps,boards,plankPitch,plankStart,bays,trestle} from '../../../scripts/xiaoman/cascade/trail.js';
+import {bridge} from '../../../scripts/xiaoman/cascade/structure.js';
+import {surface,V} from '../../../scripts/xiaoman/cascade/studio.js';
 
 // Use the model builder's Three installation. No browser or WebGL required.
 const require=createRequire(new URL('../../../scripts/xiaoman/package.json',import.meta.url));
 const {Raycaster,Scene,DoubleSide}=require('three');
-const scene=new Scene(),path=group(scene);
+const scene=new Scene();
 const m={finish:material=>material};
-for(const key of ['rock','sill','paving','exterior','externalOak']){
+for(const key of ['rock','sill','paving','exterior','externalOak','brass','walk']){
   m[key]=surface(0xffffff,{side:DoubleSide});
 }
 foundation(scene,m,{});
-trail(path,m);
+const path=bridge(scene,m);
 scene.updateMatrixWorld(true);
 
 // Test the built triangles, including the gaps between terrain samples.
 // Check the full bed beneath both kerbs and the level walking surface
 // between them, allowing for the small bevel around each tread.
 const rock=scene.getObjectByName('CliffShelf');
+const {position,uv,normal}=rock.geometry.attributes;
+assert.equal(uv.count,position.count);
+assert.ok(uv.array.every(Number.isFinite) && normal.array.every(Number.isFinite));
 const ray=new Raycaster(V(),V(0,-1,0));
 let samples=0;
 for(let i=1;i<steps.length;i++){
@@ -43,3 +47,22 @@ for(let i=1;i<steps.length;i++){
   }
 }
 console.log('Checked trail support and clearance at',samples,'points');
+
+// The lower courses must bite into the shelf without the rock reaching
+// the timber above them. Probe across each shoe, not just its centre.
+for(let i=1;i<bays;i+=2){
+  for(const offset of [-.21,0,.21]){
+    ray.ray.origin.set(trestle(i)+offset,-2.45,4.1);
+    const bed=ray.intersectObject(rock)[0];
+    assert.ok(bed && bed.point.y>=-3.062 && bed.point.y< -2.67,
+      `Unseated or buried bridge support at bay ${i}, offset ${offset}`);
+  }
+}
+for(let i=0;i<boards;i++){
+  for(const offset of [-.69,0,.69]){
+    ray.ray.origin.set(plankStart-i*plankPitch,3,2.8+offset);
+    const top=ray.intersectObject(scene)[0];
+    assert.ok(top && top.object.material===m.walk && Math.abs(top.point.y)<.003,
+      `Missing or obstructed bridge board ${i}, offset ${offset}`);
+  }
+}
