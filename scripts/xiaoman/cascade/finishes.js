@@ -21,15 +21,25 @@ const projection={
 // Filter the narrow lattice shadows as the penumbra gets wider.
 const aperture=`
   float windowLight(vec3 p){
-    vec2 spot=p.xy+vec2(-sunlight.x,sunlight.y)*p.z-vec2(0.,2.17);
-    float spread=.061+.045*max(p.z,0.);
-    float sun=1.-smoothstep(1.46-spread,1.46+spread,length(spot));
-    float pen=.017+.009*max(p.z,0.);
-    float slat=min(abs(abs(spot.x)-1.12),abs(abs(spot.x)-1.32));
-    float crossbar=abs(mod(spot.y+.11,.22)-.11);
-    float lattice=1.-smoothstep(.005,pen,slat);
-    lattice=max(lattice,step(1.12,abs(spot.x))*(1.-smoothstep(.003,pen,crossbar)));
-    return sun*(1.-lattice*.74)*sunlight.z;
+    // Test both lips of the deep reveal. The blind and lattice sit
+    // at different depths; use the same dimensions as the joinery.
+    vec2 ray=vec2(-sunlight.x,sunlight.y);
+    vec2 spot=p.xy+ray*p.z-vec2(0.,2.17);
+    float spread=.025+.033*max(p.z,0.);
+    float rim=max(length(spot-.091*ray),length(spot+.091*ray))-1.45;
+    float blind=spot.y+.2*ray.y-1.36;
+    float sun=1.-smoothstep(-spread,spread,max(rim,blind));
+    vec2 q=abs(spot);
+    float bar=min(abs(q.x-1.12),min(abs(q.x-1.32),abs(q.x-1.421)));
+    float crossbar=abs(mod(q.y+.11,.22)-.11);
+    float panel=max(abs(q.x-1.22)-.11,q.y-.66);
+    bar=min(bar,max(panel,min(crossbar,abs(q.x-1.22)+.006)));
+    float blur=.019+.013*max(p.z,0.);
+    float lattice=(1.-smoothstep(0.,blur,bar))*min(.8,.026/blur);
+    return sun*(1.-lattice)*sunlight.z;
+  }
+  vec3 sunTint(){
+    return mix(vec3(1.,.62,.35),vec3(1.,.92,.78),smoothstep(.39,.86,sunlight.y));
   }
 `;
 
@@ -142,7 +152,15 @@ export function finishes(m,maps){
           diffuseColor.rgb*=fibre;
           totalEmissiveRadiance*=fibre*(1.-.28*smoothstep(.34,.83,q.y));
         `:''}
-        ${kind==='granite'?`
+        ${kind==='granite'&&mat.vertexColors?`
+          // Keep the shelf's baked cavity shadows underneath the lichen.
+          float ledge=clamp(normalize(upNormal).y,0.,1.);
+          float mineral=texture2D(normalMap,vNormalMapUv*vec2(1.7,.46)).b-.5;
+          float dampRock=smoothstep(-.09,.2,mineral-patina*.61);
+          float lichen=smoothstep(.08,.32,.24*ledge-patina+.11*dampRock);
+          diffuseColor.rgb*=mix(vec3(1.14,1.13,1.09),vec3(.73,.79,.83),dampRock);
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.77,.91,.43),lichen);
+        `:kind==='granite'?`
           float moss=smoothstep(.08,.32,-patina)*(1.-smoothstep(-1.2,.6,housePos.y));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.076,.102,.046),moss*.56);
         `:''}
@@ -183,6 +201,12 @@ export function finishes(m,maps){
           diffuseColor.rgb*=1.-outer*(.18*drip+.11*climate.z*damp);
           diffuseColor.rgb*=mix(vec3(1.),vec3(.88,.91,.93),outer*smoothstep(2.97,4.,housePos.y));
           ${plane==='window'?`
+            // The reveal catches cool sky. Warm reflected light from
+            // the floor falls off above the sill and behind the cabinet.
+            float bounce=climate.x*(1.-outer)*light.g;
+            diffuseColor.rgb*=1.-.28*(1.-outer)*(1.-light.g)*climate.x;
+            totalEmissiveRadiance+=diffuseColor.rgb*bounce*
+              mix(vec3(.33,.17,.069),vec3(.05,.13,.24),smoothstep(.54,2.42,housePos.y));
             float pool=dot(housePos.xy-vec2(-1.12,1.42),housePos.xy-vec2(-1.12,1.42));
             totalEmissiveRadiance+=diffuseColor.rgb*vec3(.39,.18,.063)*lampBounce*(1.-outer)/(1.+pool*3.7);
           `:''}
@@ -194,16 +218,25 @@ export function finishes(m,maps){
             vec2 mounting=abs(housePos.zy-vec2(3.22,1.69))-vec2(1.03,.86);
             diffuseColor.rgb*=.99-.32*exp(-13.*length(max(mounting,0.)));
           }
-          diffuseColor.rgb*=mix(vec3(.74,.72,.71),vec3(.94,.98,1.),light.g);
+          float doorSky=opening*(1.-smoothstep(-4.5,-.5,housePos.x))*light.b;
+          diffuseColor.rgb*=mix(vec3(.69,.67,.66),vec3(.96,.99,1.),light.g);
+          totalEmissiveRadiance+=diffuseColor.rgb*climate.x*
+            (doorSky*vec3(.25,.29,.34)+light.g*vec3(.21,.12,.055)*(1.-uv.y));
+        `:''}
+        ${plane==='ceiling'?`
+          totalEmissiveRadiance+=diffuseColor.rgb*light.g*vec3(.22,.134,.072)*climate.x;
         `:''}
         ${plane==='floor'?`
           // Occlude the patch with the desk top projected along the same ray.
-          vec2 desk=abs(housePos.xz-vec2(0.,1.67)-vec2(sunlight.x,1.)*.86/sunlight.y)-vec2(1.66,.725);
-          float clear=smoothstep(-.045,.055,max(desk.x,desk.y));
+          vec2 sunSlope=vec2(sunlight.x,1.)/max(.3,sunlight.y);
+          vec2 desk=abs(housePos.xz-vec2(0.,1.67)-sunSlope*(.81-housePos.y))
+            -vec2(1.66,.725)-.05*abs(sunSlope);
+          float softness=.047+.038*sunSlope.y;
+          float clear=smoothstep(-softness,softness,max(desk.x,desk.y));
           float shaft=windowLight(housePos)*clear;
           float entry=(1.-smoothstep(.58,.96,abs(housePos.z-2.8)))*(1.-smoothstep(-4.55,-1.55,housePos.x));
           totalEmissiveRadiance+=diffuseColor.rgb*light.r*
-            (shaft*vec3(.88,.68,.45)+opening*entry*climate.x*vec3(.39,.43,.49));
+            (shaft*sunTint()*1.56+opening*entry*climate.x*vec3(.39,.43,.49));
         `:''}
         totalEmissiveRadiance+=diffuseColor.rgb*(light.g*climate.x*vec3(.115,.165,.205)
           +light.b*climate.y*vec3(.82,.36,.13));
@@ -240,9 +273,8 @@ export function finishes(m,maps){
       `).replace('#include <normal_fragment_maps>',`
         vec2 slope=(pores.xy*2.-1.)*normalScale;
         normal=normalize(tbn*vec3(slope,1.));`);
-      // Blend the granite shelf, piers and split rock together into
-      // the same low cloud layer, even when the camera looks down.
-      if(kind==='granite')shader.fragmentShader=shader.fragmentShader.replace(
+      // A short falloff suffices for the dressed stones above the mist.
+      if(kind==='granite'&&!mat.vertexColors)shader.fragmentShader=shader.fragmentShader.replace(
         '#include <fog_fragment>',`#include <fog_fragment>
         gl_FragColor.rgb=mix(fogColor,gl_FragColor.rgb,smoothstep(-8.,-1.1,housePos.y));`);
     };

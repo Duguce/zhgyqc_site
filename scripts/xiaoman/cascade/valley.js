@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {cloudField,foundation} from './bedrock.js';
 import {stands,canopy} from './canopy.js';
 import {sin,cos,group,mesh,batch,random} from './studio.js';
 
@@ -60,32 +61,6 @@ function grove(parent,mat,x,y,z,h,yaw,shrub=false,flip=false){
   mesh(parent,g,mat,x,y,z).rotation.y=yaw;
 }
 
-// A continuous granite shelf under the timber deck receives both the
-// house joists and the bridge braces. Keep its crest below the floor.
-function foundation(scene,m){
-  const g=new T.PlaneGeometry(34,1,210,46);
-  const {position,uv}=g.attributes;
-  const tones=[];
-  for(let i=0;i<uv.count;i++){
-    const x=position.getX(i)-5,v=uv.getY(i);
-    const underHouse=T.MathUtils.smoothstep(x,-6.1,-4.43);
-    const ledge=4.42-3.22*underHouse+4*T.MathUtils.smoothstep(x,4.6,9);
-    const depth=(1-v)*34;
-    const groove=.19*sin(x*5+depth*.3)+.12*sin(x*12-.62*depth)+.094*sin(x*17+depth*2.6);
-    const z=ledge+groove+.19*cos(x*1.9)-depth*.07;
-    const y=-1.1+.53*underHouse-depth+.04*sin(x*5)-Math.max(0,x-4.76)*1.2;
-    position.setXYZ(i,x,y,z);
-    uv.setXY(i,x*.32,depth*.21);
-    const light=.26+.3*T.MathUtils.smoothstep(depth,0,3)+.22*groove;
-    tones.push(light*.94,light,light*.96);
-  }
-  g.computeVertexNormals();
-  g.setAttribute('color',new T.Float32BufferAttribute(tones,3));
-  const granite=m.finish(m.rock.clone(),'granite',1.27,.56,'',true);
-  granite.side=T.DoubleSide;granite.vertexColors=true;
-  mesh(scene,g,granite);
-}
-
 function bank(scene,maps,landscape){
   const land=group(scene);
   const leaves=map=>new T.MeshBasicMaterial({map,side:T.DoubleSide,alphaTest:.21});
@@ -117,7 +92,7 @@ function bank(scene,maps,landscape){
         float depthHaze=.135*smoothstep(17.,43.,vFogDepth);
         gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,depthHaze);
         if(place.y<-.45){
-          float wave=stratus();
+          float wave=stratus(place);
           float density=1.-smoothstep(-8.,-.45,place.y-wave*1.53);
           gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*(1.+.19*wave),density);
           ${pine?'':`
@@ -260,7 +235,7 @@ function waterfall(parent,plate,landscape){
         float coverage=smoothstep(.0,.068,min(v.x,1.-v.x));
         col*=mix(vec3(1.),vec3(.105,.195,.37),shade);
         if(v.y<.24){
-          float wave=stratus();
+          float wave=stratus(place);
           col=mix(lowSky*(1.+.39*wave),col,smoothstep(.055,.207,v.y-.04*wave));
         }
         gl_FragColor=vec4(col,pixel.a*coverage);
@@ -289,23 +264,7 @@ function waterfall(parent,plate,landscape){
   };
 }
 
-// Sample the same moving cloud field along each view ray. Blending
-// into the surfaces avoids a hard plane cutting across trees and rock.
-const clouds=`
-  uniform sampler2D grain;
-  uniform float mistTime;
-  varying vec3 place;
-  float layer(vec2 p){
-    vec2 f=fract(p);
-    return texture2D(grain,(floor(p)+f*f*(3.-2.*f)+.5)/256.).r-.5;
-  }
-  float stratus(){
-    vec3 ray=place-cameraPosition;
-    vec2 bank=cameraPosition.xz+ray.xz*((cameraPosition.y+4.)/max(-ray.y,.001));
-    vec2 drift=bank*vec2(.12,.21)-mistTime*vec2(.013,.01);
-    return layer(drift)+.48*layer(drift*2.53)+.21*layer(drift*6.7)+.09*layer(drift*16.);
-  }
-`;
+const clouds='varying vec3 place;\n'+cloudField;
 
 // All billboards have the same scattering colour and no depth writes.
 // Their alpha blends commute, so the cloud deck can use one draw and
@@ -380,7 +339,7 @@ export function valley(scene,m,maps,soft,weights){
       // End in valley mist instead of stretching the last row of texels
       // down the dome. Grazing anisotropic samples sparkle on WebKit.
       vec3 mist=lowSky;
-      if(vMapUv.y<.32)mist*=1.+.39*stratus();
+      if(vMapUv.y<.32)mist*=1.+.39*stratus(place);
       diffuseColor.rgb=mix(mist,ridge,smoothstep(.08,.32,vMapUv.y));`);
   };
   const dome=new T.SphereGeometry(174,112,64);
@@ -390,7 +349,7 @@ export function valley(scene,m,maps,soft,weights){
   scene.background=new T.Color(0xacc6de);
   scene.fog=new T.FogExp2(0xbacada,.020);
   const terrain=bank(scene,maps,landscape);
-  foundation(scene,m);
+  foundation(scene,m,landscape);
   const fall=waterfall(scene,maps.gorge,landscape);
   const fog=mist(scene,soft,clock);
   const white=new T.Color(),night=new T.Color(0x40547d),rain=new T.Color(0x9eacbb);

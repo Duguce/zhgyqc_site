@@ -90,7 +90,9 @@ function field(bay,u,v){
     const cabinet=hypot(max(0,abs(x-2.63)-.82),max(0,y-2.61));
     const f=corner*edge(gap)*edge(radius-1.65,.135)*edge(y-.65,.086);
     const trim=out?1-.43*shade(3.94-y,.67):1-.56*shade(cabinet,.22)-.27*glow(x+2.7,y-1.7,.71);
-    return [f*trim,shade(radius-1.63,1.28),out?glow(abs(x)-3,y-3.12,.55):0];
+    const reveal=shade(radius-1.63,1.07);
+    const daylight=out?shade(radius-1.63,1.28):reveal*trim*(.73+.27*glow(0,y-1.28,1.18));
+    return [f*trim,daylight,out?glow(abs(x)-3,y-3.12,.55):0];
   }
   if(bay===2){
     const dx=abs(z-2.8);
@@ -106,18 +108,27 @@ function field(bay,u,v){
     const d=rear?distance(x,[-4.42,-2.652,-.884,.884,2.652,4.42]):posts;
     const f=edge(d-.137,.18)*edge(distance(y,[.63,2.96,3.75])-.128,.23);
     const bounce=.84+.16*glow(0,y-1.4,1.45);
-    return [f*corner*bounce,(rear?.19:.85*shade(z,2.8))+.09*v,rear?0:glow(z-2.8,y-1.82,1.16)];
+    // The roof masks the sky above the window. The back wall receives
+    // a broader, weaker reflection than either of the side bays.
+    const sky=rear?.34*glow(x,y-1.6,3.6):.85*glow(z-1.54,y-1.79,2.24)+.16*glow(z-2.8,y-3,1.1);
+    return [f*corner*bounce,sky*corner,rear?0:glow(z-2.8,y-1.82,1.16)];
   }
   if(bay===5||bay===6){
     const depth=v*8-.25;
     const rim=min(4.3-abs(x),depth-.15,7.27-depth);
-    const day=glow(x,depth-.1,2.6);
-    if(bay===6)return [edge(rim,.6)*edge(distance(depth,[0,1.84,3.76,5.58,7.42])-.094,.18),day*.6,glow(x-2.65,depth-5.58,1.4)];
+    const day=glow(x,depth-1.21,2.42);
+    if(bay===6){
+      const timbers=edge(distance(depth,[0,1.84,3.76,5.58,7.42])-.094,.18)*edge(distance(x,[-2.652,-.884,.884,2.652])-.08,.16);
+      return [edge(rim,.6)*timbers,day*timbers*.87,glow(x-2.65,depth-5.58,1.4)];
+    }
     const furniture=hypot(max(abs(x)-1.55,0),max(abs(depth-1.67)-.76,0));
     const feet=hypot(abs(x)-1.412,abs(depth-1.67)-.551);
     const seam=max(abs(x)-2.315,abs(depth-2.54)-1.905);
     const carpet=1-.34*shade(abs(seam-.008),.018);
-    return [carpet*edge(rim,.38)*(1-.26*shade(furniture,.48))*edge(feet-.08,.06),day,glow(x+4.3,depth-2.8,1.44)];
+    const cabinet=hypot(max(0,abs(x-2.63)-.82),max(0,abs(depth-.56)-.263));
+    const alcove=hypot(max(0,abs(x+2.74)-.72),max(0,abs(depth-.52)-.315));
+    const occlusion=(1-.54*shade(cabinet,.19))*(1-.24*shade(alcove,.28))*(1-.33*shade(furniture,.48));
+    return [carpet*edge(rim,.38)*occlusion*edge(feet-.08,.06),day*occlusion,glow(x+4.3,depth-2.8,1.44)];
   }
   const run=u*16,across=abs(v-.5)*2;
   return [edge(.91-across,.17)*edge(hypot(abs(run-1.315*Math.round(run/1.315)),across-.87)-.064),

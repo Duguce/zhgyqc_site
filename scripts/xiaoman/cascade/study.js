@@ -145,7 +145,7 @@ function deskMat(m,soft,pool){
     shader.fragmentShader='uniform float pool; uniform sampler2D falloff;\n'+
       shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
         float poolLight=windowLight(housePos)*max(0.,upNormal.y);
-        totalEmissiveRadiance+=diffuseColor.rgb*vec3(.25,.21,.17)*poolLight;`
+        totalEmissiveRadiance+=diffuseColor.rgb*.38*sunTint()*poolLight;`
       ).replace('#include <colorspace_fragment>',`#include <colorspace_fragment>
         vec2 lampUV=(housePos.xz-vec2(-1.12,1.51))/vec2(1.47,1.01)+.5;
         float glow=texture2D(falloff,lampUV).a*max(0.,upNormal.y);

@@ -1,24 +1,32 @@
 import * as T from 'three';
-import {box,beam,group,mesh,post,random} from './studio.js';
+import {box,beam,group,post,random} from './studio.js';
+import {piers,trestle} from './bedrock.js';
+
+// Split stone bearing with a timber shoe. The tail of the stone is let
+// into the shelf so the diagonal terminates on a level seat.
+function socket(p,m,x,y,z,width){
+  box(p,m.sill,x,y-.27,z+.29,width,.296,.97,.018);
+  box(p,m.sill,x,y-.465,z+.39,width*.83,.114,.74,.009);
+  box(p,m.externalOak,x,y-.056,z+.026,width*.76,.136,.41,.008);
+  box(p,m.brass,x,y-.06,z-.175,width*.33,.112,.024);
+}
 
 export function footing(house,m){
-  const rand=random(911),p=group(house);
+  const p=group(house);
   // Granite piers continue down into the bedrock, behind the cantilever.
-  for(const x of [-3.96,-1.17,1.17,3.96]){
+  for(const x of piers){
     box(p,m.externalOak,x,-.5,2,.29,.28,5);
     for(const z of [2.24,6.66]){
-      for(let k=0;k<5;k++){
-        const width=.72+k*.052;
-        box(p,m.sill,x,-.761-(k+.5)*.74,z,width,.736,width+.12);
-      }
+      box(p,m.sill,x,-.947,z,.722,.38,.842);
       box(p,m.sill,x,-.666,z,.84,.18,.98,.025);
       box(p,m.sill,x,-.49,z,.55,.17,.63,.013);
     }
     box(p,m.exterior,x,-.675,-.165,.323,.098,.655);
     box(p,m.externalOak,x,-.775,-.075,.244,.113,.434);
-    box(p,m.sill,x,-3.12,1.87,.81,.39,.64);
-    beam(p,m.externalOak,[x,-.51,-.21],[x,-3.1,2.07],.278);
-    beam(p,m.exterior,[x,-.55,.96],[x,-1.96,2.13],.149);
+    socket(p,m,x,-2.26,1.014,.73);
+    beam(p,m.externalOak,[x,-.55,-.21],[x,-2.26,1.014],.244);
+    beam(p,m.exterior,[x,-.55,.96],[x,-1.49,.463],.136);
+    box(p,m.externalOak,x,-1.49,.463,.293,.139,.256);
     box(p,m.brass,x,-.493,-.287,.31,.287,.062);
   }
   // Continuous front binding and short joists support the outer bay.
@@ -27,23 +35,6 @@ export function footing(house,m){
     const x=i*.845;
     box(p,m.exterior,x,-.459,-.148,.129,.149,.714);
     box(p,m.externalOak,x,-.462,-.513,.147,.157,.035);
-  }
-  // Split granite at the lip catches grazing light under the timber frame.
-  for(let i=0;i<23;i++){
-    const x=i*.46-5.02,top=-.88-.54*rand(),h=2.2+rand()*3;
-    const g=new T.DodecahedronGeometry(1,1),a=g.attributes.position;
-    const phase=rand()*9;
-    for(let j=0;j<a.count;j++){
-      const u=a.getX(j),v=a.getY(j),w=a.getZ(j);
-      const split=1+.091*Math.sin(u*9+v*4+w*3+phase);
-      // Return the lower end into the bedrock instead of leaving a
-      // pointed tip suspended above the cloud layer.
-      const embed=T.MathUtils.smoothstep(-v,.05,.78);
-      a.setXYZ(j,u*split+.2*v,Math.min(.76,v),w*split+2.35*embed);
-    }
-    g.computeVertexNormals();
-    const stone=mesh(p,g,m.sill,x,top-.76*h,1.19+.46*rand());
-    stone.scale.set(.46+.53*rand(),h,.66+.47*rand());
   }
   return p;
 }
@@ -69,7 +60,7 @@ export function bridge(house,m){
     box(p,m.exterior,-11.9,.31,z,15.89,.07,.064,.006);
     box(p,m.externalOak,-11.9,.728,z,15.89,.044,.062);
     for(let i=0;i<=12;i++){
-      const x=-4.03-i*1.315;
+      const x=trestle(i)-p.position.x;
       box(p,m.exterior,x,.32,z,.119,1.18,.119,.005);
       box(p,m.externalOak,x,.066,z,.154,.13,.154,.006);
       box(p,m.brass,x,.896,z,.153,.036,.153,.006);
@@ -85,9 +76,9 @@ export function bridge(house,m){
         beam(p,m.externalOak,[x-1.258,.476,z],[x-1.033,.71,z],.043,.046);
       }
       if(i%2&&s===-1){
-        beam(p,m.externalOak,[x,-.19,1.93],[x,-2.75,5.7],.19);
+        beam(p,m.externalOak,[x,-.19,1.93],[x,-2.54,4.01],.19);
         box(p,m.externalOak,x,-.31,2.8,.182,.21,2.13);
-        box(p,m.sill,x,-2.75,5.69,.58,.62,.73,.031);
+        socket(p,m,x,-2.54,4.01,.61);
       }
     }
   }
