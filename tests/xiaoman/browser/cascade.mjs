@@ -20,6 +20,32 @@ const shot=name=>page.screenshot({path:output+'/'+name+'.png'});
 const ready=view=>page.waitForFunction(view=>window.retreat?.tour.view===view&&!retreat.tour.moving,view);
 const key=k=>page.keyboard.press(k);
 const escape=()=>key('Escape');
+async function checkHorizontalDrag(view){
+  const {width,height}=page.viewportSize();
+  for(const side of [-1,1]){
+    const heading=await page.evaluate(()=>{
+      const {camera}=retreat;
+      const dir=camera.getWorldDirection(camera.position.clone());
+      return Math.atan2(dir.x,-dir.z);
+    });
+    await page.mouse.move(width/2,height/2);
+    await page.mouse.down();
+    await page.mouse.move(width*(.5+side*.16),height/2,{steps:5});
+    await page.mouse.up();
+    // Check the actual sight line after pointer input, not the orbit position.
+    await page.waitForFunction(({side,heading})=>{
+      const {camera}=retreat;
+      const dir=camera.getWorldDirection(camera.position.clone());
+      return (Math.atan2(dir.x,-dir.z)-heading)*side<-.2;
+    },{side,heading},{timeout:3000});
+    assert.equal(await page.evaluate(()=>retreat.tour.view),view);
+    assert.equal(await page.locator('dialog[open]').count(),0);
+    await page.evaluate(view=>{
+      retreat.tour.go(view,true);
+      retreat.tour.update(0,0);
+    },view);
+  }
+}
 async function checkLandscape(season,wet,snow){
   const data=await page.evaluate(async()=>{
     const {scene,env,renderer}=retreat;
@@ -108,6 +134,7 @@ try{
     if(!probes||!renderer.shadowMap.enabled)throw Error('Outdoor lighting unavailable');
   });
   console.log('Full entry and warm-up ready');
+  await checkHorizontalDrag('room');
   await click(.315,.505,'lamp');
   assert.equal(await page.evaluate(()=>retreat.env.lamp),0);
   await click(.315,.505,'lamp');
@@ -126,6 +153,7 @@ try{
   await page.locator('#papers article button').first().click();
   await escape();
   await click(.501,.236,'window');await ready('outside');await shot('valley');
+  await checkHorizontalDrag('outside');
   await escape();await ready('room');
   await page.mouse.wheel(0,-155);
   await page.waitForFunction(()=>retreat.tour.view==='desk');

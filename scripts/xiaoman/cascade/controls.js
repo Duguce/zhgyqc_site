@@ -144,7 +144,8 @@ export function controls(opts){
     if(drag){
       const dx=p.x-drag.x,dy=p.y-drag.y;
       if(!drag.moved&&Math.hypot(dx*innerWidth,dy*innerHeight)<12)return;
-      tour.drag(-dx,dy);Object.assign(drag,p,{moved:true});
+      // Positive yaw looks left, so dragging left reveals the right side.
+      tour.drag(dx,dy);Object.assign(drag,p,{moved:true});
     }else if(e.pointerType!=='touch'){
       pet.actor.target=p;hover=p;
     }
