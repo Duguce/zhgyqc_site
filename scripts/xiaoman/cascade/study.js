@@ -28,9 +28,10 @@ function rangefinder(body){
     part.material.dispose();
     part.material=materials.get(finish);
   });
-  return e=>{
-    sky.set(e.lamp,e.cold,e.cloud,+!e.night);
-    light.set(.96+.13*e.lamp-.33*e.night,e.light,.2*e.lamp);
+  const skyTarget=new T.Vector4(),keyTarget=V();
+  return (e,k)=>{
+    sky.lerp(skyTarget.set(e.lamp,e.cold,e.cloud,+!e.night),k);
+    light.lerp(keyTarget.set(.96+.13*e.lamp-.33*e.night-.07*e.cloud,e.light,.2*e.lamp),k);
   };
 }
 
@@ -146,7 +147,10 @@ function deskMat(m,soft,pool){
     shader.uniforms.pool=pool;
     shader.uniforms.falloff={value:soft};
     shader.fragmentShader='uniform float pool; uniform sampler2D falloff;\n'+
-      shader.fragmentShader.replace('#include <colorspace_fragment>',`#include <colorspace_fragment>
+      shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+        float poolLight=windowLight(housePos)*max(0.,upNormal.y);
+        totalEmissiveRadiance+=diffuseColor.rgb*vec3(.25,.21,.17)*poolLight;`
+      ).replace('#include <colorspace_fragment>',`#include <colorspace_fragment>
         vec2 lampUV=(housePos.xz-vec2(-1.12,1.51))/vec2(1.47,1.01)+.5;
         float glow=texture2D(falloff,lampUV).a*max(0.,upNormal.y);
         gl_FragColor.rgb+=vec3(1.,.706,.329)*glow*pool;`);
@@ -279,13 +283,14 @@ export function study(scene,m,soft,qy){
     update(dt,t,e){
       sweep.value=e.paused?1:Math.min(1,sweep.value+dt/.8);
       holo.intensity+=(e.holo*.65-holo.intensity)*(1-Math.exp(-dt*3));
-      optics(e);tint(e);
+      const k=1-Math.exp(-dt*5);
+      optics(e,k);tint(e);
       steep=Math.max(0,steep-dt);
       const bloom=e.paused?0:sin(PI*steep/1.8);
-      const k=1-Math.exp(-dt*5);
       lightshaft.intensity+=((e.night?.045:.61*m.weather.x*(1-e.cloud))-lightshaft.intensity)*k;
       light.intensity+=(1.09*e.lamp-light.intensity)*k;
       silk.emissiveIntensity+=(e.lamp*1.02-silk.emissiveIntensity)*k;
+      m.lampBounce.value=light.intensity*(.46+.54*m.weather.y);
       halo.material.opacity=light.intensity*.29;
       pool.value+=(light.intensity*(e.night?.39:.17)-pool.value)*k;
       for(const [i,s] of steam.entries()){

@@ -73,7 +73,7 @@ async function start(){
   const soft=softMap(),m=finishes(paints(maps),maps);
   Object.assign(m,{carpet:maps.carpet,joinery:maps.joinery,doors:maps.doors,cabinet:maps.cabinet,scroll:maps.sky,feather:maps.feather,fixtures:maps.fixtures,surface:maps.surface});
   m.pine=new T.MeshBasicMaterial({map:maps.penjing,alphaTest:.23,transparent:true,forceSinglePass:true,side:T.DoubleSide});
-  const valleyTick=valley(scene,m,maps,soft),house=lodge(scene,m,soft);
+  const valleyTick=valley(scene,m,maps,soft,env.weights),house=lodge(scene,m,soft);
   for(const mat of m.openAir)mat.envMap=outside;
   const desk=study(scene,m,soft,maps.camera);
   const pet=friend(scene,maps.actor,soft);
@@ -98,7 +98,7 @@ async function start(){
     house.light(camera,warm);
     valleyTick(warm?5:dt,ambient,env);
     desk.update(warm?5:dt,ambient,env);
-    pet.tick(dt,env,tour.entryTime,camera.position);ui.tick(dt);
+    pet.tick(dt,env,tour.entryCue,camera.position);ui.tick(dt);
     opts.inspector?.sync();
   }
   update(0,true);

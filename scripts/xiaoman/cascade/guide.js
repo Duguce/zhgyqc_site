@@ -23,14 +23,14 @@ export function guide(scene,soft,m){
   vane.renderOrder=1;
   const {position,uv}=geometry.attributes;
   const local=V(),front=V(),right=V(),up=V();
-  return {feather,fly(camera,target,ahead,t,wind){
-    feather.visible=t>1.45&&t<7.13;
+  return {feather,fly(camera,target,ahead,t,wind,seconds){
+    feather.visible=seconds>1.45&&t<7.13;
     if(!feather.visible)return;
     const sway=Math.min(1,Math.max(-1,wind));
     const indoor=smooth(t,6.1,7.13);
     const air=1-smooth(t,4.13,4.88);
     const phase=t*3.47+.35*sin(t*2.05)+air*sway*.5;
-    const fade=smooth(t,1.45,1.98)*(1-smooth(t,6.51,7.13));
+    const fade=smooth(seconds,1.45,1.98)*(1-smooth(t,6.51,7.13));
     const point=feather.position.copy(ahead);
     point.y+=.108*sin(phase)-.045+.39*indoor;
     point.z+=.155*sin(phase*.85)-indoor*1.42;

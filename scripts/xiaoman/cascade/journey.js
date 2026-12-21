@@ -14,6 +14,10 @@ function travel(t){
   const p=t<.1?.1*ramp(t*10):t>.9?1-.1*ramp((1-t)*10):t;
   return .46*p+.54*ease(t);
 }
+// Camera, doors, feather drift and gaze share the original cue sheet.
+// Stretch only the arrival. The first glint and ambient motion use wall time.
+const cueLength=10.6,entryDuration=12.2;
+const cueAt=seconds=>seconds*cueLength/entryDuration;
 const seenKey='xm.retreat.arrived.v1';
 function firstVisit(){
   try{return sessionStorage.getItem(seenKey)!=='1'}catch{return true}
@@ -45,7 +49,7 @@ export function journey(camera,scene,soft,m,door,options){
   const passage=new T.CubicBezierCurve3(inside,V(0,2.83,3.16),V(0,2.13,-.38),outside);
   const reduced=options.reduced;
   let through=false,outbound=false;
-  let view='room',elapsed=0,duration=0,startFov=47,u=1;
+  let view='room',elapsed=0,duration=0,startFov=47;
   let yaw=0,pitch=0,pan=0,tilt=0;
   function approach(u,point){
     path.getPoint(u,point);
@@ -54,7 +58,8 @@ export function journey(camera,scene,soft,m,door,options){
     const straight=ease((u-.347)/.085)*(1-ease((u-.671)/.106));
     point.z+=(2.8-point.z)*straight;
   }
-  function flight(u,t){
+  function flight(seconds){
+    const u=travel(seconds/entryDuration);
     approach(u,camera.position);
     // Pan independently of forward speed. Frame the waterfall, then the
     // facade and the open doors, finally settle on the desk's exact axis.
@@ -66,7 +71,7 @@ export function journey(camera,scene,soft,m,door,options){
     camera.fov=58-9*ease((u-.68)/.32);
     door(ease((u-.51)/.13)*(1-ease((u-.77)/.17)));
     approach(clamp(u+.078),ahead);
-    fly(camera,target,ahead,t,options.env?.wind??0);
+    fly(camera,target,ahead,cueAt(seconds),options.env?.wind??0,seconds);
   }
   function orient(){
     camera.fov+=Math.max(0,1.48-camera.aspect)*26;
@@ -74,13 +79,14 @@ export function journey(camera,scene,soft,m,door,options){
   }
   const api={
     get view(){return view},get entryTime(){return view==='entry'?elapsed:null},
+    get entryCue(){return view==='entry'?cueAt(elapsed):null},
     get moving(){return elapsed<duration||view==='entry'},
     // Upload the facade, entrance and guide behind the loading veil. The
     // caller restores the opening pose before the first visible paint.
     prime(render){
       if(view!=='entry')return;
-      for(const t of [2.65,5.9]){
-        flight(travel(t/duration),t);orient();render();
+      for(const cue of [2.65,5.9]){
+        flight(cue*entryDuration/cueLength);orient();render();
       }
     },
     go(next,instant=false){
@@ -102,7 +108,7 @@ export function journey(camera,scene,soft,m,door,options){
         endDirection.set(...positions[next][1]).sub(ahead.set(...positions[next][0])).normalize();
       }
       from.copy(camera.position);startFov=camera.fov-Math.max(0,1.48-camera.aspect)*26;
-      duration=next==='entry'?10.6:instant||reduced.matches?0:
+      duration=next==='entry'?entryDuration:instant||reduced.matches?0:
         through?2.36:1.23;
       elapsed=0;view=next;
       pan=tilt=yaw=pitch=0;
@@ -118,8 +124,7 @@ export function journey(camera,scene,soft,m,door,options){
       const progress=duration?elapsed/duration:1;
       feather.visible=false;
       if(view==='entry'){
-        u=travel(progress);
-        flight(u,elapsed);
+        flight(elapsed);
         if(progress===1){
           view='room';remember();options.arrived();
           if(options.desk)api.go('desk');

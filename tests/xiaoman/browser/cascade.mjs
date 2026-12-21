@@ -20,6 +20,35 @@ const shot=name=>page.screenshot({path:output+'/'+name+'.png'});
 const ready=view=>page.waitForFunction(view=>window.retreat?.tour.view===view&&!retreat.tour.moving,view);
 const key=k=>page.keyboard.press(k);
 const escape=()=>key('Escape');
+async function checkLandscape(season,wet,snow){
+  const data=await page.evaluate(async()=>{
+    const {scene,env,renderer}=retreat;
+    let fall,mist;
+    scene.traverse(node=>{
+      const u=node.material?.uniforms;
+      if(u?.runoff&&u?.frost)fall=u;
+      if(node.geometry?.isInstancedBufferGeometry&&node.geometry.hasAttribute('centre'))mist=node;
+    });
+    if(!fall||!mist)throw Error('Incomplete mountain scenery');
+    const time=fall.time.value;
+    for(let i=0;i<4;i++)await new Promise(requestAnimationFrame);
+    const gl=renderer.getContext();
+    return {season:env.season,weights:fall.seasons.value.toArray(),
+      wet:fall.conditions.value.z,snow:fall.conditions.value.w,
+      moving:fall.time.value>time,paused:env.paused,
+      instances:mist.geometry.instanceCount,ratio:renderer.getPixelRatio(),
+      device:devicePixelRatio,antialias:gl.getContextAttributes().antialias};
+  });
+  assert.equal(data.season,season);
+  const names=['winter','spring','summer','autumn'];
+  names.forEach((name,i)=>assert.ok(Math.abs(data.weights[i]-Number(name===season))<.001));
+  assert.equal(data.wet>.5,wet);
+  assert.equal(data.snow>.5,snow);
+  assert.equal(data.moving,!data.paused);
+  assert.equal(data.instances,39);
+  assert.equal(data.ratio,data.device);
+  assert.ok(data.antialias);
+}
 const command=async text=>{
   await key('h');
   await page.locator('#list button').filter({hasText:text}).first().click();
@@ -49,7 +78,7 @@ try{
   assert.equal(await page.locator('dialog[open]').count(),0);
   assert.equal(await page.evaluate(()=>retreat.tour.view),'entry');
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('xm.retreat.arrived.v1')),null);
-  await page.waitForFunction(()=>retreat.tour.entryTime>=7.32&&retreat.pet.actor.gesture==='Listen',
+  await page.waitForFunction(()=>retreat.tour.entryTime>=8.41&&retreat.pet.actor.gesture==='Listen',
     null,{timeout:30000});
   assert.ok(await page.evaluate(()=>retreat.pet.actor.target?.x<0),'Xiaoman follows the arriving feather');
   await page.waitForFunction(()=>retreat.tour.view==='room',null,{timeout:35000});
@@ -204,12 +233,14 @@ try{
     portrait.aspect=390/844;
     tour.go('entry');
     let lastGap=0,widest=0,passed=false,previous,priorPoint,guidePassed=false;
-    for(let i=0;i<650;i++){
+    const frames=12.2*60;
+    for(let i=0;i<frames+2;i++){
       tour.update(1/60,i/60);
       const {x,y,z}=camera.position,gap=right.position.z-left.position.z-.92;
       const t=(i+1)/60;
-      if(t>1.5&&t<7.1&&!guide.visible)throw Error('Guide disappeared at '+t);
-      if((t<1.4||t>7.15)&&guide.visible)throw Error('Unexpected guide at '+t);
+      if(i+1<frames&&tour.view!=='entry')throw Error('Entry ended early at '+t);
+      if(t>1.5&&t<8.19&&!guide.visible)throw Error('Guide disappeared at '+t);
+      if((t<1.4||t>8.22)&&guide.visible)throw Error('Unexpected guide at '+t);
       if(guide.visible){
         portrait.matrixWorldInverse.copy(camera.matrixWorldInverse);
         portrait.fov=camera.fov+(1.48-portrait.aspect)*26;
@@ -241,6 +272,7 @@ try{
         if(Math.abs(z-2.8)+.15>gap/2||y<=.15||y>2.66)throw Error('Entry clipped the door '+[x,y,z,gap]);
       }
     }
+    if(tour.view!=='room'||guide.visible)throw Error('Entry did not settle');
     if(!passed||!guidePassed||widest<1.827||Math.abs(lastGap)>1e-5)throw Error('Incomplete entry');
     for(const view of ['room','desk','rest'])for(const side of [-1,1])for(const tilt of [-1,1]){
       tour.go(view,true);tour.drag(side*2,tilt*2);tour.update(1,0);
@@ -276,14 +308,21 @@ try{
   await page.reload();
   await page.waitForFunction(()=>!!window.retreat);
   assert.equal(await page.evaluate(()=>retreat.tour.view),'room');
+  for(const season of ['spring','summer','autumn']){
+    const rainy=season==='summer';
+    await page.goto('/nest/?season='+season+'&weather='+(rainy?'rain&period=dusk':'clear&period=day'));
+    await ready('room');
+    await checkLandscape(season,rainy,false);
+  }
   await page.evaluate(()=>sessionStorage.removeItem('xm.retreat.arrived.v1'));
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({reducedMotion:'reduce'});
-  await page.goto('/nest/?weather=snow&temp=-9&period=night');
+  await page.goto('/nest/?weather=snow&temp=-9&period=night&season=winter');
   await page.waitForFunction(()=>!!window.retreat);
   assert.equal(await page.evaluate(()=>retreat.tour.view),'room');
   await page.waitForTimeout(220);await shot('mobile');
   assert.ok(await page.evaluate(()=>retreat.env.snow&&retreat.env.night&&retreat.env.temp===-9));
+  await checkLandscape('winter',false,true);
   await command('Mac mini');await page.waitForSelector('#projector iframe:not([inert])');
   await page.click('#projector .close');
   await page.waitForSelector('#projector',{state:'hidden'});

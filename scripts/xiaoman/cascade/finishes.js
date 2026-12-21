@@ -17,10 +17,26 @@ const projection={
   bridge:'vec2 uv=vec2((-housePos.x-5.03)/16.,(housePos.z-2.8)*.5+.5);float bay=7.;'
 };
 
+// Trace the same ray to the aperture from the leather and the floor.
+// Filter the narrow lattice shadows as the penumbra gets wider.
+const aperture=`
+  float windowLight(vec3 p){
+    vec2 spot=p.xy+vec2(-sunlight.x,sunlight.y)*p.z-vec2(0.,2.17);
+    float spread=.061+.045*max(p.z,0.);
+    float sun=1.-smoothstep(1.46-spread,1.46+spread,length(spot));
+    float pen=.017+.009*max(p.z,0.);
+    float slat=min(abs(abs(spot.x)-1.12),abs(abs(spot.x)-1.32));
+    float crossbar=abs(mod(spot.y+.11,.22)-.11);
+    float lattice=1.-smoothstep(.005,pen,slat);
+    lattice=max(lattice,step(1.12,abs(spot.x))*(1.-smoothstep(.003,pen,crossbar)));
+    return sun*(1.-lattice*.74)*sunlight.z;
+  }
+`;
+
 export function finishes(m,maps){
   const climate={value:new T.Vector4(1,0,0,0)};
   const sunlight={value:new T.Vector3()};
-  const opening={value:0};
+  const opening={value:0},lampBounce={value:0};
   m.openAir=[];
   for(const key of reliefs){
     maps[key].name=key;
@@ -35,7 +51,8 @@ export function finishes(m,maps){
     mat.normalScale.setScalar(scale);
     mat.customProgramCacheKey=()=>['craft',plane,exposed,kind].join('/');
     mat.onBeforeCompile=shader=>{
-      Object.assign(shader.uniforms,{climate,sunlight,opening,variation:{value:contrast},baked:{value:maps.irradiance}});
+      Object.assign(shader.uniforms,{climate,sunlight,opening,lampBounce,variation:{value:contrast},baked:{value:maps.irradiance}});
+      if(plane==='bridge')shader.uniforms.powder={value:maps.granite};
       shader.vertexShader='varying vec3 housePos;varying vec3 upNormal;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>',`#include <begin_vertex>
           housePos=(modelMatrix*vec4(position,1.)).xyz;
@@ -45,9 +62,11 @@ export function finishes(m,maps){
         varying vec3 upNormal;
         uniform vec4 climate;
         uniform vec3 sunlight;
-        uniform float opening;
+        uniform float opening,lampBounce;
         uniform float variation;
         uniform sampler2D baked;
+        ${plane==='bridge'?'uniform sampler2D powder;':''}
+        ${plane==='floor'||kind==='nap'?aperture:''}
       `+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
         vec3 pores=texture2D(normalMap,vNormalMapUv).rgb;
         float patina=pores.b-.5;
@@ -64,6 +83,29 @@ export function finishes(m,maps){
           diffuseColor.rgb*=1.-.23*soak;
           roughnessFactor=min(1.,roughnessFactor+.12*worn);
         `:''}
+        ${kind==='fired'?`
+          // Each cap dries first. Water and a thin lichen bloom linger
+          // in the cooler channels between courses.
+          float channel=1.-smoothstep(.0,.092,abs(mod(housePos.x+.105,.21)-.105));
+          float glaze=clamp(channel*.54-patina*1.7,0.,1.);
+          diffuseColor.rgb*=mix(vec3(1.09,1.04,1.),vec3(.69,.83,.72),glaze);
+          roughnessFactor=clamp(roughnessFactor+.14*glaze-.08,.31,1.);
+        `:''}
+        ${kind==='bronze'?`
+          float oxide=smoothstep(.079,.26,-patina);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.062,.104,.081),.56*oxide);
+          roughnessFactor=mix(roughnessFactor,.92,oxide);
+        `:''}
+        ${kind==='washi'?`
+          // Light diffuses through the thin paper and falls off where the
+          // sheet is glued behind its perimeter rails and upright lattice.
+          vec2 q=abs(vNormalMapUv-.5)*vec2(.856,1.665);
+          float seam=min(.428-q.x,.832-q.y);
+          seam=min(seam,min(abs(q.x-.319),abs(q.x-.244)));
+          float fibre=(.84+.16*smoothstep(.003,.039,seam))*(1.+.42*patina);
+          diffuseColor.rgb*=fibre;
+          totalEmissiveRadiance*=fibre*(1.-.28*smoothstep(.34,.83,q.y));
+        `:''}
         ${kind==='granite'?`
           float moss=smoothstep(.08,.32,-patina)*(1.-smoothstep(-1.2,.6,housePos.y));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.076,.102,.046),moss*.56);
@@ -79,8 +121,16 @@ export function finishes(m,maps){
           float damp=1.-smoothstep(.15,.86,housePos.y+.32*patina);
           diffuseColor.rgb*=mix(vec3(1.),vec3(.62,.69,.58),outer*damp);
           diffuseColor.rgb*=1.-outer*.19;
-          float drip=smoothstep(.0,.16,patina)*smoothstep(2.4,3.96,housePos.y);
-          diffuseColor.rgb*=1.-outer*.23*drip;
+          // Long rain stains on porous limewash. Leave the plaster under
+          // the eaves and the inner face of the moon window dry.
+          float streak=texture2D(normalMap,vNormalMapUv*vec2(1.84,.23)).b-.5;
+          float drip=smoothstep(-.08,.18,streak+.34*patina)*smoothstep(1.6,3.68,housePos.y);
+          diffuseColor.rgb*=1.-outer*(.18*drip+.11*climate.z*damp);
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.88,.91,.93),outer*smoothstep(2.97,4.,housePos.y));
+          ${plane==='window'?`
+            float pool=dot(housePos.xy-vec2(-1.12,1.42),housePos.xy-vec2(-1.12,1.42));
+            totalEmissiveRadiance+=diffuseColor.rgb*vec3(.39,.18,.063)*lampBounce*(1.-outer)/(1.+pool*3.7);
+          `:''}
         `:''}
         ${plane==='inside'?`
           // The warm lamp by the door never reaches the opposite wall.
@@ -92,37 +142,41 @@ export function finishes(m,maps){
           diffuseColor.rgb*=mix(vec3(.74,.72,.71),vec3(.94,.98,1.),light.g);
         `:''}
         ${plane==='floor'?`
-          // Penumbra from the circular aperture, widened by distance.
-          vec2 spot=vec2(housePos.x-sunlight.x*housePos.z,sunlight.y*housePos.z-2.17);
-          float spread=.085+.04*max(housePos.z,0.);
-          float sun=1.-smoothstep(1.46-spread,1.46+spread,length(spot));
-          float pen=.017+.009*housePos.z;
-          float slat=min(abs(abs(spot.x)-1.12),abs(abs(spot.x)-1.32));
-          float crossbar=abs(mod(spot.y+.11,.22)-.11);
-          float lattice=1.-smoothstep(.005,pen,slat);
-          lattice=max(lattice,step(1.12,abs(spot.x))*(1.-smoothstep(.003,pen,crossbar)));
           // Occlude the patch with the desk top projected along the same ray.
           vec2 desk=abs(housePos.xz-vec2(0.,1.67)-vec2(sunlight.x,1.)*.86/sunlight.y)-vec2(1.66,.725);
           float clear=smoothstep(-.045,.055,max(desk.x,desk.y));
-          float shaft=sun*clear*(1.-lattice*.74);
+          float shaft=windowLight(housePos)*clear;
           float entry=(1.-smoothstep(.58,.96,abs(housePos.z-2.8)))*(1.-smoothstep(-4.55,-1.55,housePos.x));
-          totalEmissiveRadiance+=diffuseColor.rgb*light.r*sunlight.z*
-            (shaft*vec3(.88,.68,.45)+opening*entry*vec3(.39,.43,.49));
+          totalEmissiveRadiance+=diffuseColor.rgb*light.r*
+            (shaft*vec3(.88,.68,.45)+opening*entry*climate.x*vec3(.39,.43,.49));
         `:''}
         totalEmissiveRadiance+=diffuseColor.rgb*(light.g*climate.x*vec3(.115,.165,.205)
           +light.b*climate.y*vec3(.82,.36,.13));
         `:''}
         ${exposed?`
           float up=normalize(upNormal).y;
-          float wet=climate.z*clamp(.23+.8*up-.3*patina,0.,1.);
+          // Project the eave footprint. Beam undersides, plinths below
+          // the gallery and the recessed doorway don't catch open snow.
+          float exposure=${kind==='fired'?'1.':`smoothstep(-.18,.28,
+            max(abs(housePos.x)-5.18,abs(housePos.z-3.75)-4.68)+.18*patina)`};
+          float wet=climate.z*exposure*clamp(.21+.68*up-.73*patina,0.,1.);
+          ${kind==='fired'?'wet*=.54+.46*glaze;':''}
           roughnessFactor=mix(roughnessFactor,.27,wet);
           diffuseColor.rgb*=1.-.31*wet;
-          float snow=climate.w*smoothstep(.46,.94,up+.31*patina);
+          float snow=climate.w*exposure*smoothstep(.39,1.08,up+.88*patina);
+          ${kind==='fired'?`
+            // Powder fills the pans instead of tracing a bright grid on
+            // every ridge. Keep the vertical drip lips readable at a distance.
+            float coat=smoothstep(.21,.74,up+.17*patina);
+            snow=mix(snow,climate.w*coat*(.67+.26*channel),.68);
+          `:''}
           ${plane==='bridge'?`
-            float track=abs(housePos.z-2.8+.034*sin(housePos.x*2.));
+            float drift=texture2D(powder,housePos.xz*vec2(.34,.48)).b-.5;
+            float track=abs(housePos.z-2.8+.065*sin(housePos.x*2.)+.49*drift);
+            snow*=clamp(.79+1.28*drift+.23*patina,.19,1.);
             float cover=smoothstep(5.15,5.89,-housePos.x+.52*patina);
-            float broken=smoothstep(.14,.62,track+.62*patina);
-            snow*=cover*(.18+.82*broken);
+            float broken=smoothstep(.14,.62,track+.19*patina);
+            snow*=cover*(.032+.968*broken);
             roughnessFactor=mix(roughness,roughnessFactor,cover);
           `:''}
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.79,.85,.94),snow);
@@ -131,6 +185,11 @@ export function finishes(m,maps){
       `).replace('#include <normal_fragment_maps>',`
         vec2 slope=(pores.xy*2.-1.)*normalScale;
         normal=normalize(tbn*vec3(slope,1.));`);
+      // Blend the granite shelf, piers and split rock together into
+      // the same low cloud layer, even when the camera looks down.
+      if(kind==='granite')shader.fragmentShader=shader.fragmentShader.replace(
+        '#include <fog_fragment>',`#include <fog_fragment>
+        gl_FragColor.rgb=mix(fogColor,gl_FragColor.rgb,smoothstep(-8.,-1.1,housePos.y));`);
     };
     return mat;
   }
@@ -139,6 +198,7 @@ export function finishes(m,maps){
   m.weather=climate.value;
   m.sunlight=sunlight.value;
   m.opening=opening;
+  m.lampBounce=lampBounce;
   m.lime=finish(clay(0xeee9e0,.94),'chalk',.34,.39,'inside');
   m.facade=finish(clay(0xdadbd5,.92),'lime',.54,.47,'outside',true);
   m.window=finish(clay(0xe3e2db,.95),'lime',.39,.38,'window');

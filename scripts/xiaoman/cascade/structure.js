@@ -36,7 +36,10 @@ export function footing(house,m){
     for(let j=0;j<a.count;j++){
       const u=a.getX(j),v=a.getY(j),w=a.getZ(j);
       const split=1+.091*Math.sin(u*9+v*4+w*3+phase);
-      a.setXYZ(j,u*split+.2*v,Math.min(.76,v),w*split);
+      // Return the lower end into the bedrock instead of leaving a
+      // pointed tip suspended above the cloud layer.
+      const embed=T.MathUtils.smoothstep(-v,.05,.78);
+      a.setXYZ(j,u*split+.2*v,Math.min(.76,v),w*split+2.35*embed);
     }
     g.computeVertexNormals();
     const stone=mesh(p,g,m.sill,x,top-.76*h,1.19+.46*rand());
