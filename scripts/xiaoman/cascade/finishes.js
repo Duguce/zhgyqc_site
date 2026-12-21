@@ -1,5 +1,5 @@
 import {branches,alcove,soffit,paperLight,paperSpill} from './atmosphere.js';
-import {firedClay,stone,limewash,cliffMap,cliffSurface} from './patina.js';
+import {firedClay,stone,limewash,seasonedWood,cliffMap,cliffSurface} from './patina.js';
 import {aperture} from './daylight.js';
 import {woodSurface} from './timber.js';
 import {deck,deckLight,dressedSteps,leafFall} from './trail-light.js';
@@ -135,6 +135,7 @@ export function finishes(m,maps,daylight,weights){
             ${soffit}
             float sheltered=(1.-skyAccess)*smoothstep(3.12,3.91,housePos.y);
             diffuseColor.rgb*=1.-.19*sheltered*(1.-facing);
+            ${seasonedWood}
           `}
         `:''}
         ${kind==='fired'?firedClay(mat.vertexColors):''}

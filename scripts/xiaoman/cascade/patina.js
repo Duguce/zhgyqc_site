@@ -44,7 +44,34 @@ export const firedClay=field=>`
   diffuseColor.rgb*=1.-lap*(.24+.09*channel);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.049,.068,.032),growth*.56);
   roughnessFactor=clamp(roughnessFactor+.14*glaze+.12*growth-.095,.31,1.);
+  ${field?`
+    // Porous tile ends hold moisture after the convex tiles have dried.
+    // Let the deposits gather in broken patches at overlapping joints.
+    float pocket=channel*(.38+.62*lap)*smoothstep(-.12,.19,deposit-.58*patina);
+    float salt=pocket*smoothstep(.014,.18,patina+.15*deposit);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.092,.119,.059),.34*pocket);
+    diffuseColor.rgb+=vec3(.065,.054,.038)*salt*(1.-film.y);
+    roughnessFactor=mix(roughnessFactor,.89,pocket*.55);
+  `:''}
   ${field?'':rosette}
+`;
+
+// Extended exposure erodes the softer grain first. The UV runs with
+// each beam, so checks stay attached to the cut, including sloped rafters.
+export const seasonedWood=`
+  float splash=1.-smoothstep(.17,.77,housePos.y+.21*patina+.15*fibre);
+  float openFace=clamp(.57+.28*upNormal.y-.21*upNormal.z-.09*upNormal.x,0.,1.);
+  float faded=openFace*(1.-.74*sheltered)*(.4+.51*skyAccess+.09*layer);
+  float dryGrain=smoothstep(-.09,.21,patina-.49*fibre+.03*layer);
+  float bleach=faded*(.23+.67*dryGrain)+.24*rubbed;
+  float checkWidth=fwidth(timber.y);
+  float checks=(1.-smoothstep(-.29,-.116,patina))*(1.-smoothstep(.002,.012,checkWidth));
+  checks*=smoothstep(-.08,.19,-fibre+.08*layer)*(1.-endFace);
+  float stain=splash*(.19+.81*weather)*(1.-.73*rubbed);
+  vec3 oldGrain=vec3(1.51,1.31,1.14)*grey;
+  diffuseColor.rgb=mix(diffuseColor.rgb,oldGrain,.55*bleach);
+  diffuseColor.rgb*=1.-.42*checks-vec3(.32,.225,.18)*stain;
+  roughnessFactor=mix(roughnessFactor,.9,.33*bleach+.25*checks);
 `;
 
 // Use the local cut for mineral grain and the building coordinates for
@@ -75,17 +102,33 @@ export const stone=`
 export const limewash=`
   vec2 face=vec2(housePos.x+housePos.z,housePos.y);
   float stroke=texture2D(normalMap,mat2(.42,.111,-.17,.71)*face+vec2(.082*wash,.037*grain)).b-.5;
-  float seep=texture2D(normalMap,face*vec2(2.12,.21)+.023*wash).b-.5;
-  float base=housePos.y+.24*wash+.103*grain+.07*stroke;
+  float soakDepth=texture2D(normalMap,face*vec2(.147,.184)+vec2(.17,.41)).b-.5;
+  float seep=texture2D(normalMap,face*vec2(1.77,.21)+vec2(.024*wash,.67*soakDepth)).b-.5;
+  float base=housePos.y+.24*wash+.103*grain+.07*stroke+.76*soakDepth;
   float rising=1.-smoothstep(.19,.88,base);
   float waterLine=1.-smoothstep(.009,.076,abs(base-.54-.12*seep));
   float surround=1.-smoothstep(.31,.86,light.r);
   float sand=smoothstep(.135,.37,-.71*grain-.41*stroke+.073*surround+.094*rising+.39*seep);
   float drip=smoothstep(.046,.24,seep+.41*wash)*surround*smoothstep(1.37,3.18,housePos.y);
+  // Water collects in the narrow reveals beside posts, then breaks into
+  // thin trails. Use the same spacing as the entrance and window casings.
+  float zPost=min(abs(abs(housePos.z-2.8)-2.045),abs(housePos.z-6.197));
+  float xPost=min(abs(abs(housePos.x)-1.92),min(abs(abs(housePos.x)-3.34),abs(abs(housePos.x)-4.34)));
+  float postDist=mix(xPost,zPost,abs(upNormal.x));
+  float reveal=1.-smoothstep(.06,.27,postDist+.18*seep+.1*grain);
+  float runoff=smoothstep(-.026,.147,seep+.18*grain-.1*stroke-.55*soakDepth);
+  float streak=runoff*(.11+.75*reveal)*smoothstep(.35,2.91,base+.71*wash);
+  float damp=1.-smoothstep(.29,.76,base-.19*runoff-.22*reveal);
+  float lost=smoothstep(.087,.275,-grain-.55*stroke+.26*seep+.08*damp);
+  float chips=lost*(.08+.46*damp+.23*reveal);
+  float bloom=waterLine*smoothstep(-.09,.08,stroke+.55*grain)*(1.-film.y);
   vec3 plaster=mix(vec3(.89,.91,.94),vec3(.67,.52,.351),sand*.46);
   plaster*=1.+.19*stroke+.08*grain-.102*surround-.21*drip;
   plaster*=mix(vec3(1.),vec3(.69,.735,.64),rising);
   plaster*=1.+.061*waterLine-film.y*(.157*rising+.105*drip);
+  plaster*=1.-vec3(.24,.28,.34)*streak-vec3(.26,.19,.25)*damp*runoff;
+  plaster=mix(plaster,vec3(.45,.34,.231)*(1.+grain),chips);
+  plaster+=vec3(.16,.14,.109)*bloom;
   plaster*=mix(vec3(1.),vec3(.87,.91,.95),smoothstep(2.97,4.,housePos.y));
   diffuseColor.rgb*=mix(vec3(1.),plaster,outer);
   roughnessFactor=mix(roughnessFactor,clamp(.91+.08*sand-.12*rising*film.y,.61,1.),outer);

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {cloudField,lowMist,foundation} from './bedrock.js';
-import {stands,canopy} from './canopy.js';
+import {stands,canopy,foliage,boughs} from './canopy.js';
 import {sin,cos,group,mesh,batch,random} from './studio.js';
 
 // An irregular profile and shallow relief give the forested ledges
@@ -49,10 +49,16 @@ function outcrop(parent,mat,x,top,z,w,h,yaw,depth,flip=false,crest){
 // at different scales and angles, keeping the bridge corridor unobstructed.
 function grove(parent,mat,x,y,z,h,yaw,shrub=false,flip=false,rootScale=1){
   const g=new T.PlaneGeometry(1,1,22,18);
-  const {position,uv}=g.attributes;
+  const {position,uv}=g.attributes,light=foliage(g);
+  const seed=sin(x*2.13-z*1.87);
   for(let i=0;i<uv.count;i++){
     const u=uv.getX(i),v=uv.getY(i);
-    const relief=.044*sin(8*u+v*2)*sin(v*8+u);
+    const a=flip?1-u:u;
+    const crown=T.MathUtils.smoothstep(v,shrub?.39:.56,shrub?.66:.9);
+    const lobe=sin(13*a+3*v+seed)*cos(14*v+seed);
+    const relief=.044*sin(8*u+v*2)*sin(v*8+u)+crown*(.053*lobe+.032*seed);
+    const tip=Math.min(1,Math.abs(a-(shrub?.43:.61))*2.1);
+    light.setXYZ(i,.32+.37*crown+.18*lobe,crown*(.31+.68*tip),1);
     const root=1-T.MathUtils.smoothstep(v,0,.29);
     // Fold the base back into the rock while keeping the crown clear.
     // A pine's root fan hugs the rock instead of cutting through the
@@ -63,6 +69,7 @@ function grove(parent,mat,x,y,z,h,yaw,shrub=false,flip=false,rootScale=1){
     uv.setX(i,(shrub?.472:.005)+(flip?1-u:u)*(shrub?.522:.427));
   }
   mesh(parent,g,mat,x,y,z).rotation.y=yaw;
+  boughs(parent,mat,g,x,y,z,h,yaw,shrub,flip);
 }
 
 // Trailing vines share the pine draw. Below the atlas (negative V),
@@ -136,10 +143,28 @@ function understory(land,mat,{edge,roots}){
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(points,3));
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  const light=foliage(g);
+  for(let i=0;i<light.count;i++)light.setXYZ(i,.5,0,1);
   g.setIndex(indices);
   g.computeVertexNormals();
   mesh(land,g,mat);
 }
+
+// Integrate a shallow, humid layer over the sight line. Unlike view Z,
+// the path length stays the same when the camera pans past a ridge.
+// Evaluate at vertices: no depth target, blur pass or extra noise reads.
+const airPath=`
+  uniform float humidity;
+  varying vec2 air;
+  float vapour(float y){return 1.-smoothstep(-3.,9.,y);}
+  vec2 pathTo(vec3 p){
+    float range=length(p-cameraPosition);
+    float layer=(vapour(cameraPosition.y)+4.*vapour(.5*(p.y+cameraPosition.y))+vapour(p.y))/6.;
+    float d=max(0.,range-5.);
+    float tau=d*(.0035+.0057*layer+.008*humidity)+.00049*humidity*d*d;
+    return vec2(1.-exp(-tau),layer);
+  }
+`;
 
 function bank(scene,maps,landscape,anchor){
   const land=group(scene);
@@ -153,17 +178,26 @@ function bank(scene,maps,landscape,anchor){
     mat.customProgramCacheKey=()=>pine?'pine':'cliff';
     mat.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,landscape,{breeze});
-      shader.vertexShader=stands+'uniform vec2 breeze;varying vec3 place;\n'+shader.vertexShader.replace(
+      const crown=pine?'varying vec2 needles;':'';
+      shader.vertexShader=stands+airPath+crown+(pine?'attribute vec4 foliage;':'')+'uniform vec2 breeze;varying vec3 place;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>',`#include <begin_vertex>
         vec3 root=(modelMatrix*vec4(position,1.)).xyz;
-        stand=woodland(root);
+        stand=woodland(root);air=pathTo(root);
         place=root;
         ${pine?`
-          float sway=smoothstep(.36,1.,uv.y)*(.19+abs(breeze.y));
+          needles=foliage.xz;
+          // Ease a side spray out at grazing angles before it turns into
+          // a hard sliver. Never fade the trunk or the main silhouette.
+          if(foliage.w>.5){
+            float face=abs(dot(normalize(cameraPosition-root),mat3(modelMatrix)*normal));
+            needles.y*=smoothstep(.07,.36,face);
+          }
+          float sway=foliage.y*(.19+abs(breeze.y));
           float phase=position.x*.57+position.y*1.12+breeze.x*1.54;
           transformed.x+=sway*(.038*breeze.y+.018*sin(phase)+.006*sin(2.2*phase));
+          transformed.y+=sway*.009*cos(phase*1.36);
         `:''}`);
-      shader.fragmentShader=canopy+clouds+shader.fragmentShader.replace(
+      shader.fragmentShader=canopy+clouds+crown+'varying vec2 air;'+shader.fragmentShader.replace(
         '#include <map_fragment>',`#include <map_fragment>
         ${pine?`
           if(vMapUv.y<0.){
@@ -176,14 +210,16 @@ function bank(scene,maps,landscape,anchor){
       // atlas texels before they can mask a more distant branch.
       if(pine)shader.fragmentShader=shader.fragmentShader.replace(
         '#include <alphatest_fragment>',`
+          // Cool light reaches under a bough, warm light grazes its tips.
+          float exposure=needles.x-.5;
+          diffuseColor.rgb*=1.+exposure*(vec3(.32,.28,.16)+conditions.x*vec3(.51,.42,.28));
+          diffuseColor.a*=needles.y;
           if(diffuseColor.a<.045)discard;
           diffuseColor.a*=smoothstep(.045,.36,diffuseColor.a);`);
       shader.fragmentShader=shader.fragmentShader.replace(
-        '#include <fog_fragment>',`#include <fog_fragment>
-        // Separate distant stands without blurring the needle silhouettes.
-        float humid=smoothstep(.011,.036,fogDensity);
-        float depthHaze=(.16+.14*humid)*smoothstep(14.,41.,vFogDepth);
-        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,depthHaze);
+        '#include <fog_fragment>',`
+        vec3 veil=fogColor*mix(vec3(.82,.91,1.01),vec3(1.025,1.012,1.),air.y);
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,veil,air.x);
         ${lowMist}
         ${pine?'':`
           float hem=min(vMapUv.x,1.-vMapUv.x);
@@ -286,9 +322,9 @@ function waterfall(parent,plate,landscape){
   const flow=new T.ShaderMaterial({
     transparent:true,depthWrite:false,
     uniforms:{...landscape,lowSky:{value:parent.fog.color},gust,runoff,time,frost,shade,haze,plate:{value:plate}},
-    vertexShader:stands+`varying vec2 v; varying vec3 place;
-      void main(){place=(modelMatrix*vec4(position,1.)).xyz;stand=woodland(place);v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:canopy+clouds+`uniform sampler2D plate; uniform vec3 lowSky; uniform float gust,runoff,time,frost,shade,haze; varying vec2 v;
+    vertexShader:stands+airPath+`varying vec2 v; varying vec3 place;
+      void main(){place=(modelMatrix*vec4(position,1.)).xyz;stand=woodland(place);air=pathTo(place);v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:canopy+clouds+`varying vec2 air; uniform sampler2D plate; uniform vec3 lowSky; uniform float gust,runoff,time,frost,shade,haze; varying vec2 v;
       float noiseAt(vec2 p){return texture2D(grain,p).r-.5;}
       // Advect two overlapping samples of the water. Each fades out
       // before wrapping, so the rock shelf and the river lip stay fixed.
@@ -352,6 +388,10 @@ function waterfall(parent,plate,landscape){
         col=mix(col,vec3(.51,.66,.81),haze+.28*pool);
         float coverage=smoothstep(.0,.068,min(v.x,1.-v.x));
         col*=mix(vec3(1.),vec3(.105,.195,.37),shade);
+        // The shelf is recessed behind the pines. Keep the white water
+        // bright, with scattering concentrated in the shadowed ravine.
+        float hollow=smoothstep(.02,.29,abs(v.x-.5));
+        col=mix(col,lowSky,air.x*(.065+.15*hollow+.11*pool)*(1.-haze));
         if(v.y<.24){
           float wave=stratus(place);
           col=mix(lowSky*(1.+.39*wave),col,smoothstep(.055,.207,v.y-.04*wave));
@@ -425,7 +465,8 @@ function mist(scene,soft,clock){
 
 export function valley(scene,m,maps,soft,weights){
   const grain=turbulence(),clock={value:0};
-  const landscape={grain:{value:grain},mistTime:clock,seasons:{value:weights},conditions:{value:m.weather}};
+  const humidity={value:0};
+  const landscape={humidity,grain:{value:grain},mistTime:clock,seasons:{value:weights},conditions:{value:m.weather}};
   const cloudCover={value:0},valleyFog={value:0};
   maps.sky.wrapS=T.MirroredRepeatWrapping;
   maps.sky.repeat.set(2,1);maps.sky.offset.x=.32;
@@ -484,6 +525,7 @@ export function valley(scene,m,maps,soft,weights){
     scene.fog.color.lerp(color.copy(blue).lerp(beige,Math.abs(e.light)*.7).lerp(dark,+e.night),alpha);
     valleyFog.value+=((e.sky==='Fog'?1:0)-valleyFog.value)*alpha;
     scene.fog.density+=(.007+e.cloud*.011+(e.sky==='Fog'?.017:0)-scene.fog.density)*alpha;
+    humidity.value=T.MathUtils.smoothstep(scene.fog.density,.010,.035);
     scene.background.copy(scene.fog.color);
     fog(t,(e.sky==='Fog'?.55:.32+.12*e.cloud+.096*weights.y),alpha);
     fall(dt,e);
