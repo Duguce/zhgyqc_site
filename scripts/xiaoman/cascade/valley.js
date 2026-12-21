@@ -47,7 +47,7 @@ function outcrop(parent,mat,x,top,z,w,h,yaw,depth,flip=false,crest){
 
 // Roots and hanging ivy are part of each stand. Use the two silhouettes
 // at different scales and angles, keeping the bridge corridor unobstructed.
-function grove(parent,mat,x,y,z,h,yaw,shrub=false,flip=false){
+function grove(parent,mat,x,y,z,h,yaw,shrub=false,flip=false,rootScale=1){
   const g=new T.PlaneGeometry(1,1,22,18);
   const {position,uv}=g.attributes;
   for(let i=0;i<uv.count;i++){
@@ -55,8 +55,12 @@ function grove(parent,mat,x,y,z,h,yaw,shrub=false,flip=false){
     const relief=.044*sin(8*u+v*2)*sin(v*8+u);
     const root=1-T.MathUtils.smoothstep(v,0,.29);
     // Fold the base back into the rock while keeping the crown clear.
-    position.setXYZ(i,(u-.5)*h*(shrub?.81:.66),v*h,relief*h-root*1.48);
-    uv.setX(i,(shrub?.467:.001)+(flip?1-u:u)*(shrub?.532:.436));
+    // A pine's root fan hugs the rock instead of cutting through the
+    // adjacent footpath. Shrubs retain their broad crown at ground level.
+    const breadth=shrub?.81:.66*(T.MathUtils.lerp(rootScale,1,T.MathUtils.smoothstep(v,.19,.59)));
+    position.setXYZ(i,(u-.5)*h*breadth,v*h,relief*h-root*Math.min(1.48,h*.31));
+    uv.setY(i,.006+.988*v);
+    uv.setX(i,(shrub?.472:.005)+(flip?1-u:u)*(shrub?.522:.427));
   }
   mesh(parent,g,mat,x,y,z).rotation.y=yaw;
 }
@@ -69,7 +73,8 @@ function understory(land,mat,anchor){
     [-1.8,8,.66,.75,-.13],[-.23,1,1.43,1.11,-.1],[.47,2,.77,.54,.32],
     [1.96,3,1.28,1.21,-.23],[2.75,8,1.16,.83,.08],[3.48,1,.62,.49,.1],
     [4.47,2,1.08,1.02,-.35],[-5.9,1,.74,.65,.08],[-7.87,2,1.29,1.12,.21],
-    [-10.19,2,1.45,.81,.17],[-13.1,1,1.26,.96,-.12],[-15.5,4,1.63,1.03,.09]
+    [-10.19,2,1.45,.81,.17],[-13.1,1,1.26,.96,-.12],[-15.5,4,1.63,1.03,.09],
+    [-12.37,1,.88,1.45,-.16],[-13.89,2,1.14,1.74,.19],[-16.62,1,2.15,1.82,-.11]
   ];
   const rand=random(794),points=[],uv=[],indices=[];
   function vertex(x,y,z,hue,light){
@@ -146,6 +151,12 @@ function bank(scene,maps,landscape,anchor){
           }
         `:''}
         diffuseColor.rgb=diffuse*landscape(sampledDiffuseColor.rgb,${pine?'mix(.13,.97,step(.46,vMapUv.x))':'.96-.73*smoothstep(.72,.93,vMapUv.y)'});`);
+      // Ease the opacity threshold on minified needles. Reject clear
+      // atlas texels before they can mask a more distant branch.
+      if(pine)shader.fragmentShader=shader.fragmentShader.replace(
+        '#include <alphatest_fragment>',`
+          if(diffuseColor.a<.045)discard;
+          diffuseColor.a*=smoothstep(.045,.36,diffuseColor.a);`);
       shader.fragmentShader=shader.fragmentShader.replace(
         '#include <fog_fragment>',`#include <fog_fragment>
         // Separate distant stands without blurring the needle silhouettes.
@@ -175,26 +186,54 @@ function bank(scene,maps,landscape,anchor){
   // The foundation extends underneath the floor and down into the mist.
   outcrop(land,granite,8.1,3.21,3.3,11.2,21,-2.41,1.5,true,
     ridge(-1.35,.76,-.37,[.77,.84,4.76,.19,true,true]));
-  outcrop(land,granite,-7.25,-.23,2.56,11,16,-2.84,2.3,true);
+  outcrop(land,granite,-7.25,-2.88,2.56,11,16,-2.84,2.3,true);
   outcrop(land,granite,-12.2,.65,7.4,18,29,Math.PI,3.1);
   outcrop(land,granite,-2,5.5,10.6,17,30,-2.85,1.6,true);
+  // Beyond the bend, the trail disappears behind a pine-covered spur.
+  outcrop(land,granite,-18.85,6.35,10.23,10,23,-2.58,1.65,true);
+  // Continue the outer face into the lower cloud layer. The broken
+  // tree line interrupts the rock silhouette from oblique angles.
+  outcrop(land,granite,-20.02,-.37,4.86,7.12,16,2.93,1.18,true);
+  grove(land,pines,-19.88,-2.83,2.45,3.46,2.86,true,true);
+  grove(land,pines,-19.41,-3.27,1.83,2.63,2.79,false);
+  grove(land,pines,-19.06,.44,3.38,5.26,-3.21,false,true,.37);
+  grove(land,pines,-17.84,-.32,.98,3.39,-3.02,true);
+  grove(land,pines,-16.36,-.87,.33,2.13,-3.11,true,true);
+  grove(land,pines,-14.38,-.8,.73,1.47,-2.69,true);
+  grove(land,pines,-13.22,-.65,1.13,.97,-2.58,true,true);
+  grove(land,pines,-16.48,1.09,8.89,5.06,-3.13,false,true,.37);
+  grove(land,pines,-18.22,1.12,8.18,3.72,-3.31,true);
+  grove(land,pines,-18.24,1.21,7.56,2.07,-3.21,true,true);
+  grove(land,pines,-14.94,.45,5.08,2.37,-2.12,true,true);
+  grove(land,pines,-18.65,-1.69,1.92,3.63,-3.15,false,false,.37);
+  grove(land,pines,-16.57,-2.78,.46,3.51,-2.97,true);
+  grove(land,pines,-13.77,-2.14,.43,2.19,-2.56,false,true);
+  grove(land,pines,-14.47,-.23,5.56,3.45,-1.98,true);
+  grove(land,pines,-12.32,-1.81,.84,2.18,-2.39,true,true);
+  grove(land,pines,-12.38,-.6,1.16,1.02,-2.47,true);
+  grove(land,pines,-6.35,-1.72,5.14,2.16,-1.84,true,true);
+  grove(land,pines,-5.85,-1.5,4.58,1.51,-2.2,true);
+  grove(land,pines,-7.72,-1.71,4.92,2.59,-1.94,true);
   grove(land,pines,6.16,-2.65,1.48,5.15,-2.69);
 
-  grove(land,pines,-6.93,-3.29,.18,5.83,-2.02,true,true);
+  // Turn the trunk towards the approach so that it stays in view as
+  // the eye passes the rock. The roots tuck into the near buttress.
+  grove(land,pines,-6.64,-3.48,.03,4.81,-1.98,false,true,.43);
   grove(land,pines,-8.93,-2.84,6.48,6.2,-2.36);
   grove(land,pines,-10.62,-1.92,6.12,4.56,-1.39,true);
-  grove(land,pines,-12.27,-1.87,5.71,4.82,-1.86,true);
+  grove(land,pines,-12.27,-1.87,5.99,4.82,-1.86,true);
 
   // The near face below the bridge also hides the flat lower ends of
   // the shrubs. The top stays under the railing all the way to the door.
-  outcrop(land,granite,-10.35,-1.95,.27,12,14,-2.42,1.49,true);
+  outcrop(land,granite,-9.63,-1.93,.48,9.3,14,-1.98,.94,true);
   outcrop(land,granite,-8.43,-.87,.64,6.8,13,-2.59,.94);
   outcrop(land,granite,4.82,-1.76,.06,9.3,15,-2.47,1.4);
   // Stagger shrubs below the gallery and on the opposite ledge. Their
   // roots sit behind the rock relief, away from the bridge and flight path.
-  grove(land,pines,-4.93,-3.46,.41,3.72,-2.93,true);
+  grove(land,pines,-4.93,-3.3,.18,3.28,-2.05,true);
   grove(land,pines,-1.27,-3.3,.25,2.81,-2.61,true,true);
   grove(land,pines,-8.8,-4.22,.16,3.31,-2.28,true);
+  grove(land,pines,-6.72,-3.31,.07,2.49,-2.36,true,true);
   grove(land,pines,-11.78,-2.95,6.42,3.24,-1.85,false,true);
   grove(land,pines,10.62,.32,-19.16,5.4,-.84,true,true);
   grove(land,pines,-9.17,-1.84,-17.5,5.1,.61,true);

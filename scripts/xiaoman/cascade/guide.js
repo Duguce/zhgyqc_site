@@ -7,7 +7,7 @@ const smooth=T.MathUtils.smoothstep;
 // (offsets in metres), then hand off to the bridge in world space.
 const drift=new T.CatmullRomCurve3([
   V(-.67,-.56,-3.6),V(-.46,.07,-2.8),V(-.36,.27,-2.48),
-  V(.48,-.17,-3.23),V(.22,-.45,-3.75),V(-.24,-.16,-3.21),
+  V(.53,.014,-3.23),V(.62,-.16,-3.75),V(.22,-.095,-3.21),
   V(-.31,.18,-2.65),V(.02,.016,-2.55)
 ],false,'catmullrom',.43);
 

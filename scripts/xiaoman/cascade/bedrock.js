@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {bays,bend,landing,nearestPath,steps,trestle} from './trail.js';
 import {mesh,random,sin,cos} from './studio.js';
 
 // Sample the same moving cloud field along each view ray. Blending
@@ -52,11 +53,10 @@ function inMist(mat,landscape){
 }
 
 // World metres. Masonry and the sockets cut into the cliff use the same
-// bearing lines. The bridge group's local origin is one metre west.
+// bearing lines.
 export const piers=[-3.96,-1.17,1.17,3.96];
-export const trestle=i=>-5.03-i*1.315;
 const smooth=T.MathUtils.smoothstep;
-const bearings=piers.concat(Array.from({length:6},(_,i)=>trestle(2*i+1)));
+const bearings=piers.concat(Array.from({length:Math.floor(bays/2)},(_,i)=>trestle(2*i+1)));
 
 // Projecting beds break along slanted joints. The dark underside and the
 // narrow top of each ledge share vertices with the continuous shelf.
@@ -77,13 +77,37 @@ export function foundation(scene,m,landscape){
     const distance=Math.min(...bearings.map(a=>Math.abs(a-x)));
     return {x,support:1-smooth(distance,.43,.81)};
   });
-  for(let row=-3;row<beds.length;row++){
+  // Carve the same bed into the continuous slope and the individual
+  // boulders. Keep the rim clear of the kerb even on the tight bend.
+  const summit=steps.at(-1);
+  function seatRock(x,y,z){
+    if(x>landing+1.4||z>8.5||y<-.8)return y;
+    const {distance,height}=nearestPath(x,z);
+    const limit=height-.29;
+    return T.MathUtils.lerp(Math.min(y,limit),y,smooth(distance,1.08,1.62));
+  }
+  // Return the top course into the hillside. The bank under the last
+  // steps rises to a walkable shoulder, then disappears into the pines.
+  function shoulder(x,y,z){
+    const along=(z-summit.z)*summit.dx-(x-summit.x)*summit.dz;
+    const across=(x-summit.x)*summit.dx+(z-summit.z)*summit.dz;
+    const weight=smooth(along,-2.2,-.68)*(1-smooth(Math.abs(across),1.4,2.14));
+    const bed=summit.y-.158+.375*Math.min(0,along)+.15*Math.max(0,along);
+    return T.MathUtils.lerp(y,bed,weight);
+  }
+  const capRows=9;
+  for(let row=-capRows;row<beds.length;row++){
     const [depth,step,tone,toe=0]=beds[Math.max(0,row)];
     for(let j=0;j<=count;j++){
       const {x,support}=columnsAt[j];
       const house=smooth(x,-6.1,-4.53);
+      // Grow a shoulder under the path, breaking away below the first
+      // timber bay. Round the outer spur back into the forested bank.
+      const spur=1-smooth(x,landing-.1,landing+1.26);
+      const slope=Math.max(0,bend-x);
       const crest=-1.19+.397*house+.043*sin(x*5)-Math.max(0,x-4.76)*1.2;
-      const edge=4.36-2.98*house+4*smooth(x,4.6,9);
+      const edge=4.36-2.98*house+4*smooth(x,4.6,9)
+        -spur*(3.4+.28*sin(x*2.9)+.48*cos(x*1.25))+7*(1-smooth(x,-22,-17));
       const dip=.23*sin(x*1.62)+.31*sin(x*.74+.23*depth)+.083*cos(x*4.9);
       const relief=.74+.38*sin(x*1.83+depth*.51)+.21*cos(x*4.35);
       const drift=x+.15*depth+.22*sin(.81*depth+x*.45);
@@ -99,11 +123,20 @@ export function foundation(scene,m,landscape){
       const bedY=T.MathUtils.lerp(natural,foot+1.94-depth,bearing);
       const seat=support*smooth(bedY,-3.87,-3.12);
       const shelf=toe*bearing*(1+.09*cos(8*x)+.045*sin(19*x));
-      const z=row<0?lip-row*2.54:edge+(step*relief+lip-edge)*(1-.94*seat)-shelf;
+      const reach=7.62+2.3*smooth(-row,1,9)*smooth(slope,0,1.55);
+      const z=row<0?lip-row*reach/capRows:edge+(step*relief+lip-edge)*(1-.94*seat)-shelf;
       // Leave a flat bedding under the pier feet. In the open bays
       // the upper surface is weathered down between harder seams.
       const crown=(1-support)*(.18*sin(3.1*x+.74*z)+.08*cos(8.3*x)-.11);
-      const y=bedY+crown*(1-smooth(depth,0,1));
+      // Keep the crest just below the treads and cut it down into
+      // the mist beyond the bend, even on ultrawide screens.
+      const rise=.94+.31*Math.min(slope,3.3)+smooth(slope,1.4,2.9)*
+        (.31*Math.max(z-3.7,0)+1.64*smooth(z,6.24,8.24));
+      const top=spur*(rise+.07*sin(3.7*x+z)*smooth(slope,.3,1.4));
+      const skirt=1-smooth(x,-21.9,-17.85);
+      const ridge=bedY+crown*(1-smooth(depth,0,1))+top*(1-smooth(depth,2,8))-12*skirt;
+      const cut=seatRock(x,ridge,z);
+      const y=row<0?shoulder(x,cut,z):cut;
       positions.push(x,y,z);
       // Texture coordinates follow the change of plane, including the
       // exposed horizontal caps and return faces at the joints.
@@ -112,12 +145,61 @@ export function foundation(scene,m,landscape){
       const shadow=1-.47*seat*(1-smooth(Math.abs(y-foot-.15),.16,.61));
       const value=(1+(tone-1)*Math.min(1,relief))*(.94-.44*shelter)*(1-.97*crack)*shadow;
       colors.push(value*.97,value,value*(1.03-.21*knuckle));
-      if(row>-3&&j){
+      if(row>-capRows&&j){
         const i=positions.length/3-1;
         indices.push(i-columns-1,i-columns,i,i-columns-1,i,i-1);
       }
     }
   }
+  // Fractured blocks share the shelf draw and its weather shader.
+  // Flatten their beds and darken the joints where they meet the cliff.
+  function block(x,y,z,w,h,d){
+    const n=9,lean=rand()*.29-.14;
+    const buttress=z<3.1||x<-18;
+    // Unwrap around the perimeter to keep the granite grain from
+    // streaking across the return faces. Hide the seam against the bank.
+    let rim;
+    for(const [level,radius,light] of [[-.94,.83,.21],[-.21,1,.78],[.36,.74,1.14]]){
+      const start=positions.length/3;
+      const foot=buttress&&level<-.9;
+      const layer=[];
+      for(let j=0;j<n;j++){
+        const a=(j/n+.25)*2*Math.PI,r=(.77+.3*rand())*radius;
+        const dx=w*(cos(a)*r+lean*(level+1))+(foot?.45:0);
+        const dz=d*sin(a)*r+(foot?1.13:0);
+        const dy=h*(level+.17*rand()+.12*dx/w);
+        const py=foot?-7.3+dy*.37:seatRock(x+dx,y+dy,z+dz);
+        layer.push([x+dx,py,z+dz,light*(.71+.38*rand())]);
+      }
+      for(let j=0;j<=n;j++){
+        const [px,py,pz,tone]=layer[j%n];
+        positions.push(px,py,pz);
+        colors.push(tone,tone,tone*.93);
+        uv.push(x+j/n*Math.PI*(w+d)*.59,py*.56);
+        const i=start+j;
+        if(rim&&j)indices.push(i-n-2,i-1,i,i,i-n-1,i-n-2);
+      }
+      rim=layer;
+    }
+    const cap=positions.length/3;
+    for(const [px,py,pz,tone] of rim){
+      positions.push(px,py,pz);
+      colors.push(tone,tone,tone*.93);
+      uv.push(px*.54,pz*.54);
+    }
+    for(let j=1;j<n-1;j++)indices.push(cap,cap+j+1,cap+j);
+  }
+  for(const args of [
+    [-12.39,-.85,1.55,.92,1.47,.71],[-13.56,-.81,1.28,.85,.94,.85],
+    [-14.69,-.62,1.17,1.15,1.12,.76],[-15.9,-.31,1.17,.91,1.69,.83],
+    [-17.3,-.05,1.47,1.12,1.92,1.14],[-18.8,.69,2.79,1.19,1.87,1.23],
+    [-18.84,1.23,4.64,1.16,2.42,1.54],[-18.39,1.73,6.11,.85,1.98,.83],[-15.13,.35,4.55,.78,1.31,.65],
+    [-13.82,.02,4.59,.68,.94,.58],[-11.72,-1.79,1.82,.83,1.78,1.07],
+    [-14.32,-2.81,.95,1.35,2.72,1.11],[-16.35,-2.26,.48,1.04,3.14,1.19],
+    [-8.64,-.94,5.16,1.04,1.38,.89],[-7.45,-.76,5.54,.83,1.51,.91],
+    [-6.56,-2.66,.03,1.43,2.24,1.37],[-6.19,-2.89,.99,1.75,2.44,1.31],
+    [-6.76,-2.75,-.62,.72,1.48,.87]
+  ])block(...args);
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
@@ -125,14 +207,14 @@ export function foundation(scene,m,landscape){
   g.setIndex(indices);g.computeVertexNormals();
   const granite=m.finish(m.rock.clone(),'granite',1.27,.56,'',true);
   granite.vertexColors=true;
-  for(const mat of [granite,m.sill,m.exterior,m.externalOak])inMist(mat,landscape);
+  for(const mat of [granite,m.paving,m.sill,m.exterior,m.externalOak])inMist(mat,landscape);
   mesh(scene,g,granite).name='CliffShelf';
 
   // Sample the built shelf, including its faults and socket clearances.
   // Each plant is rooted in the same edge that is visible in the mesh.
   return (x,row)=>{
     const j=Math.round((x+22)*count/34);
-    const i=(row+3)*columns+j;
+    const i=(row+capRows)*columns+j;
     return new T.Vector3().fromBufferAttribute(g.attributes.position,i);
   };
 }

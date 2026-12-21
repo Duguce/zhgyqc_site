@@ -5,8 +5,8 @@ import {V,PI,sin} from './studio.js';
 const curve=points=>new T.CatmullRomCurve3(points.map(p=>V(...p)),false,'catmullrom',.42);
 export const clamp=x=>Math.min(1,Math.max(0,x));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
-const path=curve([[-3.6,1.8,-9.6],[-8.7,3.4,-11.6],[-14.4,4.9,-11.7],[-15.2,3.45,-4.9],
-  [-13,1.65,2.55],[-10.2,1.49,2.8],[-6.8,1.48,2.8],[-4,1.51,2.8],
+const path=curve([[-3.6,1.8,-9.6],[-8.7,3.4,-11.6],[-15.4,5.2,-11.7],[-18.1,4.79,-5.15],
+  [-14.63,2.32,2.32],[-10.2,1.49,2.8],[-6.8,1.48,2.8],[-4,1.51,2.8],
   [-1.71,1.62,3.59],[-.89,1.75,5.26],[0,1.78,5.99]]);
 // Ease the first and last metre without speeding up the threshold crossing.
 function travel(t){
@@ -53,19 +53,22 @@ export function journey(camera,scene,soft,m,door,options){
   let yaw=0,pitch=0,pan=0,tilt=0;
   function approach(u,point){
     path.getPoint(u,point);
-    // Ease out the lateral drift before the railing and stay on the
-    // centre line through the sill. The guide follows the very same arc.
-    const straight=ease((u-.347)/.085)*(1-ease((u-.671)/.106));
-    point.z+=(2.8-point.z)*straight;
+    // One continuous cross-valley sweep. Interpolating the individual
+    // Z knots here would accelerate twice before braking over the steps.
+    const sweep=-11.7+14.5*ease((u-.17)/.281);
+    const weight=ease((u-.15)/.049)*(1-ease((u-.671)/.106));
+    point.z+=(sweep-point.z)*weight;
   }
   function flight(seconds){
     const u=travel(seconds/entryDuration);
     approach(u,camera.position);
     // Pan independently of forward speed. Frame the waterfall, then the
     // facade and the open doors, finally settle on the desk's exact axis.
-    const turn=-1.215+1.85*ease(u/.222)-.635*ease((u-.222)/.216)
+    // Let narrow viewports see the bend before we align with the rails.
+    const bend=.247*(1-ease((camera.aspect-.46)/.95))*ease((u-.173)/.105)*(1-ease((u-.278)/.133));
+    const turn=bend-1.215+2.192*ease(u/.248)-.977*ease((u-.248)/.194)
       -Math.PI/2*ease((u-.615)/.355);
-    const down=.018+.23*ease(u/.21)-.248*ease((u-.21)/.19)
+    const down=.018+.386*ease(u/.31)-.404*ease((u-.31)/.17)
       +.108*ease((u-.61)/.185)-(.108-.31/5.29)*ease((u-.795)/.205);
     target.set(Math.cos(turn),-down,sin(turn)).add(camera.position);
     camera.fov=58-9*ease((u-.68)/.32);

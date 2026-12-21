@@ -2,6 +2,7 @@ import {branches,alcove,soffit,paperLight,paperSpill} from './atmosphere.js';
 import {firedClay,stone,limewash} from './patina.js';
 import {aperture} from './daylight.js';
 import {woodSurface} from './timber.js';
+import {plankPitch,plankStart} from './trail.js';
 import * as T from 'three';
 
 export const reliefs=['lime','chalk','elm','fired','granite','washi','bronze','nap','irradiance'];
@@ -42,19 +43,23 @@ export function finishes(m,maps,daylight){
     mat.bumpMap=null;
     mat.normalMap=normal;
     mat.normalScale.setScalar(scale);
-    mat.customProgramCacheKey=()=>['craft',plane,exposed,kind,mat.vertexColors].join('/');
+    mat.customProgramCacheKey=()=>['craft',plane,exposed,kind,mat.vertexColors,mat===m.paving].join('/');
     mat.onBeforeCompile=shader=>{
+      const paving=mat===m.paving;
       Object.assign(shader.uniforms,{climate,film,sunlight,bounceLight:daylight.bounce,opening,lampBounce,variation:{value:contrast},baked:{value:maps.irradiance}});
       if(shaded)Object.assign(shader.uniforms,{crown:{value:maps.penjing},flutter:daylight.flutter});
       if(plane==='floor'||kind==='nap')daylight.bind(mat,shader);
       if(plane==='bridge')shader.uniforms.powder={value:maps.granite};
-      shader.vertexShader=(timber?'attribute vec4 timber;varying vec4 woodcut;\n':'')+'varying vec3 housePos;varying vec3 upNormal;\n'+shader.vertexShader.replace(
+      shader.vertexShader=(paving?'attribute vec3 paving;varying vec3 course;\n':'')+
+        (timber?'attribute vec4 timber;varying vec4 woodcut;\n':'')+'varying vec3 housePos;varying vec3 upNormal;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>',`#include <begin_vertex>
           ${timber?'woodcut=timber;':''}
+          ${paving?'course=paving;':''}
           housePos=(modelMatrix*vec4(position,1.)).xyz;
           upNormal=mat3(modelMatrix)*normal;`);
       shader.fragmentShader=`
         ${timber?'varying vec4 woodcut;':''}
+        ${paving?'varying vec3 course;':''}
         varying vec3 housePos;
         varying vec3 upNormal;
         uniform vec4 climate;
@@ -117,8 +122,12 @@ export function finishes(m,maps,daylight){
             // The walkway is burnished along its centre. Shallow gaps
             // retain a little more damp than the exposed plank faces.
             float path=1.-smoothstep(.15,.713,abs(housePos.z-2.8)+.156*fibre);
-            float joint=abs(mod(housePos.x+5.078,.246)-.123);
-            float edge=1.-smoothstep(.004,.025+fwidth(joint),joint);
+            // Measure the footprint before wrapping. Once one pixel
+            // covers a board, use the mean joint coverage instead.
+            float span=fwidth(housePos.x);
+            float joint=abs(mod(housePos.x+${-plankStart},${plankPitch})-${plankPitch/2});
+            float edge=1.-smoothstep(max(0.,.005-.5*span),.024+.5*span,joint);
+            edge=mix(edge,${.029/plankPitch},smoothstep(.04,.18,span));
             diffuseColor.rgb*=1.+.14*path-.33*edge;
             roughnessFactor-=.11*path;
           `:`
@@ -172,6 +181,16 @@ export function finishes(m,maps,daylight){
           diffuseColor.rgb*=mix(vec3(1.14,1.13,1.09),vec3(.73,.79,.83),dampRock);
           diffuseColor.rgb*=mix(vec3(1.),vec3(.77,.91,.43),lichen);
         `:kind==='granite'?stone:''}
+        ${paving?`
+          // The worn strip turns with the stairs. Leave a mossy margin
+          // below the kerbs and a soft occlusion at the foot of each riser.
+          float border=smoothstep(.35,.78,abs(course.x)+.1*grain);
+          float recess=1.-smoothstep(0.,.074+fwidth(course.y),course.y);
+          float stain=smoothstep(.03,.34,.31*grain+.38*seep-patina)*border;
+          diffuseColor.rgb*=course.z*(.87+.44*ledge-.16*border-.33*ledge*recess);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.058,.072,.029),stain*.56);
+          roughnessFactor=clamp(roughnessFactor-.13*ledge*(1.-border)+.1*stain,.44,.97);
+        `:''}
         ${plane?`
         ${projection[plane]}
         vec2 cell=vec2(mod(bay,2.),floor(bay*.5));
@@ -312,6 +331,9 @@ export function finishes(m,maps,daylight){
             snow*=cover*(.032+.968*broken);
             roughnessFactor=mix(roughness,roughnessFactor,cover);
           `:''}
+          ${paving?`
+            snow*=clamp(.19+.77*border+.39*recess+.59*grain,.06,1.);
+          `:''}
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.79,.85,.94),snow);
           roughnessFactor=mix(roughnessFactor,.94,snow);
         `:''}
@@ -333,6 +355,7 @@ export function finishes(m,maps,daylight){
   m.facade=finish(clay(0xdadbd5,.92),'lime',.54,.47,'outside',true);
   m.window=finish(clay(0xe3e2db,.95),'lime',.39,.38,'window');
   m.roof=finish(clay(0x485364,.76),'fired',.92,.7,'',true);
+  m.paving=finish(m.rock.clone(),'granite',.88,.56,'',true);
   m.sill=finish(m.rock.clone(),'granite',1.06,.62,'',true);
   m.exterior=finish(m.wood.clone(),'elm',.84,.54,'',true);
   m.externalOak=finish(m.oak.clone(),'elm',.7,.52,'',true);

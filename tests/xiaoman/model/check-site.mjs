@@ -1,6 +1,7 @@
 // Exercise the actual distribution model without a browser or the baked clips.
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import './check-trail.mjs';
 import {readModel} from './read-model.mjs';
 import {letter} from '../../../scripts/xiaoman/renderer/letter.js';
 import {director} from '../../../scripts/xiaoman/renderer/bridge.js';
