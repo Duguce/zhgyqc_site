@@ -3,10 +3,17 @@
   {{- $file := resources.Get $path | fingerprint -}}
   {{- $assets = merge $assets (dict $key $file.RelPermalink) -}}
 {{- end -}}
-{{- range $image := slice "sky" "gorge" "crag" "ledge" "penjing" "cabinet" "doors" "carpet" "joinery" -}}
+{{- range $image := slice "sky" "gorge" "crag" "ledge" "penjing" "cabinet" "carpet" "valleys" "sprigs" "portal" -}}
   {{- $src := resources.Get (printf "xiaoman/nest/cascade/%s.png" $image) -}}
-  {{- $map := $src.Process "webp q97" | resources.Copy (printf "nest/cascade/%s.webp" $image) | fingerprint -}}
+  {{- $format := cond (in (slice "valleys" "sprigs" "portal") $image) "webp q94" "webp q97" -}}
+  {{- $map := $src.Process $format | resources.Copy (printf "nest/cascade/%s.webp" $image) | fingerprint -}}
   {{- $assets = merge $assets (dict $image $map.RelPermalink) -}}
+{{- end -}}
+{{- /* Only the clerestory and ceiling still use the original joinery sheet. */ -}}
+{{- $joinery := resources.Get "xiaoman/nest/cascade/joinery.png" -}}
+{{- range $key, $corner := dict "coffer" "TopRight" "transom" "BottomLeft" -}}
+  {{- $map := $joinery.Crop (printf "%dx%d %s webp q97" (div $joinery.Width 2) (div $joinery.Height 2) $corner) | resources.Copy (printf "nest/cascade/%s.webp" $key) | fingerprint -}}
+  {{- $assets = merge $assets (dict $key $map.RelPermalink) -}}
 {{- end -}}
 {{- range $key := slice "lime" "chalk" "elm" "fired" "granite" "washi" "bronze" "nap" "irradiance" -}}
   {{- $file := resources.Get (printf "xiaoman/nest/cascade/%s.png" $key) | resources.Copy (printf "nest/cascade/%s.png" $key) | fingerprint -}}

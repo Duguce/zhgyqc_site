@@ -1,3 +1,4 @@
+import {timberAttribute} from './timber.js';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -37,6 +38,7 @@ export function paints(maps){
   };
 }
 export function mesh(parent,geometry,material,x=0,y=0,z=0){
+  if(material.userData.timber)timberAttribute(geometry);
   const obj=new T.Mesh(geometry,material);
   obj.position.set(x,y,z);
   obj.receiveShadow=!material.isMeshBasicMaterial;
@@ -56,6 +58,17 @@ export function box(p,m,x,y,z,w,h,d,r=0){
       const b=top?position.getZ(i):position.getY(i);
       const vertical=(top?d:h)>(side?d:w);
       uv.setXY(i,(vertical?b:a)/1.85+start,(vertical?a:b)/.96+start);
+    }
+  }
+  if(m.normalMap?.name==='granite'){
+    // A jamb base and a bridge footing should show the same size crystals.
+    // Use the original box face across the bevel to avoid UV stretching.
+    const {position,uv}=geometry.attributes;
+    for(let i=0;i<uv.count;i++){
+      const face=Math.floor(i*3/uv.count);
+      const u=position.getComponent(i,face===0?2:0);
+      const v=position.getComponent(i,face===1?2:1);
+      uv.setXY(i,(u+x*.83+z*.47)/.73,(v+y+z*.27)/.73);
     }
   }
   if(m.normalMap?.name==='lime'){

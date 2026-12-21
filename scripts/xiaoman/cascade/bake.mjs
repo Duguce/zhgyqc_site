@@ -83,16 +83,32 @@ function field(bay,u,v){
   const edge=(d,s=.1)=>1-.33*shade(d,s)-.19*shade(d,.021);
   const corner=edge(4.02-y,.41)*edge(y-.1,.22);
   const posts=distance(z,[0,1.84,3.76,5.58,7.42]);
+  // Soft contact from the scroll brackets. The web tapers away from
+  // the post, leaving open plaster beneath the pierced tip.
+  const bracket=(dx,dy,w,h)=>{
+    const t=clamp(dx/w);
+    const depth=h*(1-t)*(.96-.77*t);
+    const d=hypot(max(0,dx-w),max(0,dy-depth,-dy));
+    return 1-.24*shade(d,.071)-.11*shade(d,.18);
+  };
   if(bay<2){
     const out=bay===1;
     const radius=hypot(x,y-2.17);
     const gap=distance(abs(x),out?[1.92,3.34,4.34]:[1.92,2.44,3.34,4.34])-.072;
     const cabinet=hypot(max(0,abs(x-2.63)-.82),max(0,y-2.61));
-    const f=corner*edge(gap)*edge(radius-1.65,.135)*edge(y-.65,.086);
+    // Only the centre bay has a projecting window sill. The two
+    // horizontal rails continue across the full outer elevation.
+    const sill=hypot(max(0,abs(x)-2.12),abs(y-.62));
+    const apron=out?edge(sill-.055,.096)*edge(abs(y-.46)-.05,.071)*edge(abs(y-.22)-.05,.063):edge(y-.65,.086);
+    const f=corner*edge(gap)*edge(radius-1.65,.135)*apron;
     const trim=out?1-.43*shade(3.94-y,.67):1-.56*shade(cabinet,.22)-.27*glow(x+2.7,y-1.7,.71);
     const reveal=shade(radius-1.63,1.07);
     const daylight=out?shade(radius-1.63,1.28):reveal*trim*(.73+.27*glow(0,y-1.28,1.18));
-    return [f*trim,daylight,out?glow(abs(x)-3,y-3.12,.55):0];
+    const corbel=out?(abs(x)>1.92?bracket(max(0,gap),3.59-y,.47,.36):1):
+      bracket(abs(abs(x)-4.245),3.682-y,.622,.383);
+    const lintel=out?edge(abs(y-3.664)-.078,.12):edge(abs(y-3.83)-.05,.1);
+    const blind=1-.25*shade(hypot(max(0,abs(x)-1.765),max(0,3.523-y,y-3.81)),.106);
+    return [f*trim*corbel*lintel*blind,daylight,out?glow(abs(x)-3,y-3.12,.55):0];
   }
   if(bay===2){
     const dx=abs(z-2.8);
@@ -100,7 +116,9 @@ function field(bay,u,v){
     const ledge=1-.26*shade(abs(y-3.48)-.03,.16);
     const screen=1-.21*shade(abs(dx-1.89)-.056,.085)*smooth((3.25-y)*6);
     const beam=distance(z,[.08,.755,4.825,5.01,6.197,7.39])-.06;
-    return [corner*edge(beam)*edge(jamb,.16)*screen*ledge*edge(y-.29,.22)*edge(abs(y-3.47)-.04,.07)*(1-.55*shade(3.81-y,.64)),
+    const head=bracket(abs(1.86-dx),2.81-y,.55,.41);
+    const tie=edge(abs(y-3.8)-.062,.17);
+    return [corner*edge(beam)*edge(jamb,.16)*screen*ledge*head*tie*edge(y-.29,.22)*edge(abs(y-3.47)-.04,.07)*(1-.55*shade(3.81-y,.64)),
       .7*smooth((3.72-y)*1.6),glow(dx-1.28,y-2.32,.55)];
   }
   if(bay<=4){
@@ -111,7 +129,10 @@ function field(bay,u,v){
     // The roof masks the sky above the window. The back wall receives
     // a broader, weaker reflection than either of the side bays.
     const sky=rear?.34*glow(x,y-1.6,3.6):.85*glow(z-1.54,y-1.79,2.24)+.16*glow(z-2.8,y-3,1.1);
-    return [f*corner*bounce,sky*corner,rear?0:glow(z-2.8,y-1.82,1.16)];
+    const shoulder=rear?bracket(abs(abs(x)-4.245),3.68-y,.622,.383):
+      1-.4*shade(hypot(max(0,posts-.148),max(0,3.28-y)),.113);
+    const rail=edge(abs(y-3.1)-.04,.075)*edge(abs(y-.659)-.042,.068);
+    return [f*corner*bounce*shoulder*rail,sky*corner,rear?0:glow(z-2.8,y-1.82,1.16)];
   }
   if(bay===5||bay===6){
     const depth=v*8-.25;
@@ -119,7 +140,8 @@ function field(bay,u,v){
     const day=glow(x,depth-1.21,2.42);
     if(bay===6){
       const timbers=edge(distance(depth,[0,1.84,3.76,5.58,7.42])-.094,.18)*edge(distance(x,[-2.652,-.884,.884,2.652])-.08,.16);
-      return [edge(rim,.6)*timbers,day*timbers*.87,glow(x-2.65,depth-5.58,1.4)];
+      const inner=1-.32*shade(abs(distance(x,[-3.536,-1.768,0,1.768,3.536])-.766),.055);
+      return [edge(rim,.6)*timbers*inner,day*timbers*.87,glow(x-2.65,depth-5.58,1.4)];
     }
     const furniture=hypot(max(abs(x)-1.55,0),max(abs(depth-1.67)-.76,0));
     const feet=hypot(abs(x)-1.412,abs(depth-1.67)-.551);

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {cloudField,foundation} from './bedrock.js';
+import {cloudField,lowMist,foundation} from './bedrock.js';
 import {stands,canopy} from './canopy.js';
 import {sin,cos,group,mesh,batch,random} from './studio.js';
 
@@ -61,7 +61,61 @@ function grove(parent,mat,x,y,z,h,yaw,shrub=false,flip=false){
   mesh(parent,g,mat,x,y,z).rotation.y=yaw;
 }
 
-function bank(scene,maps,landscape){
+// Trailing vines share the pine draw. Below the atlas (negative V),
+// U stores the leaf hue and -V the light on each side of the fold.
+function understory(land,mat,anchor){
+  const patches=[
+    [-4.45,1,1.12,.76,.23],[-3.14,3,.95,.77,-.11],[-2.52,3,1.28,.94,.15],
+    [-1.8,8,.66,.75,-.13],[-.23,1,1.43,1.11,-.1],[.47,2,.77,.54,.32],
+    [1.96,3,1.28,1.21,-.23],[2.75,8,1.16,.83,.08],[3.48,1,.62,.49,.1],
+    [4.47,2,1.08,1.02,-.35],[-5.9,1,.74,.65,.08],[-7.87,2,1.29,1.12,.21],
+    [-10.19,2,1.45,.81,.17],[-13.1,1,1.26,.96,-.12],[-15.5,4,1.63,1.03,.09]
+  ];
+  const rand=random(794),points=[],uv=[],indices=[];
+  function vertex(x,y,z,hue,light){
+    points.push(x,y,z);
+    uv.push(hue,-light);
+    return points.length/3-1;
+  }
+  for(const [x,row,w,h,angle] of patches){
+    for(let k=0;k<Math.ceil(w*5);k++){
+      const root=anchor(x+(rand()-.5)*w*.8,row);
+      const length=h*(.46+.66*rand()),steps=Math.ceil(length/.083);
+      const lean=angle+.37*(rand()-.5),hue=.08+.34*rand(),phase=rand()*6.28;
+      let last;
+      for(let j=0;j<=steps;j++){
+        const t=j/steps;
+        const a=root.x+lean*t+.037*(sin(phase+5*t)-sin(phase));
+        const b=root.y-length*t;
+        const c=root.z+.055-(.22+.045*cos(phase))*(1-Math.exp(-12*t))+.024*sin(7*t);
+        const stem=vertex(a-.005,b,c,hue,.034);
+        vertex(a+.005,b,c,hue,.027);
+        if(j){
+          indices.push(last,last+1,stem,last+1,stem+1,stem);
+          const l=(.071+.067*rand())*(1-.34*t),side=j%2?1:-1;
+          const dx=side*l,dy=-l*(.27+.74*rand()),dz=l*(rand()-.65);
+          const light=(.043+.084*rand())*(1-.28*t);
+          const leaf=vertex(a,b,c,hue,light*.48);
+          vertex(a+dx*.56,b+dy*.56,c+dz*.56-.026,hue,light*1.29);
+          vertex(a+dx*.46-dy*.31,b+dy*.46+dx*.31,c+dz*.46,hue,light*.95);
+          vertex(a+dx*.46+dy*.31,b+dy*.46-dx*.31,c+dz*.46,hue,light*.65);
+          vertex(a+dx,b+dy,c+dz,hue,light*.77);
+          indices.push(leaf,leaf+1,leaf+2,leaf,leaf+3,leaf+1,
+            leaf+2,leaf+1,leaf+4,leaf+1,leaf+3,leaf+4);
+        }
+        last=stem;
+      }
+    }
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  mesh(land,g,mat);
+}
+
+function bank(scene,maps,landscape,anchor){
   const land=group(scene);
   const leaves=map=>new T.MeshBasicMaterial({map,side:T.DoubleSide,alphaTest:.21});
   const granite=leaves(maps.crag),pines=leaves(maps.ledge);
@@ -85,21 +139,24 @@ function bank(scene,maps,landscape){
         `:''}`);
       shader.fragmentShader=canopy+clouds+shader.fragmentShader.replace(
         '#include <map_fragment>',`#include <map_fragment>
+        ${pine?`
+          if(vMapUv.y<0.){
+            sampledDiffuseColor.rgb=vec3(.46+vMapUv.x,1.,.31-vMapUv.x*.38)*(-vMapUv.y);
+            diffuseColor.a=1.;
+          }
+        `:''}
         diffuseColor.rgb=diffuse*landscape(sampledDiffuseColor.rgb,${pine?'mix(.13,.97,step(.46,vMapUv.x))':'.96-.73*smoothstep(.72,.93,vMapUv.y)'});`);
       shader.fragmentShader=shader.fragmentShader.replace(
         '#include <fog_fragment>',`#include <fog_fragment>
         // Separate distant stands without blurring the needle silhouettes.
-        float depthHaze=.135*smoothstep(17.,43.,vFogDepth);
+        float humid=smoothstep(.011,.036,fogDensity);
+        float depthHaze=(.16+.14*humid)*smoothstep(14.,41.,vFogDepth);
         gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,depthHaze);
-        if(place.y<-.45){
-          float wave=stratus(place);
-          float density=1.-smoothstep(-8.,-.45,place.y-wave*1.53);
-          gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*(1.+.19*wave),density);
-          ${pine?'':`
-            float hem=min(vMapUv.x,1.-vMapUv.x);
-            gl_FragColor.a*=smoothstep(0.,.004+.16*density,hem);
-          `}
-        }`);
+        ${lowMist}
+        ${pine?'':`
+          float hem=min(vMapUv.x,1.-vMapUv.x);
+          gl_FragColor.a*=smoothstep(0.,.004+.16*density,hem);
+        `}`);
     };
   }
   // Keep the anti-aliased foliage edges. Only a narrow outer fringe
@@ -141,6 +198,7 @@ function bank(scene,maps,landscape){
   grove(land,pines,-11.78,-2.95,6.42,3.24,-1.85,false,true);
   grove(land,pines,10.62,.32,-19.16,5.4,-.84,true,true);
   grove(land,pines,-9.17,-1.84,-17.5,5.1,.61,true);
+  understory(land,pines,anchor);
   batch(land);
   for(const mat of [granite,pines])mat.transparent=mat.forceSinglePass=true;
   for(const part of land.children)part.renderOrder=part.material===granite?-2:-1;
@@ -308,7 +366,7 @@ function mist(scene,soft,clock){
 export function valley(scene,m,maps,soft,weights){
   const grain=turbulence(),clock={value:0};
   const landscape={grain:{value:grain},mistTime:clock,seasons:{value:weights},conditions:{value:m.weather}};
-  const cloudCover={value:0};
+  const cloudCover={value:0},valleyFog={value:0};
   maps.sky.wrapS=T.MirroredRepeatWrapping;
   maps.sky.repeat.set(2,1);maps.sky.offset.x=.32;
   const horizon=new T.MeshBasicMaterial({map:maps.sky,side:T.BackSide,fog:false});
@@ -321,9 +379,10 @@ export function valley(scene,m,maps,soft,weights){
       '#include <begin_vertex>',`#include <begin_vertex>
       place=(modelMatrix*vec4(position,1.)).xyz;`);
     shader.uniforms.cloudCover=cloudCover;
+    shader.uniforms.valleyFog=valleyFog;
     shader.uniforms.daylight=daylight;
     shader.uniforms.lowSky={value:scene.fog.color};
-    shader.fragmentShader=clouds+'uniform vec4 conditions;uniform float daylight,cloudCover;uniform vec3 lowSky;\n'+shader.fragmentShader.replace(
+    shader.fragmentShader=clouds+'uniform vec4 conditions;uniform float daylight,cloudCover,valleyFog;uniform vec3 lowSky;\n'+shader.fragmentShader.replace(
       '#include <map_fragment>',`#include <map_fragment>
       vec3 sky=sampledDiffuseColor.rgb;
       float cloud=smoothstep(-.28,.92,sky.r-sky.b);
@@ -338,6 +397,7 @@ export function valley(scene,m,maps,soft,weights){
       ridge=mix(ridge,luminance*vec3(.91,.98,1.09),cloudCover*.84*smoothstep(.32,.57,vMapUv.y));
       // End in valley mist instead of stretching the last row of texels
       // down the dome. Grazing anisotropic samples sparkle on WebKit.
+      ridge=mix(ridge,lowSky,valleyFog*(.73-.56*smoothstep(.44,.71,vMapUv.y)));
       vec3 mist=lowSky;
       if(vMapUv.y<.32)mist*=1.+.39*stratus(place);
       diffuseColor.rgb=mix(mist,ridge,smoothstep(.08,.32,vMapUv.y));`);
@@ -348,8 +408,8 @@ export function valley(scene,m,maps,soft,weights){
   mesh(scene,dome,horizon).rotation.y=-Math.PI/2;
   scene.background=new T.Color(0xacc6de);
   scene.fog=new T.FogExp2(0xbacada,.020);
-  const terrain=bank(scene,maps,landscape);
-  foundation(scene,m,landscape);
+  const anchor=foundation(scene,m,landscape);
+  const terrain=bank(scene,maps,landscape,anchor);
   const fall=waterfall(scene,maps.gorge,landscape);
   const fog=mist(scene,soft,clock);
   const white=new T.Color(),night=new T.Color(0x40547d),rain=new T.Color(0x9eacbb);
@@ -362,7 +422,8 @@ export function valley(scene,m,maps,soft,weights){
     horizon.color.lerp(color.copy(white).lerp(rain,e.cloud).lerp(night,+e.night),alpha);
     terrain(horizon.color,t,e,alpha);
     scene.fog.color.lerp(color.copy(blue).lerp(beige,Math.abs(e.light)*.7).lerp(dark,+e.night),alpha);
-    scene.fog.density+=(.008+e.cloud*.014+(e.sky==='Fog'?.027:0)-scene.fog.density)*alpha;
+    valleyFog.value+=((e.sky==='Fog'?1:0)-valleyFog.value)*alpha;
+    scene.fog.density+=(.007+e.cloud*.011+(e.sky==='Fog'?.017:0)-scene.fog.density)*alpha;
     scene.background.copy(scene.fog.color);
     fog(t,(e.sky==='Fog'?.55:.32+.12*e.cloud+.096*weights.y),alpha);
     fall(dt,e);

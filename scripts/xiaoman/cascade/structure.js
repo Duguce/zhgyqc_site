@@ -1,3 +1,4 @@
+import {polished} from './timber.js';
 import * as T from 'three';
 import {box,beam,group,post,random} from './studio.js';
 import {piers,trestle} from './bedrock.js';
@@ -56,7 +57,7 @@ export function bridge(house,m){
   for(const s of [-1,1]){
     const z=2.8+s*.87;
     box(p,m.externalOak,-11.74,-.21,z,16.28,.19,.178);
-    box(p,m.exterior,-11.9,.795,z,15.89,.08,.085,.011);
+    polished(box(p,m.exterior,-11.9,.795,z,15.89,.08,.085,.011));
     box(p,m.exterior,-11.9,.31,z,15.89,.07,.064,.006);
     box(p,m.externalOak,-11.9,.728,z,15.89,.044,.062);
     for(let i=0;i<=12;i++){

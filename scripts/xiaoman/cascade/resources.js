@@ -2,6 +2,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {reliefs} from './finishes.js';
 
+const carvings=['valleys','sprigs','portal'];
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
 async function model(file,alternate){
@@ -77,8 +78,8 @@ async function load(key,url,signal){
 }
 
 export async function loadRoom(files,renderer,progress,signal){
-  const keys=['actor','camera','sky','gorge','crag','ledge','penjing','cabinet','doors',
-    'carpet','joinery','scroll','rock','wood','clay','rug','feather','fixtures','surface',...reliefs];
+  const keys=['actor','camera','sky','gorge','crag','ledge','penjing','cabinet',...carvings,
+    'carpet','coffer','transom','scroll','rock','wood','clay','rug','feather','fixtures','surface',...reliefs];
   const maps={},anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   let next=0,loaded=0;
   async function worker(){
@@ -87,7 +88,7 @@ export async function loadRoom(files,renderer,progress,signal){
       Object.assign(maps,await load(key,files[key],signal));
       const texture=maps[key];
       if(texture.isTexture){
-        texture.colorSpace=reliefs.includes(key)?T.NoColorSpace:T.SRGBColorSpace;
+        texture.colorSpace=reliefs.includes(key)||carvings.includes(key)?T.NoColorSpace:T.SRGBColorSpace;
         texture.anisotropy=anisotropy;
       }
       // The last 28% belongs to assembly, inspection, shaders and reveal.

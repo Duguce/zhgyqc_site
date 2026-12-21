@@ -260,18 +260,6 @@ export function study(scene,m,soft,qy){
       print.material.needsUpdate=true;photo.visible=true;
     });
   }
-  const lightshaft=new T.DirectionalLight(0xffd7a2,.78);
-  lightshaft.position.set(-2,4.7,-3.5);
-  lightshaft.target.position.set(0,0,2);
-  scene.add(lightshaft,lightshaft.target);
-  lightshaft.castShadow=true;
-  Object.assign(lightshaft.shadow.camera,{top:3,bottom:-3,left:-3.1,right:3.1,near:.1,far:13});
-  lightshaft.shadow.mapSize.set(2048,2048);
-  lightshaft.shadow.normalBias=.007;
-  lightshaft.shadow.bias=-.0004;
-  lightshaft.shadow.autoUpdate=false;
-  lightshaft.shadow.needsUpdate=true;
-
   let steep=0;
   return {mac:chassis,camera,bookmark,table:desk,cupStand,props:[lamp,mac],remember,
     tea(){steep=1.8},
@@ -284,7 +272,6 @@ export function study(scene,m,soft,qy){
       optics(e,k);tint(e);
       steep=Math.max(0,steep-dt);
       const bloom=e.paused?0:sin(PI*steep/1.8);
-      lightshaft.intensity+=((e.night?.045:.61*m.weather.x*(1-e.cloud))-lightshaft.intensity)*k;
       light.intensity+=(1.09*e.lamp-light.intensity)*k;
       silk.emissiveIntensity+=(e.lamp*1.02-silk.emissiveIntensity)*k;
       m.lampBounce.value=light.intensity*(.46+.54*m.weather.y);

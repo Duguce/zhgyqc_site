@@ -1,3 +1,5 @@
+import {polished} from './timber.js';
+import {spandrel,frieze,elevation,tenon} from './joinery.js';
 import * as T from 'three';
 import {PI,box,mesh,surface,group} from './studio.js';
 
@@ -6,12 +8,10 @@ const bays=[0,1.84,3.76,5.58,7.42];
 const span=8.84/5;
 
 function furnishings(m){
-  const atlas={map:m.joinery,bumpMap:m.joinery,bumpScale:.005};
-  const walnut=surface(0xe7d4c4,{...atlas,roughness:.61});
-  const screen=m.transom=surface(0xffedd4,{...atlas,emissiveMap:m.joinery,emissive:0xffcb8b,emissiveIntensity:.24});
-  // Inset the UVs by a few texels so the neighbouring panel stays out
-  // of the sampler at oblique angles. The frame casts a shallow bevel.
-  function inlay(p,x,y,z,w,h,tile,overhead=false){
+  const walnut=surface(0xe7d4c4,{map:m.coffer,bumpMap:m.coffer,bumpScale:.005,roughness:.61});
+  const screen=m.transom=surface(0xffedd4,{map:m.fanlight,bumpMap:m.fanlight,bumpScale:.005,
+    emissiveMap:m.fanlight,emissive:0xffcb8b,emissiveIntensity:.24});
+  function inlay(p,x,y,z,w,h,overhead=false){
     const g=new T.PlaneGeometry(w,h,4,4);
     const {uv,position}=g.attributes;
     const lip=[0,.065,.5,.935,1];
@@ -19,10 +19,10 @@ function furnishings(m){
       const u=uv.getX(i),v=uv.getY(i);
       const a=lip[u*4],b=lip[v*4];
       position.setXYZ(i,(a-.5)*w,(b-.5)*h,u===0||v===0||u===1||v===1?0:-.009);
-      uv.setXY(i,(tile%2)*.5+.004+a*.492,(tile<2?.5:0)+.004+b*.492);
+      uv.setXY(i,.008+a*.984,.008+b*.984);
     }
     g.computeVertexNormals();
-    const piece=mesh(p,g,tile===2?screen:walnut,x,y,z);
+    const piece=mesh(p,g,overhead?walnut:screen,x,y,z);
     if(overhead)piece.rotation.x=PI/2;
   }
   function plaster(p,x,y,z,w,h){
@@ -33,7 +33,7 @@ function furnishings(m){
   return {inlay,plaster};
 }
 
-function walls(house,m,{inlay,plaster}){
+function walls(house,m,{inlay,plaster},carving){
   // Local +Z always faces the room. Build each wall in the same frame,
   // then bake the transform into its meshes for the static house batch.
   function elevation(p,grid,entry,rear=false){
@@ -45,6 +45,7 @@ function walls(house,m,{inlay,plaster}){
       for(const y of [.24,.286,2.83])box(p,m.brass,x,y,.003,.231,.018,.252);
     }
     box(p,m.oak,0,2.961,.033,width+.24,.206,.246,.008);
+    for(const x of grid.slice(1,-1))tenon(p,m,x,2.961,.156);
     // Narrow shadow steps above the rail keep the plaster set back.
     box(p,m.oak,0,2.837,.081,width,.037,.128);
     box(p,m.wood,0,3.1,.045,width+.26,.08,.275);
@@ -60,21 +61,17 @@ function walls(house,m,{inlay,plaster}){
           box(p,m.lacquer,x+s*.84,1.43,.095,.033,2.86,.087,.004);
         }
         box(p,m.wood,x,2.83,-.03,w,.078,.38);
-        box(p,m.wood,x,.024,-.045,w,.048,.364,.008);
+        polished(box(p,m.wood,x,.024,-.045,w,.048,.364,.008));
         box(p,m.brass,x,.049,.093,w,.004,.017);
       }else{
         box(p,m.oak,x,.334,.042,w,.668,.102);
         box(p,m.wood,x,.064,.068,w,.126,.113,.006);
         box(p,m.wood,x,.659,.069,w,.084,.12,.007);
         box(p,m.brass,x,.616,.119,w,.009,.011);
-        for(const s of [-1,1]){
-          const a=x+s*w/4;
-          if(entry&&(j===1||j===3))inlay(p,a,.372,.106,w/2,.49,3);
-          else if(j%2===0)inlay(p,a,.372,.106,w/2,.49,0);
-          else box(p,m.wood,a,.372,.095,w/2-.04,.43,.033,.009);
-          box(p,m.oak,a+s*(w/4-.012),.372,.105,.024,.49,.041);
-          for(const d of [-1,1])box(p,m.oak,a,.372+.231*d,.107,w/2-.048,.026,.036);
-        }
+        // Entry bays run in reverse order with a gap for the sliding doors.
+        const first=entry?[null,4,null,2,0][j]:(rear?6:22)+2*(j-1);
+        carving.dado(p,x-w/4,.372,.096,w/2,first);
+        carving.dado(p,x+w/4,.372,.096,w/2,first+1);
         plaster(p,x,1.777,.026,w,2.16);
       }
       for(const side of [-1,1]){
@@ -85,7 +82,7 @@ function walls(house,m,{inlay,plaster}){
       // A narrow clerestory is centred over the entrance. Other bays
       // remain lime plaster so the room doesn't turn into a grid of lights.
       if(doorway){
-        for(let i=-1;i<=1;i++)inlay(p,x+i*w/3,3.395,.063,w/3,.52,2);
+        for(let i=-1;i<=1;i++)inlay(p,x+i*w/3,3.395,.063,w/3,.52);
       }else plaster(p,x,3.395,.026,w,.52);
     }
     p.updateMatrix();
@@ -106,13 +103,13 @@ function walls(house,m,{inlay,plaster}){
   // Cut the dado at the projecting sill of the moon window.
   for(const s of [-1,1]){
     box(house,m.oak,s*3.175,.321,.134,2.36,.642,.098);
-    for(let i=0;i<3;i++)inlay(house,s*(2.39+.785*i),.34,.197,.783,.49,0);
+    for(let i=0;i<3;i++)carving.dado(house,s*(2.39+.785*i),.34,.186,.783,s<0?18-i:19+i);
     box(house,m.wood,s*3.175,.626,.158,2.36,.07,.115,.005);
     box(house,m.oak,s*3.175,.051,.161,2.36,.096,.105);
   }
 }
 
-function ceiling(p,m,{inlay}){
+function ceiling(p,m,{inlay},carving){
   // Bearing beams sit directly on their posts. A stepped corbel carries
   // each end. Shallow coffer recesses keep the outside roof intact.
   for(const z of bays){
@@ -123,11 +120,19 @@ function ceiling(p,m,{inlay}){
     }
     box(p,m.oak,0,3.703,z,8.58,.045,.161,.005);
     for(const s of [-1,1]){
-      for(let i=0;i<3;i++){
-        const length=.31+.144*i;
-        box(p,m.wood,s*(4.39-length/2),3.46+.088*i,z,length,.093,.248-i*.03,.009);
-      }
-      box(p,m.brass,s*3.84,3.62,z,.019,.084,.195);
+      const x=4.285*s;
+      box(p,m.oak,x,3.483,z,.105,.412,.272,.007);
+      box(p,m.wood,x,3.31,z,.144,.063,.295,.005);
+      box(p,m.lacquer,x,3.339,z,.148,.018,.298);
+      // At the two end walls the plaster projects beyond the beam axis.
+      const shoulder=z===0?.057:z===7.42?z-.041:z;
+      spandrel(p,m,4.245*s,3.682,shoulder,-s,.622,.383,.145);
+      box(p,m.oak,x,3.668,z,.265,.061,.288,.006);
+      // End walls have only one visible face. Keep clear of the blind.
+      if(z===0||(z===7.42&&s>0))continue;
+      elevation(p,0,3.839,z+s*.106,s<0?PI:0,b=>{
+        frieze(b,m,carving,0,0,8.13,.137,z===3.76?20:27);
+      });
     }
   }
   for(let i=-2.5;i<=2.5;i++)box(p,m.oak,i*span,3.924,3.71,.104,.214,7.43);
@@ -136,7 +141,13 @@ function ceiling(p,m,{inlay}){
     for(let i=-2;i<=2;i++){
       const x=i*span,w=span-.1;
       if(i===0&&(j===2||j===3)){
-        inlay(p,x,3.981,z,w,d,1,true);
+        inlay(p,x,3.981,z,w,d,true);
+        // Recessed octagonal lip around the two lotus ceiling panels.
+        for(let k=0;k<8;k++){
+          const a=k*PI/4,r=.39*Math.min(w,d);
+          const lip=box(p,m.oak,x+r*Math.cos(a),3.967,z+r*Math.sin(a),.027,.04,2*r*Math.tan(PI/8));
+          lip.rotation.y=-a;
+        }
       }else{
         for(let k=-3;k<=3;k++)box(p,m.overhead,x,4.004,z+k*d/7,w,.064,d/7-.004);
       }
@@ -180,10 +191,10 @@ function carpet(p,m){
   wool.normalMap=wool.normalMap.clone();wool.normalMap.channel=1;
 }
 
-export function interior(house,m){
+export function interior(house,m,carving){
   boards(house,m);
   const art=furnishings(m);
-  walls(house,m,art);
-  ceiling(house,m,art);
+  walls(house,m,art,carving);
+  ceiling(house,m,art,carving);
   carpet(house,m);
 }

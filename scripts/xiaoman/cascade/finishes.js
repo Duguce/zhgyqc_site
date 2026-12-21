@@ -1,3 +1,6 @@
+import {firedClay,stone,limewash} from './patina.js';
+import {aperture} from './daylight.js';
+import {woodSurface} from './timber.js';
 import * as T from 'three';
 
 export const reliefs=['lime','chalk','elm','fired','granite','washi','bronze','nap','irradiance'];
@@ -17,34 +20,9 @@ const projection={
   bridge:'vec2 uv=vec2((-housePos.x-5.03)/16.,(housePos.z-2.8)*.5+.5);float bay=7.;'
 };
 
-// Trace the same ray to the aperture from the leather and the floor.
-// Filter the narrow lattice shadows as the penumbra gets wider.
-const aperture=`
-  float windowLight(vec3 p){
-    // Test both lips of the deep reveal. The blind and lattice sit
-    // at different depths; use the same dimensions as the joinery.
-    vec2 ray=vec2(-sunlight.x,sunlight.y);
-    vec2 spot=p.xy+ray*p.z-vec2(0.,2.17);
-    float spread=.025+.033*max(p.z,0.);
-    float rim=max(length(spot-.091*ray),length(spot+.091*ray))-1.45;
-    float blind=spot.y+.2*ray.y-1.36;
-    float sun=1.-smoothstep(-spread,spread,max(rim,blind));
-    vec2 q=abs(spot);
-    float bar=min(abs(q.x-1.12),min(abs(q.x-1.32),abs(q.x-1.421)));
-    float crossbar=abs(mod(q.y+.11,.22)-.11);
-    float panel=max(abs(q.x-1.22)-.11,q.y-.66);
-    bar=min(bar,max(panel,min(crossbar,abs(q.x-1.22)+.006)));
-    float blur=.019+.013*max(p.z,0.);
-    float lattice=(1.-smoothstep(0.,blur,bar))*min(.8,.026/blur);
-    return sun*(1.-lattice)*sunlight.z;
-  }
-  vec3 sunTint(){
-    return mix(vec3(1.,.62,.35),vec3(1.,.92,.78),smoothstep(.39,.86,sunlight.y));
-  }
-`;
-
-export function finishes(m,maps){
+export function finishes(m,maps,daylight){
   const climate={value:new T.Vector4(1,0,0,0)};
+  const film={value:new T.Vector2()};
   const sunlight={value:new T.Vector3()};
   const opening={value:0},lampBounce={value:0};
   m.openAir=[];
@@ -55,30 +33,37 @@ export function finishes(m,maps){
   }
   function finish(mat,kind,scale,contrast,plane='',exposed=false){
     const normal=maps[kind];
+    const timber=kind==='elm'&&(!plane||plane==='ceiling');
+    mat.userData.timber=timber;
     const weathered=kind==='elm'&&exposed;
     if(exposed)m.openAir.push(mat);
     mat.bumpMap=null;
     mat.normalMap=normal;
     mat.normalScale.setScalar(scale);
-    mat.customProgramCacheKey=()=>['craft',plane,exposed,kind].join('/');
+    mat.customProgramCacheKey=()=>['craft',plane,exposed,kind,mat.vertexColors].join('/');
     mat.onBeforeCompile=shader=>{
-      Object.assign(shader.uniforms,{climate,sunlight,opening,lampBounce,variation:{value:contrast},baked:{value:maps.irradiance}});
+      Object.assign(shader.uniforms,{climate,film,sunlight,bounceLight:daylight.bounce,opening,lampBounce,variation:{value:contrast},baked:{value:maps.irradiance}});
+      if(plane==='floor'||kind==='nap')daylight.bind(mat,shader);
       if(plane==='bridge')shader.uniforms.powder={value:maps.granite};
-      shader.vertexShader='varying vec3 housePos;varying vec3 upNormal;\n'+shader.vertexShader.replace(
+      shader.vertexShader=(timber?'attribute vec4 timber;varying vec4 woodcut;\n':'')+'varying vec3 housePos;varying vec3 upNormal;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>',`#include <begin_vertex>
+          ${timber?'woodcut=timber;':''}
           housePos=(modelMatrix*vec4(position,1.)).xyz;
           upNormal=mat3(modelMatrix)*normal;`);
       shader.fragmentShader=`
+        ${timber?'varying vec4 woodcut;':''}
         varying vec3 housePos;
         varying vec3 upNormal;
         uniform vec4 climate;
-        uniform vec3 sunlight;
+        uniform vec2 film;
+        uniform vec3 sunlight,bounceLight;
         uniform float opening,lampBounce;
         uniform float variation;
         uniform sampler2D baked;
         ${plane==='bridge'?'uniform sampler2D powder;':''}
-        ${plane==='floor'||kind==='nap'?aperture:''}
-      `+shader.fragmentShader.replace('#include <map_fragment>',weathered?`
+      `+shader.fragmentShader.replace('#include <shadowmap_pars_fragment>',`#include <shadowmap_pars_fragment>
+        ${plane==='floor'||kind==='nap'?aperture:''}`
+      ).replace('#include <map_fragment>',weathered?`
         // The plank UV runs lengthwise. Bend the fibres around a small
         // knot and filter out its growth rings at oblique viewing angles.
         vec2 timber=vMapUv;
@@ -99,12 +84,25 @@ export function finishes(m,maps){
         diffuseColor.rgb*=1.+variation*patina;
         ${kind==='elm'?`float grey=dot(diffuseColor.rgb,vec3(.26,.65,.09));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(grey),.29);`:''}
+        ${timber?woodSurface:''}
+        ${timber&&!exposed?`
+          // Upward spill on downward-facing timbers, strongest over
+          // the rug and at the reveal. Leave the writing surface alone.
+          float underside=max(0.,-upNormal.y)*smoothstep(2.7,3.72,housePos.y);
+          vec2 poolPos=housePos.xz-vec2(.93+2.3*bounceLight.y,2.5);
+          float returnLight=underside/(1.+.18*dot(poolPos,poolPos));
+          totalEmissiveRadiance+=diffuseColor.rgb*returnLight*
+            (vec3(.28,.17,.09)*climate.x+vec3(.59,.25,.075)*bounceLight.x);`:''}
         ${weathered?`
           // Silvery fibres on sunlit rails, intact resin underneath.
           float facing=clamp(upNormal.y,0.,1.);
           float fibre=texture2D(normalMap,timber*vec2(.41,1.78)).b-.5;
           float weather=smoothstep(-.21,.23,fibre+.52*patina);
-          float worn=smoothstep(.34,.96,facing)*(.32+.68*weather);
+          // Sun-bleaching stops under the roof. Sheltered end grain
+          // stays darker than the exposed bridge and outer fascia.
+          float skyAccess=${plane==='bridge'?'1.':`smoothstep(-.62,.08,
+            max(abs(housePos.x)-5.18,abs(housePos.z-3.75)-4.68))`};
+          float worn=smoothstep(.34,.96,facing)*(.32+.68*weather)*skyAccess;
           float soak=1.-smoothstep(-.43,.46,housePos.y+.37*fibre+.18*patina);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(grey*1.78),.48*worn);
           diffuseColor.rgb*=mix(vec3(.78,.72,.64),vec3(1.2,1.17,1.13),weather);
@@ -121,26 +119,31 @@ export function finishes(m,maps){
           `:`
             // The gable boards are set back behind the projecting rake.
             float rake=abs(housePos.z-3.75)/4.71;
-            float gap=5.46-1.72*rake+.37*rake*rake-housePos.y;
-            float inset=smoothstep(4.78,4.89,abs(housePos.x))*(1.-smoothstep(4.95,5.09,abs(housePos.x)));
-            diffuseColor.rgb*=1.-.52*inset*smoothstep(4.06,4.21,housePos.y)*(1.-smoothstep(.04,.51,gap));
+            // Follow the upsweep of the actual verge. Limit contact
+            // shadows to the backing boards behind the purlin supports.
+            float gap=5.46-1.72*rake+(.37+.19*rake)*rake*rake-housePos.y;
+            float side=abs(housePos.x);
+            float inset=smoothstep(4.78,4.89,side)*(1.-smoothstep(4.95,5.09,side));
+            float board=inset*smoothstep(4.06,4.21,housePos.y);
+            float shoulder=abs(mod(housePos.z-3.75+.538,1.076)-.538);
+            float contact=(1.-smoothstep(.056,.167,shoulder))*(1.-smoothstep(4.94,4.97,side));
+            diffuseColor.rgb*=1.-board*(.43*(1.-smoothstep(.06,.52,gap))+.29*contact);
+            float sheltered=(1.-skyAccess)*smoothstep(3.12,3.91,housePos.y);
+            diffuseColor.rgb*=1.-.19*sheltered*(1.-facing);
           `}
         `:''}
-        ${kind==='fired'?`
-          // Each cap dries first. Water and a thin lichen bloom linger
-          // in the cooler channels between courses.
-          float channel=1.-smoothstep(.0,.092,abs(mod(housePos.x+.105,.21)-.105));
-          float deposit=texture2D(normalMap,housePos.xz*vec2(.42,.19)).b-.5;
-          float glaze=clamp(channel*.54-patina*1.7+.79*deposit,0.,1.);
-          float growth=channel*smoothstep(.09,.285,deposit-.47*patina);
-          diffuseColor.rgb*=mix(vec3(1.09,1.04,1.),vec3(.59,.73,.67),glaze);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.068,.088,.054),growth*.47);
-          roughnessFactor=clamp(roughnessFactor+.14*glaze-.08,.31,1.);
-        `:''}
+        ${kind==='fired'?firedClay(mat.vertexColors):''}
         ${kind==='bronze'?`
           float oxide=smoothstep(.079,.26,-patina);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.062,.104,.081),.56*oxide);
           roughnessFactor=mix(roughnessFactor,.92,oxide);
+          // The lower half of each pull is polished by fingers. Age the
+          // rose behind it more heavily, even when the doors slide apart.
+          vec2 pull=vec2(abs(housePos.z-2.8)-(.074+.914*opening),housePos.y-1.061);
+          float grip=(1.-smoothstep(.033,.044,length(pull)))*
+            (1.-smoothstep(-.01,.024,pull.y))*(1.-smoothstep(.06,.08,abs(housePos.x+4.7)));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.405,.12),grip*.79);
+          roughnessFactor=mix(roughnessFactor,.29,grip);
         `:''}
         ${kind==='washi'?`
           // Light diffuses through the thin paper and falls off where the
@@ -148,7 +151,11 @@ export function finishes(m,maps){
           vec2 q=abs(vNormalMapUv-.5)*vec2(.856,1.665);
           float seam=min(.428-q.x,.832-q.y);
           seam=min(seam,min(abs(q.x-.319),abs(q.x-.244)));
-          float fibre=(.84+.16*smoothstep(.003,.039,seam))*(1.+.42*patina);
+          // Include the three pairs of horizontal rails in the paper
+          // shadow. Taper the falloff where the rails meet the stiles.
+          float rail=min(abs(q.y-.164),min(abs(q.y-.569),abs(q.y-.644)));
+          seam=min(seam,max(rail,q.x-.238));
+          float fibre=(.78+.22*smoothstep(.004,.038,seam))*(1.+.42*patina);
           diffuseColor.rgb*=fibre;
           totalEmissiveRadiance*=fibre*(1.-.28*smoothstep(.34,.83,q.y));
         `:''}
@@ -160,10 +167,7 @@ export function finishes(m,maps){
           float lichen=smoothstep(.08,.32,.24*ledge-patina+.11*dampRock);
           diffuseColor.rgb*=mix(vec3(1.14,1.13,1.09),vec3(.73,.79,.83),dampRock);
           diffuseColor.rgb*=mix(vec3(1.),vec3(.77,.91,.43),lichen);
-        `:kind==='granite'?`
-          float moss=smoothstep(.08,.32,-patina)*(1.-smoothstep(-1.2,.6,housePos.y));
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.076,.102,.046),moss*.56);
-        `:''}
+        `:kind==='granite'?stone:''}
         ${plane?`
         ${projection[plane]}
         vec2 cell=vec2(mod(bay,2.),floor(bay*.5));
@@ -179,13 +183,24 @@ export function finishes(m,maps){
           diffuseColor.rgb*=mix(vec3(.78,.694,.584),vec3(1.07,1.04,1.),wear);
           float eave=smoothstep(3.01,3.88,housePos.y);
           diffuseColor.rgb*=1.-.23*eave;
+          ${plane!=='outside'?`
+            // The warm pool on the floor lights the lower limewash.
+            // Upper plaster remains in cool open shade.
+            float room=${plane==='window'?'outwards?0.:1.':'1.'};
+            float flank=clamp(housePos.x*.26,-1.,1.);
+            float warmth=max(0.,.58*bounceLight.x+.42*bounceLight.y*flank);
+            float reach=1./(1.+.24*pow(abs(housePos.z-2.54),2.));
+            float lift=(1.-smoothstep(.83,3.52,housePos.y))*(.29+.71*reach);
+            diffuseColor.rgb*=1.-room*(bounceLight.x*vec3(.14,.18,.21)
+              +bounceLight.z*vec3(.37,.29,.17))*(.42+.58*eave);
+            totalEmissiveRadiance+=diffuseColor.rgb*room*lift*warmth*
+              mix(vec3(.65,.25,.052),vec3(.56,.32,.12),smoothstep(-.62,.62,bounceLight.y));
+          `:''}
         `:''}
         ${plane==='bridge'?'diffuseColor.rgb*=.64+.55*light.g;':''}
         ${plane==='window'||plane==='outside'?`
           float outer=${plane==='window'?'float(outwards)':'1.'};
-          float damp=1.-smoothstep(.15,.86,housePos.y+.32*patina);
-          diffuseColor.rgb*=mix(vec3(1.),vec3(.62,.69,.58),outer*damp);
-          diffuseColor.rgb*=1.-outer*.19;
+          ${limewash}
           ${plane==='outside'?`
             float z=housePos.z;
             float pier=min(min(abs(z-.755),abs(z-4.825)),abs(z-6.197));
@@ -194,12 +209,6 @@ export function finishes(m,maps){
             float seam=max(0.,trim+.018*grain);
             diffuseColor.rgb*=1.-.32*exp(-18.*seam)-.13*exp(-4.2*seam);
           `:''}
-          // Long rain stains on porous limewash. Leave the plaster under
-          // the eaves and the inner face of the moon window dry.
-          float streak=texture2D(normalMap,vNormalMapUv*vec2(1.84,.23)).b-.5;
-          float drip=smoothstep(-.08,.18,streak+.34*patina)*smoothstep(1.6,3.68,housePos.y);
-          diffuseColor.rgb*=1.-outer*(.18*drip+.11*climate.z*damp);
-          diffuseColor.rgb*=mix(vec3(1.),vec3(.88,.91,.93),outer*smoothstep(2.97,4.,housePos.y));
           ${plane==='window'?`
             // The reveal catches cool sky. Warm reflected light from
             // the floor falls off above the sill and behind the cabinet.
@@ -227,16 +236,16 @@ export function finishes(m,maps){
           totalEmissiveRadiance+=diffuseColor.rgb*light.g*vec3(.22,.134,.072)*climate.x;
         `:''}
         ${plane==='floor'?`
-          // Occlude the patch with the desk top projected along the same ray.
-          vec2 sunSlope=vec2(sunlight.x,1.)/max(.3,sunlight.y);
-          vec2 desk=abs(housePos.xz-vec2(0.,1.67)-sunSlope*(.81-housePos.y))
-            -vec2(1.66,.725)-.05*abs(sunSlope);
-          float softness=.047+.038*sunSlope.y;
-          float clear=smoothstep(-softness,softness,max(desk.x,desk.y));
-          float shaft=windowLight(housePos)*clear;
+          // Venetian red and amber bounced off the interior wood soften
+          // the boundary between sunlight, reflected sky and shade.
+          float shaft=windowLight(housePos);
+          vec2 sunPatch=housePos.xz-vec2(3.8*sunlight.x,3.85);
+          float glow=bounceLight.x/(1.+dot(sunPatch,sunPatch)*.48);
+          diffuseColor.rgb*=1.-vec3(.19,.14,.06)*bounceLight.z;
+          totalEmissiveRadiance+=diffuseColor.rgb*glow*vec3(.51,.212,.068);
           float entry=(1.-smoothstep(.58,.96,abs(housePos.z-2.8)))*(1.-smoothstep(-4.55,-1.55,housePos.x));
           totalEmissiveRadiance+=diffuseColor.rgb*light.r*
-            (shaft*sunTint()*1.56+opening*entry*climate.x*vec3(.39,.43,.49));
+            (shaft*sunTint()*(1.43+.45*bounceLight.x)+opening*entry*climate.x*vec3(.39,.43,.49));
         `:''}
         totalEmissiveRadiance+=diffuseColor.rgb*(light.g*climate.x*vec3(.115,.165,.205)
           +light.b*climate.y*vec3(.82,.36,.13));
@@ -247,10 +256,21 @@ export function finishes(m,maps){
           // the gallery and the recessed doorway don't catch open snow.
           float exposure=${kind==='fired'?'1.':`smoothstep(-.18,.28,
             max(abs(housePos.x)-5.18,abs(housePos.z-3.75)-4.68)+.18*patina)`};
-          float wet=climate.z*exposure*clamp(.21+.68*up-.73*patina,0.,1.);
-          ${kind==='fired'?'wet*=.54+.46*glaze;':''}
-          roughnessFactor=mix(roughnessFactor,.27,wet);
-          diffuseColor.rgb*=1.-.31*wet;
+          // Open crowns shed water, recesses and end grain hold it.
+          float retained=${kind==='fired'?'channel':kind==='granite'&&!mat.vertexColors?'shade':
+            plane==='bridge'?'max(edge,1.-path)*.75':weathered?'endFace':'0.'};
+          float water=mix(film.x,film.y,retained);
+          float wet=water*exposure*clamp(.22+.68*up-.73*patina,0.,1.);
+          ${kind==='fired'?`
+            wet*=.72+.28*glaze;
+            wet=max(wet,water*channel*(.76+.24*glaze));
+          `:plane==='bridge'?`
+            wet=max(wet,water*edge*max(up,0.));
+          `:kind==='granite'&&!mat.vertexColors?`
+            wet=max(wet,water*.61*shade);
+          `:''}
+          roughnessFactor=mix(roughnessFactor,${kind==='fired'?'.21':'.3'},wet);
+          diffuseColor.rgb*=1.-.36*wet;
           float snow=climate.w*exposure*smoothstep(.39,1.08,up+.88*patina);
           ${kind==='fired'?`
             // Powder fills the pans instead of tracing a bright grid on
@@ -272,17 +292,15 @@ export function finishes(m,maps){
         `:''}
       `).replace('#include <normal_fragment_maps>',`
         vec2 slope=(pores.xy*2.-1.)*normalScale;
+        ${timber?'slope*=1.-.47*endFace-.29*rubbed-.21*polish;':''}
         normal=normalize(tbn*vec3(slope,1.));`);
-      // A short falloff suffices for the dressed stones above the mist.
-      if(kind==='granite'&&!mat.vertexColors)shader.fragmentShader=shader.fragmentShader.replace(
-        '#include <fog_fragment>',`#include <fog_fragment>
-        gl_FragColor.rgb=mix(fogColor,gl_FragColor.rgb,smoothstep(-8.,-1.1,housePos.y));`);
     };
     return mat;
   }
   const clay=(tint,roughness)=>new T.MeshStandardMaterial({color:tint,roughness});
   m.finish=finish;
   m.weather=climate.value;
+  m.film=film.value;
   m.sunlight=sunlight.value;
   m.opening=opening;
   m.lampBounce=lampBounce;
@@ -290,7 +308,7 @@ export function finishes(m,maps){
   m.facade=finish(clay(0xdadbd5,.92),'lime',.54,.47,'outside',true);
   m.window=finish(clay(0xe3e2db,.95),'lime',.39,.38,'window');
   m.roof=finish(clay(0x485364,.76),'fired',.92,.7,'',true);
-  m.sill=finish(m.rock.clone(),'granite',1.45,.78,'',true);
+  m.sill=finish(m.rock.clone(),'granite',1.06,.62,'',true);
   m.exterior=finish(m.wood.clone(),'elm',.84,.54,'',true);
   m.externalOak=finish(m.oak.clone(),'elm',.7,.52,'',true);
   m.walk=finish(m.wood.clone(),'elm',.95,.76,'bridge',true);

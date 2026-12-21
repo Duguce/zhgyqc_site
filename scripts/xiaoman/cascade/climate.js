@@ -1,3 +1,5 @@
+import {dampness} from './patina.js';
+import {daylight} from './daylight.js';
 import * as T from 'three';
 import {watchWeather} from '../../../themes/qinglan/assets/js/weather/source.mjs';
 import {localSky,seasonBlend} from '../../../themes/qinglan/assets/js/weather/sky.mjs';
@@ -87,15 +89,9 @@ export function climate(scene,params,preview){
   const field=weatherField(scene),leaves=new T.Color();
   const weather=new T.Vector4();
   const fill=new T.HemisphereLight(0xd9eaff,0x947059,.52);
-  const sun=new T.DirectionalLight(0xffe6c7,1.1);
-  sun.position.set(-16,13,-12);sun.target.position.set(-4,1,1);
-  scene.add(fill,sun,sun.target);
-  sun.castShadow=true;
-  Object.assign(sun.shadow.camera,{left:-12,right:12,bottom:-11,top:11,near:.1,far:44});
-  sun.shadow.mapSize.set(2048,2048);
-  sun.shadow.normalBias=.016;sun.shadow.bias=-.00032;
-  sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
-  const hue=new T.Color(),dusk=new T.Color(0xffb47e),day=new T.Color(0xffedd6),moon=new T.Color(0x90b7ff);
+  scene.add(fill);
+  env.daylight=daylight(scene);
+  const hue=new T.Color();
   env.update=(dt,t,camera,m)=>{
     field(dt,env);
     const k=1-Math.exp(-dt*3);
@@ -110,14 +106,9 @@ export function climate(scene,params,preview){
     const rime=wet?0:.32*winter*T.MathUtils.smoothstep(-env.temp,0,9);
     m.weather.lerp(weather.set(level,env.night?1:.04+.71*low+.19*env.cloud,
       wet?.55+.45*env.intensity:0,env.snow?.63+.34*env.intensity:rime),k);
-    // Window projection uses local solar progress. Keep the two baked
-    // directional shadow maps stable when the weather observation changes.
-    m.sunlight.x+=(.364+(.5-env.sun)*1.18-m.sunlight.x)*k;
-    m.sunlight.y+=(.50+.314*Math.sin(Math.PI*env.sun)+.135*summer-.092*winter-m.sunlight.y)*k;
-    m.sunlight.z+=((env.night?0:level*(1-env.cloud))-m.sunlight.z)*k;
+    dampness(m.film,dt,weather.z,env.night?0:level*(1-env.cloud));
+    const refresh=env.daylight.update(m,env,k,level,low,target);
     for(const mat of m.openAir)mat.envMapIntensity=.12+.81*m.weather.x;
-    sun.color.lerp(hue.copy(day).lerp(dusk,low).lerp(moon,+env.night),k);
-    sun.intensity+=((env.night?.115:1.38*level*(1-env.cloud))-sun.intensity)*k;
     // Indirect skylight is cooler above snow. The low sun catches the
     // timber at the threshold before the viewer reaches the warm interior.
     fill.color.lerp(hue.setRGB(.69+.18*low,.81+.07*spring,.97-.23*low+.12*m.weather.w),k);
@@ -126,6 +117,7 @@ export function climate(scene,params,preview){
     scene.environmentIntensity+=((.066+.156*level+.046*indoor)-scene.environmentIntensity)*k;
     const theme=env.night?'dark':'light';
     if(document.documentElement.dataset.theme!==theme)document.documentElement.dataset.theme=theme;
+    return refresh;
   };
   return env;
 }
