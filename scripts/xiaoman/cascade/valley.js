@@ -4,7 +4,7 @@ import {sin,cos,group,mesh,batch,random} from './studio.js';
 
 // An irregular profile and shallow relief give the forested ledges
 // parallax. Only the two banks at the falls recede past the gorge sides.
-function outcrop(parent,mat,x,top,z,w,h,yaw,depth,flip=false){
+function outcrop(parent,mat,x,top,z,w,h,yaw,depth,flip=false,crest){
   const g=new T.PlaneGeometry(w,h,48,32);
   const {position,uv}=g.attributes;
   for(let i=0;i<uv.count;i++){
@@ -18,9 +18,30 @@ function outcrop(parent,mat,x,top,z,w,h,yaw,depth,flip=false){
     const ledge=.52*sin(18*v+x)+.31*sin(48*v+x)+.15*cos(91*v);
     position.setX(i,position.getX(i)+edge*ledge*Math.min(1.4,w*.058));
     position.setZ(i,dz+edge*.24*ledge);
+    // Vary the saddle and exposure of whole ridges in metres. Only the
+    // upper slope changes, keeping the gorge and the bridge clear.
+    if(crest){
+      const across=(flip?1-u:u)-.8;
+      const rise=T.MathUtils.smoothstep(v,.36,.81);
+      const saddle=crest.bowl*Math.exp(-26*(across+.31)**2);
+      position.setY(i,position.getY(i)+rise*(across*crest.slope+saddle));
+      position.setX(i,position.getX(i)+crest.lean*T.MathUtils.smoothstep(v,.72,1));
+    }
     if(flip)uv.setX(i,1-u);
   }
-  mesh(parent,g,mat,x,top-h/2,z).rotation.y=yaw;
+  const rock=mesh(parent,g,mat,x,top-h/2,z);
+  rock.rotation.y=yaw;
+  // Anchor the tree's root ball to the deformed ledge, before batching.
+  // The trunk and the rock then have independent parallax.
+  if(crest?.tree){
+    const [u,v,height,angle,broad,reverse]=crest.tree;
+    const {widthSegments,heightSegments}=g.parameters;
+    const i=Math.round((1-v)*heightSegments)*(widthSegments+1)+Math.round((flip?1-u:u)*widthSegments);
+    const anchor=new T.Vector3().fromBufferAttribute(position,i);
+    anchor.z+=.31;
+    anchor.applyQuaternion(rock.quaternion).add(rock.position);
+    grove(parent,crest.pines,anchor.x,anchor.y-height*.39,anchor.z,height,yaw+angle,broad,reverse);
+  }
 }
 
 // Roots and hanging ivy are part of each stand. Use the two silhouettes
@@ -92,6 +113,9 @@ function bank(scene,maps,landscape){
         diffuseColor.rgb=diffuse*landscape(sampledDiffuseColor.rgb,${pine?'mix(.13,.97,step(.46,vMapUv.x))':'.96-.73*smoothstep(.72,.93,vMapUv.y)'});`);
       shader.fragmentShader=shader.fragmentShader.replace(
         '#include <fog_fragment>',`#include <fog_fragment>
+        // Separate distant stands without blurring the needle silhouettes.
+        float depthHaze=.135*smoothstep(17.,43.,vFogDepth);
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,depthHaze);
         if(place.y<-.45){
           float wave=stratus();
           float density=1.-smoothstep(-8.,-.45,place.y-wave*1.53);
@@ -105,16 +129,20 @@ function bank(scene,maps,landscape){
   }
   // Keep the anti-aliased foliage edges. Only a narrow outer fringe
   // below the cloud line blends into the mist, never the cliff face.
-  outcrop(land,granite,-12.45,16.1,-26.9,14.7,33,.15,1.1);
-  outcrop(land,granite,16.25,13.4,-26.5,14.8,29,-.24,1.3,true);
-  outcrop(land,granite,-17.2,13.8,-18.2,22,34,.47,1.4,true);
-  outcrop(land,granite,18.8,11.4,-16.6,23,29,-.91,1.55);
+  const ridge=(slope,bowl,lean,tree)=>({slope,bowl,lean,tree,pines});
+  outcrop(land,granite,-12.45,15.3,-26.9,14.7,33,.15,1.1,false,ridge(2,-.7,-.86));
+  outcrop(land,granite,16.25,12.1,-26.5,15.6,29,-.24,1.3,true,ridge(-2.1,.96,.48));
+  outcrop(land,granite,-17.2,13.8,-18.2,22,34,.47,1.4,true,ridge(-1,1.8,.9));
+  outcrop(land,granite,18.8,10.2,-16.6,24.4,28,-.91,1.55,false,
+    ridge(.87,-.78,-.42,[.79,.86,7.5,.24,true,true]));
   // Peaks behind the house, with the high ledges kept behind the rear wall.
-  outcrop(land,granite,18.6,9,17,21,37,-2.72,3.2,true);
-  outcrop(land,granite,1.3,13.8,15.9,24,41,Math.PI,3.8);
-  outcrop(land,granite,-12.2,17,14.2,16,39,-2.94,3.1,true);
+  outcrop(land,granite,18.6,7.85,17,21,32,-2.72,3.2,true,
+    ridge(-3.1,1.1,.67,[.58,.75,7.7,-.34,false,false]));
+  outcrop(land,granite,1.3,13.8,15.9,24,41,Math.PI,3.8,false,ridge(2.1,-.83,-.72));
+  outcrop(land,granite,-12.2,17,14.2,16,39,-2.94,3.1,true,ridge(-2.1,1.2,.49));
   // The foundation extends underneath the floor and down into the mist.
-  outcrop(land,granite,8.1,3.5,3.3,11.2,21,-2.41,1.5,true);
+  outcrop(land,granite,8.1,3.21,3.3,11.2,21,-2.41,1.5,true,
+    ridge(-1.35,.76,-.37,[.77,.84,4.76,.19,true,true]));
   outcrop(land,granite,-7.25,-.23,2.56,11,16,-2.84,2.3,true);
   outcrop(land,granite,-12.2,.65,7.4,18,29,Math.PI,3.1);
   outcrop(land,granite,-2,5.5,10.6,17,30,-2.85,1.6,true);

@@ -3,6 +3,29 @@ import {group,mesh,box,beam,branch,random,PI} from './studio.js';
 
 const eave=(x,t,s)=>[x,5.46-1.72*t+.37*t*t+.33*t**3*(x/5.25)**8,3.75+s*t*4.71];
 
+// A low, swept clay stop closes the ridge above each gable. The return
+// lip wraps around the round spine, with a recessed bead on either face.
+function ridgeEnd(parent,clay,side){
+  const profile=new T.Shape();
+  profile.moveTo(0,0);profile.lineTo(.53,0);profile.lineTo(.53,.185);
+  profile.bezierCurveTo(.53,.31,.63,.37,.71,.445);
+  profile.quadraticCurveTo(.73,.49,.66,.478);
+  profile.bezierCurveTo(.43,.438,.35,.25,.11,.217);
+  profile.lineTo(0,.209);profile.closePath();
+  const end=mesh(parent,new T.ExtrudeGeometry(profile,{depth:.214,curveSegments:8,
+    bevelThickness:.014,bevelSize:.012,bevelSegments:2}),clay,4.82*side,5.477,3.75-.107*side);
+  if(side<0)end.rotation.y=PI;
+  box(parent,clay,5.096*side,5.493,3.75,.617,.078,.34,.012);
+  box(parent,clay,5.135*side,5.574,3.75,.505,.103,.288,.014);
+  branch(parent,clay,[5.487*side,5.936,3.602],[5.487*side,5.936,3.898],.036,.036,12);
+  for(const s of [-1,1]){
+    const z=3.75+s*.121;
+    const bead=new T.QuadraticBezierCurve3(new T.Vector3(4.91*side,5.645,z),
+      new T.Vector3(5.2*side,5.65,z),new T.Vector3(5.38*side,5.847,z));
+    mesh(parent,new T.TubeGeometry(bead,10,.015,6,false),clay);
+  }
+}
+
 // One continuous ceramic shell per pitch. Cross-section alternates a
 // concave pan and a half round cap. Each course steps over the one below.
 export function roof(house,m){
@@ -20,6 +43,9 @@ export function roof(house,m){
     const pos=[],uv=[],color=[],index=[];
     // A pan retains its kiln colour down the full length of each tile.
     let fired;
+    // Adjacent tiles share a firing batch. Keep the variation broad
+    // enough to remain legible after the rows shrink below a pixel.
+    const stock=Array.from({length:50},()=>rand()-.5);
     function line(row,t,h){
       for(let i=0;i<cols;i++){
         const j=i%profile.length;
@@ -29,9 +55,10 @@ export function roof(house,m){
         const v=pos.length/3;
         pos.push(a,y+raised,z);
         uv.push(x/1.26,t*4);
-        const kiln=fired[Math.min(49,Math.floor(i/profile.length))];
-        const shade=(.63+lift[j]*4.6)*row*kiln*(.96+.056*rand());
-        color.push(shade*(.89+.085*kiln),shade,shade*(1.1-.084*kiln));
+        const tile=Math.min(49,Math.floor(i/profile.length));
+        const kiln=fired[tile];
+        const shade=(.48+lift[j]*6.6)*row*kiln*(.98+.03*rand());
+        color.push(shade*(.95+.14*stock[tile]),shade,shade*(1.058-.13*stock[tile]));
         if(i&&v>=cols){
           const u=v-cols;
           if(s===1)index.push(u-1,v-1,u,v-1,v,u);
@@ -41,10 +68,10 @@ export function roof(house,m){
     }
     for(let r=0;r<rows;r++){
       const t=r/rows,b=(r+1)/rows;
-      fired=Array.from({length:50},()=>.87+.26*rand());
-      line(r?.48:1,t,.005);
-      line(1,t+.004,.007);
-      line(.99,b-.0003,.031);
+      fired=stock.map(tone=>.86+.27*rand()+.25*tone);
+      line(r?.34:1,t,.005);
+      line(.92,t+.008,.007);
+      line(1.06,b-.0003,.031);
     }
     line(.54,1,-.028);
     const g=new T.BufferGeometry();
@@ -110,23 +137,26 @@ export function roof(house,m){
       box(p,wood,side*4.896,4.047+h/2,3.75+i*.215,.076,h,.216);
     }
     box(p,m.exterior,side*4.95,4.074,3.75,.142,.116,7.98);
-    for(let i=-2;i<=2;i++){
-      const h=1.22-.32*Math.abs(i);
-      box(p,m.exterior,side*4.945,4.12+h/2,3.75+i*1.024,.108,h,.121);
-    }
     for(let i=-3;i<=3;i++){
       const z=3.75+i*1.076;
       const [,y]=eave(5.03,Math.abs(i)*1.076/4.71,side);
       const h=y-.244;
-      // Short projecting purlin ends seated on a stepped bearing block.
+      // Cut each strut to the actual underside of its bearing block.
+      // The outer pair bed directly on the tie beam.
+      const rise=h-.2385-4.132;
+      if(rise>0){
+        box(p,trim,side*4.967,4.132+rise/2,z,.109,rise,.132);
+        box(p,wood,side*4.981,4.162,z,.154,.063,.21);
+      }
       branch(p,trim,[side*4.84,h,z],[side*5.22,h,z],.108,.108,16);
+      branch(p,wood,[side*5.212,h,z],[side*5.242,h,z],.093,.086,20);
       box(p,wood,side*5,h-.121,z,.245,.066,.263);
-      box(p,trim,side*4.973,h-.195,z,.197,.087,.172);
+      if(rise>0)box(p,trim,side*4.973,h-.195,z,.197,.087,.172);
     }
     for(const z of [.08,2.8,5.01,7.39]){
       for(let j=0;j<3;j++)box(p,wood,side*(4.63+j*.082),3.72+j*.129,z,.27+j*.105,.13,.21+j*.145,.009);
     }
-    branch(p,m.roof,[5.06*side,5.565,3.75],[5.36*side,5.66,3.75],.14,.106,14);
+    ridgeEnd(p,m.roof,side);
   }
   box(p,m.roof,0,5.506,3.75,10.48,.18,.26,.029);
   branch(p,m.roof,[-5.23,5.628,3.75],[5.23,5.628,3.75],.098,.098,20);

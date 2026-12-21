@@ -45,6 +45,7 @@ export function finishes(m,maps){
   }
   function finish(mat,kind,scale,contrast,plane='',exposed=false){
     const normal=maps[kind];
+    const weathered=kind==='elm'&&exposed;
     if(exposed)m.openAir.push(mat);
     mat.bumpMap=null;
     mat.normalMap=normal;
@@ -67,28 +68,63 @@ export function finishes(m,maps){
         uniform sampler2D baked;
         ${plane==='bridge'?'uniform sampler2D powder;':''}
         ${plane==='floor'||kind==='nap'?aperture:''}
-      `+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
-        vec3 pores=texture2D(normalMap,vNormalMapUv).rgb;
+      `+shader.fragmentShader.replace('#include <map_fragment>',weathered?`
+        // The plank UV runs lengthwise. Bend the fibres around a small
+        // knot and filter out its growth rings at oblique viewing angles.
+        vec2 timber=vMapUv;
+        float seed=fract(dot(floor(timber),vec2(.371,.613)));
+        vec2 knot=fract(timber)-vec2(.3+.38*seed,.68-.31*seed);
+        float radial=length(knot*vec2(8.,14.));
+        float knotWeight=smoothstep(.35,.86,seed)*(1.-smoothstep(.2,1.,radial));
+        timber.y-=knot.y*knotWeight*.52;
+        vec3 plank=texture2D(map,timber).rgb;
+        float ring=cos(28.*radial)*(1.-smoothstep(.02,.116,fwidth(radial)));
+        float heart=1.-smoothstep(.09,.29,radial);
+        plank*=1.+knotWeight*(.118*ring-.45*heart);
+        diffuseColor.rgb*=plank;
+      `:'#include <map_fragment>').replace('#include <roughnessmap_fragment>',`
+        vec3 pores=texture2D(normalMap,${weathered?'timber':'vNormalMapUv'}).rgb;
         float patina=pores.b-.5;
         float roughnessFactor=clamp(roughness-.22*patina,.18,1.);
         diffuseColor.rgb*=1.+variation*patina;
         ${kind==='elm'?`float grey=dot(diffuseColor.rgb,vec3(.26,.65,.09));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(grey),.29);`:''}
-        ${kind==='elm'&&exposed?`
-          // Sun bleaches the top grain, rain darkens timber near its footing.
+        ${weathered?`
+          // Silvery fibres on sunlit rails, intact resin underneath.
           float facing=clamp(upNormal.y,0.,1.);
-          float worn=smoothstep(.34,.96,facing)*(.7+patina);
-          float soak=1.-smoothstep(-.43,.46,housePos.y+.28*patina);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(grey*1.62),.34*worn);
-          diffuseColor.rgb*=1.-.23*soak;
-          roughnessFactor=min(1.,roughnessFactor+.12*worn);
+          float fibre=texture2D(normalMap,timber*vec2(.41,1.78)).b-.5;
+          float weather=smoothstep(-.21,.23,fibre+.52*patina);
+          float worn=smoothstep(.34,.96,facing)*(.32+.68*weather);
+          float soak=1.-smoothstep(-.43,.46,housePos.y+.37*fibre+.18*patina);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(grey*1.78),.48*worn);
+          diffuseColor.rgb*=mix(vec3(.78,.72,.64),vec3(1.2,1.17,1.13),weather);
+          diffuseColor.rgb*=1.-.26*soak;
+          roughnessFactor=clamp(roughnessFactor+.16*worn+.08*weather-.065*soak,.28,1.);
+          ${plane==='bridge'?`
+            // The walkway is burnished along its centre. Shallow gaps
+            // retain a little more damp than the exposed plank faces.
+            float path=1.-smoothstep(.15,.713,abs(housePos.z-2.8)+.156*fibre);
+            float joint=abs(mod(housePos.x+5.078,.246)-.123);
+            float edge=1.-smoothstep(.004,.025+fwidth(joint),joint);
+            diffuseColor.rgb*=1.+.14*path-.33*edge;
+            roughnessFactor-=.11*path;
+          `:`
+            // The gable boards are set back behind the projecting rake.
+            float rake=abs(housePos.z-3.75)/4.71;
+            float gap=5.46-1.72*rake+.37*rake*rake-housePos.y;
+            float inset=smoothstep(4.78,4.89,abs(housePos.x))*(1.-smoothstep(4.95,5.09,abs(housePos.x)));
+            diffuseColor.rgb*=1.-.52*inset*smoothstep(4.06,4.21,housePos.y)*(1.-smoothstep(.04,.51,gap));
+          `}
         `:''}
         ${kind==='fired'?`
           // Each cap dries first. Water and a thin lichen bloom linger
           // in the cooler channels between courses.
           float channel=1.-smoothstep(.0,.092,abs(mod(housePos.x+.105,.21)-.105));
-          float glaze=clamp(channel*.54-patina*1.7,0.,1.);
-          diffuseColor.rgb*=mix(vec3(1.09,1.04,1.),vec3(.69,.83,.72),glaze);
+          float deposit=texture2D(normalMap,housePos.xz*vec2(.42,.19)).b-.5;
+          float glaze=clamp(channel*.54-patina*1.7+.79*deposit,0.,1.);
+          float growth=channel*smoothstep(.09,.285,deposit-.47*patina);
+          diffuseColor.rgb*=mix(vec3(1.09,1.04,1.),vec3(.59,.73,.67),glaze);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.068,.088,.054),growth*.47);
           roughnessFactor=clamp(roughnessFactor+.14*glaze-.08,.31,1.);
         `:''}
         ${kind==='bronze'?`
