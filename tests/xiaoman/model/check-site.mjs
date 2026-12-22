@@ -2,6 +2,7 @@
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import './check-trail.mjs';
+import './check-cabinet.mjs';
 import {checkRoomModel} from './check-loader.mjs';
 import {ecology} from '../../../scripts/xiaoman/nest/landscape/ecology.js';
 import {panPitch} from '../../../scripts/xiaoman/nest/materials/patina.js';

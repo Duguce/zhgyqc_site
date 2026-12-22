@@ -2,6 +2,7 @@ import * as T from 'three';
 import {V,group,box,ring,post,mesh,branch,batch,contact,glow,surface,PI,sin} from '../core/studio.js';
 
 import {ceramics} from './ceramics.js';
+import {penjing} from './penjing.js';
 import {cabinet} from './cabinet.js';
 import {mini} from '../../workstation/workstation.mjs';
 import {finishes,vertexShader,fragmentShader,lettering} from '../../../../assets/xiaoman/nest/rangefinder/optics.js';
@@ -41,16 +42,7 @@ function rangefinder(body){
 }
 
 function shelving(scene,m,soft){
-  const shelf=cabinet(scene,m);
-  for(const x of [-.41,.41])box(shelf,m.oak,x,2.711,0,.06,.24,.128);
-  const blade=group(shelf,0,2.805,0,'sword');
-  branch(blade,m.tile,[-.75,0,0],[.342,0,0],.029,.051,12);
-  for(const x of [-.744,-.47,.134,.329,.65])
-    branch(blade,m.gold,[x,0,0],[x+.037,0,0],.053,.053,12);
-  box(blade,m.gold,.363,0,0,.045,.222,.09,.018);
-  branch(blade,m.rug,[.37,0,0],[.67,0,0],.034,.034);
-  branch(blade,m.rug,[.673,0,0],[.673,-.31,.21],.006,.027);
-  batch(shelf);
+  cabinet(scene,m,soft);
   const alcove=group(scene,-2.74,0,.52,'decor');
   // Thin rails and joined legs leave the floor visible beneath the pine.
   box(alcove,m.wood,0,.85,0,1.44,.08,.63,.016);
@@ -76,23 +68,9 @@ function shelving(scene,m,soft){
   post(alcove,m.oak,0,1.027,0,.242,.219,.04,48).scale.x=1.56;
   contact(alcove,soft,0,.893,0,1.09,.66);
   ring(alcove,m.brass,0,1.041,0,.264,.0025,true).scale.x=1.56;
-  const tree=new T.PlaneGeometry(1,1,38,38);
-  const {position,uv}=tree.attributes;
-  for(let i=0;i<uv.count;i++){
-    const u=uv.getX(i)-.32,v=uv.getY(i);
-    const depth=.139*sin(v*11+u*8)*sin(v*PI)+.077*sin(16*u)*v;
-    position.setXYZ(i,1.29*u,.987+v*1.48,depth);
-  }
-  const pine=mesh(alcove,tree,m.pine);
-  pine.rotation.y=.245;
-  pine.renderOrder=-1;
+  const drift=penjing(alcove,m.pine);
   batch(alcove);
-  const scroll=hangingScroll(scene,m),drift={value:0};
-  m.pine.onBeforeCompile=s=>{
-    s.uniforms.drift=drift;
-    s.vertexShader='uniform float drift;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-      transformed.x+=drift*uv.y*uv.y*(.72+.28*sin(uv.x*15.+uv.y*7.));`);
-  };
+  const scroll=hangingScroll(scene,m);
   contact(scene,soft,-2.74,.014,.58,2,1.23);
   contact(scene,soft,2.63,.014,.58,2.83,1.43);
   for(const x of [1.88,3.38])contact(scene,soft,x,.014,.74,.59,.43);

@@ -133,7 +133,7 @@ export function climate(scene,params,preview){
       frost*(1-T.MathUtils.smoothstep(env.temp,0,6)));
     m.weather.lerp(weather.set(level,env.night?1:.04+.71*low+.19*env.cloud,
       wet?.55+.45*env.intensity:env.drizzle,env.snow?.63+.34*env.intensity:rime),k);
-    breeze(dt,env,m.weather);
+    breeze(dt,env,m.weather,camera.position);
     field(dt,env);
     dampness(m.film,dt,weather.z,env.night?0:level*(1-env.cloud));
     const refresh=env.daylight.update(m,env,k,level,low,target,dt,camera);

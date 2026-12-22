@@ -44,7 +44,7 @@ export function ecology(scene){
     pos.setXYZ(n+4,x+.16*w,y-h,z);
     tint(.53,.74,.95,a);
   }
-  return (dt,e,weather)=>{
+  return (dt,e,weather,eye)=>{
     const step=e.paused?0:Math.min(dt,.08);
     time+=step;
     flow+=(e.wind-flow)*(1-Math.exp(-dt*1.4));
@@ -59,13 +59,17 @@ export function ecology(scene){
     e.leaf=null;n=0;
     for(const l of leaves){
       const u=(l.phase+time*l.rate)%1,angle=u*12+l.tint*9;
-      const a=Math.min(1,u*7,(1-u)*6)*(l.needle?.66:e.weights.w);
+      let a=Math.min(1,u*7,(1-u)*6)*(l.needle?.66:e.weights.w);
       if(a<.016)continue;
       const x=l.x+.21*sin(angle)+u*lag*1.18,y=l.y-u*3.3+.06*cos(angle*1.56),z=l.z+.28*cos(angle*.72);
-      const w=l.needle?.003:.032,dx=w*cos(angle),dz=w*sin(angle),dy=.014*sin(1.8*angle);
-      pos.setXYZ(n,x-dx,y-dy,z-dz);pos.setXYZ(n+1,x-.034,y+.021,z+.027);
-      pos.setXYZ(n+2,x+dx,y+dy,z+dz);pos.setXYZ(n+3,x+.034,y-.021,z-.027);
-      pos.setXYZ(n+4,x,y+.009,z);
+      // Outside the moon gate the camera passes through the leaf field.
+      // Fade near fragments before a single facet can fill the viewport.
+      if(eye)a*=T.MathUtils.smoothstep((x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2,1.44,10.24);
+      if(a<.016)continue;
+      const w=l.needle?.002:.016,dx=w*cos(angle),dz=w*sin(angle),dy=w*.48*sin(1.8*angle);
+      pos.setXYZ(n,x-dx,y-dy,z-dz);pos.setXYZ(n+1,x+.027*sin(angle),y+.016,z-.027*cos(angle));
+      pos.setXYZ(n+2,x+dx,y+dy,z+dz);pos.setXYZ(n+3,x-.027*sin(angle),y-.016,z+.027*cos(angle));
+      pos.setXYZ(n+4,x,y+w*.37,z);
       tint(l.needle?.27:.76,.074+.17*l.tint,.018,a);
       if(l.window&&a>.6&&Math.abs(x)<1.56&&y>1.25&&y<2.6&&!e.leaf){
         l.sight.set(x,y,z);e.leaf=l.sight;
