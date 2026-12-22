@@ -57,7 +57,12 @@ Empty homepage sections disappear automatically. Navigation switches hide links,
 
 - **Profile** uses `profile` in `content/_index.md`. Portraits and paper thumbnails are optional.
 - **Writing** uses `content/blogs/` and `content/moments/`. Set `cascade.contentLanguage` to `zh-CN` or `en` in each section’s `_index.md`.
-- **Photo wall** combines photo bundles with Moment covers. Use `wall_photos` to select images or `wall_photos: []` to exclude a Moment. Ungrouped photos are placed automatically.
+- **Index** lists photo bundles, published Moment covers and local images used in Moment bodies. A Moment’s `wall_photos` list takes precedence. Use `wall_photos: []` to exclude it entirely. In automatic mode, use `gallery.exclude` for a list of paths relative to the bundle. Files named like screenshots, icons and QR codes are skipped by name. The gallery deduplicates identical files, including copies with a different filename.
+- **Bulk import** accepts JPEG, PNG and WebP under `content/photos/YYYY/album-name/` without a Markdown file. Keep `_build.publishResources: false` on the photos section to publish only processed images. Put only public photos here. A Moment may separately serve original files.
+- **Dates** use `taken` on a photo, then `gallery.taken` on a Moment, the JPEG timestamp, the publication date or a date from the loose file path (`YYYY-MM-DD` or year). Index groups by year above 50 images, offers year navigation above 200 and displays one year at a time above 500.
+- **Selected** opens first when there are curated spreads. Add `gallery: {featured: true, title: Autumn walk, location: Beijing}` to a Moment. The title and place are optional. Up to six photographs share a page. Longer series are split into balanced groups.
+- **Custom spreads** in `content/photos/_index.md` take priority over generated spreads. Each `series` entry has a `title`, `place`, `period`, `layout` and a list of `prints` (unique image basenames without extensions). Use `landscape`, `diptych`, `time` (dusk first) or `moon` for two prints, and `portrait` or `scroll` for three.
+- **Details** uses the entry date and links to its Moment when available. Set `show_exposure: true` to include only focal length, aperture, exposure time and ISO from JPEGs. For metadata Hugo cannot decode, set `exposure` for that basename to a map of `focallength`, `fnumber`, `exposuretime` (seconds) and `isospeedratings`. An empty map omits those values.
 
 </details>
 

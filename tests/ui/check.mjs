@@ -2,6 +2,7 @@
 // images, then "make ui" on the same machine. Set UI_BROWSER=webkit for WebKit.
 // --ci uses the committed, text-free landscape crops. Refresh only after review
 // with: node tests/ui/check.mjs public --ci --update (Chromium).
+import { checkGallery, checkTouchGallery } from './gallery.mjs';
 import { pixelDifference } from '../shared/pixel-difference.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -476,7 +477,9 @@ async function run() {
   await page.evaluate(() => dispatchEvent(new Event('online')));
   await page.locator('.weather-layer canvas').waitFor();
   await checkInteractions(page);
+  await checkGallery(page, site);
   await page.close();
+  if (engine === 'chromium') await checkTouchGallery(browser, localResponse, site);
   if (engine === 'chromium') await checkWeatherRecovery();
   if (engine === 'webkit' || engine === 'chromium') await checkPhone();
   forecast = rain;

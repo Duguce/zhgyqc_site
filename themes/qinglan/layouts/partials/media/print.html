@@ -1,0 +1,33 @@
+{{- $exhibit := .page.Params.exhibit | default dict -}}
+{{- $image := .photo.resource -}}
+{{- $large := $image.Fit "1600x1600 webp q82" -}}
+{{- $key := strings.TrimSuffix (path.Ext $image.Name) (path.Base $image.Name) -}}
+{{- $thumbnail := $image -}}
+{{- $trim := index ($exhibit.trim_bottom | default dict) $key -}}
+{{- with $trim -}}
+  {{- $thumbnail = $image.Crop (printf "%dx%d Top" $image.Width (int (mul $image.Height (sub 1 .)))) -}}
+{{- end -}}
+{{- $focus := (index ($exhibit.focus | default dict) $key) | default .photo.focus | default "50% 50%" -}}
+{{- if not (findRE `^(100|[1-9]?[0-9])% (100|[1-9]?[0-9])%$` $focus) -}}
+  {{- errorf "Photos: invalid focus %q for %s. Use two percentages such as 50%% 65%%." $focus $image.Name -}}
+{{- end -}}
+{{- $entry := .photo.entry -}}
+{{- $sizes := "(max-width: 640px) 47vw, 24vw" -}}
+{{- if .selected -}}
+  {{- $sizes = cond .lead "(max-width: 760px) 92vw, min(56vw, 920px)" "(max-width: 760px) 40vw, min(30vw, 520px)" -}}
+{{- end -}}
+<a class="photo-wall__tile" id="{{ .photo.id }}" data-print="{{ $key }}" href="{{ $large.RelPermalink }}"
+   data-width="{{ $large.Width }}" data-height="{{ $large.Height }}" data-date="{{ .photo.displayDate }}" data-sort="{{ .photo.sortDate }}"
+   {{ if eq $entry.Section "moments" }}data-moment="{{ $entry.RelPermalink }}" data-story="{{ $entry.Title }}"{{ end }}
+   {{ if $trim }}data-preview="{{ ($image.Resize "480x webp q82").RelPermalink }}"{{ end }}
+   {{ if .page.Params.show_exposure }}
+     {{ with .photo.optics }}
+       {{ with .FocalLength | default .focallength }}data-mm="{{ . }}"{{ end }}
+       {{ with .FNumber | default .fnumber }}data-aperture="{{ . }}"{{ end }}
+       {{ with .ExposureTime | default .exposuretime }}data-shutter="{{ . }}"{{ end }}
+       {{ with .ISOSpeedRatings | default .isospeedratings }}data-iso="{{ . }}"{{ end }}
+     {{ end }}
+   {{ end }}
+   style="{{ printf "--photo-focus:%s;--print-ratio:%d / %d" $focus $thumbnail.Width $thumbnail.Height | safeCSS }}">
+  {{ partial "responsive-image.html" (dict "resource" $thumbnail "alt" .photo.alt "widths" (slice 480 800 1200 1600) "defaultWidth" 480 "sizes" $sizes "loading" (cond .first "eager" "lazy") "priority" (cond (and .first .lead) "high" "auto")) }}
+</a>

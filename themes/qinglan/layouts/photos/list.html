@@ -1,7 +1,5 @@
 {{ define "main" }}
-{{ $photos := partial "media/wall-photos.html" . }}
-{{ $exhibit := .Params.exhibit | default dict }}
-{{ $ids := slice }}
+{{ $photos := partial "media/gallery-photos.html" . }}
 {{ if not $photos }}
 <main class="content not-found">
   <h1>{{ .Title }}</h1>
@@ -9,41 +7,71 @@
   <a href="{{ .Site.Home.RelPermalink }}">Back to home</a>
 </main>
 {{ else }}
-<main class="photo-wall" aria-label="{{ .Title }}">
-  <h1 class="visually-hidden">{{ .Title }}</h1>
-  <div class="photo-wall__grid" data-exhibit="{{ $exhibit | jsonify }}">
-    {{ range $photos }}
-      {{ if in $ids .id }}{{ errorf "Photos: duplicate photo link identifier %q" .id }}{{ end }}
-      {{ $ids = $ids | append .id }}
-      {{ $image := .resource }}
-      {{ $large := $image.Fit "1600x1600 webp q82" }}
-      {{ $key := strings.TrimSuffix (path.Ext $image.Name) (path.Base $image.Name) }}
-      {{ $thumbnail := $image }}
-      {{ $trim := index ($exhibit.trim_bottom | default dict) $key }}
-      {{ with $trim }}
-        {{ $thumbnail = $image.Crop (printf "%dx%d Top" $image.Width (int (mul $image.Height (sub 1 .)))) }}
+{{ $book := partial "media/series.html" (dict "page" . "photos" $photos) }}
+{{ $count := len $book.series }}
+<main class="photo-wall" data-mode="{{ if $count }}selected{{ else }}index{{ end }}" aria-label="{{ .Title }}">
+  <header class="gallery-head">
+    <h1><a href="{{ .Site.Home.RelPermalink }}" aria-label="{{ .Title }} · Home">{{ .Title }}</a></h1>
+    <nav aria-label="Gallery views">
+      {{ if $count }}
+        <button data-mode="selected" aria-pressed="true">Selected</button>
+        <button data-mode="index" aria-pressed="false">Index</button>
       {{ end }}
-      {{ $focus := (index ($exhibit.focus | default dict) $key) | default .focus | default "" }}
-      {{ if and $focus (not (findRE `^(100|[1-9]?[0-9])% (100|[1-9]?[0-9])%$` $focus)) }}
-        {{ errorf "Photos: invalid focus %q for %s. Use two percentages such as 50%% 65%%." $focus $image.Name }}
-      {{ end }}
-      <a class="photo-wall__tile" id="{{ .id }}" data-print="{{ $key }}" href="{{ $large.RelPermalink }}"
-         data-width="{{ $large.Width }}" data-height="{{ $large.Height }}"
-         {{- if $trim }} data-preview="{{ ($image.Resize "480x webp q82").RelPermalink }}"{{ end }}
-         {{- if $focus }} style="{{ printf "--photo-focus: %s" $focus | safeCSS }}"{{ end }}>
-        {{/* Hint the width of a stacked pair before JS to avoid fetching two sizes. */}}
-        {{ $stack := index ($exhibit.groups | default dict) ($exhibit.portrait_stack | default "") }}
-        {{ $portrait := cond (in ($stack | default slice) $key) "46vw" "40vw" }}
-        {{ partial "responsive-image.html" (dict "resource" $thumbnail "alt" .alt "widths" (slice 480 800 1200) "defaultWidth" 480 "sizes" (printf "(orientation: portrait) %s, 25vw" $portrait) "loading" "eager") }}
-      </a>
+      {{ if gt (len $photos) 200 }}<select aria-label="Jump to year" data-years hidden></select>{{ end }}
+      {{ partial "site/theme-control.html" . }}
+    </nav>
+  </header>
+  <div class="photo-wall__grid">
+    {{ range $i, $series := $book.series }}
+      <section class="spread{{ if not $i }} is-active{{ end }}" data-layout="{{ .layout }}" data-series="{{ $i }}"{{ with .tracks }} style="{{ printf "--tracks:%s" . | safeCSS }}"{{ end }} aria-labelledby="series-{{ $i }}">
+        <div class="spread-copy">
+          <div class="spread-place">{{ .info.place }}</div>
+          <h2 id="series-{{ $i }}">{{ .info.title }}</h2>
+          <div class="spread-period">{{ .info.period }}</div>
+          {{ if eq .layout "time" }}
+            <div class="day-switch" role="group" aria-label="Featured view of the lake">
+              <button data-light="day" aria-pressed="false">Day</button>
+              <button data-light="dusk" aria-pressed="true">Dusk</button>
+            </div>
+          {{ end }}
+        </div>
+        {{ if in (slice "scroll" "ribbon") .layout }}<div class="print-scroll">{{ end }}
+        {{ range $j, $photo := .prints }}
+          {{ partial "media/print.html" (dict "page" $ "photo" $photo "selected" true "lead" (eq $j 0) "first" (eq $i 0)) }}
+        {{ end }}
+        {{ if in (slice "scroll" "ribbon") .layout }}</div>{{ end }}
+      </section>
+    {{ end }}
+    {{ range $book.archive }}
+      {{ partial "media/print.html" (dict "page" $ "photo" . "selected" false "lead" false "first" false) }}
     {{ end }}
   </div>
+  <footer class="gallery-foot">
+    {{ if gt $count 1 }}
+      <nav class="series-paging" aria-label="Photo series">
+        <button data-turn="-1" aria-label="Previous series"><svg viewBox="0 0 36 16" aria-hidden="true"><path d="M9 1 2 8l7 7M2 8h33"/></svg></button>
+        <span role="status" aria-atomic="true"><b>01</b><span class="page-line" aria-hidden="true"></span><span class="visually-hidden"> of </span>{{ printf "%02d" $count }}</span>
+        <button data-turn="1" aria-label="Next series"><svg viewBox="0 0 36 16" aria-hidden="true"><path d="M9 1 2 8l7 7M2 8h33"/></svg></button>
+      </nav>
+    {{ end }}
+    <span class="index-count">{{ len $photos }} photograph{{ if ne (len $photos) 1 }}s{{ end }}</span>
+    {{ with (partialCached "site/sections.html" site).moments }}<a class="index-back" href="{{ .RelPermalink }}">Moments ↗</a>{{ end }}
+  </footer>
   <dialog class="photo-wall__viewer" aria-label="Photo viewer">
-    <button type="button" class="photo-wall__control" data-close aria-label="Close photo" autofocus></button>
+    <div class="viewer-head">
+      <button type="button" data-details aria-controls="print-details" aria-expanded="false">Details</button>
+      <button type="button" class="photo-wall__control" data-close aria-label="Close photo" autofocus></button>
+    </div>
     <div class="photo-wall__frame">
-      <img class="photo-wall__image" data-preview alt="" fetchpriority="high" decoding="async" hidden>
+      <img class="photo-wall__image" data-preview alt="" fetchpriority="high" decoding="async" draggable="false" hidden>
       <button type="button" class="photo-wall__control photo-wall__retry" data-retry hidden>Retry full-size image</button>
     </div>
+    <aside id="print-details" aria-label="Photograph details" hidden>
+      <div data-caption></div>
+      <div data-date></div>
+      <div data-exposure></div>
+      <a data-moment>Read the moment ↗</a>
+    </aside>
     <div class="photo-wall__toolbar">
       <button type="button" class="photo-wall__control" data-step="-1" aria-label="Previous photo"></button>
       <span class="photo-wall__position" aria-hidden="true"></span>
@@ -52,6 +80,7 @@
     <span class="visually-hidden" aria-live="polite"></span>
   </dialog>
 </main>
-{{ partial "script.html" "js/gallery/photo-wall.js" }}
+{{ $gallery := resources.Get "js/gallery/photo-wall.js" | js.Build (dict "minify" true "target" "es2020") | fingerprint }}
+<script defer src="{{ $gallery.RelPermalink }}" integrity="{{ $gallery.Data.Integrity }}" crossorigin="anonymous"></script>
 {{ end }}
 {{ end }}

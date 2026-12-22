@@ -151,7 +151,7 @@ body:has(.weather-layer) { isolation: isolate; }
   color: color-mix(in srgb, var(--flake-ink), var(--flake-wet) var(--thaw));
 }
 :root[data-theme="dark"] .weather-layer canvas { opacity: .78; }
-/* Only the 2px gaps reveal the ambient color on the wall. */
+/* Keep the ambient color in the margins, outside the photographs. */
 body:has(.weather-layer) .photo-wall__grid { background: transparent; }
 body:has(.photo-wall__viewer[open]) .weather-layer { display: none; }
 @media print, (forced-colors: active) {

@@ -1,0 +1,25 @@
+{{/* Balance a long shoot across folios of at most six, avoiding orphan singles. */}}
+{{- $pages := slice -}}
+{{- $entry := (index . 0).entry -}}
+{{- $gallery := $entry.Params.gallery -}}
+{{- $info := dict "title" ($gallery.title | default $entry.Title)
+  "place" ($gallery.location | default $entry.Params.location)
+  "period" ($gallery.period | default (dateFormat "January 2006" ($gallery.taken | default $entry.Date))) -}}
+{{- $remaining := . -}}
+{{- $count := int (math.Ceil (div (float (len .)) 6.0)) -}}
+{{- range seq $count -}}
+  {{- $size := int (math.Ceil (div (float (len $remaining)) (float (sub (add $count 1) .)))) -}}
+  {{- $members := first $size $remaining -}}
+  {{- $remaining = after $size $remaining -}}
+  {{- $layout := index (slice "" "single" "pair" "trio" "quartet" "ribbon" "ribbon") $size -}}
+  {{- $allPortrait := true -}}
+  {{- $tracks := slice -}}
+  {{- range $members -}}
+    {{- $tracks = $tracks | append (printf "%.4ffr" (div (float .resource.Width) .resource.Height)) -}}
+    {{- if ge .resource.Width .resource.Height }}{{ $allPortrait = false }}{{ end -}}
+  {{- end -}}
+  {{- if and $allPortrait (eq $size 2) }}{{ $layout = "diptych" }}{{ end -}}
+  {{- if and $allPortrait (eq $size 3) }}{{ $layout = "portrait" }}{{ end -}}
+  {{- $pages = $pages | append (dict "info" $info "layout" $layout "prints" $members "tracks" (delimit $tracks " ")) -}}
+{{- end -}}
+{{- return $pages -}}

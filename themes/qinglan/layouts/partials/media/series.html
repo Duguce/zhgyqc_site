@@ -1,0 +1,53 @@
+{{/* Place each anchor exactly once. The Index also includes uncurated photos. */}}
+{{- $prints := dict -}}
+{{- $used := slice -}}
+{{- $series := slice -}}
+{{- $ids := slice -}}
+{{- range .photos -}}
+  {{- if in $ids .id }}{{ errorf "Photos: duplicate photo link identifier %q" .id }}{{ end -}}
+  {{- $ids = $ids | append .id -}}
+  {{- $key := strings.TrimSuffix (path.Ext .resource.Name) (path.Base .resource.Name) -}}
+  {{- if not (isset $prints $key) }}{{ $prints = merge $prints (dict $key .) }}{{ end -}}
+{{- end -}}
+{{- range .page.Params.series -}}
+  {{- $group := . -}}
+  {{- $members := slice -}}
+  {{- range .prints -}}
+    {{- $key := . -}}
+    {{- with index $prints $key -}}
+      {{- if in $used .id }}{{ errorf "Photos: print %q selected twice" $key }}{{ end -}}
+      {{- $members = $members | append . -}}
+      {{- $used = $used | append .id -}}
+    {{- end -}}
+  {{- end -}}
+  {{/* A feature switch can suppress an entire Moment or part of a series. */}}
+  {{- if $members -}}
+    {{- $layout := .layout | default "landscape" -}}
+    {{- if eq (len $members) 1 }}{{ $layout = "single" }}{{ end -}}
+    {{- if and (eq (len $members) 2) (in (slice "portrait" "scroll") $layout) }}{{ $layout = "diptych" }}{{ end -}}
+    {{- $counts := dict "landscape" 2 "time" 2 "diptych" 2 "moon" 2 "portrait" 3 "scroll" 3 "single" 1 -}}
+    {{- if ne (len $members) (index $counts $layout) -}}
+      {{- errorf "Photos: invalid print count for %q" .label -}}
+    {{- end -}}
+    {{- $series = $series | append (dict "info" $group "layout" $layout "prints" $members) -}}
+  {{- end -}}
+{{- end -}}
+{{/* Manual spreads own their prints. Additional featured Moments follow in
+     reverse publication order and do not require edits to the wall page. */}}
+{{- $archive := slice -}}
+{{- $groups := newScratch -}}
+{{- $entries := slice -}}
+{{- range .photos -}}
+  {{- if in $used .id }}{{ continue }}{{ end -}}
+  {{- if and (eq .entry.Section "moments") .entry.Params.gallery.featured -}}
+    {{- $key := .entry.RelPermalink -}}
+    {{- if not ($groups.Get $key) }}{{ $entries = $entries | append .entry }}{{ end -}}
+    {{- $groups.Add $key (slice .) -}}
+  {{- else -}}
+    {{- $archive = $archive | append . -}}
+  {{- end -}}
+{{- end -}}
+{{- range sort $entries "Date" "desc" -}}
+  {{- $series = $series | append (partial "media/auto-series.html" ($groups.Get .RelPermalink)) -}}
+{{- end -}}
+{{- return (dict "series" $series "archive" $archive) -}}

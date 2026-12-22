@@ -125,6 +125,31 @@ def verify(site, hugo):
     expect("blogs", "class=entry-card", 4)
     expect("blogs/page/2", "class=entry-card", 1)
 
+    # No gallery-specific Markdown is needed for loose photos. The same bytes
+    # referenced from a Moment, cover and folder should only be counted once.
+    album = site / "content/photos/2024/valley"
+    album.mkdir(parents=True)
+    shutil.copy(bundle / "images/dawn.png", album / "copy.png")
+    shutil.copy(site / "assets/images/alex.png", album / "01.png")
+    shutil.copy(site / "assets/images/route.png", album / "screenshot.png")
+    (bundle / "index.md").write_text(
+        "---\ntitle: A walk\ndate: 2025-01-01\ncover: images/dawn.png\n"
+        "gallery: {featured: true, location: Valley, taken: 2024-12-31}\n---\n"
+        ' {{< photo src="images/dawn.png" alt="Morning" >}}\n\n![Night](images/night.png)\n')
+    render("https://example.org/project/")
+    expect("photos", "photo-wall__tile", 3)
+    expect("photos", "data-series=", 1)
+    expect("photos", "Taken 31 December 2024", 2)
+    expect("photos", "photo-2024-valley-01", 1)
+    if (public / "photos/2024/valley/01.png").exists():
+        raise ValueError("Loose original published without conversion")
+    (bundle / "index.md").write_text(
+        "---\ntitle: Private\ndate: 2025-01-01\nwall_photos: []\n---\n![Night](images/night.png)\n")
+    render("https://example.org/project/")
+    expect("photos", "photo-wall__tile", 2)
+    expect("photos", "moment-the-ridge", 0)
+    album.parent.rename(site.parent / "album")
+
     for option, invalid in (("weather_refreshminutes", "90"), ("weather_country", "XYZ"),
                             ("appearance_accent", "purple"), ("analytics_enabled", "true"),
                             ("giscus_enabled", "true")):

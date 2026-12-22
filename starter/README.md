@@ -49,7 +49,7 @@ Set the initial theme, accent, and landscape in `[params.appearance]`. See `them
 
 Replace [the sample images](assets/images/) in `assets/images/`. Set `profile.portrait` or a paper’s `image` to `images/filename.jpg`. Add `image_alt` for each paper thumbnail.
 
-The photo wall uses each Moment’s cover by default. Set `wall_photos` to choose images or `wall_photos: []` to skip that Moment.
+Published Moments contribute their cover and local photos used in the post. Set `wall_photos` to choose images or `wall_photos: []` to skip that Moment. Add `gallery: {featured: true}` to create a Selected spread. You can also drop photographs in `content/photos/2026/album-name/` without a Markdown file.
 
 </details>
 
