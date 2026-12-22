@@ -77,8 +77,7 @@ async function start(){
     restoreScene().catch(fallback);
   });
   function resize(){
-    renderer.setPixelRatio(devicePixelRatio);
-    renderer.setSize(innerWidth,innerHeight,false);
+    renderer.setDrawingBufferSize(innerWidth,innerHeight,devicePixelRatio);
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   }
   // Resizing a WebGL drawing buffer clears it. Repaint in the same task,
@@ -86,7 +85,13 @@ async function start(){
   let paint;
   addEventListener('resize',()=>{resize();if(!failed&&!lost)paint?.()});resize();
   const env=climate(scene,params,preview);
-  const maps=await loadRoom(files,renderer,progress,loading.signal);
+  // Share the exact optical program with the hand-held instrument.
+  warmup=setTimeout(()=>fallback(Error('Room initialization timed out')),120000);
+  const optics=import(files.inspect);
+  const [maps,glass,mechanics,{panels}]=await Promise.all([
+    loadRoom(files,renderer,progress,loading.signal),optics,
+    optics.then(module=>module.mechanics()),import(files.panels)
+  ]);
   if(failed)return;
   await frame();
   scene.environmentIntensity=.38;
@@ -112,21 +117,21 @@ async function start(){
   m.pine=new T.MeshBasicMaterial({map:maps.penjing,alphaTest:.23,transparent:true,forceSinglePass:true,side:T.DoubleSide});
   const valleyTick=valley(scene,m,maps,soft,env.weights),house=lodge(scene,m,soft,maps);
   reflections();
-  const desk=study(scene,m,soft,maps.camera);
+  const desk=study(scene,m,soft,maps.camera,glass,mechanics);
   const pet=friend(scene,maps.actor,soft);
   const tour=journey(camera,scene,soft,m,house.slide,{
-    env,reduced,bookmark:desk.bookmark,direct:preview&&params.get('view'),desk:location.hash==='#desk',replay:params.has('replay'),
-    arrived(){pet.react('Wave')}
+    env,reduced,pet,bookmark:desk.bookmark,direct:preview&&params.get('view'),desk:location.hash==='#desk',replay:params.has('replay'),
+    arrived(){ui.welcome()}
   });
   const opts={el,canvas,camera,renderer,scene,desk,pet,tour,catalog,env,files,reduced,main,file:maps.file};
-  const ui=controls(opts);
+  const ui=controls(opts,panels(opts));
   progress(8);
-  warmup=setTimeout(()=>fallback(Error('Room initialization timed out')),90000);
   opts.inspector=await inspection(opts,ui);
   if(failed)return;
   progress(8);
   const card=el('card'),papers=el('papers');
-  let time=0,last=0,ambient=0;
+  let time=0,last=0,ambient=0,idle=0;
+  let audition=preview&&params.get('outing');
   function update(dt,warm=false){
     time+=dt;
     const flowing=env.paused?0:dt;
@@ -142,6 +147,10 @@ async function start(){
     const beam=m.sunlight;
     env.direct=beam.z*(1-T.MathUtils.smoothstep(Math.hypot(1.21*beam.x,1.21*beam.y-1.298),1.18,1.49));
     env.reading=!!(papers?.open||card.open&&card.dataset.kind!=='menu');
+    env.observe=tour.view==='room'&&!env.moving&&!reduced.matches&&!env.paused;
+    idle=env.observe&&!env.reading&&!env.holo&&env.scene==='Room'?idle+dt:0;
+    if(audition&&idle>1.5){env.requestWalk=audition;audition=null}
+    env.explore=idle>45||idle>0&&!!env.requestWalk;
     m.resting.value+=(+pet.asleep-m.resting.value)*(1-Math.exp(-dt*3.8));
     pet.tick(dt,env,tour.entryCue,camera.position,tour.feather);ui.tick(dt);
     opts.inspector?.sync();
@@ -181,11 +190,13 @@ async function start(){
   if(history.state?.rebuilding)history.replaceState({...history.state,rebuilding:false},'');
   main.inert=false;
   main.dataset.stage=tour.view;
+  if(tour.view!=='entry')ui.welcome(reduced.matches);
   if(preview)window.retreat={scene,camera,renderer,pet,tour,env,ui};
   // Only replay needs a dissolve. Copy a rendered
   // frame before changing pose, avoiding a permanent second framebuffer.
   let still;
   function dissolve(){
+    still?.getAnimations?.().forEach(a=>a.cancel());
     still?.remove();
     const layer=document.createElement('canvas');
     layer.width=canvas.width;layer.height=canvas.height;
@@ -203,7 +214,7 @@ async function start(){
     };
   }
   let active=performance.now(),nextFrame;
-  function wake(){active=performance.now()}
+  function wake(){active=performance.now();idle=0}
   for(const event of ['pointerdown','pointermove','wheel','keydown'])
     addEventListener(event,wake,{passive:true,capture:true});
   function schedule(){

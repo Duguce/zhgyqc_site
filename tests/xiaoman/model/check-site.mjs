@@ -2,6 +2,9 @@
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import './check-trail.mjs';
+import {createRequire} from 'node:module';
+import {journey} from '../../../scripts/xiaoman/nest/interaction/journey.js';
+import {walks,carpetHeight} from '../../../scripts/xiaoman/nest/companion/walks.mjs';
 import './check-cabinet.mjs';
 import {checkRoomModel} from './check-loader.mjs';
 import {ecology} from '../../../scripts/xiaoman/nest/landscape/ecology.js';
@@ -156,7 +159,9 @@ for(const [goal,jump,height] of [['sleep','down',.012],['table','up',.872]]){
 }
 // Test directed attention without the actor's random idle gestures.
 const sunny={...env,alive:false,temp:24,leaf:vec(-1,2,-2)};
-for(let i=0;i<1800&&pet.actor.mode!=='Stretch';i++)pet.tick(1/60,sunny);
+// Four pauses of up to 7.04 s, plus three 1.29 s glances and frame rounding.
+const stretchDeadline=Math.ceil((4*7.04+3*1.29)*60)+8;
+for(let i=0;i<stretchDeadline&&pet.actor.mode!=='Stretch';i++)pet.tick(1/60,sunny);
 assert.equal(pet.actor.mode,'Stretch');
 const pointer={x:.21,y:-.18};
 pet.actor.target=pointer;
@@ -203,4 +208,38 @@ simulate(1/30,{cold:1,temp:-8,night:true});
 assert.equal(pet.phase,'wake');
 for(let i=0;i<600&&pet.phase!=='table';i++)pet.tick(1/30,{...cold,alive:false,night:true});
 assert.equal(pet.phase,'table');
+// Walk the actual rig in room metres. Check every step around the desk,
+// including a manual recall halfway down the longer right-hand lane.
+const requireModel=createRequire(new URL('../../../scripts/xiaoman/package.json',import.meta.url));
+const {PerspectiveCamera}=requireModel('three');
+const phone=new PerspectiveCamera(49,390/844,.036,245);
+const tour=journey(phone,scene,null,{feather:null},()=>{},{direct:'room',pet,reduced:{matches:false}});
+let completed=false;
+const outingWeather={...sunny,observe:true,explore:true,sun:.42,direct:0};
+for(const stop of [...Object.keys(walks),'rug','pine','shelf']){
+  let seen=false,returned=false,near=false;
+  const recall=stop==='shelf'&&completed;
+  for(let frame=0;frame<7200;frame++){
+    tour.update(1/30,frame/30);
+    pet.tick(1/30,outingWeather);
+    if(pet.destination){seen=true;assert.equal(pet.destination,stop)}
+    if(seen&&pet.phase==='table'){returned=true;break}
+    if(pet.phase!=='wander')continue;
+    const {x,y,z}=pet.root.position.clone().addScaledVector(pet.actor.travel.position,.168);
+    assert.ok(Math.abs(x)>2.09||z>2.85,'desk clearance');
+    assert.ok(Math.abs(x)<3.95&&z>1.29,'wall and cabinet clearance');
+    assert.ok(Math.abs(pet.root.position.y-carpetHeight(x,z))<.001);
+    assert.ok(Number.isFinite(y));
+    const projected=vec(x,y+.24,z).project(phone);
+    assert.ok(Math.abs(projected.x)<.85&&Math.abs(projected.y)<.86,
+      stop+' out of phone frame '+projected.toArray());
+    const goal=walks[stop].path.at(-1);
+    if(!goal||Math.hypot(x-goal[0],z-goal[1])<.02)near=true;
+    if(recall&&z<2.42)outingWeather.scene='Finder';
+  }
+  assert.ok(returned&&seen,stop+' did not complete');
+  assert.equal(near,!recall,stop+' destination');
+  if(stop==='door')completed=true;
+}
+console.log('All four routes and mid-walk recall verified');
 console.log(Object.keys(repertoire).length,'live cues and round trip to the rug verified in',frames,'frames');

@@ -146,8 +146,11 @@ export function climate(scene,params,preview){
     fill.color.lerp(hue.setRGB(.69-.17*dusk,.81+.07*spring-.16*dusk,.97+.12*m.weather.w),k);
     fill.groundColor.lerp(hue.setRGB(.30+.056*autumn,.163+.045*summer,.10+.108*m.weather.w),k);
     // The eye adjusts a little later than the change in sky coverage.
-    const adaptation=1-Math.exp(-dt*(indoor>.5?2.05:3.9));
-    fill.intensity+=((.15+.49*level+.075*level*env.cloud+(.069+.031*level)*indoor)-fill.intensity)*adaptation;
+    // During the doorway crossing only a strip of sky remains visible.
+    // Recover luminance slowly enough to keep the paper screens legible.
+    const pupil=4*indoor*(1-indoor)*(1-env.cloud)*level;
+    const adaptation=1-Math.exp(-dt*(3.9-1.85*indoor));
+    fill.intensity+=((.15+.49*level+.075*level*env.cloud-.052*pupil+(.069+.031*level)*indoor)-fill.intensity)*adaptation;
     scene.environmentIntensity+=((.066+.16*level+(.04-.031*dusk)*indoor)-scene.environmentIntensity)*adaptation;
     const theme=env.night?'dark':'light';
     if(document.documentElement.dataset.theme!==theme)document.documentElement.dataset.theme=theme;

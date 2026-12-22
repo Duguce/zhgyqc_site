@@ -16,7 +16,9 @@ export const airPath=`
     // scatters this light, keeping the near silhouette and the guide crisp.
     float spray=(1.-smoothstep(-11.,-5.,cameraPosition.z))*
       (1.-smoothstep(1.7,4.3,cameraPosition.y))*smoothstep(8.,27.,range);
+    // A second, drier layer separates the high ridges behind the gorge.
     tau+=smoothstep(14.,64.,range)*(.049+.086*humidity)*layer;
+    tau+=smoothstep(24.,78.,range)*(.084+.12*humidity)*(1.-.62*layer);
     tau+=spray*(.061+.083*humidity)*layer;
     return vec2(1.-exp(-tau),layer);
   }

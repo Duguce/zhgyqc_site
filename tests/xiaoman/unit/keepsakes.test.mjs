@@ -35,6 +35,22 @@ test('Unavailable or damaged Nest memory is safe to ignore', () => {
   assert.deepEqual(room.photos(),['one','two']);
 });
 
+test('Tea and visits use bounded local time and forget only the Nest records', () => {
+  const data = new Map([['xm.retreat.lamp','0'], ['film','keep']]);
+  const memory = keepsakes({getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)});
+  assert.equal(memory.age('tea'),null);
+  memory.stamp('tea',1000);
+  memory.stamp('visit',2000);
+  assert.equal(memory.age('tea',61000),60);
+  assert.equal(memory.age('visit',1000),null);
+  memory.bookmark('notes',{progress:.4});
+  memory.letter('letter'); memory.print('forest'); memory.openPaper('a'); memory.savePapers(['a']);
+  assert.ok(memory.forget());
+  assert.deepEqual([...data],[['xm.retreat.lamp','0'], ['film','keep']]);
+  assert.equal(keepsakes(null).forget(),false);
+  assert.equal(keepsakes(null).age('tea'),null);
+});
+
 test('Paper IDs are deduplicated, independent of recent visits and safe with blocked storage', () => {
   const data = new Map();
   const room = keepsakes({getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)});

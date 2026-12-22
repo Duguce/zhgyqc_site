@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {guide} from './guide.js';
+import {landing} from '../companion/walks.mjs';
 import {V,PI,sin} from '../core/studio.js';
 
 const curve=points=>new T.CatmullRomCurve3(points.map(p=>V(...p)),false,'catmullrom',.42);
@@ -51,6 +52,7 @@ export function journey(camera,scene,soft,m,door,options){
   let through=false,outbound=false;
   let view='room',elapsed=0,duration=0,startFov=47;
   let yaw=0,pitch=0,pan=0,tilt=0;
+  let glance=0,lower=0,manual=false;
   function approach(u,point){
     path.getPoint(u,point);
     // One continuous cross-valley sweep. Interpolating the individual
@@ -64,11 +66,17 @@ export function journey(camera,scene,soft,m,door,options){
     // camera keeps moving through each knot without changing the cues.
     const u=travel(seconds/entryDuration);
     approach(u,camera.position);
+    // Slide out from the near bank, returning to the original centreline
+    // well before the bridge. No change to the guide or door timings.
+    const arc=ease((u-.044)/.148)*(1-ease((u-.192)/.187));
+    if(options.env)options.env.veil=1-ease((u-.014)/.247);
     const sweep=ease((u-.034)/.123)*(1-ease((u-.395)/.115));
     if(sweep){
       approach(u-.013,from);approach(u+.013,ahead);
       camera.position.lerp(from.add(ahead).multiplyScalar(.5),sweep*.59);
     }
+    camera.position.x-=.37*arc;
+    camera.position.y+=.17*arc;
     // Pan independently of forward speed. Frame the waterfall, then the
     // facade and the open doors, finally settle on the desk's exact axis.
     // Let narrow viewports see the bend before we align with the rails.
@@ -79,7 +87,7 @@ export function journey(camera,scene,soft,m,door,options){
     const reveal=ease((u-.07)/.17)*(1-ease((u-.26)/.19));
     const down=.018-.036*reveal+.386*ease(u/.31)-.404*ease((u-.31)/.17)
       +.108*ease((u-.61)/.185)-(.108-.31/5.29)*ease((u-.795)/.205);
-    const breath=.009*sweep*sin(u*15.3);
+    const breath=.009*sweep*sin(u*15.3)-.011*arc;
     target.set(Math.cos(turn),-down+breath,sin(turn)).add(camera.position);
     camera.fov=58+2.1*reveal-1.35*ease((u-.34)/.15)*(1-ease((u-.53)/.15))-9*ease((u-.68)/.32);
     door(ease((u-.51)/.13)*(1-ease((u-.77)/.17)));
@@ -131,11 +139,13 @@ export function journey(camera,scene,soft,m,door,options){
       duration=next==='entry'?entryDuration:instant||reduced.matches?0:
         through?2.36:1.23;
       elapsed=0;view=next;
-      pan=tilt=yaw=pitch=0;
+      pan=tilt=yaw=pitch=glance=lower=0;manual=false;
     },
     drag(x,y){
       if(api.moving)return;
       const [span,low,high]=limits[view]??[.76,-.31,.4];
+      // Let the framing offset decay in place, independently of the orbit.
+      manual=true;
       pan=T.MathUtils.clamp(pan+x,-span,span);
       tilt=T.MathUtils.clamp(tilt+y*(view==='room'?.64:1),low,high);
     },
@@ -166,11 +176,25 @@ export function journey(camera,scene,soft,m,door,options){
             // Orbit just in front of the desk rather than the window.
             // This shorter arc stays inside both walls and below the lantern.
             const radius=3.55;
-            const down=Math.atan2(pos[1]-look[1],pos[2]-look[2])+pitch;
+            // Only reframe the untouched, centred room. The landing falls
+            // below the normal crop. Keep the camera on its safe arc and
+            // let the gaze follow at walking speed, never chase a jump.
+            const pet=options.pet;
+            const follow=pet?.destination&&!reduced.matches&&!manual;
+            const walk=follow&&pet.phase==='wander';
+            const landingSoon=follow&&pet.phase==='approach';
+            const x=walk?pet.root.position.x+.168*pet.actor.loc.x:landing[0];
+            const z=walk?pet.root.position.z+.168*pet.actor.loc.z:landing[1];
+            const narrow=1-ease((camera.aspect-.54)/.73);
+            const k=1-Math.exp(-dt*(1.84+narrow));
+            const weight=follow?(landingSoon?.28:1):0;
+            glance+=(-Math.atan2(x,pos[2]-z)*(.47+.46*narrow)*weight-glance)*k;
+            lower+=(.265*weight-lower)*k;
+            const down=Math.atan2(pos[1]-look[1],pos[2]-look[2])+pitch+lower;
             camera.position.x+=radius*sin(yaw);
             camera.position.z-=radius*(1-Math.cos(yaw));
             camera.position.y+=pitch*.74;
-            target.set(-sin(yaw),-Math.tan(down),-Math.cos(yaw)).add(camera.position);
+            target.set(-sin(yaw+glance),-Math.tan(down),-Math.cos(yaw+glance)).add(camera.position);
           }else if(view==='outside'||view==='door'){
             target.sub(camera.position).applyEuler(new T.Euler(pitch,yaw,0,'YXZ')).add(camera.position);
           }else{

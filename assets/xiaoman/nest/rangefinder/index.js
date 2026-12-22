@@ -1,3 +1,5 @@
+export { finishes, vertexShader, fragmentShader, lettering } from './optics.js';
+export const mechanics = () => import(new URL(CONTROLS,location.href).href);
 import { rig } from './render.js';
 
 const clamp = (x,min,max) => Math.max(min,Math.min(max,x));

@@ -1,5 +1,4 @@
 import * as T from 'three';
-import {panels} from './panels.js';
 import {V} from '../core/studio.js';
 
 const labels={lamp:'Desk lamp',camera:'Inspect camera',mac:'Mac mini',pet:'Xiaoman',
@@ -41,9 +40,9 @@ function picking(scene,camera,pet){
   };
 }
 
-export function controls(opts){
+export function controls(opts,ui){
   const {tour,canvas,el,env,pet,camera,scene}=opts;
-  const ui=panels(opts),pick=picking(scene,camera,pet);
+  const pick=picking(scene,camera,pet);
   const hints=el('hint'),site=document.body.dataset.home;
   const dialog=()=>document.querySelector('dialog[open]');
   let follow=false,old,drag,hover,elapsed=0,pending=null;
@@ -72,7 +71,7 @@ export function controls(opts){
       case 'decor':break;
       case 'cup':
         if(tour.view==='desk'){
-          opts.desk.tea();pet.react('Sniff');hint('A quiet moment',1.8);
+          ui.tea();pet.react('Sniff');hint('A quiet moment',1.8);
         }
         break;
       case 'desk':go(tour.view==='desk'?'room':'desk');break;
@@ -125,6 +124,7 @@ export function controls(opts){
     }
     select(env.paused?'Resume ambient motion':'Pause ambient motion',()=>{env.paused=!env.paused});
     select('Replay arrival',()=>go('entry'));
+    select('Clear local memories',ui.forget);
     ui.row('Back to the site',site);
   }
   function eventPoint(e){return {x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2}}
@@ -193,7 +193,7 @@ export function controls(opts){
     }else return;
     e.preventDefault();
   });
-  return {invoke,pick,project:ui.project,refresh:ui.refresh,tick(dt){
+  return {invoke,pick,welcome:ui.welcome,project:ui.project,refresh:ui.refresh,tick(dt){
     if(old!==tour.view){
       old=tour.view;document.body.dataset.view=old;
       opts.main.dataset.stage=old;
@@ -213,6 +213,7 @@ export function controls(opts){
       if(id==='decor'||(id==='cup'&&tour.view!=='desk')){
         delete canvas.dataset.target;hint('');return;
       }
+      if(id==='mac')ui.prepare();
       if(id==='papers'&&canvas.dataset.target!==id)opts.desk.sheen();
       if(id)canvas.dataset.target=id;else delete canvas.dataset.target;
       const wall=id==='print'||(id==='camera'&&tour.view!=='desk');

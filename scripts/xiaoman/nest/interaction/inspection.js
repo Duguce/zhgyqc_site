@@ -171,7 +171,8 @@ export async function inspection(opts,ui){
   async function album(){
     const token=++generation;
     const item=ui.refresh().prints[0];
-    if(!item||link.hash&&link.href===new URL(item.path,location.href).href)return;
+    if(!item){print.replaceChildren();print.hidden=true;link.href=catalog.photos.path;return}
+    if(link.hash&&link.href===new URL(item.path,location.href).href)return;
     const image=new Image();
     image.src=item.src;
     await image.decode();
@@ -180,8 +181,10 @@ export async function inspection(opts,ui){
   }
   const [{mount}]=await Promise.all([import(files.inspect),import(files.capture),import(files.lab),album()]);
   await mount(main,link,reduced,ui.project,catalog.photos,controller.signal);
-  addEventListener('storage',()=>album().catch(()=>{}));
-  addEventListener('pageshow',()=>album().catch(()=>{}));
+  const reload=()=>album().catch(()=>{});
+  document.addEventListener('nest-memory-reset',reload);
+  addEventListener('storage',reload);
+  addEventListener('pageshow',reload);
   return {sync,visit:()=>location.assign(link.href),open(){
     if(link.hasAttribute('aria-haspopup')&&!print.hidden)link.click();
     else location.assign(link.href);

@@ -35,6 +35,9 @@ export function library(memory, respond) {
     respond('study', true);
     sync();
     dialog.showModal();
+    const current = entries.find(row => !row.hidden && row.dataset.paper === recent);
+    const list = empty.parentElement;
+    list.scrollTop = current ? current.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop : 0;
   };
   dialog.addEventListener('click', e => {
     if (e.target !== dialog) return;
@@ -66,5 +69,11 @@ export function library(memory, respond) {
       });
     });
   }
+  sync.clear = () => {
+    temporary = onlySaved = false;
+    saved = new Set();
+    status.textContent = 'Saved on this device';
+    paint();
+  };
   return sync;
 }

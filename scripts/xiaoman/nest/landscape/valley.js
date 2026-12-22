@@ -83,6 +83,8 @@ export function valley(scene,m,maps,soft,weights){
       float crest=smoothstep(.33,.449,vMapUv.y)*(1.-smoothstep(.447,.48,vMapUv.y));
       sky=mix(sky,vec3(.71,.81,.94),conditions.w*crest*smoothstep(.13,.63,sky.g));
       vec3 ridge=mix(sky,clear,daylight*max(horizon,warm))*diffuse;
+      float gilded=crest*smoothstep(.18,.69,sky.g)*(1.-daylight)*(1.-cloudCover);
+      ridge*=1.+vec3(.32,.125,.018)*gilded*diffuse.r;
       float luminance=dot(ridge,vec3(.24,.68,.08));
       ridge=mix(ridge,luminance*vec3(.91,.98,1.09),cloudCover*.84*smoothstep(.32,.57,vMapUv.y));
       // End in valley mist instead of stretching the last row of texels
@@ -129,10 +131,11 @@ export function valley(scene,m,maps,soft,weights){
     terrain(horizon.color,t,e,alpha);
     scene.fog.color.lerp(color.copy(blue).lerp(beige,Math.abs(e.light)*.7).lerp(dark,+e.night),alpha);
     valleyFog.value+=((e.sky==='Fog'?1:0)-valleyFog.value)*alpha;
-    scene.fog.density+=(.007+e.cloud*.011+(e.sky==='Fog'?.017:e.drizzle*.061)-scene.fog.density)*alpha;
+    const veil=e.veil||0;
+    scene.fog.density+=(.007+.014*veil+e.cloud*.011+(e.sky==='Fog'?.017:e.drizzle*.061)-scene.fog.density)*alpha;
     humidity.value=T.MathUtils.smoothstep(scene.fog.density,.010,.035);
     scene.background.copy(scene.fog.color);
-    fog(t,(e.sky==='Fog'?.55:.37+.12*e.cloud+.096*weights.y),alpha);
+    fog(t,.16*veil+(e.sky==='Fog'?.55:.37+.12*e.cloud+.096*weights.y),alpha);
     fall(dt,e);
   };
 }

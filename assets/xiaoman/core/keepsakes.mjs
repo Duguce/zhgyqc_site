@@ -27,6 +27,23 @@ export function keepsakes(storage) {
   }
   return {
     book, photos,
+    age(key, now = Date.now()) {
+      const stamp = read(key);
+      return Number.isSafeInteger(stamp) && stamp > 0 && stamp <= now ? (now-stamp)/1000 : null;
+    },
+    stamp(key, now = Date.now()) {
+      if (key === 'tea' || key === 'visit') return save(key, now);
+      return false;
+    },
+    forget() {
+      // Scope this to the study. Keep camera rolls, theme and lamp settings.
+      try {
+        for (const key of ['blogs','photos','moments','papers','lastPaper','visit','tea']) {
+          storage.removeItem(prefix + key);
+        }
+        return true;
+      } catch { return false; }
+    },
     papers() {
       const items = read('papers');
       return Array.isArray(items) ? [...new Set(items.filter(id))] : [];

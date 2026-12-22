@@ -122,6 +122,7 @@ try{
   assert.equal(await page.evaluate(()=>retreat.tour.view),'room');
   assert.equal(await page.locator('#arrival,#return,#menu,#sound,#finder').count(),0);
   assert.equal(await page.locator('main button:visible, main a:visible').count(),0);
+  assert.ok(await page.evaluate(()=>!performance.getEntriesByType('resource').some(r=>r.name.includes('/nest/browser.'))),'Projector code deferred');
   await shot('room');
   const budget=await page.evaluate(()=>{
     const {renderer,scene,camera}=retreat;

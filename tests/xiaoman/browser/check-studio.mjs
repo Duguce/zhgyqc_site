@@ -42,7 +42,7 @@ for(const dir of [nestDir,join(nestDir,'cascade'),join(build,'models','xiaoman')
     bytes[name]=/\.(js|css|html)$/.test(file.name)?gzipSync(source).length:source.length;
   }
 }
-assert.ok(bytes.index<20*1024 && bytes.cascade+bytes.world<250*1024,'Room code budget');
+assert.ok(bytes.index<20*1024 && bytes.cascade+bytes.world+bytes.panels+bytes.browser<250*1024,'Room code budget');
 assert.ok(bytes.companion<8*1024*1024 && bytes.qy35<1024*1024,'Model budget');
 assert.ok(bytes.inspect<9*1024 && bytes.controls<8*1024 && bytes.lab<10*1024 && bytes.capture<12*1024,'Camera code budget');
 assert.ok(bytes.surface<600*1024 && bytes.fixtures<40*1024,'Desk textures');

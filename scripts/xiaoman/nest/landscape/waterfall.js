@@ -60,11 +60,17 @@ export function waterfall(parent,plate,landscape){
         // Fine spray spreads sideways where the upper fall breaks.
         vec2 impact=vec2(x-.005*gust,(drop-.293)*1.95);
         impact/=1.+.21*runoff+.055*sin(time*4.3+eddy);
+        // The streams hit either side of the central rock, then break into
+        // two plumes. Fall time drives the pulses, including during frost.
+        vec2 jet=vec2(abs(impact.x)-.028,impact.y+.017);
+        jet.y+=.006*sin(8.*(time-flight)+sign(impact.x));
+        float splash=1.-smoothstep(.004,.035,length(jet)+.012*thread);
         float plume=1.-smoothstep(.009,.077,length(impact)+.016*eddy);
         // Fast fine spray drifts sideways after striking the shelf.
         vec2 driftUV=impact*vec2(1.7,1.)-vec2(.039*gust,-.088)*time;
         float flecks=smoothstep(.17,.43,noiseAt(driftUV));
-        plume*=.89+.32*flecks;
+        plume=max(plume,splash)*(.89+.32*flecks);
+        col+=vec3(.23,.26,.28)*splash*(.29+flecks)*(.64+.36*runoff);
         float spray=noiseAt(impact*vec2(.62,.54)+vec2(-time*.022,time*.071));
         col=mix(col,vec3(.84,.92,1.),plume*(.24+.23*spray+.17*runoff));
         // Backwash curls upwind from the shelf. Leave a running channel
@@ -87,7 +93,7 @@ export function waterfall(parent,plate,landscape){
         float drop=.719-v.y;
         float bank=abs(v.x-.5);
         if(bank<.09){
-          if(drop>0.)col=current(col,drop,dx,dy);
+          if(drop>0.&&v.y>.206)col=current(col,drop,dx,dy);
           // Water shallows upstream and picks up highlights as it crests.
           float edge=v.x-.5+.06*drop;
           float s=noiseAt(vec2(edge*2.3,drop*.8));
@@ -103,6 +109,15 @@ export function waterfall(parent,plate,landscape){
         // Keep the sunlit ridge clear. Scatter light in the spray at the
         // foot of the falls rather than lifting every shadow equally.
         float pool=1.-smoothstep(.01,.24,v.y);
+        // Distort the reflection below the still-water line independently
+        // of the moving sheet. No duplicate falling stream in the basin.
+        if(v.y<.214&&bank<.18){
+          float ripple=noiseAt(vec2(v.x*.54,v.y*3.8+.087*time));
+          vec2 reflected=vec2(v.x+.026*ripple,.412-v.y+.003*ripple);
+          vec3 reflection=textureGrad(plate,reflected,dx*2.,dy*2.).rgb;
+          float wet=(1.-smoothstep(.08,.18,bank))*(1.-smoothstep(.194,.214,v.y));
+          col=mix(col,vec3(.083,.173,.18)+reflection*(.15+.18*ripple),wet);
+        }
         vec2 eddy=v-vec2(.5+.023*gust,.426);
         float vapour=layer(eddy*vec2(41.,82.)-vec2(advection*.8,.31*time));
         float curtain=1.-smoothstep(.028,.146,length(eddy*vec2(.89,2.1))-.031*vapour);
@@ -151,8 +166,13 @@ export function waterfall(parent,plate,landscape){
         float r=length(v*vec2(.8,1.))+.18*n;
         float ripples=sin(17.*r-time*5.7)*(1.-smoothstep(.3,2.9,fwidth(r)*17.));
         float foam=(1.-smoothstep(.3,2.4,r-runoff*.38))*(.73+n*.64);
+        float stream=v.x+.53*sin(1.17*v.y+.24*time)+.48*n;
+        float flow=texture2D(grain,vec2(stream*.21,v.y*.032+.036*time)).r;
+        float wake=(1.-smoothstep(.18,1.39,abs(stream)))*smoothstep(.6,2.3,r);
+        foam+=wake*(.061+.23*smoothstep(.49,.92,flow))*(1.-frost);
+        ripples*=1.-.84*frost;
         vec3 c=mix(vec3(.034,.127,.133),lowSky,.23+.25*n+.075*ripples);
-        c=mix(c,vec3(.72,.86,.89),max(foam,frost*smoothstep(2.6,4.,r)));
+        c=mix(c,vec3(.72,.86,.89),max(min(1.,foam),frost*smoothstep(2.6,4.,r)));
         c*=mix(vec3(1.),vec3(.12,.22,.39),shade);
         float alpha=(1.-smoothstep(1.6,4.4,r+.5*n))*smoothstep(0.,.34,-v.y);
         gl_FragColor=vec4(c,alpha*(.84-haze));

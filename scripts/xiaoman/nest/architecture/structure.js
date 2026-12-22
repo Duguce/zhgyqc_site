@@ -1,8 +1,25 @@
 import {polished} from '../materials/timber.js';
 import * as T from 'three';
-import {box,beam,group,post,random} from '../core/studio.js';
+import {box,beam,group,post,random,branch} from '../core/studio.js';
 import {piers} from '../landscape/bedrock.js';
 import {bays,bayPitch,boards,landing,plankPitch,plankStart,trail,trestle} from './trail.js';
+
+// A housed diagonal, with the pin passing through both oak cheeks.
+function brace(p,m,foot,head,width){
+  const member=beam(p,m.externalOak,foot,head,width);
+  member.rotation.set(Math.atan2(head[2]-foot[2],head[1]-foot[1]),0,Math.PI/2);
+  for(const [a,b] of [[foot,head],[head,foot]]){
+    const [x,y,z]=a;
+    const length=Math.hypot(b[1]-y,b[2]-z);
+    const t=width*.83/length;
+    const py=y+t*(b[1]-y),pz=z+t*(b[2]-z);
+    const collar=box(p,m.brass,x,py,pz,width*.32,width+.012,width+.012);
+    // Copy the long member's orientation even for the mirrored top joint.
+    collar.quaternion.copy(member.quaternion);
+    const half=width/2+.013;
+    branch(p,m.brass,[x-half,py,pz],[x+half,py,pz],.022,.022,8);
+  }
+}
 
 // Split stone bearing with a timber shoe. The tail of the stone is let
 // into the shelf so the diagonal terminates on a level seat.
@@ -11,6 +28,11 @@ function socket(p,m,x,y,z,width){
   box(p,m.sill,x,y-.465,z+.39,width*.83,.114,.74,.009);
   box(p,m.externalOak,x,y-.056,z+.026,width*.76,.136,.41,.008);
   box(p,m.brass,x,y-.06,z-.175,width*.33,.112,.024);
+  for(const s of [-1,1]){
+    const dx=width*.263*s;
+    box(p,m.externalOak,x+dx,y+.036,z+.021,.066,.13,.29,.005);
+    post(p,m.brass,x+dx,y+.103,z-.067,.013,.016,.01,8);
+  }
 }
 
 export function footing(house,m){
@@ -26,7 +48,7 @@ export function footing(house,m){
     box(p,m.exterior,x,-.675,-.165,.323,.098,.655);
     box(p,m.externalOak,x,-.775,-.075,.244,.113,.434);
     socket(p,m,x,-2.26,1.014,.73);
-    beam(p,m.externalOak,[x,-.55,-.21],[x,-2.26,1.014],.244);
+    brace(p,m,[x,-2.26,1.014],[x,-.55,-.21],.244);
     beam(p,m.exterior,[x,-.55,.96],[x,-1.49,.463],.136);
     box(p,m.externalOak,x,-1.49,.463,.293,.139,.256);
     box(p,m.brass,x,-.493,-.287,.31,.287,.062);
@@ -57,7 +79,8 @@ export function bridge(house,m){
       const u=pos.getX(j),v=pos.getY(j),z=pos.getZ(j);
       uv.setXY(j,start+(face===2?u:z)*scale,layer+(face===1?u:v)+bow*z);
       const wear=1-Math.min(1,Math.abs(pos.getZ(j))/.82);
-      const tone=base*(.84+.16*v/.065)*(.94+.23*wear);
+      const gutter=Math.pow(Math.min(1,Math.abs(u)/.12),6);
+      const tone=base*(.84+.16*v/.065)*(.94+.23*wear)*(1-.27*gutter);
       tones.push(tone,tone,tone);
     }
     board.geometry.setAttribute('color',new T.Float32BufferAttribute(tones,3));
@@ -78,6 +101,11 @@ export function bridge(house,m){
       const x=trestle(i);
       box(p,m.exterior,x,.32,z,.119,1.18,.119,.005);
       box(p,m.externalOak,x,.066,z,.154,.13,.154,.006);
+      for(const dir of [-1,1]){
+        // Fold the shoe down over the post, one peened rivet per face.
+        box(p,m.brass,x,.094,z+dir*.077,.108,.044,.006);
+        branch(p,m.brass,[x,.094,z+dir*.079],[x,.094,z+dir*.086],.011,.008,8);
+      }
       // The cap overlaps a dark timber fillet, with a thin folded lip
       // to shed water rather than a solid block of bright metal.
       box(p,m.externalOak,x,.876,z,.145,.032,.145,.004);
@@ -100,7 +128,7 @@ export function bridge(house,m){
         box(p,m.sill,x,-1.079,4.79,.51,.882,.66,.019);
         box(p,m.sill,x,-.594,4.79,.61,.103,.73,.014);
         box(p,m.externalOak,x,-.38,1.93,.27,.18,.33,.009);
-        beam(p,m.externalOak,[x,-.43,1.93],[x,-2.54,4.01],.19);
+        brace(p,m,[x,-2.54,4.01],[x,-.43,1.93],.19);
         beam(p,m.exterior,[x,-.49,3.24],[x,-1.39,2.89],.114);
         socket(p,m,x,-2.54,4.01,.61);
       }

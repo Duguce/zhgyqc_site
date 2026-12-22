@@ -1,3 +1,4 @@
+import {carpetHeight,landing,outing,walks} from './walks.mjs';
 import {routine,habits} from './routine.mjs';
 import * as T from 'three';
 import {V,group,contact} from '../core/studio.js';
@@ -65,7 +66,7 @@ export function friend(scene,asset,soft){
   const tail=contact(root,soft,0,.003,0,.39,.29,.42);
   const paws=actor.rig.legs.map(()=>contact(root,soft,0,.004,0,.123,.11,.81));
   const shade=contact(root,soft,0,.002,0,.915,.622,.79);
-  const table=V(0,.872,1.21),edge=V(-.392,.872,1.231),rug=V(-1.723,.012,3.55);
+  const table=V(0,.872,1.21),edge=V(-.392,.872,1.231),rug=V(landing[0],.012,landing[1]);
   const heading=Math.atan2(rug.x-edge.x,rug.z-edge.z);
   // Scale the flight to the distance, accounting for the rig's own .77-unit lift.
   const seconds=.76;
@@ -77,6 +78,8 @@ export function friend(scene,asset,soft){
   let stretch=0,quiet=0,look=0,cycle=0;
   let clock=0,waiting=0,next=5.7,plan='',step,remaining,autoRest=false,pointer,tracking=0;
   const cooldown=new Map();
+  let walk,excursion=0,nextWalk=52;
+  const destinations=Object.keys(walks);
   const ready=name=>clock>=(cooldown.get(name)||0);
   function cue(){
     const beat=habits[plan][step++];
@@ -102,12 +105,26 @@ export function friend(scene,asset,soft){
     if(!e.paused)clock+=dt;
     if(autoRest&&phase==='sleep'&&(age>52||busy||e.holo||e.reading)&&!e.paused)rest();
     if(e.paused||subject||e.scene==='Finder')actor.idle=0;
+    if(walk){actor.idle=0;return}
     if(busy||phase!=='table'||actor.busy()){
       waiting=0;release();return;
     }
     waiting+=dt;
+    const planned=e.explore&&e.requestWalk&&Object.hasOwn(walks,e.requestWalk);
+    const rested=e.cold<=.51||!ready('rug');
+    if((planned||e.explore&&clock>=nextWalk&&!e.night&&rested)&&!e.holo&&!e.reading&&!actor.gesture){
+      const name=planned?e.requestWalk:destinations[excursion++%destinations.length];
+      e.requestWalk=null;
+      rest();walk=outing(name,actor,size);
+      return;
+    }
     if(plan){
       actor.idle=0;
+      if(plan==='birds'&&e.bird!=null)interest.x=e.bird*.84;
+      if(plan==='leaf'&&e.leaf){
+        interest.x=Math.tanh(e.leaf.x)*.78;
+        interest.y=Math.tanh(e.leaf.y-1.3)*.72;
+      }
       if((plan==='reading'&&!e.reading)||(plan==='screen'&&!e.holo)||
          (e.holo&&plan!=='screen')||(e.reading&&plan!=='reading')){
         release();waiting=0;return;
@@ -152,6 +169,7 @@ export function friend(scene,asset,soft){
     look=leaf?1.29:.93;actor.target=interest;
   }
   function rest(){
+    if(walk){walk.recall(true);return}
     autoRest=false;waiting=0;release();
     if(phase==='table'){
       // Approach along the back edge and clear the desk in a single bound.
@@ -182,6 +200,15 @@ export function friend(scene,asset,soft){
       actor.move(0,0,Math.atan2(edge.x-rug.x,edge.z-rug.z));begin('turn');
     }else if(phase==='turn'&&!actor.busy()){
       actor.act('Jump');begin('up');
+    }else if(phase==='wander'){
+      if(walk.advance(dt)){
+        const sleep=walk.rest;
+        walk=null;actor.speed=1.72;nextWalk=clock+86;
+        if(sleep)begin('settle');
+        else begin('wake');
+      }
+    }else if(phase==='settle'&&walk&&!actor.busy()){
+      actor.speed=1.94;begin('wander');
     }else if(phase==='settle'&&!actor.busy()){
       actor.act(e.cold>.51?'Curl':'Sleep');begin('sleep');
     }else if(phase==='finish'&&!actor.busy())begin('table');
@@ -195,6 +222,7 @@ export function friend(scene,asset,soft){
       offset=arc*u*(1-u);
     }
   }
+  const surface=p=>phase==='wander'?carpetHeight(root.position.x+p.x,root.position.z+p.z)-root.position.y:0;
   const gaze={x:0,y:0};
   let subject,listened=false;
   function greet(t,eye,feather){
@@ -213,7 +241,7 @@ export function friend(scene,asset,soft){
     gaze.x=follow*T.MathUtils.lerp(-.92+.63*turn+.55*page,Math.tanh(eye.x*.51),visitor);
     gaze.y=follow*T.MathUtils.lerp(.28*turn-.09-.59*page,.12+.11*Math.sin(Math.PI*visitor),visitor);
     if(feather){
-      const tracking=follow*(1-visitor)*.52;
+      const tracking=follow*(1-visitor)*(.52+.24*T.MathUtils.smoothstep(t,7.1,8.56));
       gaze.x=T.MathUtils.lerp(gaze.x,Math.tanh(feather.x*1.34),tracking);
       gaze.y=T.MathUtils.lerp(gaze.y,Math.tanh((feather.y-1.25)*1.82),tracking);
     }
@@ -221,15 +249,17 @@ export function friend(scene,asset,soft){
     if(!listened&&t>=7.31){actor.act('Listen');listened=true}
   }
   return {
-    root,model,actor,rest,
+    root,model,actor,rest,get destination(){return walk?.name},
     watch(p){pointer=actor.target=p;tracking=2.6},
-    pose(session){waiting=0;release();subject=session},get phase(){return phase},get asleep(){return phase==='sleep'},
+    pose(session){if(session)walk?.recall();waiting=0;release();subject=session},get phase(){return phase},get asleep(){return phase==='sleep'},
     react(action){
+      walk?.recall();
       waiting=0;release();
       if(phase==='sleep'&&action==='Pet')rest();
       else if(phase==='table')actor.act(action);
     },
     tick(dt,e,entryTime=null,eye,feather){
+      if(walk&&(!e.observe||e.paused||e.holo||e.reading||e.scene!=='Room'||entryTime!==null)&&!walk.rest)walk.recall();
       travel(dt,e);
       greet(entryTime,eye,feather);
       attend(dt,e,entryTime);
@@ -240,12 +270,24 @@ export function friend(scene,asset,soft){
       const shot=subject?.tick(dt,e.night,phase==='table');
       if(subject?.done)subject=null;
       try{actor.tick(dt,e,shot)}finally{model.parent=parent}
+      // Rock the lying body over its near foreleg. Apply after the
+      // isolated IK solve so the next step keeps its original anchors.
+      if(walk?.rock>.0001){
+        const a=walk.rock*.46;
+        actor.travel.rotateZ(a);
+        actor.travel.position.x-=.43*Math.sin(a);
+        actor.travel.position.y+=.57*Math.sin(a);
+        actor.travel.updateMatrixWorld(true);
+      }
       flight();
       stage.position.y=offset;
       // Project onto the supporting surface, never onto a plane in midair.
       // Fade across the table lip as the shadow drops to the rug below.
       const z=root.position.z+actor.loc.z*size;
-      const floor=z>2.395?rug.y:table.y;
+      const x=root.position.x+actor.loc.x*size;
+      const ground=phase==='wander';
+      if(ground)root.position.y=carpetHeight(x,z);
+      const floor=ground?root.position.y:z>2.395?rug.y:table.y;
       const lift=Math.max(0,root.position.y+offset-floor);
       shade.position.set(actor.loc.x*size,floor+.002-root.position.y,actor.loc.z*size);
       shade.scale.setScalar(1+lift*.52);
@@ -257,17 +299,17 @@ export function friend(scene,asset,soft){
         const contact=Math.max(0,1-Math.max(0,pad.position.y)/.075);
         pad.material.opacity=.88*contact*contact;
         pad.scale.setScalar(1.31-.34*contact);
-        pad.position.y=.004;
+        pad.position.y=.004+surface(pad.position);
         pad.visible=offset===0;
       }
       tail.position.setFromMatrixPosition(actor.rig.tail[5].matrixWorld).multiplyScalar(size);
       tail.material.opacity=.49*(1-T.MathUtils.smoothstep(tail.position.y,.047,.256));
       tail.visible=offset===0&&tail.material.opacity>.01&&
-        (floor===rug.y||root.position.z+tail.position.z>1.044);
-      tail.position.y=.003;
+        (ground||floor===rug.y||root.position.z+tail.position.z>1.044);
+      tail.position.y=.003+surface(tail.position);
       const mixTime=actor.time<.05?2:dt;
       lights.illuminate(e,actor,mixTime);
-      bounce(mixTime,e,z);
+      bounce(mixTime,e,ground?3.55:z);
       // Keep shadow and fill directions relative to the rig in the shared scene.
       lights.fill.target=lights.rim.target=lights.key.target;
       const attenuation=.51-.19*lights.art.roomLight.z;

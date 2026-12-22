@@ -7,13 +7,12 @@ import {ceramics} from './ceramics.js';
 import {penjing} from './penjing.js';
 import {cabinet} from './cabinet.js';
 import {mini} from '../../workstation/workstation.mjs';
-import {finishes,vertexShader,fragmentShader,lettering} from '../../../../assets/xiaoman/nest/rangefinder/optics.js';
-import {elementShader} from '../../../../assets/xiaoman/nest/rangefinder/element.js';
+
 import {stationery} from './stationery.js';
 
 // Reuse the QY35 enamel, lens coating and diaphragm programs in this
 // renderer. The original inspector works in unscaled millimetres.
-function rangefinder(body){
+function rangefinder(body,{finishes,vertexShader,fragmentShader,lettering},{elementShader}){
   const sky=new T.Vector4(),light=V(),label=new T.CanvasTexture(lettering());
   label.anisotropy=8;
   const shared={sky:{value:sky},light:{value:light},label:{value:label},pupil:{value:.4375},
@@ -171,7 +170,7 @@ function deskMat(m,soft,pool,onDesk){
   return mat;
 }
 
-export function study(scene,m,soft,qy){
+export function study(scene,m,soft,qy,glass,mechanics){
   const stir=shelving(scene,m,soft);
   const desk=group(scene,0,0,1.67,'desk');
   contact(desk,soft,0,.015,0,5.2,2.98,.49);
@@ -265,7 +264,7 @@ export function study(scene,m,soft,qy){
   qy.scale.setScalar(.0036);
   const bounds=new T.Box3().setFromObject(qy);
   qy.position.y-=bounds.min.y;
-  const optics=rangefinder(qy);
+  const optics=rangefinder(qy,glass,mechanics);
   camera.rotation.y=-.21;camera.add(qy);
   const infusion=ceramics(cupStand,m,soft);
   dressTimber(desk);
@@ -302,12 +301,14 @@ export function study(scene,m,soft,qy){
       map.offset.set((1-map.repeat.x)/2,(1-map.repeat.y)/2);
       print.material.map?.dispose();print.material.map=map;
       print.material.needsUpdate=true;photo.visible=true;
-    });
+    },undefined,()=>{if(last===request)last=undefined});
   }
   let steep=0,heat=1;
+  const thread=new T.Color(),wheat=new T.Color(0xffd297),plum=new T.Color(0xe9c0bf);
   const amber=new T.Color(0xffb559),midwinter=new T.Color(0xff9e47);
   return {mac:chassis,camera,bookmark,table:desk,cupStand,props:[lamp,mac],remember,
     tea(){steep=1.8;heat=1},
+    cool(age,cold){heat=Math.exp(-age*(.009+.004*cold))},
     sheen(){sweep.value=0},
     saved(value){tab.visible=value},
     update(dt,t,e){
@@ -316,6 +317,10 @@ export function study(scene,m,soft,qy){
       const k=1-Math.exp(-dt*5);
       optics(e,k);tint(e,k,t);stir(t,e);
       if(!e.paused&&dt<1)heat*=Math.exp(-dt*(.009+.004*e.cold));
+      // A silk marker changes dye with the calendar. Keep the journal
+      // itself neutral, especially under the amber reading lamp.
+      thread.setHex(0x90ddd6).lerp(wheat,e.weights.w).lerp(plum,e.weights.x);
+      tab.material.color.lerp(thread,k);
       light.color.lerp(e.solstice?midwinter:amber,k);
       onDesk.value=+camera.visible;
       steep=Math.max(0,steep-dt);

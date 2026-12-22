@@ -66,3 +66,18 @@ for(let i=0;i<boards;i++){
       `Missing or obstructed bridge board ${i}, offset ${offset}`);
   }
 }
+
+// The new shoe, plates and bolts must stay outside the hand and walking
+// corridor. Cast across both rails between the tread and the handrail.
+for(let i=0;i<boards;i++){
+  const x=plankStart-i*plankPitch;
+  for(const side of [-1,1]){
+    ray.ray.direction.set(0,0,side);
+    for(const h of [.094,.31,.795]){
+      ray.ray.origin.set(x,h,2.8);
+      const hit=ray.intersectObject(path)[0];
+      if(hit)assert.ok(hit.distance>.762,'Rail intrusion above plank '+i);
+    }
+  }
+}
+console.log('Bridge side clearance checked at',boards*6,'points');

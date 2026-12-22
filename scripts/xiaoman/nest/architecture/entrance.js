@@ -22,6 +22,14 @@ export function entrance(scene,m,carving){
   box(frame,m.externalOak,0,3.018,.132,4.14,.026,.047);
   for(const s of [-1,1]){
     tenon(frame,m,s*1.895,3.07,.166,.6);
+    // Mortised ends of the header and a narrow, burnished sill nosing.
+    box(frame,m.externalOak,s*1.894,2.94,.139,.113,.078,.024,.004);
+    post(frame,m.oak,s*1.894,2.94,.152,.014,.016,.01,8).rotation.x=PI/2;
+    polished(box(frame,m.externalOak,0,.031,s*.105,3.72,.022,.013,.004));
+    for(const h of [.243,2.44]){
+      box(frame,m.brass,s*1.895,h,.096,.074,.026,.043);
+      post(frame,m.brass,s*1.895,h,.12,.006,.008,.009,8).rotation.x=PI/2;
+    }
     box(frame,m.exterior,s*1.895,1.505,.094,.063,2.691,.034,.006);
     box(frame,m.sill,s*1.895,.083,.004,.187,.166,.246,.008);
     // The nearest bevel stays outside the traveller at full opening.

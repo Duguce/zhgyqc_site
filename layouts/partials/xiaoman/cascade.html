@@ -3,6 +3,10 @@
   {{- $file := resources.Get $path | fingerprint -}}
   {{- $assets = merge $assets (dict $key $file.RelPermalink) -}}
 {{- end -}}
+{{- range $name, $path := dict "panels" "panels" "browser" "workstation/browser" -}}
+  {{- $module := resources.Get (printf "xiaoman/nest/%s.js" $path) | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" (printf "nest/%s.js" $name)) | fingerprint -}}
+  {{- $assets = merge $assets (dict $name $module.RelPermalink) -}}
+{{- end -}}
 {{- range $image := slice "sky" "gorge" "crag" "ledge" "penjing" "cabinet" "carpet" "valleys" "sprigs" "portal" -}}
   {{- $src := resources.Get (printf "xiaoman/nest/cascade/%s.png" $image) -}}
   {{- $format := cond (in (slice "valleys" "sprigs" "portal") $image) "webp q94" "webp q97" -}}

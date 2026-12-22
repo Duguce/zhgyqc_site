@@ -79,9 +79,11 @@ export function ecology(scene){
     // A quiet pair of swifts crosses the gorge on clear days. Use the
     // existing folded leaf batch, two tapered wings per silhouette.
     const flight=(time+113)%149;
+    e.bird=null;
     if(flight<8&&!e.night&&!e.paused&&e.sky==='Clear'){
       for(let i=0;i<2;i++){
         const x=flight*3.6-14-1.2*i,y=5.7+.47*sin(flight*1.13)+i*.45,z=-21+i;
+        if(i===0&&Math.abs(x)<10)e.bird=x/10;
         const beat=.058+.112*sin(27*time+3*i)*Math.max(0,sin(2.7*flight+i));
         for(const side of [-1,1]){
           pos.setXYZ(n,x-.068,y,z);pos.setXYZ(n+1,x+.056,y+.036,z+.126*side);

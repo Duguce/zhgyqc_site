@@ -134,8 +134,9 @@ function pineFrame(parent,mat,base,x,y,z,h,yaw,flip){
     limb([stem[1],at(.63+sign*.074,.342,.024),at(.613+sign*.162,.322,.017),at(.58+sign*.198,.258,-.023)],.014,.001);
     for(let i=2;i<=4;i++){
       const a=stem[i],out=sign*(flip?-1:1);
-      const b=a.clone().add(new T.Vector3(out*.071,.011,.036).multiplyScalar(h));
-      const c=b.clone().add(new T.Vector3(out*.057,.029,.043*sign).multiplyScalar(h));
+      const kink=sin(31*x+17*z+4*i+sign);
+      const b=a.clone().add(new T.Vector3(out*(.073+.014*kink),.013+.016*kink,.036).multiplyScalar(h));
+      const c=b.clone().add(new T.Vector3(out*.057,.03-.012*kink,(.043+.021*kink)*sign).multiplyScalar(h));
       limb([a,b,c],.008,.0013);
       if(i===2&&sign>0){
         const snag=c.clone().add(new T.Vector3(.018,-.032,0).multiplyScalar(h));
@@ -145,8 +146,8 @@ function pineFrame(parent,mat,base,x,y,z,h,yaw,flip){
       }
       // Short, folded whorls catch grazing light; their bases stay fixed.
       for(let j=0;j<25;j++){
-        const t=j/25,angle=j*2.4+.23*x+.16*z;
-        const q=b.clone().lerp(c,t),r=h*(.014+.007*sin(j*7.7));
+        const t=j/25,angle=j*2.4+.23*x+.16*z+kink;
+        const q=b.clone().lerp(c,t),r=h*(.015+.007*sin(j*7.7+kink));
         const v=vertex(q,.037,0,true);
         vertex(q.clone().add(new T.Vector3(cos(angle)*r,.73*r,sin(angle)*r)),.152,.12,true);
         vertex(q.clone().add(new T.Vector3(.003*h*out,.003*h,-.002*h)),.085,.02,true);

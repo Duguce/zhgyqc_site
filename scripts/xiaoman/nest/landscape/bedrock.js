@@ -29,8 +29,11 @@ export const cloudField=`
   float cloudBank(vec3 p,float wave,float range,float humidity){
     float distanceFade=smoothstep(2.,18.,range);
     float level=p.y-wave*(1.79+.73*humidity);
-    float bank=1.-smoothstep(-7.8,-.92+humidity*.82,level);
-    float wisp=1.-smoothstep(-3.45,.11+.32*humidity,level+.38*wave);
+    // Wind opens small windows in the upper layer while the ravine
+    // stays filled. Ground and vegetation share this world-space boundary.
+    float gap=smoothstep(.09,.73,-wave+.18*sin(p.x*.21+p.z*.13));
+    float bank=1.-smoothstep(-7.8,-.92+humidity*.82,level+gap*1.37);
+    float wisp=1.-smoothstep(-3.45,.11+.32*humidity,level+.38*wave+.82*gap);
     return mix(bank,wisp,(.17+.21*humidity)*distanceFade)*(.77+.23*distanceFade);
   }
 `;

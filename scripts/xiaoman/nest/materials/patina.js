@@ -41,6 +41,9 @@ export const firedClay=field=>`
   float ash=smoothstep(-.13,.17,deposit+patina)*(channel*.42+lap*.58);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.147,.118),ash*.14*(1.-film.y));
   ${field?'':`
+    float joint=abs(fract(housePos.x/.418+.5)-.5);
+    float bead=(1.-smoothstep(.043,.091+fwidth(joint),joint))*smoothstep(5.58,5.65,housePos.y);
+    diffuseColor.rgb*=1.-.25*bead*(1.-smoothstep(.1,.55,fwidth(joint)));
     float mortar=(1.-smoothstep(.3,.48,abs(housePos.z-3.75)))*smoothstep(.035,.23,deposit-.51*patina);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.186,.18,.167),.29*mortar);
   `}
@@ -54,6 +57,8 @@ export const firedClay=field=>`
     // Porous tile ends hold moisture after the convex tiles have dried.
     // Let the deposits gather in broken patches at overlapping joints.
     float pocket=channel*(.38+.62*lap)*smoothstep(-.12,.19,deposit-.58*patina);
+    float moss=pocket*smoothstep(-.16,.15,deposit+patina)*(.49+.51*film.y);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.057,.081,.031),moss*.46);
     float salt=pocket*smoothstep(.014,.18,patina+.15*deposit);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.092,.119,.059),.34*pocket);
     diffuseColor.rgb+=vec3(.065,.054,.038)*salt*(1.-film.y);
@@ -75,6 +80,9 @@ export const seasonedWood=`
   checks*=smoothstep(-.08,.19,-fibre+.08*layer)*(1.-endFace);
   float endSplit=abs(fract(timber.y*4.+.16*fibre+.12*patina)-.5);
   checks+=.49*endFace*(1.-smoothstep(.002,.013+checkWidth*4.,endSplit));
+  float scuff=rubbed*(.46+.54*dryGrain)*(1.-.58*film.x);
+  roughnessFactor-=.11*scuff;
+  diffuseColor.rgb*=1.+vec3(.17,.095,.036)*scuff;
   float stain=splash*(.19+.81*weather)*(1.-.73*rubbed);
   vec3 oldGrain=vec3(1.51,1.31,1.14)*grey;
   diffuseColor.rgb=mix(diffuseColor.rgb,oldGrain,.55*bleach);

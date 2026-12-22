@@ -29,6 +29,10 @@ function ridge(parent,clay){
   for(let i=-11;i<=11;i++){
     const x=i*.418,y=5.645+rise(x);
     branch(parent,clay,[x-.016,y,3.75],[x+.016,y,3.75],.114,.114,16);
+    // Recessed shoulder beneath each ridge joint, following its rise.
+    for(const s of [-1,1]){
+      box(parent,clay,x,y-.063,3.75+s*.129,.028,.097,.012);
+    }
   }
 }
 
@@ -220,6 +224,10 @@ export function roof(house,m,carving){
         const mid=x+pitch*.5,edge=eave(mid,1,s);
         const drip=mesh(p,dripTile,m.roof,mid,edge[1],z-.018*s);
         if(s<0)drip.rotation.y=PI;
+        // Raised veins on the drip face converge at a single runoff point.
+        for(const side of [-1,1])branch(p,m.roof,
+          [mid+side*.039,edge[1]-.009,z+.023*s],
+          [mid,edge[1]-.052,z+.023*s],.005,.003,5);
       }
     }
   }
@@ -297,6 +305,9 @@ function gables(p,m,carving){
       box(p,wood,side*4.737,3.773,z,.467,.155,.178);
       box(p,trim,side*4.877,3.893,z,.216,.1,.255);
       box(p,wood,side*4.892,3.976,z,.253,.088,.444);
+      // Project the square tenon past the tie. The peg sits in its shoulder.
+      box(p,wood,side*5.014,3.773,z,.096,.093,.109);
+      branch(p,trim,[side*5.059,3.773,z],[side*5.069,3.773,z],.016,.014,8);
       for(const dir of [-1,1]){
         const next=posts[index+dir];
         if(next===undefined)continue;

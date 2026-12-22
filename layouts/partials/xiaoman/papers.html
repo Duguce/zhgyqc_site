@@ -10,11 +10,11 @@
     <small role="status">Saved on this device</small>
   </div>
   <div class="papers-list">
-    {{ range . }}
+    {{ range $index, $paper := . }}
     {{ $id := .id }}
     <article data-paper="{{ $id }}">
       <small>{{ .venue_short | default .venue }}</small>
-      <em hidden>Last opened</em>
+      <em hidden>Last opened</em>{{ if eq $index 0 }}<small> · Latest</small>{{ end }}
       <h3><a href="{{ site.Home.RelPermalink }}#paper-{{ $id }}">{{ .title }}</a></h3>
       <button aria-label="Save {{ .title }}" aria-pressed="false">
         <svg width="18" height="22" viewBox="0 0 18 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">

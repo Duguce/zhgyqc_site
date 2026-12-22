@@ -7,15 +7,21 @@ export function routine(e,quiet,ready){
   if(e.reading)return quiet>9?'reading':null;
   if(quiet<5)return;
   if((e.night||e.cold>.51)&&quiet>75&&ready('rug'))return 'rug';
+  if(e.observe&&e.bird!=null&&ready('birds'))return 'birds';
+  if(e.observe&&e.leaf&&ready('leaf'))return 'leaf';
   if(e.term==='xiaoman'&&ready('festival'))return 'festival';
   if(!e.night&&e.sun<.19&&ready('morning'))return 'morning';
   if((e.sky==='Rain'||e.drizzle)&&ready('rain'))return 'rain';
   if(!e.night&&e.sun>=.5&&e.sun<.84&&e.direct>.27&&e.temp>12&&ready('sun'))return 'sun';
+  if(e.observe&&quiet>17&&ready('desk'))return 'desk';
   if(e.night&&quiet>32&&ready('yawn'))return 'yawn';
 }
 
 export const habits={
   // Cooldown, expression, then action, duration and optional gaze.
+  birds:[82,'Curious',['Listen',1.51,-.62,.54],['Observe',2.9,.44,.63]],
+  leaf:[31,'Curious',['Observe',1.64,.32,.47],['Listen',1.87,-.33,.2]],
+  desk:[53,'Curious',['Listen',1.81,.86,-.2],['Observe',2.8,.16,-.68],['Sniff',2.1,-.85,-.23]],
   morning:[480,'Calm',['Stretch',2.3],['Stand',.72],['Groom',3.1]],
   festival:[210,'Happy',['Listen',1.8],['Wave',1.98],['Wink',1.16]],
   screen:[12,'Curious',['Observe',3.7,-.62,.28]],

@@ -127,11 +127,25 @@ export function understory(land,mat,{edge,roots}){
   for(const [x,y,z,slope,aspect] of roots){
     const shelter=T.MathUtils.clamp(.61-.21*aspect-.23*slope-.04*z,0,1);
     if(rand()>.31+.59*shelter)continue;
+    if(shelter>.37&&slope<.54){
+      // A low, irregular whorl of paired leaves in damp pockets. Embed
+      // the basal vertices in the same rock facet as the grass.
+      for(let i=0;i<7;i++){
+        const a=i*2.4+x,c=cos(a),s=sin(a),r=.063+.025*sin(i*4.7+z);
+        bend=0;
+        const j=vertex(x,y-.013,z,.17,.028);
+        bend=.046;
+        for(const side of [-1,1])vertex(x+c*r-s*.024*side,y+.066,z+s*r+c*.024*side,.21,.076);
+        vertex(x+c*1.52*r,y+.051+.016*c,z+s*1.52*r,.23,.112);
+        indices.push(j,j+1,j+2,j+2,j+1,j+3);
+      }
+    }
     if(shelter>.51){
       // Ferns emerge from the sheltered rim. Pin each pinna to the
       // curved rachis, tapering both rows of leaflets toward the tip.
       const a=rand()*6.28,c=cos(a),s=sin(a);
-      const tip=t=>[x+c*t*.23,y-.016+.22*t*(2.-1.32*t),z+s*t*.23];
+      const reach=.21+.044*sin(17*x+z),rise=.23+.05*cos(9*z);
+      const tip=t=>[x+c*t*reach,y-.016+rise*t*(2.-1.32*t),z+s*t*reach];
       let prev;
       for(let i=0;i<=10;i++){
         const t=i/10,p=tip(t);
