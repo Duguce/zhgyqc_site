@@ -20,9 +20,8 @@ Keep city map and analytics assets in [city-spots](assets/city-spots/) and
 
 ## Repository tools
 
-See the [architecture guide](docs/architecture.md) for gallery ordering, scene
-ownership, generated outputs and browser checks. Run `make audit-assets` for a
-fast local check of the [asset manifest](scripts/xiaoman/assets.json).
+Run `make audit-assets` for a fast local check of the
+[asset manifest](scripts/xiaoman/assets.json).
 
 Run Make targets from the repository root. Keep build tools in `scripts/` and
 group tests by feature in `tests/`. Use snake_case for Python files and

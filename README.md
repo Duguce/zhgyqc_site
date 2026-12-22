@@ -70,8 +70,6 @@ All settings are optional. Weather starts disabled. See the [starter guide](star
 <details>
 <summary><strong>Personal site files</strong></summary>
 
-See the [architecture guide](docs/architecture.md) for content, assets and local checks.
-
 <div align="center">
 
 | Area | Content | Code |

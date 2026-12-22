@@ -57,6 +57,9 @@ node_modules/
 # Local scratch space: preview builds and screenshots
 .audit/
 
+# Keep archived artwork separate from both site inputs and disposable builds.
+/.local-assets/
+
 # Hugo output: Actions rebuilds the site from source on every push and deploys
 # that artefact, so the committed copy served no purpose.
 public/
