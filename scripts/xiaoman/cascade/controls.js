@@ -115,6 +115,7 @@ export function controls(opts){
     select('Return to the centre',()=>go('room'));
     if(tour.view!=='desk')select('Approach the desk',()=>go('desk'));
     for(const id of ['window','pet','rest','mac','journal','moments','papers','camera','lamp','cup']){
+      if(id==='window'&&tour.view==='outside')continue;
       if(id==='papers'&&!el('papers'))continue;
       select(id==='rest'&&pet.asleep?'Wake Xiaoman':labels[id],()=>{
         if(id==='moments'||id==='journal')return ui.reading(id==='journal'?'blogs':'moments');
@@ -135,7 +136,7 @@ export function controls(opts){
     if(!e.isPrimary||e.button||tour.moving)return;
     canvas.setPointerCapture(e.pointerId);
     drag={...eventPoint(e),id:e.pointerId,moved:false};
-    hover=null;hint('');
+    hover=null;hint('');delete canvas.dataset.target;
   };
   canvas.onpointermove=e=>{
     if(!e.isPrimary||tour.moving)return;
@@ -166,10 +167,12 @@ export function controls(opts){
     if(e.ctrlKey||e.metaKey)return;
     e.preventDefault();
     const gap=e.timeStamp-lastWheel;lastWheel=e.timeStamp;
-    if(tour.moving){wheel=0;return}
+    if(tour.moving||drag){wheel=0;return}
     wheel=(gap>200?0:wheel)+e.deltaY*(e.deltaMode?20:1);
     if(Math.abs(wheel)<42)return;
-    if(tour.view==='room'&&wheel<0)go('desk');
+    // Pick at the wheel event itself, even before the next hover frame.
+    if(wheel<0&&target(eventPoint(e))==='window')invoke('window');
+    else if(tour.view==='room'&&wheel<0)go('desk');
     else if(wheel>0&&tour.view!=='room')back();
     wheel=0;
   },{passive:false});
@@ -180,9 +183,12 @@ export function controls(opts){
       if(!e.repeat)back();
     }
     else if(e.code==='KeyH')menu();
-    else if(e.key==='ArrowUp'||e.key==='ArrowDown')e.key==='ArrowUp'?go('desk'):back();
-    else if(['Space','Enter'].includes(e.code)&&!e.target.closest('button,a')){
-      if(tour.view==='outside')back();
+    else if(e.key==='ArrowDown')back();
+    else if(e.key==='ArrowUp'||(['Space','Enter'].includes(e.code)&&!e.target.closest('button,a'))){
+      if(e.repeat||tour.moving||drag)return;
+      if((hover?target(hover):canvas.dataset.target)==='window')invoke('window');
+      else if(e.key==='ArrowUp')go('desk');
+      else if(tour.view==='outside')back();
       else invoke('desk');
     }else return;
     e.preventDefault();

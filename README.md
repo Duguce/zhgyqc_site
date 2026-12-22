@@ -40,7 +40,7 @@ Open [localhost:1313](http://localhost:1313/). On the personal site, try [rain](
 
 <p align="center">
   <a href="https://github.com/Duguce/zhgyqc_site/releases/latest"><img src="https://img.shields.io/github/v/release/Duguce/zhgyqc_site?label=Qinglan&amp;labelColor=364b60&amp;color=377bad" alt="Latest Qinglan release"></a>
-  <a href="https://github.com/Duguce/zhgyqc_site/actions/workflows/visual.yml"><img src="https://github.com/Duguce/zhgyqc_site/actions/workflows/visual.yml/badge.svg?branch=master" alt="Build and visual checks"></a>
+  <a href="https://github.com/Duguce/zhgyqc_site/actions/workflows/hugo.yml"><img src="https://github.com/Duguce/zhgyqc_site/actions/workflows/hugo.yml/badge.svg?branch=master" alt="Site checks and Pages deployment"></a>
   <a href=".hugo-version"><img src="https://img.shields.io/badge/Hugo_Extended-0.128.0-c34877?style=flat&amp;labelColor=364b60" alt="Hugo Extended 0.128.0"></a>
   <a href="themes/qinglan/LICENSE"><img src="https://img.shields.io/badge/Theme-MIT-287f74?style=flat&amp;labelColor=364b60" alt="Theme license · MIT"></a>
 </p>

@@ -124,8 +124,13 @@ Keep original image detail and publication wrapping intact.
 <details>
 <summary><strong>Browser checks and performance</strong></summary>
 
-Use the Playwright and axe-core versions in the [visual workflow](.github/workflows/visual.yml).
-Install them in a disposable directory and set `NODE_PATH` to its `node_modules`.
+The Pages build runs `make test` and `make verify` on master. The
+[site checks workflow](.github/workflows/visual.yml) runs the same checks on
+pull requests and verifies the starter before publishing a version tag.
+Browser, WebGL, screenshot and size checks run locally.
+
+Install `playwright@1.62.1` and `axe-core@4.10.3` in a disposable directory,
+install the corresponding browsers and set `NODE_PATH` to its `node_modules`.
 Run the following from the repository root after `make verify`.
 
 ```sh
@@ -134,7 +139,7 @@ UI_BROWSER=webkit node tests/ui/check.mjs public --ci
 ```
 
 To include the starter, follow the workflow’s build step and set `UI_STARTER`
-to the resulting `public/` directory. CI uses a dark default and jade accent.
+to the resulting `public/` directory. Use the dark theme and jade accent.
 Run `UI_BROWSER=firefox node tests/ui/check.mjs public --starter-only` to check the
 standalone site at five viewport widths without comparing rasterized artwork.
 
@@ -174,7 +179,8 @@ Preserve [third-party notices](themes/qinglan/THIRD_PARTY_NOTICES.md).
 Run `make verify-xiaoman EXTRA_BROWSERS="webkit firefox"` with the corresponding
 Playwright engines installed. Chromium checks Studio snapshots and the homepage.
 All three browsers check the Nest entrance and navigation without WebGL.
-CI also checks the compiled room, model data and asset sizes. Use `make test-nest`
+Use `make check-xiaoman-assets` to check the compiled room and model data.
+The Studio checks include asset sizes. Use `make test-nest`
 locally with WebGL 2 for the 3D desk, live viewfinder, shutter and photo storage. The Linux
 headless Chromium references in `tests/xiaoman/frames/linux/` come from run
 [49973434546](https://github.com/Duguce/zhgyqc_site/actions/runs/49973434546)

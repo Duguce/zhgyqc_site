@@ -91,7 +91,7 @@ verify-xiaoman: export HUGO_PARAMS_COMPANION_ENABLED := true
 verify-xiaoman: test-xiaoman build
 	@$(MAKE) browser-xiaoman
 
-# CI already has a verified build. Use the same temporary server locally.
+# Run local browser checks against a temporary server and a production build.
 browser-xiaoman: check
 	@set -eu; \
 	export XIAOMAN_PORT="$(PORT)" HUGO_PARAMS_COMPANION_ENABLED=true; \

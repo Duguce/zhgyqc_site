@@ -155,6 +155,18 @@ try{
   await click(.501,.236,'window');await ready('outside');await shot('valley');
   await checkHorizontalDrag('outside');
   await escape();await ready('room');
+  for(const input of ['wheel','Enter','Space','ArrowUp']){
+    await page.mouse.move(621,180);
+    await page.waitForFunction(()=>document.querySelector('#hint').textContent==='Look outside');
+    if(input==='wheel')await page.mouse.wheel(0,-155);
+    else await key(input);
+    await ready('outside');
+    assert.ok(await page.evaluate(()=>retreat.camera.position.z < -1),input+' crosses the window');
+    if(input==='wheel')await page.mouse.wheel(0,155);
+    else await escape();
+    await ready('room');
+  }
+  await page.mouse.move(615,515);
   await page.mouse.wheel(0,-155);
   await page.waitForFunction(()=>retreat.tour.view==='desk');
   // A menu selection made before the dolly stops must run once on arrival.
@@ -343,6 +355,7 @@ try{
     }
     tour.go('room',true);tour.update(0,0);
   });
+  await command('Look outside');await ready('outside');
   await command('Replay arrival');await page.waitForTimeout(3000);await shot('approach');
   await escape();
   assert.equal(await page.evaluate(()=>retreat.tour.view),'entry');

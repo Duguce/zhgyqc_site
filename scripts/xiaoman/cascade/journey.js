@@ -101,7 +101,8 @@ export function journey(camera,scene,soft,m,door,options){
       if(next==='entry'){
         if(reduced.matches)next=options.desk?'desk':'room';
       }else if(!Object.hasOwn(positions,next))return;
-      through=(view==='outside')!==(next==='outside');
+      // A replay follows the arrival path, which has no fixed destination pose.
+      through=next!=='entry'&&((view==='outside')!==(next==='outside'));
       outbound=next==='outside';
       if(through){
         (outbound?inside:outside).copy(camera.position);
