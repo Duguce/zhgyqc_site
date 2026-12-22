@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
-import {inflateSync} from 'node:zlib';
+import {sharp} from '../../../scripts/xiaoman/lossless.mjs';
 import {GLTFLoader,Texture} from '../../../scripts/xiaoman/model/gltf.mjs';
 
 export async function readModel(buffer) {
   const decoded=new Set();
   const loader=new GLTFLoader().register(parser=>({
-    name:'EmbeddedPNG',
+    name:'EXT_texture_webp',
     async loadTexture(index) {
-      const image=parser.json.images[parser.json.textures[index].source];
-      const png=Buffer.from(await parser.getDependency('bufferView',image.bufferView));
-      assert.equal(png.toString('hex',0,8),'89504e470d0a1a0a');
-      const width=png.readUInt32BE(16),height=png.readUInt32BE(20);
-      const rgb=inflateSync(png.subarray(41,41+png.readUInt32BE(33)));
-      assert.equal(rgb.length,(width*3+1)*height);
+      const image=parser.json.images[parser.json.textures[index].extensions.EXT_texture_webp.source];
+      assert.equal(image.mimeType,'image/webp');
+      const bytes=Buffer.from(await parser.getDependency('bufferView',image.bufferView));
+      const {info:{width,height,channels},data}=await sharp(bytes).raw().toBuffer({resolveWithObject:true});
+      assert.equal(channels,3);
+      assert.equal(data.length,width*height*3);
       decoded.add(image.name);
       return new Texture({width,height});
     }

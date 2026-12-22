@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {roomModel} from './model.js';
 import {V} from './studio.js';
 
 // The original QY35 controls, optics, photo store and film lab are the only
@@ -102,7 +102,7 @@ function stage({renderer,scene,pet,desk,camera,env,main,file}){
     }
   };
   return {
-    file,engine:Promise.resolve({GLTFLoader,WebGLRenderer:T.WebGLRenderer,Scene:T.Scene,
+    file,release,engine:Promise.resolve({roomModel,WebGLRenderer:T.WebGLRenderer,Scene:T.Scene,
       OrthographicCamera:T.OrthographicCamera,ShaderMaterial:T.ShaderMaterial,
       CanvasTexture:T.CanvasTexture,Vector3:T.Vector3,Vector4:T.Vector4,Raycaster:T.Raycaster}),
     outside:plate(1),table:plate(2),props:plate(3),cup:plate(4),

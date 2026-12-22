@@ -29,6 +29,8 @@ export function finishes(m,maps,daylight,weights){
   const sunlight={value:new T.Vector3()};
   const opening={value:0},lampBounce={value:0};
   m.openAir=[];
+  m.phenology=new T.Vector4();
+  m.resting={value:0};
   for(const key of reliefs){
     maps[key].name=key;
     if(key==='irradiance')continue;
@@ -50,7 +52,11 @@ export function finishes(m,maps,daylight,weights){
       const cliff=kind==='granite'&&mat.vertexColors;
       Object.assign(shader.uniforms,{climate,film,sunlight,bounceLight:daylight.bounce,opening,lampBounce,variation:{value:contrast},baked:{value:maps.irradiance}});
       if(shaded)Object.assign(shader.uniforms,{crown:{value:maps.penjing},flutter:daylight.flutter});
-      if(plane==='floor'||kind==='nap')daylight.bind(mat,shader);
+      if(plane==='floor'||plane==='inside'||kind==='nap'){
+        shader.uniforms.treeMask={value:maps.penjing};
+        daylight.bind(mat,shader);
+      }
+      shader.uniforms.resting=m.resting;
       if(plane==='bridge')Object.assign(shader.uniforms,{powder:{value:maps.granite},scatter,season:{value:weights}});
       shader.vertexShader=(paving?'attribute vec4 paving;varying vec4 course;\n':'')+
         (timber?'attribute vec4 timber;varying vec4 woodcut;\n':'')+'varying vec3 housePos;varying vec3 upNormal;\n'+shader.vertexShader.replace(
@@ -68,12 +74,12 @@ export function finishes(m,maps,daylight,weights){
         uniform vec2 film;
         uniform vec3 sunlight,bounceLight;
         uniform float opening,lampBounce;
-        uniform float variation;
+        uniform float variation,resting;
         uniform sampler2D baked;
         ${shaded?branches:''}
         ${plane==='bridge'?'uniform sampler2D powder,scatter;uniform vec4 season;':''}
       `+shader.fragmentShader.replace('#include <shadowmap_pars_fragment>',`#include <shadowmap_pars_fragment>
-        ${plane==='floor'||kind==='nap'?aperture:''}`
+        ${plane==='floor'||plane==='inside'||kind==='nap'?aperture:''}`
       ).replace('#include <map_fragment>',cliff?cliffMap:weathered?`
         // The plank UV runs lengthwise. Bend the fibres around a small
         // knot and filter out its growth rings at oblique viewing angles.
@@ -151,7 +157,7 @@ export function finishes(m,maps,daylight,weights){
           float grain=texture2D(normalMap,vec2(length(axis)*4.7,housePos.y*9.)).b-.5;
           float lathe=(1.-smoothstep(.2,.27,length(axis)))*smoothstep(.84,.88,housePos.y);
           roughnessFactor=clamp(roughnessFactor+lathe*(.31*grain-.038),.2,.92);
-          float oxide=smoothstep(.079,.26,-patina);
+          float oxide=smoothstep(.079,.26,-patina+.045*(1.-upNormal.y)-.11*grain);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.062,.104,.081),.56*oxide);
           roughnessFactor=mix(roughnessFactor,.92,oxide);
           // An exposed copper cap tarnishes under its folded rim.
@@ -183,6 +189,8 @@ export function finishes(m,maps,daylight,weights){
           // shadow. Taper the falloff where the rails meet the stiles.
           float rail=min(abs(q.y-.164),min(abs(q.y-.569),abs(q.y-.644)));
           seam=min(seam,max(rail,q.x-.238));
+          float pulp=texture2D(normalMap,vNormalMapUv*vec2(4.2,1.37)).b-.5;
+          diffuseColor.rgb*=1.+.153*pulp-.15*(1.-smoothstep(0.,.008,seam));
           ${paperLight}
         `:''}
         ${cliff?cliffSurface:kind==='granite'?stone:''}
@@ -262,6 +270,7 @@ export function finishes(m,maps,daylight,weights){
             vec2 mounting=abs(housePos.zy-vec2(3.22,1.69))-vec2(1.03,.86);
             diffuseColor.rgb*=.99-.32*exp(-13.*length(max(mounting,0.)));
           }
+          totalEmissiveRadiance+=diffuseColor.rgb*sunTint()*windowLight(housePos)*1.26;
           float doorSky=opening*(1.-smoothstep(-4.5,-.5,housePos.x))*light.b;
           diffuseColor.rgb*=mix(vec3(.53,.54,.58),vec3(.96,.99,1.),light.g);
           totalEmissiveRadiance+=diffuseColor.rgb*climate.x*
@@ -273,6 +282,8 @@ export function finishes(m,maps,daylight,weights){
         ${kind==='nap'&&plane==='floor'?`
           vec2 foot=abs(abs(housePos.xz-vec2(0.,1.67))-vec2(1.412,.551));
           float pressure=1.-smoothstep(.074,.128,max(foot.x,foot.y));
+          float dent=length((housePos.xz-vec2(-1.723,3.55))*vec2(3.7,5.1));
+          pressure+=resting*(1.-smoothstep(.54,1.24,dent));
           float napDir=texture2D(normalMap,housePos.xz*vec2(1.3,.36)).b-.5;
           diffuseColor.rgb*=1.+.29*napDir-.24*pressure;
           roughnessFactor=clamp(roughnessFactor+.19*napDir-.08*pressure,.57,1.);

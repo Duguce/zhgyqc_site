@@ -2,6 +2,7 @@
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import './check-trail.mjs';
+import {checkRoomModel} from './check-loader.mjs';
 import {ecology} from '../../../scripts/xiaoman/cascade/ecology.js';
 import {panPitch} from '../../../scripts/xiaoman/cascade/patina.js';
 import {readModel} from './read-model.mjs';
@@ -95,7 +96,8 @@ for(const [action,{gesture,pose,mood}] of Object.entries(repertoire)){
 // Run the real 3D journey without depending on the machine's frame rate.
 globalThis.XIAOMAN_INKS=inks(await readFile(new URL('../../../assets/xiaoman/art/xiaoman.svg',import.meta.url),'utf8'));
 const {friend}=await import('../../../scripts/xiaoman/cascade/friend.js');
-const next=await readModel(await readFile(file));
+await checkRoomModel(new URL('../../../assets/xiaoman/nest/rangefinder/qy35.glb',import.meta.url));
+const next={scene:await checkRoomModel(file,(await readModel(await readFile(file))).scene)};
 const pet=friend(scene,next.scene,null);
 const env={alive:true,scene:'Room',lamp:1,holo:0,temp:18,cold:0,sky:'Clear',wind:.2,
   cloud:.1,light:.7,snow:false,night:false,intensity:.6};
@@ -156,4 +158,35 @@ pet.rest();
 const cold={...env,temp:-9,cold:1,snow:true};
 for(let i=0;i<1200&&!pet.asleep;i++)pet.tick(1/60,cold);
 assert.equal(pet.actor.mode,'Curl');
+// Verify the actual skinned actor, including cancellation and ownership of
+// the gaze target. Keep the generic random gesture generator off here.
+pet.rest();
+const simulate=(seconds,changes={})=>{
+  const weather={...sunny,sun:.64,direct:.83,...changes};
+  for(let i=0;i<seconds*30;i++)pet.tick(1/30,weather);
+};
+for(let i=0;i<600&&pet.phase!=='table';i++)pet.tick(1/30,sunny);
+assert.equal(pet.phase,'table');
+simulate(5.6,{term:'xiaoman'});
+assert.equal(pet.actor.mood,'Happy');
+pet.watch(pointer);
+simulate(1);
+assert.equal(pet.actor.target,pointer);
+assert.equal(pet.actor.mood,'Calm');
+simulate(8);
+assert.equal(pet.actor.mode,'Lie');
+simulate(1,{scene:'Finder'});
+assert.equal(pet.actor.mode,'Stand');
+simulate(11,{reading:true});
+assert.equal(pet.actor.mode,'Sit');
+simulate(2,{holo:1});
+assert.equal(pet.actor.mode,'Observe');
+simulate(92,{cold:1,temp:-8,night:true});
+assert.equal(pet.phase,'sleep');
+assert.equal(pet.actor.mode,'Curl');
+pet.watch(pointer);
+simulate(1/30,{cold:1,temp:-8,night:true});
+assert.equal(pet.phase,'wake');
+for(let i=0;i<600&&pet.phase!=='table';i++)pet.tick(1/30,{...cold,alive:false,night:true});
+assert.equal(pet.phase,'table');
 console.log(Object.keys(repertoire).length,'live cues and round trip to the rug verified in',frames,'frames');

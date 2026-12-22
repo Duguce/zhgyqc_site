@@ -112,10 +112,18 @@ export function batch(root){
   }
   for(const [mat,parts] of groups){
     if(parts.length<2)continue;
-    const indexed=parts.every(o=>o.geometry.index);
+    // Retain shared vertices when a single non-indexed carving is
+    // batched with many indexed timbers. Never weld UV or normal seams.
+    const indexed=parts.some(o=>o.geometry.index);
     const pieces=parts.map(o=>{
       o.updateMatrix();
-      const g=(!indexed&&o.geometry.index)?o.geometry.toNonIndexed():o.geometry.clone();
+      const g=o.geometry.clone();
+      if(indexed&&!g.index){
+        const n=g.attributes.position.count;
+        const indices=n>65535?new Uint32Array(n):new Uint16Array(n);
+        for(let i=0;i<n;i++)indices[i]=i;
+        g.setIndex(new T.BufferAttribute(indices,1));
+      }
       return g.applyMatrix4(o.matrix);
     });
     const geometry=mergeGeometries(pieces);

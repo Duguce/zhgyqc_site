@@ -1,22 +1,19 @@
 import * as T from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {roomModel} from './model.js';
 import {reliefs} from './finishes.js';
 
 const carvings=['valleys','sprigs','portal'];
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
 async function model(file,alternate){
-  const loader=new GLTFLoader();
-  // Use the native image path on retry if bitmap decoding failed.
-  if(alternate)loader.register(parser=>{
-    parser.textureLoader=new T.TextureLoader();
-    return {name:'NestImageDecoder'};
+  return roomModel(file,async blob=>{
+    if(!alternate&&globalThis.createImageBitmap){
+      const texture=new T.Texture(await createImageBitmap(blob,{colorSpaceConversion:'none'}));
+      if(!texture.image.width)throw Error('Empty room texture');
+      return texture;
+    }
+    return image(blob);
   });
-  const {scene,parser}=await loader.parseAsync(file,'');
-  // GLTFLoader can finish with a null texture after a failed embedded PNG.
-  const textures=await parser.getDependencies('texture');
-  if(textures.some(t=>!t?.image))throw Error('Incomplete model textures');
-  return scene;
 }
 
 async function image(blob,key){

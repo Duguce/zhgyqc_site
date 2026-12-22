@@ -125,8 +125,31 @@ function understory(land,mat,{edge,roots}){
   }
   // Clumps of arching blades grow out of the broken lips of the rock.
   // They share the vine batch, including its seasonal and mist response.
-  for(const [x,y,z] of roots){
-    if(rand()<.43)continue;
+  for(const [x,y,z,slope,aspect] of roots){
+    const shelter=T.MathUtils.clamp(.61-.21*aspect-.23*slope-.04*z,0,1);
+    if(rand()>.31+.59*shelter)continue;
+    if(shelter>.51){
+      // Ferns emerge from the sheltered rim. Pin each pinna to the
+      // curved rachis, tapering both rows of leaflets toward the tip.
+      const a=rand()*6.28,c=cos(a),s=sin(a);
+      const tip=t=>[x+c*t*.23,y-.016+.22*t*(2.-1.32*t),z+s*t*.23];
+      let prev;
+      for(let i=0;i<=10;i++){
+        const t=i/10,p=tip(t);
+        bend=.14*t*t;
+        const j=vertex(...p,.16,.053);
+        vertex(p[0]-.004*s,p[1]+.002,p[2]+.004*c,.18,.071);
+        if(i){
+          indices.push(prev,prev+1,j,j,prev+1,j+1);
+          for(const side of [-1,1]){
+            const r=side*(.017+.052*sin(3*t));
+            const k=vertex(p[0]-s*r+.018*c,p[1]+.009,p[2]+c*r+.018*s,.24,.114);
+            indices.push(prev,j,k);
+          }
+        }
+        prev=j;
+      }
+    }
     const size=.08+.16*rand(),hue=.16+.31*rand();
     for(let i=0;i<13;i++){
       const angle=2.4*i+.58*rand(),c=cos(angle),s=sin(angle);
@@ -215,7 +238,7 @@ function bank(scene,maps,landscape,anchor){
         '#include <map_fragment>',`#include <map_fragment>
         ${pine?`
           if(vMapUv.y<0.){
-            sampledDiffuseColor.rgb=vec3(.46+vMapUv.x,1.,.31-vMapUv.x*.38)*(-vMapUv.y);
+            sampledDiffuseColor.rgb=(vMapUv.x<0.?vec3(1.1,.72,.46):vec3(.46+vMapUv.x,1.,.31-vMapUv.x*.38))*(-vMapUv.y);
             diffuseColor.a=1.;
           }
         `:''}
@@ -332,13 +355,13 @@ function turbulence(){
 }
 
 function waterfall(parent,plate,landscape){
-  const gust={value:0},runoff={value:0},time={value:0},frost={value:0},shade={value:0},haze={value:0};
+  const prism={value:0},gust={value:0},runoff={value:0},time={value:0},frost={value:0},shade={value:0},haze={value:0};
   const flow=new T.ShaderMaterial({
     transparent:true,depthWrite:false,
-    uniforms:{...landscape,lowSky:{value:parent.fog.color},gust,runoff,time,frost,shade,haze,plate:{value:plate}},
+    uniforms:{...landscape,lowSky:{value:parent.fog.color},prism,gust,runoff,time,frost,shade,haze,plate:{value:plate}},
     vertexShader:stands+airPath+`varying vec2 v; varying vec3 place;
       void main(){place=(modelMatrix*vec4(position,1.)).xyz;stand=woodland(place);air=pathTo(place);v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:canopy+clouds+`varying vec2 air; uniform sampler2D plate; uniform vec3 lowSky; uniform float gust,runoff,time,frost,shade,haze; varying vec2 v;
+    fragmentShader:canopy+clouds+`varying vec2 air; uniform sampler2D plate; uniform vec3 lowSky; uniform float prism,gust,runoff,time,frost,shade,haze; varying vec2 v;
       float noiseAt(vec2 p){return texture2D(grain,p).r-.5;}
       // Advect two overlapping samples of the water. Each fades out
       // before wrapping, so the rock shelf and the river lip stay fixed.
@@ -357,7 +380,11 @@ function waterfall(parent,plate,landscape){
         float drift=gust*h*(.011+.004*sin(2.7*time-7.*flight));
         float lane=(x-drift)/(1.+.23*lower+.076*runoff);
         float eddy=noiseAt(vec2(lane*.51,flight*.067-time*.054));
-        vec2 path=vec2(lane+.003*eddy,flight-time);
+        // Two protruding stones split the sheet. The lanes rejoin below the lip.
+        float fork=lane-mix(-.014,.019,lower);
+        float fanOut=exp(-abs(fork)*102.-h*19.);
+        vec2 path=vec2(lane+.003*eddy-.012*fanOut*tanh(fork*224.),flight-time);
+        mask*=1.-fanOut;
         float ribbon=noiseAt(path*vec2(1.45,.095));
         float thread=noiseAt(path*vec2(3.1,.22));
         float a=fract(time*4.+eddy*.12+2.*lane);
@@ -388,7 +415,7 @@ function waterfall(parent,plate,landscape){
         vec2 arc=impact-vec2(-.017,.048);
         float band=(length(arc)-.066)*135.;
         vec3 bow=vec3(1.,.73,.49)-abs(band-vec3(.46,0.,-.46));
-        col+=max(bow,vec3(0.))*plume*.096*conditions.x*(1.-conditions.y);
+        col+=max(bow,vec3(0.))*plume*.126*prism*smoothstep(.58,.97,normalize(cameraPosition-place).z);
         float margin=smoothstep(.008,.049,abs(x)+.006*noiseAt(v*2.4));
         return mix(col,mix(base,vec3(.74,.83,.89),mask*.69),frost*margin);
       }
@@ -397,7 +424,21 @@ function waterfall(parent,plate,landscape){
         vec2 dx=dFdx(v),dy=dFdy(v);
         vec3 col=landscape(pixel.rgb,1.-.78*smoothstep(.69,.836,v.y));
         float drop=.719-v.y;
-        if(abs(v.x-.5)<.09 && drop>0.)col=current(col,drop,dx,dy);
+        float bank=abs(v.x-.5);
+        if(bank<.09){
+          if(drop>0.)col=current(col,drop,dx,dy);
+          // Water shallows upstream and picks up highlights as it crests.
+          float edge=v.x-.5+.06*drop;
+          float s=noiseAt(vec2(edge*2.3,drop*.8));
+          float bed=1.-smoothstep(.027,.046,abs(edge)+.012*s);
+          float stream=bed*(1.-smoothstep(.001,.008,abs(drop)));
+          float ripple=noiseAt(vec2(edge*1.35,drop*4.-.12*time));
+          col=mix(col,vec3(.42,.61,.66)+ripple*.31+s*.21,stream*.63);
+          col+=stream*smoothstep(.11,.38,ripple)*.39;
+          float soak=smoothstep(.08,.39,noiseAt(vec2(v.x*3.,v.y*.13)));
+          soak*=smoothstep(.044,.06,bank)*(1.-smoothstep(.063,.09,bank))*smoothstep(0.,.055,drop);
+          col=col*(1.-soak*.35)+vec3(.08,.12,.14)*soak*(.45+noiseAt(v*2.-vec2(0.,time*-.11)));
+        }
         // Keep the sunlit ridge clear. Scatter light in the spray at the
         // foot of the falls rather than lifting every shadow equally.
         float pool=1.-smoothstep(.01,.24,v.y);
@@ -430,13 +471,40 @@ function waterfall(parent,plate,landscape){
   }
   const ridge=mesh(parent,terrain,flow,3.44,.35,-29);
   ridge.renderOrder=-3;
+  // The back edge meets the falling sheet. Fade the shallows into the
+  // same low cloud that hides the lower gorge, including at oblique angles.
+  const basin=mesh(parent,new T.PlaneGeometry(11,6),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,uniforms:flow.uniforms,
+    vertexShader:`varying vec2 v;
+      void main(){v=position.xy-vec2(0.,3.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 v;
+      uniform sampler2D grain;
+      uniform vec3 lowSky;
+      uniform float time,runoff,shade,haze,frost;
+      void main(){
+        float n=texture2D(grain,v*.023+vec2(.0,.014*time)).r-.5;
+        float r=length(v*vec2(.8,1.))+.18*n;
+        float ripples=sin(17.*r-time*5.7)*(1.-smoothstep(.3,2.9,fwidth(r)*17.));
+        float foam=(1.-smoothstep(.3,2.4,r-runoff*.38))*(.73+n*.64);
+        vec3 c=mix(vec3(.034,.127,.133),lowSky,.23+.25*n+.075*ripples);
+        c=mix(c,vec3(.72,.86,.89),max(foam,frost*smoothstep(2.6,4.,r)));
+        c*=mix(vec3(1.),vec3(.12,.22,.39),shade);
+        float alpha=(1.-smoothstep(1.6,4.4,r+.5*n))*smoothstep(0.,.34,-v.y);
+        gl_FragColor=vec4(c,alpha*(.84-haze));
+        #include <colorspace_fragment>
+      }`
+  }),3.44,-6.42,-26);
+  basin.rotation.x=-Math.PI/2;
+  basin.renderOrder=-2.9;
   return (dt,env)=>{
     const a=1-Math.exp(-dt*2.7);
     gust.value+=((env.gust??env.wind)-gust.value)*a;
     const volume=.56*env.weights.z+.24*env.weights.y;
     runoff.value+=(volume+(1-volume)*(env.sky==='Rain'?env.intensity:0)-runoff.value)*a;
     frost.value+=(T.MathUtils.clamp((-env.temp-3)/18,0,.85)-frost.value)*a;
-    if(!env.paused)time.value+=dt*(1-frost.value)*(.94+.18*runoff.value);
+    const light=env.night?0:env.daylight.bounce.value.x*T.MathUtils.smoothstep(Math.abs(env.sun-.5),.09,.31);
+    prism.value+=(light-prism.value)*a;
+    if(!env.paused)time.value+=dt*(1-.38*frost.value)*(.94+.18*runoff.value);
     shade.value+=(+env.night-shade.value)*a;
     haze.value+=((env.sky==='Fog'?.56:.006+.085*env.cloud)-haze.value)*a;
   };
@@ -487,7 +555,7 @@ export function valley(scene,m,maps,soft,weights){
   const grain=turbulence(),clock={value:0};
   const humidity={value:0};
   const advection={value:0},stars={value:0};
-  const landscape={humidity,advection,grain:{value:grain},mistTime:clock,seasons:{value:weights},conditions:{value:m.weather}};
+  const landscape={growth:{value:m.phenology},humidity,advection,grain:{value:grain},mistTime:clock,seasons:{value:weights},conditions:{value:m.weather}};
   const cloudCover={value:0},valleyFog={value:0};
   maps.sky.wrapS=T.MirroredRepeatWrapping;
   maps.sky.repeat.set(2,1);maps.sky.offset.x=.32;
@@ -562,7 +630,7 @@ export function valley(scene,m,maps,soft,weights){
     terrain(horizon.color,t,e,alpha);
     scene.fog.color.lerp(color.copy(blue).lerp(beige,Math.abs(e.light)*.7).lerp(dark,+e.night),alpha);
     valleyFog.value+=((e.sky==='Fog'?1:0)-valleyFog.value)*alpha;
-    scene.fog.density+=(.007+e.cloud*.011+(e.sky==='Fog'?.017:0)-scene.fog.density)*alpha;
+    scene.fog.density+=(.007+e.cloud*.011+(e.sky==='Fog'?.017:e.drizzle*.061)-scene.fog.density)*alpha;
     humidity.value=T.MathUtils.smoothstep(scene.fog.density,.010,.035);
     scene.background.copy(scene.fog.color);
     fog(t,(e.sky==='Fog'?.55:.32+.12*e.cloud+.096*weights.y),alpha);

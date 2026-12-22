@@ -16,7 +16,7 @@
   {{- $assets = merge $assets (dict $key $map.RelPermalink) -}}
 {{- end -}}
 {{- range $key := slice "lime" "chalk" "elm" "fired" "granite" "washi" "bronze" "nap" "irradiance" -}}
-  {{- $file := resources.Get (printf "xiaoman/nest/cascade/%s.png" $key) | resources.Copy (printf "nest/cascade/%s.png" $key) | fingerprint -}}
+  {{- $file := resources.Get (printf "xiaoman/nest/cascade/%s.webp" $key) | resources.Copy (printf "nest/cascade/%s.webp" $key) | fingerprint -}}
   {{- $assets = merge $assets (dict $key $file.RelPermalink) -}}
 {{- end -}}
 {{- $painting := resources.Get "xiaoman/nest/cascade/tiger-hill.jpg" -}}

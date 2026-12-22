@@ -13,6 +13,7 @@ export function foliage(g){
 // folds away from its attachment, so a side view still sees a crown.
 export function boughs(parent,mat,base,x,y,z,h,yaw,shrub,flip){
   if(h<2.1)return;
+  if(!shrub&&h>=4&&z> -6&&x<0)pineFrame(parent,mat,base,x,y,z,h,yaw,flip);
   const {widthSegments:w,heightSegments:d}=base.parameters;
   const sign=flip?-1:1,seed=sin(x*13.23+z*5.57);
   function fan(u,v,angle,span,rise,depth){
@@ -42,6 +43,7 @@ export function boughs(parent,mat,base,x,y,z,h,yaw,shrub,flip){
   }else{
     fan(.46,.83,1.04+.19*seed,.223,.124,.084);
     fan(.64,.72,-.78+.21*seed,.16,.087,-.071);
+    if(h>3.7)fan(.68,.594,1.83+.31*seed,.146,.075,.064);
   }
 }
 
@@ -60,7 +62,7 @@ export const stands=`
 
 export const canopy=`
   varying vec2 stand;
-  uniform vec4 seasons,conditions;
+  uniform vec4 seasons,conditions,growth;
   vec3 landscape(vec3 c,float deciduous){
     // Separate foliage from neutral granite, warm rock and blue water.
     // The source plates are sampled in linear light.
@@ -75,6 +77,11 @@ export const canopy=`
     vec3 amber=mix(c*vec3(1.15,.92,.78),luma*maple,broadleaf);
     vec3 cold=mix(c,vec3(.98,1.,1.06)*luma,.48+.39*broadleaf);
     vec3 foliage=seasons.x*cold+seasons.y*bud+seasons.z*green+seasons.w*amber;
+    float fresh=smoothstep(.62,.94,stand.x+.19*tips);
+    foliage+=fresh*vec3(.034,.047,.006)*growth.x*tips;
+    foliage*=1.+growth.y*vec3(-.05,.065,-.03);
+    foliage=mix(foliage,luma*maple,broadleaf*growth.z*.29);
+    foliage+=vec3(.21,.31,.36)*growth.w*fresh*smoothstep(.21,.38,luma);
     vec3 result=mix(c,foliage,leaf);
     result*=1.-conditions.z*(.19-.085*leaf)*(1.-tips);
     // Only sun-facing branch tips catch the first dusting. Rock stays
@@ -84,3 +91,69 @@ export const canopy=`
     return mix(result,ice,min(.93,snow*(.7+.31*stand.y)));
   }
 `;
+
+// Derive the stem centreline from the UV stations of the curved pine
+// plate. Sample the same triangles, including the mirrored root fan.
+function pineFrame(parent,mat,base,x,y,z,h,yaw,flip){
+  const {widthSegments:w,heightSegments:d}=base.parameters;
+  const p=base.attributes.position,positions=[],tex=[],faces=[],flex=[];
+  function at(u,v,depth=0){
+    const a=(flip?1-u:u)*w,b=(1-v)*d,i=Math.floor(b)*(w+1)+Math.floor(a);
+    const point=n=>new T.Vector3().fromBufferAttribute(p,n);
+    const row=n=>point(n).lerp(point(n+1),a%1);
+    const q=row(i).lerp(row(i+w+1),b%1);
+    q.z+=depth*h;
+    return q;
+  }
+  function vertex(q,tone,bend,leaf=false){
+    positions.push(q.x,q.y,q.z);
+    tex.push(leaf?.14:-1,-tone);flex.push(bend);
+    return flex.length-1;
+  }
+  function limb(path,radius,tip,n=6){
+    let side=new T.Vector3(1,0,0);
+    for(let i=0;i<path.length;i++){
+      const axis=path[Math.min(i+1,path.length-1)].clone().sub(path[Math.max(i-1,0)]).normalize();
+      const across=new T.Vector3().crossVectors(axis,side).normalize();
+      side.crossVectors(across,axis);
+      const r=h*T.MathUtils.lerp(radius,tip,i/(path.length-1));
+      const k=flex.length;
+      for(let j=0;j<n;j++){
+        const a=j*Math.PI*2/n;
+        const normal=side.clone().multiplyScalar(cos(a)).addScaledVector(across,sin(a));
+        const tone=(.058+.032*normal.y+.024*normal.z)*(.8+.28*sin(j*17+i*.47));
+        const index=vertex(path[i].clone().addScaledVector(normal,r),tone,0);
+        const next=k+(j+1)%n;
+        if(i)faces.push(index-n,index,next,next,next-n,index-n);
+      }
+    }
+  }
+  const stem=[[.612,.287,-.024],[.657,.386],[.692,.524],[.663,.661],[.571,.795],[.413,.836],[.479,.91]].map(s=>at(...s));
+  limb(stem,.027,.003,9);
+  for(const sign of [-1,1]){
+    limb([stem[1],at(.63+sign*.074,.342,.024),at(.613+sign*.162,.322,.017),at(.58+sign*.198,.258,-.023)],.014,.001);
+    for(let i=2;i<=4;i++){
+      const a=stem[i],out=sign*(flip?-1:1);
+      const b=a.clone().add(new T.Vector3(out*.071,.011,.036).multiplyScalar(h));
+      const c=b.clone().add(new T.Vector3(out*.057,.029,.043*sign).multiplyScalar(h));
+      limb([a,b,c],.008,.0013);
+      if(i===2&&sign>0){limb([b,c.clone().add(new T.Vector3(.016,-.031,0).multiplyScalar(h))],.003,.0007);continue}
+      // Short, folded whorls catch grazing light; their bases stay fixed.
+      for(let j=0;j<25;j++){
+        const t=j/25,angle=j*2.4;
+        const q=b.clone().lerp(c,t),r=h*(.014+.007*sin(j*7.7));
+        const v=vertex(q,.037,0,true);
+        vertex(q.clone().add(new T.Vector3(cos(angle)*r,.73*r,sin(angle)*r)),.152,.12,true);
+        vertex(q.clone().add(new T.Vector3(.003*h*out,.003*h,-.002*h)),.085,.02,true);
+        faces.push(v,v+1,v+2);
+      }
+    }
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(tex,2));
+  g.setIndex(faces);g.computeVertexNormals();
+  const light=foliage(g);
+  for(let i=0;i<flex.length;i++)light.setXYZ(i,.52,flex[i],1);
+  mesh(parent,g,mat,x,y,z).rotation.y=yaw;
+}

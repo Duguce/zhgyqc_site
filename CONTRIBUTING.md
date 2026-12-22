@@ -46,11 +46,16 @@ the Qinglan starter. Run `make studio` to preview the [Studio](http://127.0.0.1:
 [3D Nest](http://127.0.0.1:1313/nest/). Use `PORT=1413` if needed.
 
 The [2D artwork](assets/xiaoman/art/xiaoman.svg) supplies the fallback and the
-3D palette. Hugo uses prebuilt assets. To edit the [3D sources](scripts/xiaoman/),
+3D palette. Hugo uses prebuilt assets. To edit the [3D sources](scripts/xiaoman/) with Node.js 22+,
 run `npm ci --prefix scripts/xiaoman` once, then `make build-xiaoman` and
 `make check-xiaoman-assets`. Keep the files in `assets/models/xiaoman/`
 and the camera's `qy35.glb` in sync with
 their sources. Keep local studies, captures and build copies under `.audit/`.
+
+The art build verifies the RGB bytes of lossless WebP textures. The room
+loads only the two bundled GLBs. Its [reader](scripts/xiaoman/cascade/model.js)
+expects tightly packed, indexed triangles. Run the comparison against
+Three.js with `make check-xiaoman-assets` after changing either exporter.
 
 Use `make test-xiaoman` for unit tests. With Playwright set up as described
 below, `make verify-xiaoman` runs browser checks on a temporary server.
@@ -84,6 +89,12 @@ Try [spring dawn](http://127.0.0.1:1313/nest/?weather=clear&period=dawn&season=s
 [summer rain](http://127.0.0.1:1313/nest/?weather=rain&temp=28&wind=-0.6&season=summer),
 [autumn dusk](http://127.0.0.1:1313/nest/?weather=clear&period=dusk&season=autumn)
 or [winter snow](http://127.0.0.1:1313/nest/?weather=snow&temp=-9&period=night&season=winter).
+
+The room estimates the current solar term using the site's civil date.
+Local previews accept the pinyin names in the [calendar](scripts/xiaoman/cascade/almanac.mjs).
+Try [Xiaoman](http://127.0.0.1:1313/nest/?view=desk&weather=clear&period=day&season=spring&term=xiaoman)
+and leave the pointer still for a few seconds. Use `replay=1` for the full approach.
+Reading, the camera and pointer input take priority over idle routines.
 
 The [scene](scripts/xiaoman/cascade/) owns the camera path, weather and
 lighting. It uses [room textures](assets/xiaoman/nest/cascade/) and the

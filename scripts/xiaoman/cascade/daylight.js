@@ -91,23 +91,27 @@ export function daylight(scene){
   const depth={value:null},matrix={value:shaft.shadow.matrix};
   function bind(material,shader=material){
     shader.uniforms.windowDepth=depth;
+    shader.uniforms.branchDrift=flutter;
     shader.uniforms.windowProjection=matrix;
     material.onBeforeRender=()=>{depth.value=shaft.shadow.map?.texture||null};
   }
   const bounce={value:new T.Vector3()},target=new T.Vector3();
   const flutter={value:new T.Vector2()};
   const motes=dust(scene,bind);
-  let time=0;
+  let time=0,solar;
   function update(m,env,k,level,low,calendar,dt,camera){
-    // A seasonal colour blend lasts many frames. Resolve its solar angle
-    // once per observation rather than redrawing the maps during the blend.
+    // Use the target season so its gradual colour blend does not
+    // require two shadow passes every frame.
     const {x:winter,z:summer}=calendar;
-    const x=.32+(.5-env.sun)*1.24;
-    const y=.46+.355*Math.sin(Math.PI*env.sun)+.135*summer-.092*winter;
+    // Ease small forecast steps, but snap to a new observation on arrival.
+    if(solar==null||dt>1||Math.abs(env.sun-solar)>.04)solar=env.sun;
+    else solar+=(env.sun-solar)*(1-Math.exp(-dt/19));
+    const x=.32+(.5-solar)*1.24;
+    const y=.46+.355*Math.sin(Math.PI*solar)+.135*summer-.092*winter;
     const beam=m.sunlight;
     // Change the cached shadow projections only on a new sun position.
     // Keep the night sky's illustrative arc out of the moonlit room.
-    const refresh=!beam.y||(!env.night&&env.scene!=='Finder'&&Math.hypot(beam.x-x,beam.y-y)>.001);
+    const refresh=!beam.y||(!env.night&&env.scene!=='Finder'&&Math.hypot(beam.x-x,beam.y-y)>.00064);
     if(refresh){
       beam.set(env.night?.32:x,env.night?.815:y,beam.z);
       ray.set(-beam.x,beam.y,-1).normalize();
@@ -140,7 +144,8 @@ export function daylight(scene){
 // Evaluate visibility on the receiver plane. Move the depth reference with
 // each tap, or the far edge of a grazing beam shadows the receiver itself.
 export const aperture=`
-  uniform sampler2D windowDepth;
+  uniform sampler2D windowDepth,treeMask;
+  uniform vec2 branchDrift;
   uniform mat4 windowProjection;
   vec3 sunTint(){
     return mix(vec3(1.,.54,.24),vec3(1.,.92,.78),smoothstep(.39,.84,sunlight.y));
@@ -159,7 +164,9 @@ export const aperture=`
       lit+=texture2DCompare(windowDepth,q.xy-a.xy,q.z-a.z-.0003);
       lit+=texture2DCompare(windowDepth,q.xy+b.xy,q.z+b.z-.0003);
       lit+=texture2DCompare(windowDepth,q.xy-b.xy,q.z-b.z-.0003);
-      return lit*(sunlight.z/6.)*(1.-smoothstep(1.39,1.52,radius));
+      vec2 bough=vec2(.52,.71)+spot*vec2(.29,.24)+branchDrift*2.;
+      float leaf=textureLod(treeMask,bough,4.3).a*smoothstep(.21,1.31,radius);
+      return lit*(1.-.43*leaf)*(sunlight.z/6.)*(1.-smoothstep(1.39,1.52,radius));
     #else
       return 0.;
     #endif

@@ -51,5 +51,10 @@ export function ceramics(cup,m,soft){
   mesh(cup,swatch(new T.TubeGeometry(handle,32,.015,12),m.fixtures,47,39,112,95),glaze);
   cup.rotation.y=.22;
   contact(cup,soft,0,.001,0,.29,.27,.62);
-  return (t,bloom)=>tea.value.set(t,bloom,m.lampBounce.value);
+  const hot=liquid.color.clone(),cool=new T.Color(0x421b05);
+  return (t,bloom,heat)=>{
+    tea.value.set(t,bloom,m.lampBounce.value);
+    liquid.color.lerpColors(cool,hot,heat);
+    glaze.roughness=.37-.068*Math.min(1,m.lampBounce.value);
+  };
 }

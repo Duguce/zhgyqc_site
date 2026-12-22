@@ -47,14 +47,30 @@ function tablet(prop,m){
 // painted foreshortening once, before projecting into the room.
 export function stationery(prop,m){
   const ink=new T.MeshBasicMaterial({map:m.surface,side:T.DoubleSide});
+  const breeze={value:new T.Vector2()};
   ink.onBeforeCompile=s=>{
+    s.uniforms.breeze=breeze;
+    s.uniforms.warm=m.lampBounce;
+    s.vertexShader='uniform vec2 breeze;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      vec2 sheet=uv*vec2(2172.,-724.)+vec2(0.,724.);
+      float loose=smoothstep(605.,651.,sheet.y);
+      transformed.x+=breeze.x*loose;
+      transformed.z+=breeze.x*.37*loose;
+      float corner=smoothstep(1330.,1455.,sheet.x)*smoothstep(303.,317.,sheet.y)
+        *(1.-smoothstep(325.,403.,sheet.y));
+      transformed.y+=breeze.y*corner;`);
     s.uniforms.stock={value:m.doorPaper.normalMap};
-    s.fragmentShader='uniform sampler2D stock;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    s.fragmentShader='uniform float warm; uniform sampler2D stock;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
       vec2 pixel=vMapUv*vec2(2172.,-724.)+vec2(0.,724.);
       float tooth=texture2D(stock,vMapUv*vec2(13.,4.)).b-.5;
       float paper=1.-smoothstep(1470.,1510.,pixel.x);
       float seam=(1.-smoothstep(1.,19.,abs(pixel.x-1168.)))*smoothstep(300.,320.,pixel.y);
-      diffuseColor.rgb*=1.+.18*tooth*paper-.18*seam;`);
+      diffuseColor.rgb*=1.+.18*tooth*paper-.18*seam;
+      vec2 wax=(pixel-vec2(1423.,249.))/vec2(33.,19.);
+      float edge=1.-smoothstep(.035,.146,abs(length(wax)-.88));
+      float warmEdge=warm*edge*smoothstep(.0,.8,-wax.x-.47*wax.y);
+      diffuseColor.rgb+=vec3(.24,.13,.046)*warmEdge;
+      diffuseColor.rgb*=1.+warm*vec3(.117,.057,.006)*(1.-smoothstep(873.,1170.,pixel.x));`);
   };
   function cutout(parent,material,outline,cx,cy,sx,sz,relief){
     const shape=new T.Shape(outline.map(([x,y])=>new T.Vector2(x,-y)));
@@ -88,8 +104,9 @@ export function stationery(prop,m){
   vellum.side=T.DoubleSide;
   const letter=prop('moments',.777,-.306,.92,.55);
   const outline=[[1282,187],[1590,205],[1572,304],[1568,306],[1246,278]];
-  edge(letter,outline,1418,246,.00198,.00292,0,()=>.006,vellum);
-  cutout(letter,ink,outline,1418,246,.00198,.00292,()=>.006);
+  const curl=(x,y)=>.006+.003*T.MathUtils.smoothstep(x,1510,1590)*T.MathUtils.smoothstep(y,237,304);
+  edge(letter,outline,1418,246,.00198,.00292,0,curl,vellum);
+  cutout(letter,ink,outline,1418,246,.00198,.00292,curl);
   post(letter,m.pad,.0099,.008,.00876,.061,.062,.004,48).scale.z=.89;
   // The raised medallion samples the exact seal beneath it.
   const seal=Array.from({length:48},(_,i)=>{
@@ -144,7 +161,9 @@ export function stationery(prop,m){
     [1547,531],[1541,514],[1504,365]],1536,443,.00181,.00292,
     (x,y)=>.035-.022*T.MathUtils.smoothstep(y,523,551));
   const {tab,face,sweep}=tablet(prop,m);
-  return {book,tab,sweep,tint(env,k){
+  return {book,tab,sweep,tint(env,k,t){
+    const wind=env.daylight.flutter.value;
+    breeze.value.set(wind.x*.76,Math.max(0,wind.y)*.67*(1+.43*Math.sin(t*3.19)));
     const value=face.color.r;
     face.color.setScalar(value+((env.night?.72:1)-value)*k);
     const exposure=.88+.09*env.lamp-(env.lamp?.32:.55)*env.night;

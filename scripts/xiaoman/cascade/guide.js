@@ -48,10 +48,13 @@ export function guide(scene,soft,m,bookmark){
     const rest=smooth(t,8.45,9.25);
     const settle=smooth(t,7.84,9.23);
     const air=1-smooth(t,4.13,4.88);
-    const phase=t*3.47+.35*sin(t*2.05)+air*sway*.5;
+    // A gust lifts the leading edge first. The quill trails it and
+    // straightens as it crosses the screen track, before the final glide.
+    const wake=(1-indoor)*(.56*sin(t*1.71-.44)+.44*sin(t*2.27))*sway;
+    const phase=t*3.47+.35*sin(t*2.05)+air*sway*.5+.19*wake;
     const fade=smooth(seconds,1.45,1.98)*(1-smooth(t,9.74,10.32));
     const point=feather.position.copy(ahead);
-    point.y+=.108*sin(phase)-.045;
+    point.y+=.108*sin(phase)-.045+.027*wake;
     point.z+=.155*sin(phase*.85);
     if(air){
       front.subVectors(target,camera.position).normalize();
@@ -62,7 +65,7 @@ export function guide(scene,soft,m,bookmark){
       // feather to the viewport as the camera rolls onto the bridge.
       const span=Math.min(1,camera.aspect*1.26);
       local.x=(local.x+.085*sway+.068*sin(phase))*span;
-      local.y+=.078*sin(phase*1.51);
+      local.y+=.078*sin(phase*1.51)+.047*wake;
       local.z=-local.z;
       front.multiplyScalar(local.z).addScaledVector(right,local.x).addScaledVector(up,local.y);
       point.lerp(front.add(camera.position),air);
@@ -84,7 +87,7 @@ export function guide(scene,soft,m,bookmark){
     feather.lookAt(camera.position);
     feather.rotateZ(.26*sin(phase)+.17*sin(t*2.1)-.34*air*sin(phase*.61));
     if(settle)feather.quaternion.slerp(flat,settle);
-    vane.rotation.x=.49*sin(phase-.5)*(1-settle);
+    vane.rotation.x=(.49*sin(phase-.5)+.13*wake)*(1-settle);
     vane.rotation.y=.34*sin(phase*.74)*(1-settle);
     // Quill at bottom right, flexible tip at upper left. The tip lags.
     for(let i=0;i<position.count;i++){

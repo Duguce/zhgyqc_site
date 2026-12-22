@@ -60,8 +60,15 @@ export function journey(camera,scene,soft,m,door,options){
     point.z+=(sweep-point.z)*weight;
   }
   function flight(seconds){
+    // Blend neighbouring rail samples around the valley bend. The
+    // camera keeps moving through each knot without changing the cues.
     const u=travel(seconds/entryDuration);
     approach(u,camera.position);
+    const sweep=ease((u-.034)/.123)*(1-ease((u-.395)/.115));
+    if(sweep){
+      approach(u-.013,from);approach(u+.013,ahead);
+      camera.position.lerp(from.add(ahead).multiplyScalar(.5),sweep*.59);
+    }
     // Pan independently of forward speed. Frame the waterfall, then the
     // facade and the open doors, finally settle on the desk's exact axis.
     // Let narrow viewports see the bend before we align with the rails.
@@ -72,7 +79,8 @@ export function journey(camera,scene,soft,m,door,options){
     const reveal=ease((u-.07)/.17)*(1-ease((u-.26)/.19));
     const down=.018-.036*reveal+.386*ease(u/.31)-.404*ease((u-.31)/.17)
       +.108*ease((u-.61)/.185)-(.108-.31/5.29)*ease((u-.795)/.205);
-    target.set(Math.cos(turn),-down,sin(turn)).add(camera.position);
+    const breath=.009*sweep*sin(u*15.3);
+    target.set(Math.cos(turn),-down+breath,sin(turn)).add(camera.position);
     camera.fov=58+2.1*reveal-1.35*ease((u-.34)/.15)*(1-ease((u-.53)/.15))-9*ease((u-.68)/.32);
     door(ease((u-.51)/.13)*(1-ease((u-.77)/.17)));
     approach(clamp(u+.078),ahead);
@@ -80,7 +88,12 @@ export function journey(camera,scene,soft,m,door,options){
   }
   function orient(){
     camera.fov+=Math.max(0,1.48-camera.aspect)*26;
-    camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+    camera.lookAt(target);
+    if(view==='entry'){
+      const u=travel(elapsed/entryDuration);
+      camera.rotateZ(.009*sin(14*u)*ease(u/.16)*(1-ease((u-.28)/.15)));
+    }
+    camera.updateProjectionMatrix();camera.updateMatrixWorld();
   }
   const api={
     get view(){return view},get entryTime(){return view==='entry'?elapsed:null},

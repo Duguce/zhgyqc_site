@@ -115,6 +115,13 @@ export function spandrel(p,m,x,y,z,dir,w,h,depth,outside=false){
     leaf.bezierCurveTo(.41*w,-.21*h,.457*w,-.222*h,.576*w,-.248*h);
     leaf.bezierCurveTo(.478*w,-.27*h,.445*w,-.4*h,.328*w,-.3*h);
     cut.holes.push(leaf);
+    if(w>.33){
+      const bud=new T.Path();
+      bud.moveTo(.318*w,-.127*h);
+      bud.quadraticCurveTo(.37*w,-.042*h,.482*w,-.082*h);
+      bud.quadraticCurveTo(.39*w,-.125*h,.318*w,-.127*h);
+      cut.holes.push(bud);
+    }
     board(b,stock,cut,depth,.004*scale);
     // Both faces of the freestanding shoulders are seen from the room.
     for(const side of (outside?[dir]:[-1,1])){

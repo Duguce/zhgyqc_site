@@ -102,7 +102,10 @@ try{
   await stage('room');
   await snap('Homecoming');
   const first=await el('#world').elementHandle();
-  await page.mouse.move(680,420);
+  // At this aspect ratio the centre is inside the moon window, just
+  // above the moving head. Aim at the fixed journal on the desktop.
+  assert.equal(await page.evaluate(()=>retreat.ui.pick(0,1-2*568/850)),'journal');
+  await page.mouse.move(680,568);
   await page.mouse.wheel(0,-140);
   await stage('desk');
   await page.waitForFunction(()=>!retreat.tour.moving);

@@ -57,6 +57,21 @@ export async function preflight(browser,baseURL) {
     }
     await page.locator('main[data-stage=desk]:not([inert])').waitFor();
     assert.equal(await page.locator('#arrival').count(),0);
+    // Recover twice in place. A stale reflection target can look correct
+    // while leaving an INVALID_OPERATION on the new WebGL context.
+    for(let i=0;i<2;i++){
+      await page.evaluate(()=>{
+        const gl=retreat.renderer.getContext();
+        const ext=gl.getExtension('WEBGL_lose_context');
+        gl.canvas.addEventListener('webglcontextlost',()=>setTimeout(()=>ext.restoreContext(),300),{once:true});
+        ext.loseContext();
+      });
+      await page.locator('main[inert]').waitFor();
+      await page.locator('main[data-stage=desk]:not([inert])').waitFor();
+      assert.equal(await page.locator('#arrival').count(),0);
+      assert.equal(await page.evaluate(()=>retreat.renderer.getContext().getError()),0);
+    }
+    // A context that never returns must still expose the site links.
     await page.evaluate(()=>retreat.renderer.getContext().getExtension('WEBGL_lose_context').loseContext());
     await page.locator('.arr-links').waitFor();
     assert.equal(await page.locator('main').evaluate(m=>m.inert),true);

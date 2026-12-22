@@ -1,3 +1,4 @@
+import {routine,habits} from './routine.mjs';
 import * as T from 'three';
 import {V,group,contact} from './studio.js';
 import {resident} from '../renderer/actor.js';
@@ -67,17 +68,59 @@ export function friend(scene,asset,soft){
   let phase='table',age=0,offset=0;
   const begin=step=>{phase=step;age=0};
   let stretch=0,quiet=0,look=0,cycle=0;
+  let clock=0,waiting=0,next=5.7,plan='',step,remaining,autoRest=false,pointer,tracking=0;
+  const cooldown=new Map();
+  const ready=name=>clock>=(cooldown.get(name)||0);
+  function cue(){
+    const beat=habits[plan][step++];
+    if(!beat){release();return}
+    const [action,duration,x=0,y=0]=beat;
+    remaining=duration;
+    interest.x=x;interest.y=y;actor.target=interest;
+    actor.act(action);
+  }
   const interest={x:0,y:0};
   function release(){
+    if(plan){
+      actor.mood='Calm';actor.act('Stand');plan='';
+    }
     if(stretch&&actor.mode==='Stretch')actor.act('Stand');
     if(actor.target===interest)actor.target=null;
     stretch=quiet=look=0;
   }
   function attend(dt,e,t){
-    if(t!==null||phase!=='table'||subject||e.paused||e.scene!=='Room'||e.holo||
-        (actor.target&&actor.target!==interest)||actor.busy()){
-      release();return;
+    if(pointer&&actor.target===pointer&&(tracking-=dt)<=0)actor.target=pointer=null;
+    const input=actor.target&&actor.target!==interest;
+    const busy=t!==null||subject||e.paused||e.scene!=='Room'||e.moving||input;
+    if(!e.paused)clock+=dt;
+    if(autoRest&&phase==='sleep'&&(age>52||busy||e.holo||e.reading)&&!e.paused)rest();
+    if(e.paused||subject||e.scene==='Finder')actor.idle=0;
+    if(busy||phase!=='table'||actor.busy()){
+      waiting=0;release();return;
     }
+    waiting+=dt;
+    if(plan){
+      actor.idle=0;
+      if((plan==='reading'&&!e.reading)||(plan==='screen'&&!e.holo)||
+         (e.holo&&plan!=='screen')||(e.reading&&plan!=='reading')){
+        release();waiting=0;return;
+      }
+      if((remaining-=dt)<=0)cue();
+      return;
+    }
+    if(e.reading||e.holo){
+      if(look>0||stretch>0)release();
+      actor.idle=0;
+    }
+    const choice=routine(e,waiting,ready);
+    if(choice&&!actor.gesture){
+      release();
+      const [delay,mood]=habits[choice];
+      cooldown.set(choice,clock+delay*(1+Math.random()*.25));
+      if(choice==='rug'){rest();autoRest=true;return}
+      plan=choice;step=2;actor.mood=mood;cue();return;
+    }
+    if(e.reading||e.holo)return;
     if(stretch>0){
       stretch-=dt;
       if(stretch<=0){stretch=0;actor.act('Stand')}
@@ -89,8 +132,8 @@ export function friend(scene,asset,soft){
       return;
     }
     quiet+=dt;
-    if(actor.gesture||quiet<5.7||actor.mode!=='Stand')return;
-    quiet=0;cycle++;
+    if(actor.gesture||quiet<next||actor.mode!=='Stand')return;
+    quiet=0;cycle++;next=5.7+Math.random()*1.34;
     if(cycle%4===0&&e.temp>=19&&!e.night&&e.cloud<.38){
       actor.act('Stretch');stretch=1.96;return;
     }
@@ -102,7 +145,7 @@ export function friend(scene,asset,soft){
     look=leaf?1.29:.93;actor.target=interest;
   }
   function rest(){
-    release();
+    autoRest=false;waiting=0;release();
     if(phase==='table'){
       // Approach along the back edge and clear the desk in a single bound.
       actor.move(edge.x/size,(edge.z-table.z)/size,heading);
@@ -158,10 +201,10 @@ export function friend(scene,asset,soft){
     if(t<5.85)return;
     const follow=T.MathUtils.smoothstep(t,5.85,6.65);
     const turn=T.MathUtils.smoothstep(t,6.7,7.33);
-    const visitor=T.MathUtils.smoothstep(t,9.05,10.27);
+    const visitor=T.MathUtils.smoothstep(t,8.94,10.36);
     const page=T.MathUtils.smoothstep(t,7.3,8.94);
     gaze.x=follow*T.MathUtils.lerp(-.92+.63*turn+.55*page,Math.tanh(eye.x*.51),visitor);
-    gaze.y=follow*T.MathUtils.lerp(.28*turn-.09-.59*page,.08,visitor);
+    gaze.y=follow*T.MathUtils.lerp(.28*turn-.09-.59*page,.12+.11*Math.sin(Math.PI*visitor),visitor);
     if(feather){
       const tracking=follow*(1-visitor)*.52;
       gaze.x=T.MathUtils.lerp(gaze.x,Math.tanh(feather.x*1.34),tracking);
@@ -171,9 +214,11 @@ export function friend(scene,asset,soft){
     if(!listened&&t>=7.31){actor.act('Listen');listened=true}
   }
   return {
-    root,model,actor,rest,pose(session){release();subject=session},get phase(){return phase},get asleep(){return phase==='sleep'},
+    root,model,actor,rest,
+    watch(p){pointer=actor.target=p;tracking=2.6},
+    pose(session){waiting=0;release();subject=session},get phase(){return phase},get asleep(){return phase==='sleep'},
     react(action){
-      release();
+      waiting=0;release();
       if(phase==='sleep'&&action==='Pet')rest();
       else if(phase==='table')actor.act(action);
     },

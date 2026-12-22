@@ -147,7 +147,7 @@ export function controls(opts){
       // Positive yaw looks left, so dragging left reveals the right side.
       tour.drag(dx,dy);Object.assign(drag,p,{moved:true});
     }else if(e.pointerType!=='touch'){
-      pet.actor.target=p;hover=p;
+      pet.watch(p);hover=p;
     }
   };
   canvas.onpointerup=e=>{

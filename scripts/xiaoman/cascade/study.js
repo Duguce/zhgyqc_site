@@ -16,7 +16,12 @@ function rangefinder(body){
   const shared={sky:{value:sky},light:{value:light},label:{value:label},pupil:{value:.4375},
     travel:{value:0},clay:{value:false},playback:{value:null},powered:{value:false},
     wheel:{value:0},rings:{value:V()},cap:{value:V()},shine:{value:0}};
-  const shader=fragmentShader.replace('/* element */',elementShader);
+  const shader=fragmentShader.replace('/* element */',elementShader)
+    .replace('}else if(finish==10 || finish==11){',`
+      vec2 lens=axis/20.+lensAxis.xy*.49;
+      color+=glow*.23*exp(-74.*dot(lens+vec2(.39,-.32),lens+vec2(.39,-.32)));
+      color+=windowColor*.093*band(length(lens-vec2(.14,.31))-.45,.039);
+    }else if(finish==10 || finish==11){`);
   const materials=new Map();
   body.traverse(part=>{
     if(!part.isMesh)return;
@@ -82,10 +87,21 @@ function shelving(scene,m,soft){
   pine.rotation.y=.245;
   pine.renderOrder=-1;
   batch(alcove);
-  hangingScroll(scene,m);
+  const scroll=hangingScroll(scene,m),drift={value:0};
+  m.pine.onBeforeCompile=s=>{
+    s.uniforms.drift=drift;
+    s.vertexShader='uniform float drift;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      transformed.x+=drift*uv.y*uv.y*(.72+.28*sin(uv.x*15.+uv.y*7.));`);
+  };
   contact(scene,soft,-2.74,.014,.58,2,1.23);
   contact(scene,soft,2.63,.014,.58,2.83,1.43);
   for(const x of [1.88,3.38])contact(scene,soft,x,.014,.74,.59,.43);
+  return (t,e)=>{
+    drift.value=e.daylight.flutter.value.x*1.12;
+    const angle=.0021*(.21+Math.abs(e.gust))*sin(1.27*t-.38);
+    scroll.rotation.set(angle,-PI/2,0,"YXZ");
+    scroll.position.x=4.239+.86*sin(angle);
+  };
 }
 
 // Shen Zhou, Twelve Views of Tiger Hill, Suzhou, leaf 1 (CMA 1964.371.1).
@@ -129,7 +145,7 @@ function hangingScroll(scene,m){
     branch(mount,m.brass,[s*1.06,-.86,0],[s*1.083,-.86,0],.033,.033,18);
     branch(mount,m.oak,[s*1.083,-.86,0],[s*1.124,-.86,0],.031,.025,18);
   }
-  batch(mount);
+  batch(mount);return mount;
 }
 
 // Bake the footprint into the leather's own fragment pass. A translucent
@@ -158,7 +174,13 @@ function deskMat(m,soft,pool,onDesk){
           +contactPatch(p-vec2(0.,.237),vec2(.477,.342),.036)
           +onDesk*contactPatch(body,vec2(.23,.079),.021);
         float poolLight=windowLight(housePos)*max(0.,upNormal.y);
-        totalEmissiveRadiance+=diffuseColor.rgb*.38*sunTint()*poolLight;`
+        totalEmissiveRadiance+=diffuseColor.rgb*.38*sunTint()*poolLight;
+        vec3 reflected=reflect(normalize(housePos-cameraPosition),vec3(0.,1.,0.));
+        vec2 pane=housePos.xy+reflected.xy*housePos.z/max(.05,-reflected.z)-vec2(0.,2.17);
+        float sky=(1.-smoothstep(.42,1.95,length(pane)))*smoothstep(.1,.52,-reflected.z);
+        vec3 bulb=normalize(vec3(-1.28,1.51,1.251)-housePos);
+        totalEmissiveRadiance+=max(0.,upNormal.y)*(vec3(.019,.028,.038)*sky*climate.x
+          +vec3(.23,.124,.041)*pool*pow(max(dot(reflected,bulb),0.),14.));`
       ).replace('#include <colorspace_fragment>',`#include <colorspace_fragment>
         vec2 lampUV=(housePos.xz-vec2(-1.12,1.51))/vec2(1.47,1.01)+.5;
         float glow=texture2D(falloff,lampUV).a*max(0.,upNormal.y);
@@ -169,7 +191,7 @@ function deskMat(m,soft,pool,onDesk){
 }
 
 export function study(scene,m,soft,qy){
-  shelving(scene,m,soft);
+  const stir=shelving(scene,m,soft);
   const desk=group(scene,0,0,1.67,'desk');
   contact(desk,soft,0,.015,0,5.2,2.98,.49);
   for(const s of [-1,1]){
@@ -302,20 +324,23 @@ export function study(scene,m,soft,qy){
       print.material.needsUpdate=true;photo.visible=true;
     });
   }
-  let steep=0;
+  let steep=0,heat=1;
+  const amber=new T.Color(0xffb559),midwinter=new T.Color(0xff9e47);
   return {mac:chassis,camera,bookmark,table:desk,cupStand,props:[lamp,mac],remember,
-    tea(){steep=1.8},
+    tea(){steep=1.8;heat=1},
     sheen(){sweep.value=0},
     saved(value){tab.visible=value},
     update(dt,t,e){
       sweep.value=e.paused?1:Math.min(1,sweep.value+dt/.8);
       holo.intensity+=(e.holo*.65-holo.intensity)*(1-Math.exp(-dt*3));
       const k=1-Math.exp(-dt*5);
-      optics(e,k);tint(e,k);
+      optics(e,k);tint(e,k,t);stir(t,e);
+      if(!e.paused&&dt<1)heat*=Math.exp(-dt*(.009+.004*e.cold));
+      light.color.lerp(e.solstice?midwinter:amber,k);
       onDesk.value=+camera.visible;
       steep=Math.max(0,steep-dt);
       const bloom=e.paused?0:sin(PI*steep/1.8);
-      infusion(t,bloom);
+      infusion(t,bloom,heat);
       light.intensity+=(1.09*e.lamp-light.intensity)*k;
       silk.emissiveIntensity+=(e.lamp*1.02-silk.emissiveIntensity)*k;
       m.lampBounce.value=light.intensity*(.46+.54*m.weather.y);
@@ -325,7 +350,7 @@ export function study(scene,m,soft,qy){
         const u=(t*.61+i/6)%1;
         s.position.set(.037*sin(6*u+t+i),.216+.307*u,.036*sin(3*u+i));
         s.scale.set(.041+u*.107+bloom*.055,.157+u*.19+bloom*.12,1);
-        s.material.opacity=(1-u)*(.175+.31*bloom);
+        s.material.opacity=(1-u)*(.175*heat+.31*bloom);
       }
     }
   };

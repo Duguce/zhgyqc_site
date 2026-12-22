@@ -1,38 +1,18 @@
 // Bake the painted surfaces once. The exported GLB needs no custom shader,
 // canvas implementation, CDN textures or runtime random numbers.
-import {crc32,deflateSync} from 'node:zlib';
+import {lossless} from '../lossless.mjs';
 import {pleatAxis} from './pleat.mjs';
 import {stemFraction} from './plumes.mjs';
 import {PI,cos,sin,ramp} from './geometry.mjs';
 
-function chunk(type,data) {
-  const block=Buffer.alloc(12+data.length);
-  block.writeUInt32BE(data.length);
-  block.write(type,4);
-  data.copy(block,8);
-  block.writeUInt32BE(crc32(block.subarray(4,-4)),block.length-4);
-  return block;
-}
-function png(n,sample) {
-  const header=Buffer.alloc(13);
-  header.writeUInt32BE(n);
-  header.writeUInt32BE(n,4);
-  header[8]=8;
-  header[9]=2;
-  const stride=n*3+1;
-  const raw=Buffer.alloc(n*stride);
-  for(let j=0;j<n;j++) for(let i=0;i<n;i++){
-    const rgb=sample((i+.5)/n,(j+.5)/n);
-    for(let k=0;k<3;k++) raw[j*stride+1+i*3+k]=Math.round(Math.min(255,Math.max(0,rgb[k])));
-  }
-  return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',header),
-    chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]);
+function paintMap(n,sample) {
+  return lossless(n,n,(x,y)=>sample((x+.5)/n,(y+.5)/n));
 }
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const spot=(x,y,r,edge=.012)=>ramp(r+edge,r-edge,Math.hypot(x,y));
 
 function jade(side) {
-  return png(384,(u,v)=>{
+  return paintMap(384,(u,v)=>{
     const x=(u-.454)*2.85,y=(v-.564)*2.06;
     const r=Math.hypot(x,y),a=Math.atan2(y,x);
     const glint=sin(67*a+sin(17*a)*3)+.52*sin(113*a);
@@ -92,7 +72,7 @@ function feather(u,t,grain,ear) {
 // Keep the full collar resolution in the upper half. The lower two
 // panels follow the tension lines in the ends and the returning loops.
 function linen(){
-  return png(1024,(u,v)=>{
+  return paintMap(1024,(u,v)=>{
     const bow=v>.5,loop=bow&&u>.5;
     const x=bow?(u-(loop?.751:.249))/.236:2*u-1;
     const t=bow?(v-.504)/.488:(v-.004)/.489;
@@ -153,7 +133,7 @@ function fibres(plume,fan=false,region="coat") {
       }
     }
   }
-  return png(n,(u,v)=>{
+  return paintMap(n,(u,v)=>{
     const fibre=mask[Math.floor(v*n)*n+Math.floor(u*n)];
     if(fan&&v<.815) return feather(u,Math.max(0,Math.min(1,(v-.004)/.8)),fibre,true);
     if(plume&&!fan)return feather(u,v,fibre,false);
@@ -191,7 +171,7 @@ function cloudPaint() {
     [.053,.133,.511],[.224,.144,.428],[.381,.128,.541],
     [.602,.156,.438],[.787,.132,.522],[.943,.101,.444]
   ];
-  return png(n,(u,v)=>{
+  return paintMap(n,(u,v)=>{
     const f=(v-stemFraction)/(1-stemFraction);
     // UV rows at both poles are uniform, including the reserved inlay swatch.
     if(v<.012||v>.988) return [255,255,255];
@@ -250,10 +230,11 @@ export function paint(writer) {
     if(!name) return;
     if(!textures.has(name)) {
       const data=name==='linen'?linen():name==='cloud'?cloudPaint():name==='left'?jade(-1):name==='right'?jade(1):fibres(name==='silk'||name==='plume',name==='plume',name);
-      const bufferView=await writer.processBufferViewImage(new Blob([data]));
+      const bufferView=await writer.processBufferViewImage(new Blob([await data]));
       const json=writer.json;
-      const source=(json.images??=[]).push({name,bufferView,mimeType:'image/png'})-1;
-      textures.set(name,(json.textures??=[]).push({source})-1);
+      const source=(json.images??=[]).push({name,bufferView,mimeType:'image/webp'})-1;
+      writer.extensionsUsed.EXT_texture_webp=writer.extensionsRequired.EXT_texture_webp=true;
+      textures.set(name,(json.textures??=[]).push({extensions:{EXT_texture_webp:{source}}})-1);
     }
     definition.pbrMetallicRoughness.baseColorTexture={index:textures.get(name)};
   }};

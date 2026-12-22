@@ -204,7 +204,8 @@ export function foundation(scene,m,landscape){
       // Use exact rim vertices. Keep the full spread of the leaves
       // outside the steps, the bridge and the building footprint.
       if(a<-5.3 && height> -3.3 && (a<landing?nearestPath(a,b).distance>1.31:Math.abs(b-2.8)>1.36)){
-        roots.push([a,height,b]);
+        const slope=Math.abs(py-height)/Math.max(.02,Math.hypot(px-a,pz-b));
+        roots.push([a,height,b,slope,(b-z)/d]);
       }
       return [a,height,b,tone*.95];
     }));

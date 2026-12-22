@@ -1,3 +1,4 @@
+import {solarTerm,terms,phenology} from './almanac.mjs';
 import {ecology} from './ecology.js';
 import {dampness} from './patina.js';
 import {daylight} from './daylight.js';
@@ -41,7 +42,7 @@ function weatherField(scene){
   return (dt,env)=>{
     const wet=env.sky==='Rain'||env.snow;
     const k=1-Math.exp(-dt*2);
-    uniforms.strength.value+=((wet?.82:0)-uniforms.strength.value)*k;
+    uniforms.strength.value+=((wet?.82:env.drizzle)-uniforms.strength.value)*k;
     field.visible=uniforms.strength.value>.005;
     if(!field.visible)return;
     uniforms.ratio.value=devicePixelRatio;
@@ -56,6 +57,7 @@ function weatherField(scene){
 }
 
 export function climate(scene,params,preview){
+  const overrideTerm=preview&&terms.includes(params.get('term'))?params.get('term'):null;
   const hints=new URLSearchParams(history.state?.visit || location.hash.slice(1));
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const names=['winter','spring','summer','autumn'];
@@ -73,6 +75,15 @@ export function climate(scene,params,preview){
   const env={alive:true,scene:'Room',lamp:1,holo:0,temp:18,cold:0,sky:'Clear',wind:.2,cloud:.1,
     sun:.5,light:0,snow:false,night:document.documentElement.dataset.theme==='dark',intensity:.6,
     season,weights:target.clone(),observed:false,paused:reduced.matches};
+  let offset=Number(hints.get('utcOffset')??28800),nextDay=0;
+  if(!Number.isFinite(offset)||Math.abs(offset)>50400)offset=28800;
+  function almanac(now){
+    const term=overrideTerm||solarTerm(now,offset);
+    env.term=term;
+    env.growth=phenology(term);
+    nextDay=(Math.floor((now/1000+offset)/86400)+1)*86400000-offset*1000;
+  }
+  almanac(Date.now());
   try{if(localStorage.getItem('xm.retreat.lamp')==='0')env.lamp=0}catch{}
   const meta=document.querySelector('meta[name=site-weather]');
   function observe(data,snapshot=false){
@@ -82,6 +93,8 @@ export function climate(scene,params,preview){
     env.temp=data.temperature??18;env.snow=sky==='snow';
     env.cold=T.MathUtils.clamp((10-env.temp)/16,0,1);
     const now=Date.now(),local=localSky(data,now);
+    if(Number.isFinite(data.utcOffset))offset=data.utcOffset;
+    almanac(now);
     if(!snapshot)env.season=calendar(data,now);
     env.sun=T.MathUtils.clamp(Number.isFinite(local.progress)?local.progress:.5,0,1);
     env.cloud=data.clouds;env.night=!local.day;env.wind=data.wind;env.light=local.twilight;
@@ -98,7 +111,15 @@ export function climate(scene,params,preview){
   env.daylight=daylight(scene);
   const hue=new T.Color();
   env.update=(dt,t,camera,m)=>{
+    if(Date.now()>=nextDay)almanac(Date.now());
     const k=1-Math.exp(-dt*3);
+    const [buds,green,red,ice]=env.growth;
+    const dawn=T.MathUtils.clamp((.38-env.sun)*4,0,1);
+    env.dew=env.night?0:dawn*(env.term==='bailu'?1:.15*green);
+    env.drizzle=env.term==='qingming'&&!env.snow&&env.sky!=='Rain'&&env.temp>2?.13:0;
+    env.solstice=env.term==='dongzhi'?1:0;
+    env.lush=env.term==='xiazhi'?1:0;
+    m.phenology.set(buds,green,red,env.dew);
     const weights=env.weights.lerp(target,k);
     const {x:winter,y:spring,z:summer,w:autumn}=weights;
     // The potted pine is sheltered. Keep its needles green even under snow.
@@ -106,10 +127,12 @@ export function climate(scene,params,preview){
     m.pine.color.lerp(leaves.multiplyScalar(env.night?.36:.85),k);
     const low=Math.min(1,Math.abs(env.light)),wet=env.sky==='Rain';
     const indoor=T.MathUtils.smoothstep(camera.position.x,-5.9,-3.3)*T.MathUtils.smoothstep(camera.position.z,-1,1);
-    const level=env.night?.12:(1-.42*low)*(1-.34*env.cloud);
-    const rime=wet?0:.32*winter*T.MathUtils.smoothstep(-env.temp,0,9);
+    const level=env.night?.12:(1-(.42-.066*env.lush)*low)*(1-.34*env.cloud);
+    const frost=env.term==='shuangjiang'?.17:env.term==='xiaoxue'?.31:.12*ice;
+    const rime=wet?0:Math.max(.32*winter*T.MathUtils.smoothstep(-env.temp,0,9),
+      frost*(1-T.MathUtils.smoothstep(env.temp,0,6)));
     m.weather.lerp(weather.set(level,env.night?1:.04+.71*low+.19*env.cloud,
-      wet?.55+.45*env.intensity:0,env.snow?.63+.34*env.intensity:rime),k);
+      wet?.55+.45*env.intensity:env.drizzle,env.snow?.63+.34*env.intensity:rime),k);
     breeze(dt,env,m.weather);
     field(dt,env);
     dampness(m.film,dt,weather.z,env.night?0:level*(1-env.cloud));
@@ -124,7 +147,7 @@ export function climate(scene,params,preview){
     fill.groundColor.lerp(hue.setRGB(.30+.056*autumn,.163+.045*summer,.10+.108*m.weather.w),k);
     // The eye adjusts a little later than the change in sky coverage.
     const adaptation=1-Math.exp(-dt*(indoor>.5?2.05:3.9));
-    fill.intensity+=((.15+.49*level+(.105+.044*level)*indoor)-fill.intensity)*adaptation;
+    fill.intensity+=((.15+.49*level+.075*level*env.cloud+(.105+.044*level)*indoor)-fill.intensity)*adaptation;
     scene.environmentIntensity+=((.066+.156*level+(.046-.031*dusk)*indoor)-scene.environmentIntensity)*adaptation;
     const theme=env.night?'dark':'light';
     if(document.documentElement.dataset.theme!==theme)document.documentElement.dataset.theme=theme;

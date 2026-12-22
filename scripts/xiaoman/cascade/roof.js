@@ -53,6 +53,7 @@ function ridgeEnd(parent,clay,side){
       mesh(parent,new T.TubeGeometry(path,24,r,7,false),clay);
     };
     trace([[0,.32],[.22,.346],[.438,.419],[.636,.553],[.78,.673]],.019);
+    trace([[.11,.147],[.29,.17],[.493,.239],[.624,.394],[.696,.49]],.009);
     trace([[.04,.202],[.32,.219],[.462,.301],[.396,.362],[.326,.311],[.374,.285]],.013);
     blossomFacing(parent,clay,side*5.008,5.742,z,s);
   }

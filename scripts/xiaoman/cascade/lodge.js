@@ -121,6 +121,9 @@ export function lodge(scene,m,soft,maps){
       const axis=side*x;
       box(house,m.exterior,axis,1.954,-.154,.161,3.36,.136,.007);
       box(house,m.sill,axis,.154,-.142,.225,.305,.216,.012);
+      box(house,m.sill,axis,.034,-.142,.28,.068,.268,.009);
+      box(house,m.sill,axis,.291,-.142,.253,.042,.239,.006);
+      box(house,m.exterior,axis,.329,-.142,.189,.036,.17,.005);
       box(house,m.externalOak,axis,.315,-.161,.206,.072,.177,.005);
       box(house,m.externalOak,axis,3.536,-.169,.26,.105,.176,.006);
       box(house,m.lacquer,axis,3.472,-.17,.204,.036,.157);

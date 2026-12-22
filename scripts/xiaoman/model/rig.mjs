@@ -119,7 +119,7 @@ export function bind(model) {
         weights.push((entries[k]?.[1]??0)/total);
       }
     }
-    g.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4));
+    g.setAttribute('skinIndex',bones.length<=256?new T.Uint8BufferAttribute(indices,4):new T.Uint16BufferAttribute(indices,4));
     g.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
     const skin=new T.SkinnedMesh(g,mesh.material);
     skin.name=mesh.name;

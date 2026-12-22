@@ -11,7 +11,7 @@ export async function rig(canvas,room,signal) {
   ]);
   const file=room.cameraStage.file;
   if (signal.aborted) throw new Error('Inspection cancelled');
-  const {scene:body}=await new T.GLTFLoader().parseAsync(file,'');
+  const body=await T.roomModel(file);
   const scene=new T.Scene();
   scene.add(body);
   const camera=new T.OrthographicCamera(-72,72,72,-72,1,600);

@@ -1,38 +1,16 @@
 // Deterministic, offline material and irradiance bake. Node 22+, no browser,
-// no network. The PNGs store linear data, so Hugo must not re-encode them.
-import {deflateSync,inflateSync,crc32} from 'node:zlib';
+// no network. Linear maps must bypass Hugo's colour image processing.
+import {lossless,sharp} from '../lossless.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 
 const root=new URL('../../../assets/xiaoman/nest/cascade/',import.meta.url);
-const word=x=>{const b=Buffer.alloc(4);b.writeUInt32BE(x);return b};
-function chunk(name,data){
-  const block=Buffer.concat([Buffer.from(name),data]);
-  return Buffer.concat([word(data.length),block,word(crc32(block))]);
-}
 async function emit(name,w,h,sample){
-  const raw=Buffer.alloc(h*(1+w*3));
-  let k=0;
-  for(let y=0;y<h;y++){
-    raw[k++]=1; // horizontal differencing compresses soft gradients
-    const previous=[0,0,0];
-    for(let x=0;x<w;x++){
-      const rgb=sample(x,h-1-y);
-      for(let i=0;i<3;i++){
-        const next=Math.round(255*clamp(rgb[i]));
-        raw[k++]=next-previous[i];previous[i]=next;
-      }
-    }
-  }
-  const file=new URL(name+'.png',root);
-  const head=Buffer.concat([word(w),word(h),Buffer.from([8,2,0,0,0])]);
-  const png=Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',head),
-    chunk('IDAT',deflateSync(raw,{level:9})),chunk('IEND',Buffer.alloc(0))]);
+  const file=new URL(name+'.webp',root);
+  const bytes=await lossless(w,h,(x,y)=>sample(x,h-1-y).map(v=>255*v));
   if(process.argv.includes('--check')){
-    const saved=await readFile(file);
-    // DEFLATE output can differ across Node builds. Compare the decoded rows.
-    if(!saved.subarray(0,33).equals(png.subarray(0,33))||
-       !inflateSync(saved.subarray(41,-16)).equals(raw))throw Error('Rebake '+name);
-  }else await writeFile(file,png);
+    const saved=await sharp(await readFile(file)).raw().toBuffer();
+    if(!saved.equals(await sharp(bytes).raw().toBuffer()))throw Error('Rebake '+name);
+  }else await writeFile(file,bytes);
 }
 const {sin,cos,abs,exp,hypot,min,max,floor}=Math;
 const clamp=x=>min(1,max(0,x)),mix=(a,b,k)=>a+(b-a)*k;

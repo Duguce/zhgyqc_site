@@ -38,6 +38,12 @@ export const firedClay=field=>`
   // share the repeated overlaps of the pan tiles.
   ${field?'':'channel=0.;lap=0.;'}
   float deposit=texture2D(normalMap,housePos.xz*vec2(.42,.19)).b-.5;
+  float ash=smoothstep(-.13,.17,deposit+patina)*(channel*.42+lap*.58);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.147,.118),ash*.14*(1.-film.y));
+  ${field?'':`
+    float mortar=(1.-smoothstep(.3,.48,abs(housePos.z-3.75)))*smoothstep(.035,.23,deposit-.51*patina);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.186,.18,.167),.29*mortar);
+  `}
   float glaze=clamp(channel*.59-patina*1.7+.79*deposit,0.,1.);
   float growth=channel*smoothstep(.053,.24,deposit-.47*patina+.04*lap);
   diffuseColor.rgb*=mix(vec3(1.1,1.06,1.025),vec3(.52,.63,.66),glaze);
@@ -67,6 +73,8 @@ export const seasonedWood=`
   float checkWidth=fwidth(timber.y);
   float checks=(1.-smoothstep(-.29,-.116,patina))*(1.-smoothstep(.002,.012,checkWidth));
   checks*=smoothstep(-.08,.19,-fibre+.08*layer)*(1.-endFace);
+  float endSplit=abs(fract(timber.y*4.+.16*fibre+.12*patina)-.5);
+  checks+=.49*endFace*(1.-smoothstep(.002,.013+checkWidth*4.,endSplit));
   float stain=splash*(.19+.81*weather)*(1.-.73*rubbed);
   vec3 oldGrain=vec3(1.51,1.31,1.14)*grey;
   diffuseColor.rgb=mix(diffuseColor.rgb,oldGrain,.55*bleach);
@@ -126,6 +134,9 @@ export const limewash=`
   plaster*=1.+.19*stroke+.08*grain-.102*surround-.21*drip;
   plaster*=mix(vec3(1.),vec3(.69,.735,.64),rising);
   plaster*=1.+.061*waterLine-film.y*(.157*rising+.105*drip);
+  float crack=abs(fract(face.x*.84+stroke*.18+soakDepth*.5+face.y*.28)-.5);
+  float mend=smoothstep(.16,.31,soakDepth+.12*wash);
+  plaster*=1.+.06*mend-.28*mend*(1.-smoothstep(.001,.006+fwidth(crack),crack));
   plaster*=1.-vec3(.24,.28,.34)*streak-vec3(.26,.19,.25)*damp*runoff;
   plaster=mix(plaster,vec3(.45,.34,.231)*(1.+grain),chips);
   plaster+=vec3(.16,.14,.109)*bloom;
@@ -164,7 +175,11 @@ export const cliffSurface=`
   float lichen=smoothstep(.05,.38,.21*ledge-patina+.14*moisture+.55*pocket);
   float seam=abs(fract(rockUV.y*1.82+.29*vein+.17*patina)-.5);
   float split=1.-smoothstep(.009,.046+fwidth(seam),seam);
-  float fault=split*(1.-ledge)*smoothstep(-.16,.07,pocket);
+  float joint=abs(fract(dot(rockUV,vec3(1.4,-.17,.84))+.19*pocket+.09*vein)-.5);
+  float cleft=(1.-smoothstep(.006,.017+fwidth(joint),joint))*smoothstep(-.14,.15,-vein);
+  float fault=max(cleft,split*(1.-ledge)*smoothstep(-.16,.07,pocket));
+  moisture=clamp(moisture+.41*cleft+.32*film.y*(1.-ledge),0.,1.);
+  diffuseColor.rgb*=mix(vec3(1.),vec3(1.21,1.03,.84),smoothstep(.06,.28,vein-pocket)*split);
   diffuseColor.rgb*=mix(vec3(1.26,1.19,1.04),vec3(.67,.74,.8),moisture);
   diffuseColor.rgb*=1.-.51*fault;
   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.76,.99,.38)
