@@ -8,7 +8,7 @@ import {mesh,random} from '../core/studio.js';
 // All billboards have the same scattering colour and no depth writes.
 // Their alpha blends commute, so the cloud deck can use one draw and
 // fixed offsets instead of sorting and uploading 39 transforms each frame.
-function mist(scene,soft,clock){
+function mist(scene,soft,clock,landscape){
   const rand=random(93),centres=[],count=39;
   for(let i=0;i<count;i++){
     const spray=i<8;
@@ -22,16 +22,22 @@ function mist(scene,soft,clock){
   const mat=new T.MeshBasicMaterial({map:soft,transparent:true,depthWrite:false,fog:false,opacity:.42});
   mat.color=scene.fog.color;
   mat.onBeforeCompile=shader=>{
-    shader.uniforms.mistTime=clock;
-    shader.vertexShader='attribute vec4 centre; uniform float mistTime;\n'+shader.vertexShader.replace(
+    Object.assign(shader.uniforms,landscape);
+    shader.fragmentShader=clouds+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      float drift=layer(place.xz*.17+place.y*.28-vec2(advection,mistTime*.019));
+      diffuseColor.a*=clamp(.68+drift,.15,1.);
+      diffuseColor.rgb*=1.+.22*drift;`);
+    shader.vertexShader='attribute vec4 centre; uniform float mistTime; varying vec3 place;\n'+shader.vertexShader.replace(
       '#include <project_vertex>',`
       float i=centre.w;
       bool spray=i<8.;
-      vec3 place=centre.xyz;
+      place=centre.xyz;
       place.x+=sin(mistTime*(spray?.24:.049+.003*mod(i,9.))+i)*(spray?1.3:3.);
       place.y+=(spray?1.6:.49+.25*mod(i,4.))*sin(mistTime*(spray?.42:.11)+i*2.5);
       vec4 mvPosition=modelViewMatrix*vec4(place,1.);
-      mvPosition.xy+=position.xy*(spray?vec2(9.,7.):vec2(44.,20.));
+      vec2 offset=position.xy*(spray?vec2(8.,5.):vec2(40.+9.*sin(i),16.+5.*cos(i)));
+      mvPosition.xy+=offset;
+      place+=vec3(offset,0.)*mat3(viewMatrix);
       gl_Position=projectionMatrix*mvPosition;`);
   };
   const bank=mesh(scene,geo,mat);
@@ -97,7 +103,7 @@ export function valley(scene,m,maps,soft,weights){
         ridge+=stars*smoothstep(.595,.694,vMapUv.y)*vec3(.85,.91,1.)*(.46*lustre+lunar);
       }
       vec3 mist=lowSky;
-      if(vMapUv.y<.32)mist*=1.+.39*stratus(place);
+      if(vMapUv.y<.32)mist*=1.+.56*stratus(place);
       diffuseColor.rgb=mix(mist,ridge,smoothstep(.08,.32,vMapUv.y));`);
   };
   const dome=new T.SphereGeometry(174,112,64);
@@ -109,7 +115,7 @@ export function valley(scene,m,maps,soft,weights){
   const anchor=foundation(scene,m,landscape);
   const terrain=bank(scene,maps,landscape,anchor);
   const fall=waterfall(scene,maps.gorge,landscape);
-  const fog=mist(scene,soft,clock);
+  const fog=mist(scene,soft,clock,landscape);
   const white=new T.Color(),night=new T.Color(0x40547d),rain=new T.Color(0x9eacbb);
   const beige=new T.Color(0xe3d7c2),blue=new T.Color(0xb6cadc),dark=new T.Color(0x243756);
   const color=new T.Color();
@@ -126,7 +132,7 @@ export function valley(scene,m,maps,soft,weights){
     scene.fog.density+=(.007+e.cloud*.011+(e.sky==='Fog'?.017:e.drizzle*.061)-scene.fog.density)*alpha;
     humidity.value=T.MathUtils.smoothstep(scene.fog.density,.010,.035);
     scene.background.copy(scene.fog.color);
-    fog(t,(e.sky==='Fog'?.55:.32+.12*e.cloud+.096*weights.y),alpha);
+    fog(t,(e.sky==='Fog'?.55:.37+.12*e.cloud+.096*weights.y),alpha);
     fall(dt,e);
   };
 }

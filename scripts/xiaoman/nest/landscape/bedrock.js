@@ -18,13 +18,17 @@ export const cloudField=`
     float reach=clamp((cameraPosition.y+4.)/max(-ray.y,.001),0.,1.);
     vec2 bank=cameraPosition.xz+ray.xz*reach;
     vec2 drift=bank*vec2(.12,.21)-vec2(.013*mistTime+advection,.01*mistTime);
-    return layer(drift)+.48*layer(drift*2.53+vec2(.014,-.008)*mistTime)+.21*layer(drift*6.7)+.09*layer(drift*16.);
+    // A low slow river of cloud follows the gorge. Shear the faster
+    // filaments around its bends, using the same coordinates on every surface.
+    float ribbon=layer(bank*vec2(.043,.096)+vec2(.004*mistTime,-.29*advection));
+    drift.y+=.69*ribbon+.19*sin(bank.x*.31);
+    return .71*ribbon+layer(drift)+.48*layer(drift*2.53+vec2(.014,-.008)*mistTime)+.21*layer(drift*6.7)+.09*layer(drift*16.);
   }
   // One lower bank for the rock, foliage and the timber footings.
   // Keep the leading edge below the deck, lifting it in wet weather.
   float cloudBank(vec3 p,float wave,float range,float humidity){
     float distanceFade=smoothstep(2.,18.,range);
-    float level=p.y-wave*(1.31+.72*humidity);
+    float level=p.y-wave*(1.79+.73*humidity);
     float bank=1.-smoothstep(-7.8,-.92+humidity*.82,level);
     float wisp=1.-smoothstep(-3.45,.11+.32*humidity,level+.38*wave);
     return mix(bank,wisp,(.17+.21*humidity)*distanceFade)*(.77+.23*distanceFade);
@@ -36,7 +40,7 @@ export const lowMist=`
   if(place.y<.95){
     float wave=stratus(place);
     density=cloudBank(place,wave,vFogDepth,smoothstep(.011,.036,fogDensity));
-    gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*(1.+.15*wave),density);
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*(1.+.24*wave),density);
   }
 `;
 

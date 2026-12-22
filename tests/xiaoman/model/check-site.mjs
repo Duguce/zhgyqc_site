@@ -118,6 +118,15 @@ air.wind=-1;
 gust(.05,air,{x:1,z:0,w:0});
 assert.ok(air.gust>0,'A reversal must not snap the branches');
 assert.notDeepEqual(positions.array,fixed);
+// Resume in the clear daytime flight window. Both swifts share the leaf
+// buffer and must leave room for a completely wet roof in the same frame.
+for(let i=0;i<465;i++)gust(.08,air,{x:1,z:.9,w:0});
+const count=batch.drawRange.count;
+assert.ok(positions.array.every(Number.isFinite));
+assert.ok(batch.index.getX(count-1)<positions.count && count<=batch.index.count);
+air.night=true;
+gust(0,air,{x:1,z:.9,w:0});
+assert.equal(batch.drawRange.count,count-48);
 Object.assign(air,{weights:{x:1,w:0},temp:-9,cold:1});
 gust(5,air,{x:.3,z:0,w:.93});
 assert.ok(air.gust<0);
@@ -175,6 +184,10 @@ simulate(1);
 assert.equal(pet.actor.target,pointer);
 assert.equal(pet.actor.mood,'Calm');
 simulate(8);
+assert.equal(pet.actor.mode,'Stretch');
+simulate(1.45);
+assert.equal(pet.actor.mode,'Stand');
+simulate(1);
 assert.equal(pet.actor.mode,'Lie');
 simulate(1,{scene:'Finder'});
 assert.equal(pet.actor.mode,'Stand');

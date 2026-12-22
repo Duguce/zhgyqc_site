@@ -56,6 +56,13 @@ async function checkLandscape(season,wet,snow){
       if(node.geometry?.isInstancedBufferGeometry&&node.geometry.hasAttribute('centre'))mist=node;
     });
     if(!fall||!mist)throw Error('Incomplete mountain scenery');
+    for(const name of ['Tea steam','Incense']){
+      const plume=scene.getObjectByName(name);
+      if(!plume||plume.visible===env.paused||plume.material.depthWrite)
+        throw Error('Incorrect motion or depth setting on '+name);
+      if(!plume.material.uniforms.flow.value.toArray().every(Number.isFinite))
+        throw Error('Invalid plume transform');
+    }
     const time=fall.time.value;
     for(let i=0;i<4;i++)await new Promise(requestAnimationFrame);
     const gl=renderer.getContext();
@@ -116,6 +123,14 @@ try{
   assert.equal(await page.locator('#arrival,#return,#menu,#sound,#finder').count(),0);
   assert.equal(await page.locator('main button:visible, main a:visible').count(),0);
   await shot('room');
+  const budget=await page.evaluate(()=>{
+    const {renderer,scene,camera}=retreat;
+    renderer.render(scene,camera);
+    const {calls,triangles}=renderer.info.render;
+    return {calls,triangles,textures:renderer.info.memory.textures};
+  });
+  console.log('Room at 1240 × 760',budget);
+  assert.ok(budget.calls<=210 && budget.triangles<700000,'Room geometry budget');
   assert.equal(await page.evaluate(()=>retreat.env.sky),'Clear');
   await page.evaluate(()=>{
     const {scene,renderer}=retreat, reliefs=new Set();

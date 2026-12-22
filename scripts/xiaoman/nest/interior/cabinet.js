@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {batch,box,branch,group,mesh,PI,surface,V} from '../core/studio.js';
+import {dressTimber} from '../materials/timber.js';
 import {stillLife} from './still-life.js';
 
 // The elevation is a texture atlas, never a depth field. All four
@@ -40,7 +41,7 @@ function frame(shelf,m,art){
     const {uv}=g.attributes,shades=[];
     for(let i=0;i<uv.count;i++){
       const u=uv.getX(i),v=uv.getY(i);
-      const f=(.37+.28*(1-v)+.21*(1-u))*(.55+.45*Math.sin(PI*u)**.38)*(.6+.4*Math.sin(PI*v)**.45);
+      const f=(.28+.31*(1-v)+.29*(1-u)**1.6)*(.55+.45*Math.sin(PI*u)**.38)*(.6+.4*Math.sin(PI*v)**.45);
       shades.push(f,f,f);
       uv.setXY(i,v*.28+a*.007,u*.98);
     }
@@ -97,6 +98,7 @@ export function cabinet(scene,m,soft){
   objects.scale.setScalar(scale);
   stillLife(objects,m,soft,tiers.map(([,bottom])=>bottom));
   sword(shelf,m);
+  dressTimber(shelf);
   batch(shelf);
   return shelf;
 }

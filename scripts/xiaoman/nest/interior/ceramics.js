@@ -34,15 +34,21 @@ export function ceramics(cup,m,soft){
   const tea={value:new T.Vector3()};
   liquid.onBeforeCompile=s=>{
     s.uniforms.tea=tea;
+    s.uniforms.sky={value:m.weather};
     s.vertexShader='varying vec2 water;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nwater=position.xz;');
-    s.fragmentShader='uniform vec3 tea; varying vec2 water;\n'+s.fragmentShader.replace(
+    s.fragmentShader='uniform vec3 tea; uniform vec4 sky; varying vec2 water;\n'+s.fragmentShader.replace(
       '#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       float r=length(water);
-      float wave=sin(r*124.-tea.x*15.)*tea.y*.043;
+      float wave=(sin(r*124.-tea.x*15.)+.37*sin(r*213.-tea.x*11.))*tea.y*.039;
       normal=normalize(normal+mat3(viewMatrix)*vec3(water.x,0.,water.y)*wave*9.6);
       float edge=smoothstep(.085,.104,r);
       diffuseColor.rgb*=1.-.41*edge;
+      vec3 ray=reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
+      vec2 q=vec2(-1.222,-1.078)+2.088*ray.xy/max(.12,-ray.z);
+      float windowRef=(1.-smoothstep(1.39,1.56,length(q)))*smoothstep(.1,.26,-ray.z);
+      totalEmissiveRadiance+=vec3(.14,.205,.27)*sky.x*windowRef
+        +vec3(.44,.245,.109)*tea.z*pow(max(dot(ray,normalize(vec3(-.06,.43,-.84))),0.),48.);
       totalEmissiveRadiance+=vec3(.28,.118,.026)*tea.z*edge*smoothstep(-.04,.04,-water.y);`);
   };
   mesh(cup,turn([[.104,.212],[.103,.209],[.101,.2082],[.097,.208],[0,.208]]),liquid);

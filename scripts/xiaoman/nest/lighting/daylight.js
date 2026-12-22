@@ -34,7 +34,7 @@ function dust(scene,bind){
         vec3 q=(windowProjection*vec4(p,1.)).xyz;
         float clearance=unpackRGBAToDepth(texture2D(windowDepth,q.xy))-q.z;
         float lit=smoothstep(.001,.014,clearance)*smoothstep(.42,1.42,-eye.z);
-        intensity=fade*beam*lit*sunlight.z*(.17+.34*size)*(.84+.16*sin(phase*1.8));
+        intensity=fade*beam*lit*sunlight.z*(.137+.31*size)*(.72+.28*sin(phase*1.8));
         gl_PointSize=ratio*clamp((3.9+size*5.4)/max(.5,-eye.z),1.3,4.1);
         gl_Position=projectionMatrix*eye;
       }`,
@@ -156,7 +156,7 @@ export const aperture=`
     if(sunlight.z<.002||radius>1.52)return 0.;
     #ifdef USE_SHADOWMAP
       vec3 q=(windowProjection*vec4(p+vec3(0.,.005,0.),1.)).xyz;
-      float blur=.003+.0036*p.z;
+      float blur=.0023+.0029*p.z;
       vec3 a=windowProjection[0].xyz*blur;
       vec3 b=windowProjection[2].xyz*blur/max(.36,sunlight.y);
       float lit=2.*texture2DCompare(windowDepth,q.xy,q.z-.0003);

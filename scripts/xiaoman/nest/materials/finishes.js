@@ -110,8 +110,13 @@ export function finishes(m,maps,daylight,weights){
           float deskEdge=smoothstep(-.028,.012,max(border.x,border.y))*
             (1.-smoothstep(.019,.031,max(border.x,border.y)))*
             (1.-smoothstep(.034,.046,abs(housePos.y-.822)));
-          roughnessFactor-=.085*deskEdge;
+          float scuff=texture2D(normalMap,housePos.xz*vec2(.87,7.3)+housePos.y*3.).b-.5;
+          float hand=deskEdge*(.56+.44*cos(5.7*housePos.x+scuff));
+          roughnessFactor=max(.21,roughnessFactor-.075*deskEdge-hand*(.09+.36*scuff));
+          diffuseColor.rgb*=1.+.31*scuff*deskEdge;
           diffuseColor.rgb*=1.+deskEdge*(.074+.18*patina);
+          float skyRim=deskEdge*climate.x*max(0.,upNormal.y);
+          totalEmissiveRadiance+=vec3(.032,.041,.055)*skyRim*(.63+.37*patina);
           float underside=max(0.,-upNormal.y)*smoothstep(2.7,3.72,housePos.y);
           vec2 poolPos=housePos.xz-vec2(.93+2.3*bounceLight.y,2.5);
           float returnLight=underside/(1.+.18*dot(poolPos,poolPos));
@@ -221,6 +226,10 @@ export function finishes(m,maps,daylight,weights){
             float reach=1./(1.+.43*falloff*falloff);
             float lift=(1.-smoothstep(.78,3.18,housePos.y))*(.19+.81*reach)*light.r;
             float topShade=smoothstep(2.03,3.75,housePos.y);
+            float corner=max(abs(housePos.x)-4.,abs(housePos.z-3.71)-3.34);
+            float joint=1.-smoothstep(.0,.33,min(abs(housePos.y-.69),abs(housePos.y-2.85)));
+            float age=smoothstep(.03,.38,wash+.42*grain+.27*patina);
+            diffuseColor.rgb*=1.-room*(.15*joint+.18*smoothstep(.09,.4,corner)+age*joint*vec3(.04,.069,.101));
             diffuseColor.rgb*=1.-room*topShade*vec3(.17,.133,.075)*climate.x;
             diffuseColor.rgb*=1.-room*(bounceLight.x*vec3(.14,.18,.21)
               +bounceLight.z*vec3(.37,.29,.17))*(.42+.58*eave);
@@ -285,7 +294,10 @@ export function finishes(m,maps,daylight,weights){
           float dent=length((housePos.xz-vec2(-1.723,3.55))*vec2(3.7,5.1));
           pressure+=resting*(1.-smoothstep(.54,1.24,dent));
           float napDir=texture2D(normalMap,housePos.xz*vec2(1.3,.36)).b-.5;
-          diffuseColor.rgb*=1.+.29*napDir-.24*pressure;
+          vec3 viewDir=normalize(cameraPosition-housePos);
+          float comb=(.5+.5*viewDir.z)*(1.-pressure);
+          diffuseColor.rgb*=1.+.37*napDir-.28*pressure;
+          totalEmissiveRadiance+=diffuseColor.rgb*comb*climate.x*.19*(1.-abs(viewDir.y));
           roughnessFactor=clamp(roughnessFactor+.19*napDir-.08*pressure,.57,1.);
         `:''}
         ${plane==='floor'?`
@@ -298,12 +310,15 @@ export function finishes(m,maps,daylight,weights){
           // Diffuse skylight falls off past the desk. Direct beams
           // retain their contrast as they reach the carpet border.
           float shelter=(1.-light.g)*(1.-min(1.,shaft*2.));
+          float skyReturn=climate.x/(1.+.48*dot(sunPatch,sunPatch));
+          totalEmissiveRadiance+=diffuseColor.rgb*(skyReturn*vec3(.087,.123,.175)
+            +lampBounce*vec3(.26,.111,.032)/(1.+2.3*distance(housePos.xz,vec2(-1.28,1.25))));
           diffuseColor.rgb*=1.-vec3(.19,.14,.06)*bounceLight.z
             -shelter*(climate.x*vec3(.26,.226,.176)+bounceLight.x*vec3(.09,.136,.17));
           totalEmissiveRadiance+=diffuseColor.rgb*glow*vec3(.79,.31,.088);
           ${paperSpill}
           totalEmissiveRadiance+=diffuseColor.rgb*light.r*
-            shaft*sunTint()*(1.65+.97*bounceLight.x);
+            shaft*sunTint()*(2.08+1.09*bounceLight.x);
         `:''}
         totalEmissiveRadiance+=diffuseColor.rgb*(light.g*climate.x*vec3(.115,.165,.205)
           +light.b*climate.y*vec3(.82,.36,.13));

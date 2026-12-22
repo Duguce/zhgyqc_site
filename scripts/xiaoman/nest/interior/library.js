@@ -6,6 +6,13 @@ import {mesh,PI,surface} from '../core/studio.js';
 // lean or sit proud of its neighbour without stretching the backboard.
 export function library(root,m,shade,[first,second,third,last]){
   const cloth=surface(0xfffbf5,{map:m.cabinet,roughness:.91});
+  cloth.onBeforeCompile=s=>{
+    s.uniforms.fibre={value:m.doorPaper.normalMap};
+    s.fragmentShader='uniform sampler2D fibre;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      float nap=texture2D(fibre,vMapUv*vec2(6.,26.)).b-.5;
+      float page=smoothstep(.097,.26,diffuseColor.r);
+      diffuseColor.rgb*=vec3(1.,1.-.046*page,1.-.14*page)+nap*(.18+.32*page);`);
+  };
   const blue=[130,1003,173,1072],paper=[370,1054,487,1065];
   const spines=[[62,885,110,1084],[126,885,179,1089],[204,934,244,1078],[904,373,942,563]];
   const edges=[[387,986,492,1012],[369,1021,502,1042],[355,1051,506,1068],[351,1077,510,1090]];

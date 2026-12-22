@@ -1,6 +1,8 @@
 import * as T from 'three';
 import {V,group,box,ring,post,mesh,branch,batch,contact,glow,surface,PI,sin} from '../core/studio.js';
 
+import {vapour} from './vapour.js';
+import {dressTimber} from '../materials/timber.js';
 import {ceramics} from './ceramics.js';
 import {penjing} from './penjing.js';
 import {cabinet} from './cabinet.js';
@@ -69,6 +71,7 @@ function shelving(scene,m,soft){
   contact(alcove,soft,0,.893,0,1.09,.66);
   ring(alcove,m.brass,0,1.041,0,.264,.0025,true).scale.x=1.56;
   const drift=penjing(alcove,m.pine);
+  dressTimber(alcove);
   batch(alcove);
   const scroll=hangingScroll(scene,m);
   contact(scene,soft,-2.74,.014,.58,2,1.23);
@@ -76,9 +79,9 @@ function shelving(scene,m,soft){
   for(const x of [1.88,3.38])contact(scene,soft,x,.014,.74,.59,.43);
   return (t,e)=>{
     drift.value=e.daylight.flutter.value.x*1.12;
-    const angle=.0021*(.21+Math.abs(e.gust))*sin(1.27*t-.38);
+    const angle=.0034*(.21+Math.abs(e.gust))*sin(1.27*t-.38)+.07*drift.value;
     scroll.rotation.set(angle,-PI/2,0,"YXZ");
-    scroll.position.x=4.239+.86*sin(angle);
+    scroll.position.x=4.239+.86*sin(scroll.rotation.x);
   };
 }
 
@@ -150,20 +153,20 @@ function deskMat(m,soft,pool,onDesk){
         float shade=contactPatch(miniBody,vec2(.171),.051)
           +contactPatch(p-vec2(-.794,.235),vec2(.222,.328),.026)
           +contactPatch(p-vec2(0.,.237),vec2(.477,.342),.036)
-          +onDesk*contactPatch(body,vec2(.23,.079),.021);
+          +onDesk*contactPatch(body,vec2(.232,.091),.021);
         float poolLight=windowLight(housePos)*max(0.,upNormal.y);
-        totalEmissiveRadiance+=diffuseColor.rgb*.38*sunTint()*poolLight;
+        totalEmissiveRadiance+=diffuseColor.rgb*.62*sunTint()*poolLight;
         vec3 reflected=reflect(normalize(housePos-cameraPosition),vec3(0.,1.,0.));
         vec2 pane=housePos.xy+reflected.xy*housePos.z/max(.05,-reflected.z)-vec2(0.,2.17);
         float sky=(1.-smoothstep(.42,1.95,length(pane)))*smoothstep(.1,.52,-reflected.z);
         vec3 bulb=normalize(vec3(-1.28,1.51,1.251)-housePos);
-        totalEmissiveRadiance+=max(0.,upNormal.y)*(vec3(.019,.028,.038)*sky*climate.x
+        totalEmissiveRadiance+=max(0.,upNormal.y)*(vec3(.026,.039,.059)*sky*climate.x
           +vec3(.23,.124,.041)*pool*pow(max(dot(reflected,bulb),0.),14.));`
       ).replace('#include <colorspace_fragment>',`#include <colorspace_fragment>
         vec2 lampUV=(housePos.xz-vec2(-1.12,1.51))/vec2(1.47,1.01)+.5;
         float glow=texture2D(falloff,lampUV).a*max(0.,upNormal.y);
         gl_FragColor.rgb+=vec3(1.,.706,.329)*glow*pool;
-        gl_FragColor.rgb*=1.-.29*shade;`);
+        gl_FragColor.rgb*=1.-.37*shade;`);
   };
   return mat;
 }
@@ -229,11 +232,9 @@ export function study(scene,m,soft,qy){
   const light=new T.PointLight(0xffb559,1,3.8);
   light.position.set(.12,.59,.15);lamp.add(light);
   const cupStand=prop('cup',-1.222,.418,.53,.5);
-  const steam=[];
-  for(let i=0;i<6;i++){
-    const wisp=glow(cupStand,soft,0,.219,0,.1,.21);
-    wisp.material.color.set(0xffead3);steam.push(wisp);
-  }
+  const steam=vapour(cupStand,0,.209,0,.322);
+  // Keep the plume under the next shelf, above the pierced lid.
+  const smoke=vapour(scene,2.548,1.466,.754,.142,true);
   const mac=prop('mac',-.802,-.367,.58,.54);
   // Keep the contact patch in metres while the chassis uses millimetres.
   const chassis=group(mac);
@@ -267,6 +268,7 @@ export function study(scene,m,soft,qy){
   const optics=rangefinder(qy);
   camera.rotation.y=-.21;camera.add(qy);
   const infusion=ceramics(cupStand,m,soft);
+  dressTimber(desk);
   batch(desk);
   desk.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true});
   const bookmark=mesh(book,new T.PlaneGeometry(.205,.129),
@@ -324,12 +326,8 @@ export function study(scene,m,soft,qy){
       m.lampBounce.value=light.intensity*(.46+.54*m.weather.y);
       halo.material.opacity=light.intensity*.29;
       pool.value+=(light.intensity*(e.night?.39:.17)-pool.value)*k;
-      for(const [i,s] of steam.entries()){
-        const u=(t*.61+i/6)%1;
-        s.position.set(.037*sin(6*u+t+i),.216+.307*u,.036*sin(3*u+i));
-        s.scale.set(.041+u*.107+bloom*.055,.157+u*.19+bloom*.12,1);
-        s.material.opacity=(1-u)*(.175*heat+.31*bloom);
-      }
+      steam(t,e,heat,bloom);
+      smoke(t,e);
     }
   };
 }

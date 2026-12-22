@@ -52,7 +52,7 @@ export function bank(scene,maps,landscape,anchor){
           // Cool light reaches under a bough, warm light grazes its tips.
           float exposure=needles.x-.5;
           diffuseColor.rgb*=1.+exposure*(vec3(.32,.28,.16)+conditions.x*vec3(.51,.42,.28));
-          diffuseColor.a*=needles.y;
+          diffuseColor.a*=needles.y*(.84+.16*smoothstep(.27,.59,stand.x));
           if(diffuseColor.a<.045)discard;
           diffuseColor.a*=smoothstep(.045,.36,diffuseColor.a);`);
       shader.fragmentShader=shader.fragmentShader.replace(
@@ -61,6 +61,12 @@ export function bank(scene,maps,landscape,anchor){
         gl_FragColor.rgb=mix(gl_FragColor.rgb,veil,air.x);
         ${lowMist}
         ${pine?'':`
+          // Damp joints darken below the treeline. Break up the green on
+          // outward-facing ledges, keeping holes in the silhouette clear.
+          float bed=layer(place.xy*vec2(2.8,3.4)+.41*place.z+sampledDiffuseColor.rg*3.1);
+          float fissure=smoothstep(.14,.48,bed)*smoothstep(.24,.87,stand.x);
+          gl_FragColor.rgb*=1.-fissure*(.067+.19*conditions.z)*(1.-density);
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,gl_FragColor.rgb*vec3(.87,1.014,.85),fissure*(1.-conditions.w)*(1.-density));
           float hem=min(vMapUv.x,1.-vMapUv.x);
           gl_FragColor.a*=smoothstep(0.,.004+.16*density,hem);
         `}`);

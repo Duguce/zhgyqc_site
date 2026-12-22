@@ -6,7 +6,7 @@ import {surface,V} from '../../../scripts/xiaoman/nest/core/studio.js';
 const require=createRequire(new URL('../../../scripts/xiaoman/package.json',import.meta.url));
 const {Scene,Raycaster,Texture}=require('three');
 const m={cabinet:new Texture()};
-for(const key of ['oak','wood','rug','brass','gold','tile'])m[key]=surface(0xffffff);
+for(const key of ['oak','wood','rug','brass','gold','tile','lime'])m[key]=surface(0xffffff);
 const shelf=cabinet(new Scene(),m,new Texture());
 const contents=shelf.getObjectByName('ShelfContents');
 const sword=shelf.children.find(o=>o.userData.action==='sword');

@@ -55,7 +55,7 @@ export function stationery(prop,m){
       vec2 sheet=uv*vec2(2172.,-724.)+vec2(0.,724.);
       float loose=smoothstep(605.,651.,sheet.y);
       transformed.x+=breeze.x*loose;
-      transformed.z+=breeze.x*.37*loose;
+      transformed.z+=breeze.x*.37*loose+breeze.y*loose*loose;
       float corner=smoothstep(1330.,1455.,sheet.x)*smoothstep(303.,317.,sheet.y)
         *(1.-smoothstep(325.,403.,sheet.y));
       transformed.y+=breeze.y*corner;`);
@@ -65,11 +65,17 @@ export function stationery(prop,m){
       float tooth=texture2D(stock,vMapUv*vec2(13.,4.)).b-.5;
       float paper=1.-smoothstep(1470.,1510.,pixel.x);
       float seam=(1.-smoothstep(1.,19.,abs(pixel.x-1168.)))*smoothstep(300.,320.,pixel.y);
-      diffuseColor.rgb*=1.+.18*tooth*paper-.18*seam;
+      float flap=abs(pixel.y-247.+abs(pixel.x-1423.)*.33);
+      float fold=(1.-smoothstep(.4,3.4,flap))*step(pixel.y,278.)*step(1246.,pixel.x);
+      diffuseColor.rgb*=1.+.32*tooth*paper-.18*seam-.12*fold;
       vec2 wax=(pixel-vec2(1423.,249.))/vec2(33.,19.);
       float edge=1.-smoothstep(.035,.146,abs(length(wax)-.88));
       float warmEdge=warm*edge*smoothstep(.0,.8,-wax.x-.47*wax.y);
       diffuseColor.rgb+=vec3(.24,.13,.046)*warmEdge;
+      float barrel=smoothstep(1498.,1510.,pixel.x)*step(332.,pixel.y);
+      float line=pixel.x-(1514.+(pixel.y-341.)*.236);
+      float glint=exp(-.11*pow(abs(line+4.*normalize(cameraPosition).x),2.));
+      diffuseColor.rgb+=vec3(.36,.23,.12)*barrel*glint*(.22+warm);
       diffuseColor.rgb*=1.+warm*vec3(.117,.057,.006)*(1.-smoothstep(873.,1170.,pixel.x));`);
   };
   function cutout(parent,material,outline,cx,cy,sx,sz,relief){
@@ -107,13 +113,13 @@ export function stationery(prop,m){
   const curl=(x,y)=>.006+.003*T.MathUtils.smoothstep(x,1510,1590)*T.MathUtils.smoothstep(y,237,304);
   edge(letter,outline,1418,246,.00198,.00292,0,curl,vellum);
   cutout(letter,ink,outline,1418,246,.00198,.00292,curl);
-  post(letter,m.pad,.0099,.008,.00876,.061,.062,.004,48).scale.z=.89;
+  post(letter,m.pad,.0099,.009,.00876,.0653,.0653,.006,48).scale.z=.89;
   // The raised medallion samples the exact seal beneath it.
   const seal=Array.from({length:48},(_,i)=>{
     const a=i*PI/24;
     return [1423+33*Math.cos(a),249+19*Math.sin(a)];
   });
-  cutout(letter,ink,seal,1418,246,.00198,.00292,()=>.0105);
+  cutout(letter,ink,seal,1418,246,.00198,.00292,()=>.0124);
 
   const book=prop('journal',0,.237,1.46,.98);
   const sx=.00157,sz=.00258;
@@ -131,7 +137,13 @@ export function stationery(prop,m){
   // The painted spread already includes the gilt page edges. Keep the
   // exposed lower binding in shadow underneath the illustration.
   const binding=cover.clone();
-  binding.color.setHex(0x86593a);
+  binding.color.setHex(0xa77d50);
+  binding.onBeforeCompile=s=>{
+    s.vertexShader='varying vec3 page;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npage=position;');
+    s.fragmentShader='varying vec3 page;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      float h=page.y+.0013*sin(18.*page.x+8.*page.z);
+      diffuseColor.rgb*=1.+.27*cos(h*1310.)*(1.-smoothstep(.001,.004,fwidth(h)));`);
+  };
   edge(book,pages,1178,413,sx,sz,.011,height,binding);
   cutout(book,ink,pages,1178,413,sx,sz,height);
   // Bend the silk ribbon over the real front edge, leaving its two tips free.
@@ -149,6 +161,7 @@ export function stationery(prop,m){
     position.setXYZ(i,(x-1178)*sx,lift-.022*(1-Math.cos(bend))-drop,z);
     uv.setXY(i,x/2172,1-y/724);
   }
+  ribbon.computeVertexNormals();
   mesh(book,ribbon,ink);
   const pen=prop('decor',.575,.249,.166,.826);
   pen.children[0].rotation.z=-.205;

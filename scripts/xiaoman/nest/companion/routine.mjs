@@ -19,9 +19,9 @@ export const habits={
   morning:[480,'Calm',['Stretch',2.3],['Stand',.72],['Groom',3.1]],
   festival:[210,'Happy',['Listen',1.8],['Wave',1.98],['Wink',1.16]],
   screen:[12,'Curious',['Observe',3.7,-.62,.28]],
-  rain:[31,'Curious',['Listen',1.9,.78,.34],['Observe',3.2,.87,.51]],
+  rain:[36,'Curious',['Listen',1.72,.48,.18],['Observe',2.7,.82,.46],['Stand',.89,.31,.17]],
   reading:[0,'Calm',['Sit',Infinity,-.15,-.46]],
-  sun:[96,'Calm',['Lie',16,.16,.04]],
-  yawn:[90,'Drowsy',['Yawn',3.4]],
+  sun:[96,'Calm',['Stretch',2.3,.1,.09],['Stand',.74],['Lie',16,.16,.04]],
+  yawn:[90,'Drowsy',['Sit',1.98,.12,-.26],['Yawn',3.4],['Sit',2.6,.09,-.32]],
   rug:[210]
 };

@@ -8,15 +8,18 @@ import {lighting} from '../../renderer/lighting.js';
 // site portrait and camera inspector independent of the room materials.
 function roomFill(lights){
   const tint={value:new T.Vector4()},target=new T.Vector4();
-  for(const [part,mat] of lights.meshes){
+  const sky={value:V()},source=V();
+  const ribbons=lights.art.ribbons.map(part=>[part,part.material]);
+  for(const [part,mat] of [...lights.meshes,...ribbons]){
     const eye=/^Jade/.test(part.name);
-    if(!eye&&!/^(Coat|Ruff|Cheeks|Cloud_tail|Ear_fans|Paws)$/.test(part.name))continue;
+    if(!eye&&!/^(Coat|Ruff|Cheeks|Down|Cloud_tail|Ear_fans|Paws|Wings|Kerchief)(Nap)?$/.test(part.name))continue;
     const compile=mat.onBeforeCompile;
     mat.onBeforeCompile=s=>{
       compile(s);
       s.uniforms.nestLight=tint;
+      s.uniforms.nestSky=sky;
       const paint=eye?`
-        float pane=length((glass-vec2(.23,-.38))*vec2(1.,1.44));
+        float pane=length((glass-vec2(.23+.09*nestSky.x,-.38+.044*nestSky.y))*vec2(1.,1.44));
         outgoingLight+=vec3(.41,.58,.72)*nestLight.x*(1.-smoothstep(.052,.098,pane))*irisMask;
         outgoingLight+=vec3(.34,.17,.047)*nestLight.y*exp(-14.*length(glass+vec2(.47,.18)));
       `:`
@@ -24,19 +27,23 @@ function roomFill(lights){
         float downLight=max(0.,-axisN.y);
         float edgeLight=1.-abs(dot(normal,normalize(vViewPosition)));
         float windowRim=edgeLight*edgeLight*smoothstep(-.62,.5,axisN.y-.64*axisN.z);
-        vec3 local=vec3(.103,.139,.17)*windowRim*nestLight.x;
+        float warmSide=max(0.,-axisN.x)*nestLight.y;
+        outgoingLight*=mix(vec3(1.),vec3(.39,.485,.64)+vec3(.31,.15,.018)*warmSide,nestSky.z);
+        vec3 local=vec3(.124,.16,.21)*windowRim*(nestLight.x+.31*nestSky.z);
+        local+=vec3(.16,.081,.018)*warmSide*edgeLight;
         local+=vec3(.108,.051,.011)*max(0.,-axisN.x)*nestLight.y;
         local+=mix(vec3(.044,.026,.016),vec3(.015,.021,.032),nestLight.z)*downLight;
         outgoingLight+=local*sqrt(max(vec3(0.),diffuseColor.rgb));
         outgoingLight*=1.-.085*nestLight.w*downLight;
       `;
-      s.fragmentShader='uniform vec4 nestLight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',
+      s.fragmentShader='uniform vec3 nestSky; uniform vec4 nestLight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',
         '{\n'+paint+'\n}\n#include <opaque_fragment>');
     };
   }
   return (dt,e,z)=>{
     const floor=T.MathUtils.smoothstep(z,1.48,3.35);
     const light=lights.art.roomLight;
+    sky.value.lerp(source.set((e.sun??.5)*2-1,e.direct||0,light.z),1-Math.exp(-dt*4));
     tint.value.lerp(target.set((1-light.z)*(.98-.54*light.w)*(1-.57*floor),
       light.x*(1-.83*floor),floor,e.cold||0),1-Math.exp(-dt*5));
   };
@@ -247,7 +254,9 @@ export function friend(scene,asset,soft){
       for(const [i,leg] of actor.rig.legs.entries()){
         const pad=paws[i];
         pad.position.setFromMatrixPosition(leg.toe.matrixWorld).multiplyScalar(size);
-        pad.material.opacity=.8*Math.max(0,1-pad.position.y/.082);
+        const contact=Math.max(0,1-Math.max(0,pad.position.y)/.075);
+        pad.material.opacity=.88*contact*contact;
+        pad.scale.setScalar(1.31-.34*contact);
         pad.position.y=.004;
         pad.visible=offset===0;
       }
@@ -261,7 +270,7 @@ export function friend(scene,asset,soft){
       bounce(mixTime,e,z);
       // Keep shadow and fill directions relative to the rig in the shared scene.
       lights.fill.target=lights.rim.target=lights.key.target;
-      const attenuation=e.night?.32:.51;
+      const attenuation=.51-.19*lights.art.roomLight.z;
       for(const light of stage.children)if(light.isLight)light.intensity*=attenuation;
     }
   };

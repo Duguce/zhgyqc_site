@@ -20,7 +20,7 @@ export function ecology(scene){
     tips.push({x,y:4.11+.33*(x/5.25)**8-.059,z:3.75+side*4.715,
       length:.037+.21*rand()**2,phase:rand(),rate:.31+.53*rand()});
   }
-  const capacity=leaves.length+tips.length*2;
+  const capacity=leaves.length+tips.length*2+4;
   const geo=new T.BufferGeometry(),indices=[];
   const pos=new T.BufferAttribute(new Float32Array(15*capacity),3).setUsage(T.DynamicDrawUsage);
   const rgba=new T.BufferAttribute(new Float32Array(20*capacity),4).setUsage(T.DynamicDrawUsage);
@@ -59,7 +59,8 @@ export function ecology(scene){
     e.leaf=null;n=0;
     for(const l of leaves){
       const u=(l.phase+time*l.rate)%1,angle=u*12+l.tint*9;
-      let a=Math.min(1,u*7,(1-u)*6)*(l.needle?.66:e.weights.w);
+      const petals=l.window&&l.tint<.55&&!e.snow;
+      let a=Math.min(1,u*7,(1-u)*6)*(l.needle?.66:e.weights.w+(petals?.56*(e.weights.y||0):0));
       if(a<.016)continue;
       const x=l.x+.21*sin(angle)+u*lag*1.18,y=l.y-u*3.3+.06*cos(angle*1.56),z=l.z+.28*cos(angle*.72);
       // Outside the moon gate the camera passes through the leaf field.
@@ -70,9 +71,24 @@ export function ecology(scene){
       pos.setXYZ(n,x-dx,y-dy,z-dz);pos.setXYZ(n+1,x+.027*sin(angle),y+.016,z-.027*cos(angle));
       pos.setXYZ(n+2,x+dx,y+dy,z+dz);pos.setXYZ(n+3,x-.027*sin(angle),y-.016,z+.027*cos(angle));
       pos.setXYZ(n+4,x,y+w*.37,z);
-      tint(l.needle?.27:.76,.074+.17*l.tint,.018,a);
+      tint(l.needle?.27:.76,.074+.17*l.tint,.018+(petals?.29*(e.weights.y||0):0),a);
       if(l.window&&a>.6&&Math.abs(x)<1.56&&y>1.25&&y<2.6&&!e.leaf){
         l.sight.set(x,y,z);e.leaf=l.sight;
+      }
+    }
+    // A quiet pair of swifts crosses the gorge on clear days. Use the
+    // existing folded leaf batch, two tapered wings per silhouette.
+    const flight=(time+113)%149;
+    if(flight<8&&!e.night&&!e.paused&&e.sky==='Clear'){
+      for(let i=0;i<2;i++){
+        const x=flight*3.6-14-1.2*i,y=5.7+.47*sin(flight*1.13)+i*.45,z=-21+i;
+        const beat=.058+.112*sin(27*time+3*i)*Math.max(0,sin(2.7*flight+i));
+        for(const side of [-1,1]){
+          pos.setXYZ(n,x-.068,y,z);pos.setXYZ(n+1,x+.056,y+.036,z+.126*side);
+          pos.setXYZ(n+2,x-.055,y+beat,z+.31*side);
+          pos.setXYZ(n+3,x+.113,y,z);pos.setXYZ(n+4,x+.028,y+.013,z+.054*side);
+          tint(.074,.09,.12,.79*Math.min(1,flight,8-flight));
+        }
       }
     }
     for(const p of tips){

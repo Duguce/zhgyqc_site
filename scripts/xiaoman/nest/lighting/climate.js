@@ -147,8 +147,8 @@ export function climate(scene,params,preview){
     fill.groundColor.lerp(hue.setRGB(.30+.056*autumn,.163+.045*summer,.10+.108*m.weather.w),k);
     // The eye adjusts a little later than the change in sky coverage.
     const adaptation=1-Math.exp(-dt*(indoor>.5?2.05:3.9));
-    fill.intensity+=((.15+.49*level+.075*level*env.cloud+(.105+.044*level)*indoor)-fill.intensity)*adaptation;
-    scene.environmentIntensity+=((.066+.156*level+(.046-.031*dusk)*indoor)-scene.environmentIntensity)*adaptation;
+    fill.intensity+=((.15+.49*level+.075*level*env.cloud+(.069+.031*level)*indoor)-fill.intensity)*adaptation;
+    scene.environmentIntensity+=((.066+.16*level+(.04-.031*dusk)*indoor)-scene.environmentIntensity)*adaptation;
     const theme=env.night?'dark':'light';
     if(document.documentElement.dataset.theme!==theme)document.documentElement.dataset.theme=theme;
     return refresh;

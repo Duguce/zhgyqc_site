@@ -103,6 +103,10 @@ export function waterfall(parent,plate,landscape){
         // Keep the sunlit ridge clear. Scatter light in the spray at the
         // foot of the falls rather than lifting every shadow equally.
         float pool=1.-smoothstep(.01,.24,v.y);
+        vec2 eddy=v-vec2(.5+.023*gust,.426);
+        float vapour=layer(eddy*vec2(41.,82.)-vec2(advection*.8,.31*time));
+        float curtain=1.-smoothstep(.028,.146,length(eddy*vec2(.89,2.1))-.031*vapour);
+        col=mix(col,vec3(.72,.83,.9),curtain*(.086+.087*runoff+.121*vapour));
         col*=vec3(1.09,1.10,1.12);
         float sunlight=clamp(conditions.x+.83*shade,0.,1.);
         col*=mix(vec3(.51,.59,.69),vec3(1.02),sunlight);

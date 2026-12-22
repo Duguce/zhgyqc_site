@@ -5,9 +5,40 @@ import {library} from './library.js';
 
 // Local units are pixels on the original elevation. Positive z faces
 // the desk. The cabinet runs from -128 (lining) to +164 (front rail).
+// Reuse high-frequency relief from the plaster and hammered metal maps.
+// Filter the hairline glaze cracks as soon as the vessel leaves close-up.
+function fired(mat,grain,metal){
+  mat.customProgramCacheKey=()=>metal?'cast':'celadon';
+  mat.onBeforeCompile=s=>{
+    s.uniforms.grain={value:grain};
+    s.fragmentShader='uniform sampler2D grain;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+      vec2 p=vMapUv*vec2(1024.,-1536.)+vec2(0.,1536.);
+      float grit=texture2D(grain,p*.019).b-.5;
+      float broad=texture2D(grain,p*.004).b-.5;
+      float roughnessFactor=roughness-.22*grit;
+      ${metal?`
+        float verdigris=smoothstep(.09,.29,broad+.57*grit);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.087,.065),.68*verdigris);
+        roughnessFactor+=.19*verdigris;
+        // Open the pierced band under the finial, leaving the lip intact.
+        if(p.y>708.&&p.y<728.&&sampledDiffuseColor.r<.025)discard;
+      `:`
+        float fine=1.-smoothstep(.34,2.4,length(fwidth(p)));
+        float crack=(1.-smoothstep(.003,.019,abs(broad+.058*grit)))*fine;
+        float foot=smoothstep(293.,310.,p.y)*(1.-step(316.,p.y));
+        diffuseColor.rgb*=1.+.17*grit-.165*crack;
+        roughnessFactor+=.13*crack+.11*foot;
+        if(p.y<316.)diffuseColor.rgb*=vec3(.91,1.,.976)+broad*.16;
+      `}
+    `);
+  };
+}
+
 export function stillLife(root,m,soft,[first,second,third,last]){
   const glaze=surface(0xfffafa,{map:m.cabinet,roughness:.28,envMapIntensity:.44});
   const bronze=surface(0xf1ddbd,{map:m.cabinet,metalness:.32,roughness:.52});
+  fired(glaze,m.lime.normalMap,false);
+  fired(bronze,m.brass.normalMap,true);
   const shadows=[];
   function shade(x,floor,z,w,d,height){
     const g=new T.PlaneGeometry(w,d);
@@ -19,15 +50,15 @@ export function stillLife(root,m,soft,[first,second,third,last]){
       shadows.push(new T.PlaneGeometry(Math.min(w*1.24,2*(990-x)),h).translate(x+10,h/2-floor,-125));
     }
   }
-  // Map each band to its corresponding width in the artwork. Repeating
-  // the mirrored front around the back keeps the ornament continuous.
+  // Spread the painted bands over arc length, with a little extra width
+  // on the front. The folded ends meet at the two tangent meridians.
   function vessel(mat,x,floor,z,profile,segments=36){
     const g=new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),segments);
     const {uv,position}=g.attributes;
     for(let i=0;i<uv.count;i++){
       const [r,h,sample=floor-h,span=r*.8,center=x]=profile[i%profile.length];
       const u=r?position.getX(i)/r:0;
-      uv.setXY(i,(center+span*u)/1024,1-sample/1536);
+      uv.setXY(i,(center+span*(.36*u+.64*Math.asin(T.MathUtils.clamp(u,-1,1))*2/PI))/1024,1-sample/1536);
     }
     mesh(root,g,mat,x,-floor,z);
   }
