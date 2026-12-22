@@ -1,0 +1,64 @@
+/* Automatic spreads retain the native framing of mixed-orientation shoots. */
+html[data-theme] [data-mode=selected] .spread:is([data-layout=single],[data-layout=pair],[data-layout=trio],[data-layout=quartet],[data-layout=ribbon]) {
+  grid-template-columns: var(--tracks, 1fr 1fr);
+  grid-template-rows: auto auto;
+  grid-template-areas: "lead side" "copy copy";
+  gap: var(--gap);
+  align-items: center;
+}
+html[data-theme] [data-mode=selected] .spread[data-layout=single] {
+  grid-template-columns: 1fr;
+  grid-template-areas: "lead" "copy";
+}
+html[data-theme] [data-mode=selected] .spread[data-layout=trio] {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  width: min(var(--folio), max(320px, 113svh));
+  justify-self: center;
+  grid-template-areas: "lead side" "lead end" "copy copy";
+  grid-template-rows: auto auto auto;
+}
+html[data-theme] [data-mode=selected] .spread[data-layout=quartet] {
+  grid-template-columns: var(--tracks);
+  grid-template-areas: "lead side end fourth" "copy copy copy copy";
+}
+html[data-theme] [data-mode=selected] .spread[data-layout=quartet] a:nth-of-type(4) { grid-area: fourth; }
+html[data-theme] [data-mode=selected] .spread[data-layout=ribbon] {
+  grid-template-columns: 100%;
+  grid-template-areas: "strip" "copy";
+}
+html[data-theme] [data-mode=selected] .spread[data-layout=ribbon] .print-scroll {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  justify-content: safe center;
+  padding-bottom: 8px;
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+}
+html[data-theme] [data-mode=selected] .spread[data-layout=ribbon] a {
+  height: min(42svh, 37vw);
+  width: auto;
+  flex: none;
+  scroll-snap-align: start;
+}
+html[data-theme] [data-mode=selected] .photo-wall__grid:has(.spread.is-active[data-layout=ribbon]) { touch-action: auto; }
+html[data-theme] [data-mode=selected] .spread:is([data-layout=single],[data-layout=pair],[data-layout=trio],[data-layout=quartet]) a {
+  --height-limit: max(120px, min(54svh, 100svh - 300px));
+  max-width: calc(var(--height-limit) * var(--print-ratio));
+  justify-self: center;
+  background: transparent;
+}
+html[data-theme] [data-mode=selected] .spread[data-layout=trio] a:not(:first-of-type) { --height-limit: max(56px, min(25svh, 50svh - 160px)); }
+html[data-theme] [data-mode=selected] .spread:is([data-layout=single],[data-layout=pair],[data-layout=trio],[data-layout=quartet]) img { object-fit: contain; }
+.spread:is([data-layout=single],[data-layout=pair],[data-layout=trio],[data-layout=quartet],[data-layout=ribbon]) .spread-copy { text-align: center; padding: 0; }
+.spread:is([data-layout=single],[data-layout=pair],[data-layout=trio],[data-layout=quartet],[data-layout=ribbon]) h2 { font-size: clamp(1.4rem, 3vw, 2.8rem); overflow-wrap: anywhere; }
+@media (max-width: 760px) and (orientation: portrait) {
+  html[data-theme] [data-mode=selected] .spread[data-layout=trio] { width: 100%; }
+  html[data-theme] [data-mode=selected] .spread[data-layout=quartet] {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: "lead side" "end fourth" "copy copy";
+    grid-template-rows: auto auto auto;
+  }
+  html[data-theme] [data-mode=selected] .spread[data-layout=quartet] a { --height-limit: 25svh; }
+  html[data-theme] [data-mode=selected] .spread[data-layout=ribbon] a { height: min(40svh, 60vw, 72vw / (var(--print-ratio))); }
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {solarTerm,terms,phenology} from '../../../scripts/xiaoman/cascade/almanac.mjs';
-import {routine,habits} from '../../../scripts/xiaoman/cascade/routine.mjs';
+import {solarTerm,terms,phenology} from '../../../scripts/xiaoman/nest/lighting/almanac.mjs';
+import {routine,habits} from '../../../scripts/xiaoman/nest/companion/routine.mjs';
 
 test('All 24 terms occur in order, including the spring longitude wrap',()=>{
   const year=[];

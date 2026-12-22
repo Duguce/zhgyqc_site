@@ -13,7 +13,7 @@
     <script src="{{ "config/config.js" | relURL }}"></script>
     {{ end }}
     {{ partial "stylesheet.html" "css/core/tokens.css" }}
-    {{ partial "site/feature-asset.html" "city-spots/city-spots.css" }}
+    {{ partial "stylesheet.html" (dict "source" "city-spots/styles/*.css" "target" "css/city-spots.css") }}
     {{ partial "stylesheet.html" "css/core/theme.css" }}
     {{ partial "script.html" "js/core/theme.js" }}
     <link rel="icon" type="image/png" href="{{ "media/city-spots-icon.png" | relURL }}">

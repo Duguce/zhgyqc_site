@@ -22,6 +22,7 @@ export async function checkGallery(page, site) {
   await page.goto(base);
   await page.evaluate(() => document.fonts.ready);
   assert.equal(await wall.locator('h1').innerText(), 'Photographs');
+  assert.equal(await wall.locator('h1 a, a:has(h1)').count(), 0);
   assert.equal(await wall.locator('.series-list').count(), 0);
   const ids = await prints.evaluateAll(links => links.map(a => a.id));
   assert.equal(ids.length, new Set(ids).size);

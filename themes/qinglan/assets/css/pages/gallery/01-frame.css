@@ -1,0 +1,116 @@
+/* The paper and ink also follow the site's weather and appearance tokens. */
+.wrapper > .photo-wall {
+  --gap: clamp(12px, 1.25vw, 20px);
+  --hairline: 1px solid var(--site-border);
+  margin: 0 auto;
+  min-height: 100vh;
+  min-height: 100svh;
+  max-width: 1780px;
+  padding-inline: max(5vw, env(safe-area-inset-left), env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  font: 400 .9rem/1.45 var(--site-font-ui);
+  color: var(--site-ink);
+}
+.photo-wall *, .photo-wall *::before, .photo-wall *::after { box-sizing: border-box; }
+.photo-wall [hidden] { display: none; }
+.photo-wall a { text-decoration: none; color: inherit; }
+.photo-wall button {
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  min-height: 44px;
+}
+.photo-wall :focus-visible { outline: 2px solid var(--site-accent); outline-offset: 3px; }
+.gallery-head, .gallery-foot, .gallery-head nav, .series-paging, .day-switch, .viewer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.gallery-head, .gallery-foot {
+  flex: none;
+  gap: 1rem;
+  padding-block: clamp(10px, 2vh, 22px);
+  color: var(--site-muted);
+}
+.gallery-head { border-bottom: var(--hairline); }
+.gallery-head h1 {
+  margin: 0;
+  font: italic 450 clamp(1.38rem, 2.15vw, 2.1rem)/1.2 var(--site-font-body);
+  letter-spacing: -.035em;
+  color: var(--site-ink);
+  overflow-wrap: anywhere;
+}
+.gallery-head nav { gap: clamp(.85rem, 2.4vw, 2.8rem); }
+.gallery-head .theme-toggle { width: 44px; margin-inline: -.7rem; }
+.gallery-foot { border-top: var(--hairline); margin-top: auto; }
+/* Keep the folio centered even when the counter grows to three digits. */
+[data-mode=selected] .gallery-foot {
+  justify-content: center;
+  border: 0;
+  padding-block: 0 max(clamp(12px, 2.3vh, 28px), env(safe-area-inset-bottom));
+}
+.series-paging {
+  gap: clamp(.7rem, 1.45vw, 1.6rem);
+  font-size: .82rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .065em;
+}
+.series-paging [role=status] { display: flex; align-items: center; gap: .8rem; }
+.series-paging b { font-weight: 550; color: var(--site-ink); }
+.page-line { width: clamp(32px, 4vw, 56px); height: 1px; background: currentColor; opacity: .46; }
+.series-paging button { width: 48px; display: grid; place-items: center; }
+.series-paging svg { width: 32px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+.series-paging button:last-child svg { transform: rotate(180deg); }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .series-paging svg { transition: translate .25s ease; }
+  .series-paging button:first-child:hover svg { translate: -4px 0; }
+  .series-paging button:last-child:hover svg { translate: 4px 0; }
+}
+.photo-wall button[aria-pressed=true], .photo-wall .index-back:hover {
+  color: var(--site-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .4em;
+}
+@media (hover:hover) {
+  .photo-wall button:hover { color: var(--site-ink); }
+}
+.photo-wall__grid {
+  margin-block: clamp(22px, 4vh, 56px);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 44%), 1fr));
+  gap: var(--gap);
+  align-items: center;
+}
+.spread, .print-scroll { display: contents; }
+.spread-copy, .series-paging { display: none; }
+.photo-wall__tile {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  min-width: 0;
+  width: 100%;
+  aspect-ratio: var(--print-ratio);
+  background: var(--site-surface-soft);
+  cursor: zoom-in;
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.photo-wall__tile img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--photo-focus, 50% 50%);
+  -webkit-user-drag: none;
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .photo-wall__tile img { transition: transform 420ms cubic-bezier(.2,.75,.25,1); }
+  .photo-wall__tile:hover img { transform: scale(1.015); }
+}

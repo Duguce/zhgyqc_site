@@ -20,6 +20,10 @@ Keep city map and analytics assets in [city-spots](assets/city-spots/) and
 
 ## Repository tools
 
+See the [architecture guide](docs/architecture.md) for gallery ordering, scene
+ownership, generated outputs and browser checks. Run `make audit-assets` for a
+fast local check of the [asset manifest](scripts/xiaoman/assets.json).
+
 Run Make targets from the repository root. Keep build tools in `scripts/` and
 group tests by feature in `tests/`. Use snake_case for Python files and
 kebab-case for JavaScript and shell scripts.
@@ -53,7 +57,7 @@ and the camera's `qy35.glb` in sync with
 their sources. Keep local studies, captures and build copies under `.audit/`.
 
 The art build verifies the RGB bytes of lossless WebP textures. The room
-loads only the two bundled GLBs. Its [reader](scripts/xiaoman/cascade/model.js)
+loads only the two bundled GLBs. Its [reader](scripts/xiaoman/nest/core/model.js)
 expects tightly packed, indexed triangles. Run the comparison against
 Three.js with `make check-xiaoman-assets` after changing either exporter.
 
@@ -91,12 +95,12 @@ Try [spring dawn](http://127.0.0.1:1313/nest/?weather=clear&period=dawn&season=s
 or [winter snow](http://127.0.0.1:1313/nest/?weather=snow&temp=-9&period=night&season=winter).
 
 The room estimates the current solar term using the site's civil date.
-Local previews accept the pinyin names in the [calendar](scripts/xiaoman/cascade/almanac.mjs).
+Local previews accept the pinyin names in the [calendar](scripts/xiaoman/nest/lighting/almanac.mjs).
 Try [Xiaoman](http://127.0.0.1:1313/nest/?view=desk&weather=clear&period=day&season=spring&term=xiaoman)
 and leave the pointer still for a few seconds. Use `replay=1` for the full approach.
 Reading, the camera and pointer input take priority over idle routines.
 
-The [scene](scripts/xiaoman/cascade/) owns the camera path, weather and
+The [scene](scripts/xiaoman/nest/) owns the camera path, weather and
 lighting. It uses [room textures](assets/xiaoman/nest/cascade/) and the
 [desk artwork](assets/xiaoman/nest/art/). Keep the cup crop in the Hugo
 partial aligned with the UV coordinates in `ceramics.js`. The [camera](assets/xiaoman/nest/rangefinder/)

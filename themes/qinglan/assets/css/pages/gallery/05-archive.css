@@ -1,0 +1,26 @@
+.archive-year {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  width: 100%;
+  gap: var(--gap);
+}
+.archive-year h2 {
+  flex-basis: 100%;
+  margin: 0;
+  font: italic 400 1.35rem/1.4 var(--site-font-body);
+  color: var(--site-muted);
+}
+.archive-year + .archive-year { margin-top: 1.25rem; }
+.gallery-head [data-years] {
+  border: 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  padding: 0;
+  min-height: 44px;
+}
+@media (max-width: 520px) {
+  .gallery-head:has([data-years]:not([hidden])) { flex-wrap: wrap; gap: 0; }
+  .gallery-head:has([data-years]:not([hidden])) nav { width: 100%; }
+}

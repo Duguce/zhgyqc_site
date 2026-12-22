@@ -1,2 +1,9 @@
-{{- $asset := resources.Get . | minify | fingerprint -}}
+{{- $source := "" -}}
+{{- if reflect.IsMap . -}}
+  {{/* Numeric filename prefixes preserve cascade order within each bundle. */}}
+  {{- $source = resources.Match .source | resources.Concat .target -}}
+{{- else -}}
+  {{- $source = resources.Get . -}}
+{{- end -}}
+{{- $asset := $source | minify | fingerprint -}}
 <link rel="stylesheet" href="{{ $asset.RelPermalink }}" integrity="{{ $asset.Data.Integrity }}" crossorigin="anonymous">

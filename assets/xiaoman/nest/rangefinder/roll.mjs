@@ -1,4 +1,4 @@
-// Follow the wall's group order. Remaining photos keep their original
+// Follow the camera's independent group order. Remaining photos keep their original
 // publication/rank order, including photos outside a named group.
 export function sequence({frames,groups,landscape,portrait},tall) {
   const rest = new Map(frames.map(({id,key})=>[id,key]));

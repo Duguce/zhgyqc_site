@@ -3,8 +3,8 @@ import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import './check-trail.mjs';
 import {checkRoomModel} from './check-loader.mjs';
-import {ecology} from '../../../scripts/xiaoman/cascade/ecology.js';
-import {panPitch} from '../../../scripts/xiaoman/cascade/patina.js';
+import {ecology} from '../../../scripts/xiaoman/nest/landscape/ecology.js';
+import {panPitch} from '../../../scripts/xiaoman/nest/materials/patina.js';
 import {readModel} from './read-model.mjs';
 import {letter} from '../../../scripts/xiaoman/renderer/letter.js';
 import {director} from '../../../scripts/xiaoman/renderer/bridge.js';
@@ -95,7 +95,7 @@ for(const [action,{gesture,pose,mood}] of Object.entries(repertoire)){
 }
 // Run the real 3D journey without depending on the machine's frame rate.
 globalThis.XIAOMAN_INKS=inks(await readFile(new URL('../../../assets/xiaoman/art/xiaoman.svg',import.meta.url),'utf8'));
-const {friend}=await import('../../../scripts/xiaoman/cascade/friend.js');
+const {friend}=await import('../../../scripts/xiaoman/nest/companion/friend.js');
 await checkRoomModel(new URL('../../../assets/xiaoman/nest/rangefinder/qy35.glb',import.meta.url));
 const next={scene:await checkRoomModel(file,(await readModel(await readFile(file))).scene)};
 const pet=friend(scene,next.scene,null);

@@ -1,0 +1,58 @@
+{{/* Build on the published collection without changing the Nest camera's film.
+     An explicit wall_photos list (including []) always owns Moment selection. */}}
+{{- $items := partial "media/wall-photos.html" . -}}
+{{- with (partialCached "site/sections.html" site).moments -}}
+  {{- range $entry := .RegularPages.ByDate.Reverse -}}
+    {{- if not (isset .Params "wall_photos") -}}
+      {{/* Only follow rendered local photos. Unreferenced attachments, example
+           code, commented markup and external URLs are never imported. */}}
+      {{- $images := newScratch -}}
+      {{- range .Resources.ByType "image" -}}
+        {{- $images.Set .Name . -}}
+      {{- end -}}
+      {{- range findRE `<img\s[^>]*>` (replaceRE `(?s)<!--.*?-->` "" .Content) -}}
+        {{- $alt := $entry.Title -}}
+        {{- with index (findRE `\salt="[^"]+"` .) 0 }}{{ $alt = index (split . "\"") 1 | htmlUnescape }}{{ end -}}
+        {{- $attr := index (findRE `\sdata-full-src="[^"]+"` .) 0 | default (index (findRE `\ssrc="[^"]+"` .) 0) -}}
+        {{- with $attr -}}
+          {{- $src := index (split . "\"") 1 | htmlUnescape | strings.TrimPrefix $entry.RelPermalink | strings.TrimPrefix "./" -}}
+          {{- with $images.Get $src -}}
+            {{- $id := anchorize (printf "moment-%s-%s" $entry.File.ContentBaseName (replace (strings.TrimSuffix (path.Ext .Name) .Name) "/" "-")) -}}
+            {{- $items = $items | append (dict "entry" $entry "id" $id "resource" . "alt" $alt) -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
+{{/* Loose files in the photos branch bundle require no per-image page. */}}
+{{- range .Resources.ByType "image" -}}
+  {{- if findRE `^(19|20)[0-9]{2}/` .Name -}}
+    {{- $key := strings.TrimSuffix (path.Ext .Name) .Name -}}
+    {{- $id := anchorize (printf "photo-%s" (replace $key "/" "-")) -}}
+    {{- $caption := humanize (path.Base $key) -}}
+    {{- if findRE "^[0-9]+$" $caption }}{{ $caption = printf "%s · %s" (humanize (path.Base (path.Dir $key))) $caption }}{{ end -}}
+    {{- $items = $items | append (dict "id" $id "entry" $ "resource" . "alt" $caption "loose" true) -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $seen := newScratch -}}
+{{- $result := slice -}}
+{{- range $items -}}
+  {{- $image := .resource -}}
+  {{- $entry := .entry -}}
+  {{- $manual := or (and (not .loose) (eq $entry.Section "photos")) (isset $entry.Params "wall_photos") -}}
+  {{- if not $manual -}}
+    {{- if not (findRE `(?i)\.(jpe?g|webp|png)$` $image.Name) }}{{ continue }}{{ end -}}
+    {{- if findRE `(?i)(^|[/_. -])(screen[ _-]?(shot|capture)|icon|qr([ _-]?code)?|logo|banner|diagram|avatar|thumbnail|\x{622A}图|二维码|图标)([0-9/_. -]|$)` $image.Name }}{{ continue }}{{ end -}}
+    {{- if in ($entry.Params.gallery.exclude | default slice) $image.Name }}{{ continue }}{{ end -}}
+  {{- end -}}
+  {{- $digest := ($image | fingerprint).Data.Integrity -}}
+  {{- if $seen.Get $digest }}{{ continue }}{{ end -}}
+  {{- $seen.Set $digest true -}}
+
+  {{- $meta := partial "gallery/metadata.html" (dict "page" $ "item" .) -}}
+  {{- $result = $result | append (merge . $meta) -}}
+{{- end -}}
+{{- return $result -}}

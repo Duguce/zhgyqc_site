@@ -1,0 +1,145 @@
+import * as T from 'three';
+import {stands,canopy} from './canopy.js';
+import {airPath,clouds} from './scattering.js';
+import {outcrop,grove,understory} from './landforms.js';
+import {lowMist} from './bedrock.js';
+import {group,batch} from '../core/studio.js';
+
+export function bank(scene,maps,landscape,anchor){
+  const land=group(scene);
+  const leaves=map=>new T.MeshBasicMaterial({map,side:T.DoubleSide,alphaTest:.21});
+  const granite=leaves(maps.crag),pines=leaves(maps.ledge);
+  const breeze={value:new T.Vector2()};
+  // Batching retains the height of each tree in UV.y. Anchor the roots
+  // and let the two silhouettes react differently to the same breeze.
+  for(const mat of [pines,granite]){
+    const pine=mat===pines;
+    mat.customProgramCacheKey=()=>pine?'pine':'cliff';
+    mat.onBeforeCompile=shader=>{
+      Object.assign(shader.uniforms,landscape,{breeze});
+      const crown=pine?'varying vec2 needles;':'';
+      shader.vertexShader=stands+airPath+crown+(pine?'attribute vec4 foliage;':'')+'uniform vec2 breeze;varying vec3 place;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>',`#include <begin_vertex>
+        vec3 root=(modelMatrix*vec4(position,1.)).xyz;
+        stand=woodland(root);air=pathTo(root);
+        place=root;
+        ${pine?`
+          needles=foliage.xz;
+          // Ease a side spray out at grazing angles before it turns into
+          // a hard sliver. Never fade the trunk or the main silhouette.
+          if(foliage.w>.5){
+            float face=abs(dot(normalize(cameraPosition-root),mat3(modelMatrix)*normal));
+            needles.y*=smoothstep(.07,.36,face);
+          }
+          float sway=foliage.y*(.19+abs(breeze.y));
+          float phase=position.x*.57+position.y*1.12+breeze.x*1.54-.21*root.z;
+          transformed.x+=sway*(.038*breeze.y+.018*sin(phase)+.006*sin(2.2*phase));
+          transformed.y+=sway*.009*cos(phase*1.36);
+        `:''}`);
+      shader.fragmentShader=canopy+clouds+crown+'varying vec2 air;'+shader.fragmentShader.replace(
+        '#include <map_fragment>',`#include <map_fragment>
+        ${pine?`
+          if(vMapUv.y<0.){
+            sampledDiffuseColor.rgb=(vMapUv.x<0.?vec3(1.1,.72,.46):vec3(.46+vMapUv.x,1.,.31-vMapUv.x*.38))*(-vMapUv.y);
+            diffuseColor.a=1.;
+          }
+        `:''}
+        diffuseColor.rgb=diffuse*landscape(sampledDiffuseColor.rgb,${pine?'mix(.13,.97,step(.46,vMapUv.x))':'.96-.73*smoothstep(.72,.93,vMapUv.y)'});`);
+      // Ease the opacity threshold on minified needles. Reject clear
+      // atlas texels before they can mask a more distant branch.
+      if(pine)shader.fragmentShader=shader.fragmentShader.replace(
+        '#include <alphatest_fragment>',`
+          // Cool light reaches under a bough, warm light grazes its tips.
+          float exposure=needles.x-.5;
+          diffuseColor.rgb*=1.+exposure*(vec3(.32,.28,.16)+conditions.x*vec3(.51,.42,.28));
+          diffuseColor.a*=needles.y;
+          if(diffuseColor.a<.045)discard;
+          diffuseColor.a*=smoothstep(.045,.36,diffuseColor.a);`);
+      shader.fragmentShader=shader.fragmentShader.replace(
+        '#include <fog_fragment>',`
+        vec3 veil=fogColor*mix(vec3(.82,.91,1.01),vec3(1.025,1.012,1.),air.y);
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,veil,air.x);
+        ${lowMist}
+        ${pine?'':`
+          float hem=min(vMapUv.x,1.-vMapUv.x);
+          gl_FragColor.a*=smoothstep(0.,.004+.16*density,hem);
+        `}`);
+    };
+  }
+  // Keep the anti-aliased foliage edges. Only a narrow outer fringe
+  // below the cloud line blends into the mist, never the cliff face.
+  const ridge=(slope,bowl,lean,tree)=>({slope,bowl,lean,tree,pines});
+  outcrop(land,granite,-12.45,15.3,-26.9,14.7,33,.15,1.1,false,ridge(2,-.7,-.86));
+  outcrop(land,granite,16.25,12.1,-26.5,15.6,29,-.24,1.3,true,ridge(-2.1,.96,.48));
+  outcrop(land,granite,-17.2,13.8,-18.2,22,34,.47,1.4,true,ridge(-1,1.8,.9));
+  outcrop(land,granite,18.8,10.2,-16.6,24.4,28,-.91,1.55,false,
+    ridge(.87,-.78,-.42,[.79,.86,7.5,.24,true,true]));
+  // Peaks behind the house, with the high ledges kept behind the rear wall.
+  outcrop(land,granite,18.6,7.85,17,21,32,-2.72,3.2,true,
+    ridge(-3.1,1.1,.67,[.58,.75,7.7,-.34,false,false]));
+  outcrop(land,granite,1.3,13.8,15.9,24,41,Math.PI,3.8,false,ridge(2.1,-.83,-.72));
+  outcrop(land,granite,-12.2,17,14.2,16,39,-2.94,3.1,true,ridge(-2.1,1.2,.49));
+  // The foundation extends underneath the floor and down into the mist.
+  outcrop(land,granite,8.1,3.21,3.3,11.2,21,-2.41,1.5,true,
+    ridge(-1.35,.76,-.37,[.77,.84,4.76,.19,true,true]));
+  outcrop(land,granite,-7.25,-2.88,2.56,11,16,-2.84,2.3,true);
+  outcrop(land,granite,-12.2,.65,7.4,18,29,Math.PI,3.1);
+  outcrop(land,granite,-2,5.5,10.6,17,30,-2.85,1.6,true);
+  // Beyond the bend, the trail disappears behind a pine-covered spur.
+  outcrop(land,granite,-18.85,6.35,10.23,10,23,-2.58,1.65,true);
+  // Continue the outer face into the lower cloud layer. The broken
+  // tree line interrupts the rock silhouette from oblique angles.
+  outcrop(land,granite,-20.02,-.37,4.86,7.12,16,2.93,1.18,true);
+  grove(land,pines,-19.88,-2.83,2.45,3.46,2.86,true,true);
+  grove(land,pines,-19.41,-3.27,1.83,2.63,2.79,false);
+  grove(land,pines,-19.06,.44,3.38,5.26,-3.21,false,true,.37);
+  grove(land,pines,-17.84,-.32,.98,3.39,-3.02,true);
+  grove(land,pines,-16.36,-.87,.33,2.13,-3.11,true,true);
+  grove(land,pines,-14.38,-.8,.73,1.47,-2.69,true);
+  grove(land,pines,-13.22,-.65,1.13,.97,-2.58,true,true);
+  grove(land,pines,-16.48,1.09,8.89,5.06,-3.13,false,true,.37);
+  grove(land,pines,-18.22,1.12,8.18,3.72,-3.31,true);
+  grove(land,pines,-18.24,1.21,7.56,2.07,-3.21,true,true);
+  grove(land,pines,-14.94,.45,5.08,2.37,-2.12,true,true);
+  grove(land,pines,-18.65,-1.69,1.92,3.63,-3.15,false,false,.37);
+  grove(land,pines,-16.57,-2.78,.46,3.51,-2.97,true);
+  grove(land,pines,-13.77,-2.14,.43,2.19,-2.56,false,true);
+  grove(land,pines,-14.47,-.23,5.56,3.45,-1.98,true);
+  grove(land,pines,-12.32,-1.81,.84,2.18,-2.39,true,true);
+  grove(land,pines,-12.38,-.6,1.16,1.02,-2.47,true);
+  grove(land,pines,-6.35,-1.72,5.14,2.16,-1.84,true,true);
+  grove(land,pines,-5.85,-1.5,4.58,1.51,-2.2,true);
+  grove(land,pines,-7.72,-1.71,4.92,2.59,-1.94,true);
+  grove(land,pines,6.16,-2.65,1.48,5.15,-2.69);
+
+  // Turn the trunk towards the approach so that it stays in view as
+  // the eye passes the rock. The roots tuck into the near buttress.
+  grove(land,pines,-6.64,-3.48,.03,4.81,-1.98,false,true,.43);
+  grove(land,pines,-8.93,-2.84,6.48,6.2,-2.36);
+  grove(land,pines,-10.62,-1.92,6.12,4.56,-1.39,true);
+  grove(land,pines,-12.27,-1.87,5.99,4.82,-1.86,true);
+
+  // The near face below the bridge also hides the flat lower ends of
+  // the shrubs. The top stays under the railing all the way to the door.
+  outcrop(land,granite,-9.63,-1.93,.48,9.3,14,-1.98,.94,true);
+  outcrop(land,granite,-8.43,-.87,.64,6.8,13,-2.59,.94);
+  outcrop(land,granite,4.82,-1.76,.06,9.3,15,-2.47,1.4);
+  // Stagger shrubs below the gallery and on the opposite ledge. Their
+  // roots sit behind the rock relief, away from the bridge and flight path.
+  grove(land,pines,-4.93,-3.3,.18,3.28,-2.05,true);
+  grove(land,pines,-1.27,-3.3,.25,2.81,-2.61,true,true);
+  grove(land,pines,-8.8,-4.22,.16,3.31,-2.28,true);
+  grove(land,pines,-6.72,-3.31,.07,2.49,-2.36,true,true);
+  grove(land,pines,-11.78,-2.95,6.42,3.24,-1.85,false,true);
+  grove(land,pines,10.62,.32,-19.16,5.4,-.84,true,true);
+  grove(land,pines,-9.17,-1.84,-17.5,5.1,.61,true);
+  understory(land,pines,anchor);
+  batch(land);
+  for(const mat of [granite,pines])mat.transparent=mat.forceSinglePass=true;
+  for(const part of land.children)part.renderOrder=part.material===granite?-2:-1;
+  return (light,t,e,k)=>{
+    if(!e.paused)breeze.value.set(t,breeze.value.y+((e.gust??e.wind)-breeze.value.y)*k);
+    granite.color.copy(light).multiplyScalar(.99);
+    pines.color.copy(light);
+  };
+}

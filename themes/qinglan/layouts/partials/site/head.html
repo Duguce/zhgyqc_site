@@ -10,9 +10,9 @@
 {{ if .IsHome }}
   {{ partial "stylesheet.html" "css/pages/home.css" }}
 {{ else if eq .Type "photos" }}
-  {{ partial "stylesheet.html" "css/pages/photo-wall.css" }}
+  {{ partial "stylesheet.html" (dict "source" "css/pages/gallery/*.css" "target" "css/pages/photo-wall.css") }}
 {{ else if in (slice "blogs" "moments") .Type }}
-  {{ if .IsPage }}{{ partial "stylesheet.html" "css/pages/scholar-article.css" }}{{ else }}{{ partial "stylesheet.html" "css/pages/scholar-list.css" }}{{ end }}
+  {{ if .IsPage }}{{ partial "stylesheet.html" (dict "source" "css/pages/article/*.css" "target" "css/pages/scholar-article.css") }}{{ else }}{{ partial "stylesheet.html" "css/pages/scholar-list.css" }}{{ end }}
 {{ else if in (slice "taxonomy" "term") .Kind }}
   {{ partial "stylesheet.html" "css/pages/terms.css" }}
 {{ end }}

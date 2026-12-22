@@ -1,0 +1,213 @@
+/* ================================================================
+   City Spots — Premium Design System
+   ================================================================ */
+:root {
+  --ink: #0b1221;
+  --muted: #55627a;
+  --muted-soft: #5d6f85;
+  --accent: #0a8aeb;
+  --accent-glow: #0a8aeb;
+  --accent-deep: #0965c0;
+  --accent-surface: #eaf4ff;
+  --accent-border: #c5ddfa;
+  --success: #0fa968;
+  --success-deep: #0b804e;
+  --warning: #e8950a;
+  --warning-deep: #c47a08;
+  --danger: #e5484d;
+  --danger-deep: #cd2b31;
+  --surface: rgba(255,255,255,0.82);
+  --surface-strong: rgba(255,255,255,0.96);
+  --surface-card: rgba(252,254,255,0.94);
+  --border: rgba(11,18,33,0.07);
+  --border-strong: rgba(11,18,33,0.13);
+  --shadow-xs: 0 1px 3px rgba(11,18,33,0.04);
+  --shadow-sm: 0 3px 12px rgba(11,18,33,0.06);
+  --shadow-md: 0 8px 30px rgba(11,18,33,0.09);
+  --shadow-lg: 0 18px 55px rgba(11,18,33,0.12);
+  --shadow-xl: 0 30px 80px rgba(11,18,33,0.16);
+  --radius-2xl: 1.65rem;
+  --radius-xl: 1.15rem;
+  --radius-lg: 0.85rem;
+  --radius-md: 0.65rem;
+  --radius-sm: 0.42rem;
+  --font: var(--site-font-ui);
+  --font-mono: var(--site-font-code);
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0; width: 100%; min-height: 100%;
+  background: #f2f6fc;
+  color: var(--ink);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+}
+
+/* Subtle background texture */
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(ellipse 80% 50% at 85% 5%, rgba(10,138,235,0.07), transparent),
+    radial-gradient(ellipse 60% 50% at 12% 92%, rgba(232,149,10,0.05), transparent),
+    radial-gradient(ellipse 50% 50% at 50% 50%, rgba(10,138,235,0.03), transparent);
+  opacity: 1;
+}
+
+/* Dot grid overlay */
+body::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image: radial-gradient(circle, rgba(11,18,33,0.06) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(ellipse 60% 60% at 50% 40%, black 25%, transparent 70%);
+  opacity: 0.6;
+}
+
+/* ── Layout ── */
+.city-spots-page {
+  position: relative; z-index: 1;
+  width: 100%; height: 100svh;
+  padding: 16px;
+}
+
+.city-spots-shell {
+  width: 100%; height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(368px, 0.88fr);
+  gap: 14px;
+  animation: cs-fade-up 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ── Map Shell ── */
+.city-spots-map-shell {
+  position: relative; overflow: hidden; min-height: 0;
+  border-radius: var(--radius-2xl);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: var(--shadow-lg);
+}
+
+.city-spots-map-shell::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  border-radius: inherit;
+  border: 1px solid rgba(255,255,255,0.55);
+}
+
+.city-spots-map {
+  width: 100%; height: 100%; min-height: 0;
+  border-radius: inherit;
+}
+
+/* ── Map Overlay ── */
+.city-spots-map-overlay {
+  position: absolute; left: 14px; top: 14px; z-index: 3;
+  display: flex; align-items: center;
+  max-width: calc(100% - 28px);
+  padding: 0.5rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-strong);
+  box-shadow: var(--shadow-sm);
+}
+.city-spots-map-overlay a {
+  color: var(--accent-deep);
+  font-size: 0.83rem; font-weight: 600;
+  padding-block: 0.4rem;
+  text-decoration: none;
+}
+.city-spots-map-overlay a:hover { text-decoration: underline; }
+.city-spots-map-overlay h1 {
+  margin: 0 0 0 0.85rem;
+  padding-left: 0.85rem;
+  border-left: 1px solid var(--border-strong);
+  font-size: 1.1rem; letter-spacing: -0.025em;
+}
+
+/* ── Status Bar ── */
+.city-spots-status {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
+  display: flex; align-items: center; gap: 0.8rem;
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--border);
+  background: var(--surface-strong);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--muted-soft); font-size: 0.76rem; font-weight: 500;
+  line-height: 1.4;
+}
+
+#retry-map {
+  border: 1px solid var(--accent-border);
+  background: var(--accent-surface);
+  border-radius: var(--radius-md);
+  color: var(--accent-deep);
+  padding: 0.5rem 0.85rem;
+  font: inherit;
+  cursor: pointer; flex: none;
+}
+.city-spots-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.city-spots-panel > * { flex-shrink: 0; }
+.city-spots-map-shell:has(#retry-map:not([hidden])) .city-spots-status {
+  inset: 50% 1rem auto;
+  transform: translateY(-50%);
+  flex-direction: column;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  font-size: .9rem;
+  text-align: center;
+}
+
+/* ── Pending Confirmation ── */
+.city-spots-pending {
+  position: absolute; left: 14px; top: 14px; z-index: 10;
+  display: flex; align-items: center; gap: 0.65rem;
+  min-width: 240px; max-width: min(360px, calc(100% - 20px));
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-strong);
+  box-shadow: var(--shadow-xl);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.city-spots-pending.is-hidden { display: none; }
+
+.city-spots-pending__meta {
+  min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; flex: 1;
+}
+.city-spots-pending__meta strong {
+  font-size: 0.82rem; font-weight: 700;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.city-spots-pending__meta span {
+  color: var(--muted-soft); font-size: 0.73rem;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.city-spots-pending__actions { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
+
+.city-spots-confirm-btn {
+  width: 2rem; height: 2rem;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 999px; border: none;
+  font: inherit; font-size: 1rem; font-weight: 800; line-height: 1;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.city-spots-confirm-btn:active { transform: scale(0.92); }
+.city-spots-confirm-btn--ok {
+  background: var(--success); color: #fff;
+  box-shadow: 0 6px 18px rgba(15,169,104,0.35);
+}
+.city-spots-confirm-btn--cancel {
+  background: var(--danger); color: #fff;
+  box-shadow: 0 6px 18px rgba(229,72,77,0.35);
+}

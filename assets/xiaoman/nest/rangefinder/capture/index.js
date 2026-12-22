@@ -1,15 +1,19 @@
 import {shutterSound} from './sound.js';
-import {canvas,scene} from './scene.js';
+import {scene} from './scene.js';
 import {clamp,stops,speeds} from './optics.mjs';
 import {pan} from './tracking.mjs';
-import {integration,cadence} from './exposure.mjs';
+import {cadence} from './exposure.mjs';
+import {negative} from './negative.js';
+import {lastWrite,saveFrame} from './writes.js';
+import {playback} from './playback.js';
 
-let selected,wallHash,lastWrite;
+let selected,wallHash;
 export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,display,image,hash,fallback}) {
   const sound = shutterSound(room.hasAttribute('data-silent'));
-  const {count,list,read,save,decode,png,project,stocks,grade}=lab;
+  const {count,list,read,project,stocks,grade}=lab;
   const album=display(), studio=scene(room,lab.lightMeter(),reduced);
   const output = panel.querySelector('output');
+  const play=playback(lab,album,panel,output,update);
   const view = studio.view;
   const state={info:1,film:0,grain:false};
   const drag=pan(view), clock=cadence();
@@ -227,17 +231,7 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     stopPan();
     // The shutter may follow a focus tap before the next live-view refresh.
     if (studio.freeze() || frame.moving) frame=studio.paint(undefined,true);
-    const {frame:raw,view,exposure,weather,period,lit}=frame;
-    const start=performance.now(), interval=integration(start,exposure.denominator);
-    const slow=exposure.denominator<=30;
-    const print=canvas(), ctx=print.getContext('2d',slow?{colorType:'float16'}:{});
-    // Record an optically corrected negative once. For slow shutters, wait
-    // until all subframes have been integrated before applying the shoulder.
-    ctx.drawImage(slow ? studio.paint(0).frame : grade(raw,{sensor:exposure}),0,0);
-    const time = Date.now();
-    const id = crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
-    const photo = {id,time,view,exposure,weather,period,lit,film:state.film,grain:state.grain,samples:1,
-      caption:'QY 35   ·   '+exposure.label+'   ·   '+(weather || 'Clear')+' '+period};
+    const {print,photo,slow,exposure,sample,develop}=negative(studio,frame,state,grade);
     clearTimeout(pressTimer);
     clearTimeout(hintTimer);
     state.focus = source = null;
@@ -260,12 +254,7 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
       cancelAnimationFrame(raf);
       studio.lock(null);
       if (slow) {
-        const image=grade(print,{sensor:exposure});
-        if (image!==print) {
-          ctx.globalCompositeOperation='copy';
-          ctx.globalAlpha=1;
-          ctx.drawImage(image,0,0);
-        }
+        develop();
         frame.sensor=null;
       }
       if (session) {
@@ -280,15 +269,7 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
       try {
         await studio.sample();
         if (finishExposure!==finish) return;
-        const {seconds,weight,done}=interval(performance.now());
-        // Trapezoidal integration. Weight by elapsed time, not frame count.
-        // The previous raw canvas is still intact until paint() is called.
-        ctx.globalAlpha=weight/(2-weight);
-        ctx.drawImage(raw,0,0);
-        ctx.globalAlpha=weight/2;
-        ctx.drawImage(studio.paint(seconds).frame,0,0);
-        photo.samples++;
-        if (done) finish();
+        if (sample()) finish();
         else raf=requestAnimationFrame(integrate);
       } catch { finish(); }
     }
@@ -302,14 +283,7 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     else finish();
   }
   function commit(photo,print) {
-    const thumb=canvas(360,240);
-    thumb.getContext('2d').drawImage(grade(print,photo),0,0,360,240);
-    const committing = Promise.all([png(print),png(thumb),lastWrite?.catch(()=>{})]).then(async ([blob,small])=>{
-      photo.blob = blob;
-      photo.thumb = small;
-      return save(photo);
-    });
-    lastWrite = committing;
+    const committing=saveFrame(lab,photo,print);
     committing.then(ok=>{
       if (committing!==lastWrite) return;
       selected = photo.id;
@@ -337,7 +311,7 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
   async function refresh() {
     await lastWrite?.catch(()=>{});
     const items = await list();
-    if (session) { photos=items; sheet=null; }
+    if (session) photos=items;
   }
   function leave() {
     dismiss();
@@ -374,40 +348,11 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
       showLocal(switchRoll?'album':'single');
     }
   }
-  let sheet;
-  async function thumbnails(start) {
-    const items=await Promise.all(photos.slice(start,start+6).map(id=>read(id,true).catch(()=>null)));
-    const images=await Promise.all(items.map(p=>p && decode(p.thumb).catch(()=>null)));
-    return {items,images};
-  }
-  async function showLocal(next) {
+  function showLocal(next) {
     mode = next;
     const ticket = ++request;
-    const start=index-index%6;
-    const grid=mode==='album';
     selected=photos[index];
-    let photo,decoded;
-    if (grid) {
-      if (sheet?.start!==start) sheet={start,pending:thumbnails(start)};
-      const {items,images}=await sheet.pending;
-      photo=items[index-start];
-      decoded=images;
-    } else {
-      photo=await read(selected).catch(()=>null);
-      if (ticket!==request || !session) return;
-      decoded=[photo && await decode(photo.blob).catch(()=>null)];
-    }
-    if (ticket!==request || !session) return;
-    if (!photo) { output.value='Photo unavailable'; return; }
-    if (!grid && decoded[0]) decoded[0]=grade(decoded[0],photo);
-    panel.dataset.photo = photo.id;
-    panel.dataset.mode = mode;
-    panel.dataset.number = index+1;
-    const count = (index+1)+' / '+photos.length;
-    output.value = 'Nest '+count+' '+photo.caption;
-    const meta = {local:true,taken:new Date(photo.time).toLocaleString('en-GB'),camera:'QY 35',iso:photo.exposure.iso};
-    update(album.paint({mode,images:decoded,image:decoded[0],alpha:1,slot:index-start,
-      meta,count,title:photo.caption,failed:!decoded[index-start] && mode==='album' || !decoded[0] && mode!=='album'}));
+    return play(photos,index,mode,()=>ticket===request && session);
   }
   function step(delta) {
     if (roll==='site') return site.step(delta);

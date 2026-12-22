@@ -70,13 +70,15 @@ All settings are optional. Weather starts disabled. See the [starter guide](star
 <details>
 <summary><strong>Personal site files</strong></summary>
 
+See the [architecture guide](docs/architecture.md) for content, assets and local checks.
+
 <div align="center">
 
 | Area | Content | Code |
 | :---: | :---: | :---: |
 | Home | [Bio](content/_index.md) · [Education](data/home.yaml) · [Papers](data/publications.yaml) | [Profile](themes/qinglan/layouts/partials/home-profile.html) · [Records](themes/qinglan/layouts/partials/home-records.html) |
 | Writing | [Blog](content/blogs/) · [Moments](content/moments/) | [Cards](themes/qinglan/layouts/partials/article/card.html) · [Reader](themes/qinglan/layouts/partials/article/single.html) |
-| Photos | [Images](content/photos/) · [Groups](content/photos/_index.md) | [Grid](themes/qinglan/layouts/photos/list.html) · [Viewer](themes/qinglan/assets/js/gallery/photo-wall.js) |
+| Photos | [Images](content/photos/) · [Groups](data/gallery/series.yaml) | [Grid](themes/qinglan/layouts/photos/list.html) · [Viewer](themes/qinglan/assets/js/gallery/photo-wall.js) |
 | Theme | [Tokens](themes/qinglan/assets/css/core/tokens.css) · [Fonts](themes/qinglan/assets/css/core/webfonts.css) | [Layouts](themes/qinglan/layouts/) · [Toggle](themes/qinglan/assets/js/core/theme.js) |
 | Weather | [City](config.toml) | [API](api/weather.py) · [Effects](themes/qinglan/assets/js/weather/weather-motion.js) |
 

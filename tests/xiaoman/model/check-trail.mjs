@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {foundation} from '../../../scripts/xiaoman/cascade/bedrock.js';
-import {steps,boards,plankPitch,plankStart,bays,trestle} from '../../../scripts/xiaoman/cascade/trail.js';
-import {bridge} from '../../../scripts/xiaoman/cascade/structure.js';
-import {surface,V} from '../../../scripts/xiaoman/cascade/studio.js';
+import {foundation} from '../../../scripts/xiaoman/nest/landscape/bedrock.js';
+import {steps,boards,plankPitch,plankStart,bays,trestle} from '../../../scripts/xiaoman/nest/architecture/trail.js';
+import {bridge} from '../../../scripts/xiaoman/nest/architecture/structure.js';
+import {surface,V} from '../../../scripts/xiaoman/nest/core/studio.js';
 
 // Use the model builder's Three installation. No browser or WebGL required.
 const require=createRequire(new URL('../../../scripts/xiaoman/package.json',import.meta.url));

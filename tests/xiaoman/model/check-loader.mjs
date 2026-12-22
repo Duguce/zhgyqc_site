@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {GLTFLoader,Texture} from '../../../scripts/xiaoman/model/gltf.mjs';
-import {roomModel} from '../../../scripts/xiaoman/cascade/model.js';
+import {roomModel} from '../../../scripts/xiaoman/nest/core/model.js';
 
 // The user-facing room reads only our two generated GLBs. Fail the art
 // build if an exporter change would silently diverge from Three's loader.

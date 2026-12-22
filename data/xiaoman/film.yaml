@@ -1,0 +1,10 @@
+# Independent ordering for the Nest camera.
+groups:
+  lake: [beihai-white-dagoba-night, beihai-white-dagoba-day]
+  ridge: [fenghuangling-heavenly-ladder, [fenghuangling-autumn-leaves, fenghuangling-white-dog]]
+  stone: [fenghuangling-feilai-pagoda, fenghuangling-jade-rabbit-stone]
+  moon: [silver-moon, orange-moon]
+  temple: [temple-of-heaven-evening, hall-of-prayer]
+  blossoms: [beihang-white-flowers, beihang-pink-flowers]
+landscape: [lake, stone, ridge, moon, blossoms, temple]
+portrait: [lake, ridge, stone, blossoms, moon, temple]

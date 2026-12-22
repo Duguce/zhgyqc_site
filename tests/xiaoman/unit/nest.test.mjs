@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { sunVisibility } from '../../../scripts/xiaoman/cascade/atmosphere.js';
-import { dampness } from '../../../scripts/xiaoman/cascade/patina.js';
+import { sunVisibility } from '../../../scripts/xiaoman/nest/lighting/atmosphere.js';
+import { dampness } from '../../../scripts/xiaoman/nest/materials/patina.js';
 import { previewWeather } from '../../../themes/qinglan/assets/js/weather/source.mjs';
 
 test('Invalid preview inputs are ignored or bounded', () => {

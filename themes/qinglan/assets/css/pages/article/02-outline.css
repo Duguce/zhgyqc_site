@@ -1,0 +1,91 @@
+/* ── Outline ── */
+.scholar-body__toc {
+  order: -1;
+  font-family: var(--site-font-ui);
+  font-size: 0.9rem;
+  color: var(--sa-muted);
+  width: 100%;
+  max-width: 35rem;
+  margin: 0 auto 0.25rem;
+}
+.scholar-toc {
+  border-top: 1px solid var(--sa-border);
+  border-bottom: 1px solid var(--sa-border);
+}
+.scholar-body__toc summary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.6rem;
+  padding: 0.25rem 2.5rem;
+  list-style: none;
+  cursor: pointer;
+  color: var(--sa-ink);
+  transition: color var(--site-duration-color);
+}
+.scholar-body__toc summary:hover { color: var(--sa-accent); }
+.scholar-body__toc summary:focus-visible {
+  outline: 2px solid var(--sa-accent);
+  outline-offset: 3px;
+}
+.scholar-body__toc summary::-webkit-details-marker { display: none; }
+.scholar-toc__label {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+}
+.scholar-toc__chevron {
+  position: absolute;
+  right: 1.1rem;
+  top: 50%;
+  width: 0.48rem;
+  height: 0.48rem;
+  border-right: 1.2px solid currentColor;
+  border-bottom: 1.2px solid currentColor;
+  transform: translateY(-70%) rotate(45deg);
+  transition: transform var(--site-duration-link);
+}
+.scholar-toc[open] .scholar-toc__chevron {
+  transform: translateY(-25%) rotate(225deg);
+}
+.scholar-toc > nav {
+  margin: 0;
+  padding: 0.8rem 1.4rem 1rem;
+  border-top: 1px solid var(--sa-border);
+}
+.scholar-body__toc nav ul,
+.scholar-body__toc nav ol { padding-left: 0; margin: 0; list-style: none; counter-reset: toc-item; }
+.scholar-body__toc nav ul ul,
+.scholar-body__toc nav ol ol { padding-left: 2.2rem; margin-top: 0.1rem; }
+.scholar-body__toc nav li { margin: 0; }
+.scholar-body__toc nav > ul > li,
+.scholar-body__toc nav > ol > li { counter-increment: toc-item; }
+.scholar-body__toc nav > ul > li + li,
+.scholar-body__toc nav > ol > li + li {
+  border-top: 1px solid var(--sa-border-soft);
+  margin-top: 0.55rem;
+  padding-top: 0.55rem;
+}
+.scholar-body__toc nav > ul > li > a::before,
+.scholar-body__toc nav > ol > li > a::before {
+  content: counter(toc-item, decimal-leading-zero);
+  display: inline-block;
+  min-width: 2.2rem;
+  font-size: 0.68rem;
+  color: var(--sa-kicker);
+  letter-spacing: 0.04em;
+}
+.scholar-body__toc a {
+  display: block;
+  padding: .4rem .5rem;
+  margin-inline: -.5rem;
+  line-height: 1.55;
+  color: var(--sa-muted);
+  text-decoration: none;
+  transition: color var(--site-duration-color);
+}
+.scholar-body__toc nav > ul > li > a,
+.scholar-body__toc nav > ol > li > a { font-size: 0.95rem; font-weight: 550; color: var(--sa-ink-soft); }
+.scholar-body__toc nav ol ol a,
+.scholar-body__toc nav ul ul a { font-size: 0.86rem; }

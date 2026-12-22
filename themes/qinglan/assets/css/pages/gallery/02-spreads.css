@@ -1,0 +1,179 @@
+/* Reuse the same anchors, links, focus order and loaded images in both views. */
+[data-mode=index] .photo-wall__grid.is-arranged {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+[data-mode=index] .is-arranged .photo-wall__tile { width: var(--print-width, 100%); }
+:root:not([data-theme]) .gallery-head nav { display: none; }
+:root[data-theme] .photo-wall[data-mode=selected] {
+  --folio: min(100%, max(660px, (100svh - 205px) * 2.16));
+}
+html[data-theme] [data-mode=selected] :is(.index-count, .index-back, .photo-wall__grid > .photo-wall__tile, .spread:not(.is-active)) { display: none; }
+html[data-theme] [data-mode=selected] .series-paging { display: flex; }
+html[data-theme] [data-mode=selected] .photo-wall__grid {
+  flex: 1 0 auto;
+  display: grid;
+  grid-auto-rows: max-content;
+  align-content: center;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  touch-action: pan-y pinch-zoom;
+  margin-block: clamp(22px, 3vh, 50px);
+}
+html[data-theme] [data-mode=selected] .spread.is-active {
+  display: grid;
+  width: var(--folio);
+  align-items: end;
+  justify-content: space-between;
+  grid-template-columns: 61% 32%;
+  grid-template-rows: 1fr auto;
+  grid-template-areas: "lead copy" "lead side";
+  gap: var(--gap) 0;
+}
+.spread-copy { grid-area: copy; align-self: start; padding-top: 1.1vw; }
+html[data-theme] [data-mode=selected] .spread-copy { display: block; }
+.spread-place, .index-count { font-size: clamp(.68rem, .92vw, .82rem); letter-spacing: .16em; text-transform: uppercase; color: var(--site-muted); }
+.spread h2 {
+  margin: .3em 0 .22em;
+  font: 500 clamp(2rem, min(3.8vw, 6.6vh), 4.1rem)/1.08 var(--site-font-body);
+  letter-spacing: -.045em;
+  text-wrap: balance;
+  text-align: inherit;
+}
+.spread-period { font: italic clamp(1rem, 1.5vw, 1.35rem)/1.35 var(--site-font-body); color: var(--site-muted); }
+.day-switch { width: fit-content; color: var(--site-muted); font-size: .83rem; margin-top: .55rem; touch-action: pan-y; }
+.day-switch::before { content: ""; width: clamp(32px, 4vw, 72px); height: 1px; background: var(--site-border-hover); margin: 0 .5rem; }
+.day-switch button { min-width: 44px; }
+.day-switch button:first-child { order: -1; text-align: left; }
+html[data-theme] [data-mode=selected] .spread.is-active > a:first-of-type { grid-area: lead; align-self: center; }
+html[data-theme] [data-mode=selected] .spread.is-active > a:nth-of-type(2) { grid-area: side; }
+html[data-theme] [data-mode=selected] .spread.is-active > a:nth-of-type(3) { grid-area: end; }
+html[data-theme] [data-mode=selected] .spread.is-active.is-day > a:first-of-type { grid-area: side; align-self: end; }
+html[data-theme] [data-mode=selected] .spread.is-active.is-day > a:nth-of-type(2) { grid-area: lead; align-self: center; }
+html[data-theme] [data-mode=selected] .spread[data-layout=portrait] {
+  grid-template-columns: 35% 7% calc(18% - var(--gap) / 2) calc(18% - var(--gap) / 2);
+  grid-template-areas: "lead . copy copy" "lead . side end";
+  column-gap: var(--gap);
+  justify-content: center;
+}
+html[data-theme] [data-mode=selected] .spread[data-layout=diptych] {
+  grid-template-columns: 31% 31% 25%;
+  grid-template-areas: "lead side copy";
+  grid-template-rows: auto;
+  align-items: center;
+}
+.spread[data-layout=diptych] .spread-copy { align-self: center; }
+html[data-theme] [data-mode=selected] .spread:is([data-layout=scroll],[data-layout=moon]) {
+  grid-template-columns: 100%;
+  grid-template-rows: auto auto;
+  grid-template-areas: "strip" "copy";
+  gap: var(--gap);
+  align-items: center;
+}
+html[data-theme] [data-mode=selected] .print-scroll {
+  grid-area: strip;
+  display: grid;
+  grid-template-columns: 1fr 1.78fr 1fr;
+  gap: var(--gap);
+  align-items: center;
+}
+.spread:is([data-layout=scroll],[data-layout=moon]) .spread-copy { text-align: center; padding: .6rem 0; }
+.spread:is([data-layout=scroll],[data-layout=moon]) h2 { margin: .15em 0; font-size: clamp(1.8rem, 3vw, 3.2rem); }
+html[data-theme] [data-mode=selected] .spread[data-layout=moon] {
+  grid-template-columns: 1fr 1fr;
+  grid-template-areas: "lead side" "copy copy";
+  column-gap: 0;
+}
+html[data-theme] [data-mode=selected] .spread[data-layout=moon] a { aspect-ratio: 1.42; background: #000; }
+html[data-theme] [data-mode=selected] .spread[data-layout=moon] img { object-fit: contain; }
+
+@media (max-width: 960px) {
+  .gallery-foot, .gallery-head nav { font-size: .81rem; }
+}
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 581px) {
+
+  .gallery-head nav { gap: .9rem; }
+  .gallery-head, .gallery-foot { padding-block: .6rem; }
+  .gallery-foot { flex-wrap: wrap; gap: 0; padding-bottom: max(.6rem,env(safe-area-inset-bottom)); }
+  html[data-theme] [data-mode=selected] .spread.is-active {
+    width: 100%;
+    grid-template-columns: 56% 40%;
+    grid-template-areas: "lead lead" "copy side";
+    grid-template-rows: auto auto;
+    gap: 5vw 0;
+    align-items: center;
+  }
+  .spread h2 { font-size: clamp(1.5rem, 5.6vw, 2.1rem); }
+  .spread-copy { align-self: center; padding: 0; }
+  .spread-place { letter-spacing: .1em; }
+  .day-switch { margin-top: .2rem; }
+  html[data-theme] [data-mode=selected] .spread[data-layout=portrait] {
+    grid-template-columns: 52% 21% 21%;
+    grid-template-areas: "lead lead lead" "copy side end";
+    justify-content: space-between;
+    column-gap: 0;
+  }
+  html[data-theme] [data-mode=selected] .spread[data-layout=portrait] a:first-of-type {
+    width: min(100%, 35svh); justify-self: center;
+  }
+  html[data-theme] [data-mode=selected] .spread:is([data-layout=diptych],[data-layout=moon]) {
+    grid-template-areas: "lead side" "copy copy";
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+  }
+  .spread[data-layout=diptych] .spread-copy { text-align: center; }
+  html[data-theme] [data-mode=selected] .spread[data-layout=moon] a { aspect-ratio: .75; }
+  html[data-theme] [data-mode=selected] .spread[data-layout=scroll] {
+    grid-template-columns: 100%;
+    grid-template-areas: "strip" "copy";
+  }
+  html[data-theme] [data-mode=selected] .photo-wall__grid:has(.spread.is-active .print-scroll) { touch-action: auto; }
+  html[data-theme] [data-mode=selected] .print-scroll {
+    grid-template-columns: min(52vw, 29svh) min(92vw, 51.5svh) min(52vw, 29svh);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--site-border-hover) transparent;
+    padding-bottom: 8px;
+  }
+  html[data-theme] [data-mode=selected] .print-scroll a { scroll-snap-align: center; }
+  html[data-theme] [data-mode=selected] .print-scroll a:focus-visible { outline-offset: -3px; }
+}
+@media (max-width: 760px) and (max-height: 740px) and (orientation: portrait) {
+  html[data-theme] [data-mode=selected] .photo-wall__grid { margin-block: 12px; }
+  html[data-theme] [data-mode=selected] .spread[data-layout=portrait] a:first-of-type { width: min(100%, 31svh); }
+  .spread h2 { font-size: 1.38rem; }
+}
+@media (max-width: 370px) {
+  .gallery-head h1 { font-size: 1.16rem; }
+  .gallery-head nav { gap: .63rem; }
+}
+@media (orientation: landscape) and (max-height: 580px) {
+  .gallery-foot, .gallery-head, [data-mode=selected] .gallery-foot { padding-block: 1px; }
+  .gallery-foot { flex-wrap: nowrap; }
+  :root[data-theme] .photo-wall[data-mode=selected] { --folio: min(100%, max(460px, (100svh - 135px) * 2.05)); }
+  html[data-theme] [data-mode=selected] .photo-wall__grid { margin-block: 12px; }
+  html[data-theme] [data-mode=selected] .spread.is-active {
+    width: var(--folio);
+    gap: 8px;
+    align-items: center;
+  }
+  html[data-theme] [data-mode=selected] .spread:is([data-layout=time],[data-layout=landscape]) {
+    width: min(100%, 205svh);
+    grid-template-columns: 41% 28% 26%;
+    grid-template-areas: "lead copy side";
+    grid-template-rows: auto;
+  }
+  .spread-copy { padding-top: 0; align-self: center; }
+  .spread h2, .spread:is([data-layout=scroll],[data-layout=moon]) h2 { font-size: 1.45rem; }
+  .spread-period { font-size: .88rem; }
+  .day-switch { margin-top: 0; }
+  html[data-theme] [data-mode=selected] .spread:is([data-layout=moon],[data-layout=scroll]) {
+    width: min(100%, max(340px, (100svh - 220px) * 2.76));
+  }
+  html[data-theme] [data-mode=selected] .spread.is-active.is-day > a:first-of-type { align-self: center; }
+  html[data-theme] [data-mode=selected] .spread[data-layout=moon] a { aspect-ratio: 1.42; }
+  html[data-theme] [data-mode=selected] .print-scroll { grid-template-columns: 1fr 1.78fr 1fr; padding: 0; }
+}

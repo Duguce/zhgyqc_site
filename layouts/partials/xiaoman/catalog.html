@@ -29,7 +29,7 @@
         {{- $preview := .resource.Resize (printf "%dx webp q82" (int (math.Min 480 .resource.Width))) -}}
         {{- $items = merge $items (dict .id (dict "alt" .alt "src" $preview.RelPermalink "focus" .focus)) -}}
       {{- end -}}
-      {{- $layout := .Params.exhibit | default dict -}}
+      {{- $layout := (site.Data.xiaoman | default dict).film | default .Params.exhibit | default dict -}}
       {{- $film = dict "frames" $frames "groups" ($layout.groups | default dict)
           "portrait" ($layout.portrait | default slice) "landscape" ($layout.landscape | default slice) -}}
     {{- else -}}

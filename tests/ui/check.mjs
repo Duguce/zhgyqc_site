@@ -8,7 +8,9 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { checkCitySpots } from './city-spots.mjs';
+import { profile } from './profile.mjs';
+import { checkInteractions, checkLongLabels, checkPublications, palette } from './content.mjs';
 
 const require = createRequire(import.meta.url);
 const playwright = require('playwright');
@@ -112,76 +114,6 @@ async function checkStarter(directory) {
   await page.close();
 }
 
-// Stress actual containers, including the clipped page wrapper where a
-// document-level scrollWidth check alone would miss overflowing text.
-async function checkLongLabels(page) {
-  const clipped = await page.evaluate(async () => {
-    const changed = new Map();
-    for (const selector of ['.hero-name', '.hero-contact', '.pub-title', '.pub-authors',
-      '.pub-links a', '.timeline-title', '.nav-links a']) {
-      const element = document.querySelector(selector);
-      changed.set(element, [...element.childNodes]);
-      element.textContent = '跨语言 · ' + 'ResearchGroup'.repeat(6);
-    }
-    await document.fonts.ready;
-    const result = [...document.querySelectorAll('.wrapper, .hero, .pub-item, .nav, .nav-actions, .pub-body, .timeline-item')]
-      .filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className);
-    for (const [element, children] of changed) element.replaceChildren(...children);
-    return result;
-  });
-  assert.deepEqual(clipped, [], 'Overflow at ' + page.viewportSize().width + ': ' + clipped);
-}
-
-// Measure only the local fixture. No telemetry or test hooks ship to readers.
-async function profile() {
-  // Use an independent browser clock. The visual fixtures freeze the date.
-  const page = await browser.newPage();
-  await page.route('**/*', localResponse);
-  await page.goto(site, { waitUntil: 'networkidle' });
-  await page.locator('.weather-layer canvas').waitFor();
-  const metrics = await page.evaluate(async () => {
-    const canvas = document.querySelector('.weather-layer canvas');
-    const ctx = canvas.getContext('2d');
-    const clear = ctx.clearRect;
-    let paints = 0;
-    ctx.clearRect = function (...args) {
-      paints++;
-      return clear.apply(this, args);
-    };
-    const start = performance.now();
-    await new Promise(resolve => setTimeout(resolve, 1200));
-    const seconds = (performance.now() - start) / 1000;
-    delete ctx.clearRect;
-    return {
-      firstContentfulPaintMs: performance.getEntriesByName('first-contentful-paint')[0]?.startTime,
-      loadMs: Math.round(performance.getEntriesByType('navigation')[0]?.loadEventEnd),
-      precipitationFps: Math.round(paints / seconds),
-      assets: performance.getEntriesByType('resource')
-        .map(entry => new URL(entry.name)).filter(url => url.origin === location.origin &&
-          /\.(css|js|woff2|webp|png|svg|jpe?g)$/.test(url.pathname)).map(url => url.pathname)
-    };
-  });
-  const { assets, ...report } = metrics;
-  const files = ['index.html', ...new Set(assets)];
-  report.htmlCssJsGzipBytes = report.fontBytes = report.imageBytes = 0;
-  for (const file of files) {
-    const data = await readFile(join(root, file));
-    if (/\.(html|css|js)$/.test(file)) report.htmlCssJsGzipBytes += gzipSync(data).length;
-    else if (file.endsWith('.woff2')) report.fontBytes += data.length;
-    else report.imageBytes += data.length;
-  }
-  await writeFile(join(output, 'profile.json'), JSON.stringify(report, null, 2) + '\n');
-  console.log('Local rain sample', report);
-  // Cold Chromium homepage, 1280 × 720 at 1x. Timings are diagnostic only.
-  if (ci && engine === 'chromium') {
-    for (const [metric, limit] of Object.entries({
-      htmlCssJsGzipBytes: 32 * 1024, fontBytes: 320 * 1024, imageBytes: 120 * 1024
-    })) {
-      assert.ok(report[metric] > 0 && report[metric] <= limit, metric + ': ' + report[metric]);
-    }
-  }
-}
-
 // Compare decoded pixels, ignoring small differences in text antialiasing.
 async function snapshot(page, name, png = null, tolerance = .001) {
   png ??= await page.screenshot({ animations: 'disabled' });
@@ -220,50 +152,6 @@ async function landscapes(page) {
   }
 }
 
-const palette = {
-  light: ['rgb(255, 255, 255)', 'rgb(36, 51, 67)', 'rgb(65, 78, 88)', 'rgb(128, 99, 37)', 'rgb(68, 95, 119)'],
-  dark: ['rgb(32, 40, 48)', 'rgb(232, 233, 229)', 'rgb(197, 203, 208)', 'rgb(208, 183, 130)', 'rgb(167, 193, 210)']
-};
-
-async function checkPublications(page, mode) {
-  const cards = await page.locator('.pub-item').evaluateAll(items => Promise.all(items.map(async card => {
-    const image = card.querySelector('.pub-thumb img');
-    image.loading = 'eager';
-    await image.decode();
-    // currentSrc decoded without srcset gives true resource pixels, whereas
-    // image.naturalWidth may be density-corrected by the browser.
-    const source = new Image();
-    source.src = image.currentSrc;
-    await source.decode();
-    const { width, height } = image.getBoundingClientRect();
-    const selectors = ['.pub-title', '.pub-authors', '.pub-venue-short', '.pub-links a'];
-    const range = document.createRange();
-    const box = card.getBoundingClientRect();
-    const lines = [...card.querySelectorAll('.pub-body > span')].map(el => {
-      range.selectNodeContents(el);
-      return [...range.getClientRects()].map(rect => [
-        rect.x - box.x, rect.y - box.y, rect.width, rect.height
-      ].map(Math.round));
-    });
-    const colors = selectors.map(s => getComputedStyle(card.querySelector(s)).color);
-    return {
-      layout: [box.width, box.height, width, height, ...lines],
-      palette: [getComputedStyle(card).backgroundColor, ...colors],
-      fit: getComputedStyle(image).objectFit,
-      density: width && height && Math.max(source.naturalWidth / width, source.naturalHeight / height),
-      title: card.querySelector('.pub-title').textContent.trim()
-    };
-  })));
-  assert.ok(cards.length);
-  for (const card of cards) {
-    assert.deepEqual(card.palette, palette[mode], card.title);
-    assert.equal(card.fit, 'contain', card.title);
-    assert.ok(card.density >= 2, card.title + ' has an undersized thumbnail');
-  }
-  return cards.map(card => card.layout);
-}
-
-// Keep the page usable during an outage, reject malformed data, then recover.
 async function checkWeatherRecovery() {
   const page = await browser.newPage({ reducedMotion: 'reduce' });
   page.on('pageerror', error => errors.push(error.message));
@@ -312,65 +200,6 @@ async function checkPhone() {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.locator('.weather-layer canvas').waitFor({ state: 'detached' });
   await page.close();
-}
-
-async function checkInteractions(page) {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto(site + '/moments/');
-  await page.evaluate(() => document.fonts.ready);
-  const photos = page.locator('.collection-photos');
-  for (const width of [1280, 768, 390, 320]) {
-    await page.setViewportSize({ width, height: 780 });
-    const link = await photos.boundingBox();
-    const row = await page.locator(width > 480 ? '.collection-intro p' : '.collection-intro h1').boundingBox();
-    assert.ok(link.height >= 44 && link.x > row.x + row.width);
-    assert.ok(Math.abs(link.y + link.height / 2 - row.y - row.height / 2) < 2);
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  }
-
-  await photos.press('Enter');
-  await page.waitForURL(site + '/photos/');
-  const tiles = page.locator('.photo-wall__tile');
-  // Reject one full-size request, including a possible prefetch. The preview
-  // must remain usable, and retry must load the same tile without navigating.
-  const next = await tiles.nth(1).evaluate(tile => tile.href);
-  const rejectPhoto = route => route.fulfill({ status: 503, body: 'temporarily unavailable' });
-  await page.route(next, rejectPhoto);
-  await tiles.first().press('Enter');
-  const full = page.locator('dialog[open] img:not([data-preview])');
-  await full.waitFor();
-  await page.keyboard.press('ArrowRight');
-  const retry = page.locator('dialog [data-retry]');
-  await retry.waitFor();
-  await page.locator('dialog [data-preview]').waitFor();
-  await page.unroute(next, rejectPhoto);
-  await retry.click();
-  await page.waitForFunction(url => document.querySelector('dialog img:not([data-preview])')?.src === url, next);
-  assert.equal(await full.count(), 1);
-  assert.ok(await retry.isHidden());
-  assert.equal(await page.locator('.landscape, .weather-layer canvas').count(), 0);
-  await page.keyboard.press('Escape');
-  await page.locator('dialog').waitFor({ state: 'hidden' });
-  assert.ok(await tiles.first().evaluate(tile => document.activeElement === tile));
-
-  await page.goto(site + '/blogs/');
-  await page.locator('.scholar-pagination [rel="next"]').click();
-  await page.waitForURL('**/blogs/page/2/');
-  assert.equal(await page.locator('.pagination-pages [aria-current]').textContent(), '2');
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-
-  // This post includes Chinese section IDs and several code blocks.
-  await page.goto(site + '/blogs/2023-03-18-steps-to-run-a-django-blog-project-in-aliyun/');
-  await page.evaluate(() => document.fonts.ready);
-  await page.locator('.scholar-toc summary').click();
-  const links = page.locator('.scholar-toc a');
-  await links.first().click();
-  await page.locator('.scholar-toc a[aria-current="location"]').waitFor({ state: 'attached' });
-  const hash = new URL(page.url()).hash;
-  await links.nth(1).evaluate(link => document.getElementById(decodeURIComponent(link.hash.slice(1))).scrollIntoView());
-  await page.waitForFunction(() => document.querySelectorAll('.scholar-toc a')[1].ariaCurrent === 'location');
-  assert.equal(new URL(page.url()).hash, hash);
-  assert.equal(await page.locator('.landscape, .weather-layer canvas').count(), 0);
 }
 
 async function run() {
@@ -476,14 +305,15 @@ async function run() {
   forecast = rain;
   await page.evaluate(() => dispatchEvent(new Event('online')));
   await page.locator('.weather-layer canvas').waitFor();
-  await checkInteractions(page);
+  await checkInteractions(page, site);
   await checkGallery(page, site);
+  await checkCitySpots(page, site);
   await page.close();
   if (engine === 'chromium') await checkTouchGallery(browser, localResponse, site);
   if (engine === 'chromium') await checkWeatherRecovery();
   if (engine === 'webkit' || engine === 'chromium') await checkPhone();
   forecast = rain;
-  await profile();
+  await profile({browser, site, localResponse, root, output, ci, engine});
   assert.deepEqual(errors, []);
   console.log(engine, update ? 'Saved references in' : 'Passed visual checks against', baseline);
 }

@@ -148,6 +148,26 @@ def verify(site, hugo):
     render("https://example.org/project/")
     expect("photos", "photo-wall__tile", 2)
     expect("photos", "moment-the-ridge", 0)
+    # Two shoots can share a filename. Select by source path in the legacy
+    # front matter format and verify that the second one opens first.
+    second = album.parent / "hill"
+    second.mkdir()
+    shutil.copy(site / "assets/images/route.png", second / "01.png")
+    section = site / "content/photos/_index.md"
+    original = section.read_text()
+    section.write_text(original.replace("outputs:", "series:\n  - title: Hill\n"
+                                       "    prints: [photos/2024/hill/01.png]\noutputs:"))
+    render("https://example.org/project/")
+    expect("photos", "photo-wall__tile", 3)
+    expect("photos", "data-series=", 1)
+    html = (public / "photos/index.html").read_text()
+    if "photo-2024-hill-01" not in html.split("</section>")[0]:
+        raise ValueError("Selected the wrong 01.png")
+    section.write_text(section.read_text().replace("photos/2024/hill/01.png", "'01'"))
+    result = subprocess.run([hugo], cwd=site, env=env, capture_output=True, text=True)
+    if not result.returncode or "ambiguous print" not in result.stdout + result.stderr:
+        raise ValueError("Ambiguous short name accepted for two 01.png files")
+    section.write_text(original)
     album.parent.rename(site.parent / "album")
 
     for option, invalid in (("weather_refreshminutes", "90"), ("weather_country", "XYZ"),

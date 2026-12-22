@@ -1,0 +1,18 @@
+# Hugo 0.128 cannot decode the two flower JPEG headers. Only optical
+# values transcribed from the originals are exposed in the viewer.
+moments/2026-04-09-beihang-spring-flowers/images/beihang-white-flowers.jpg:
+  exposure: {focallength: 5.59, fnumber: 1.8, exposuretime: 0.009994827, isospeedratings: 160}
+  trim_bottom: 0.09
+moments/2026-04-09-beihang-spring-flowers/images/beihang-pink-flowers.jpg:
+  exposure: {focallength: 13.85, fnumber: 2.6, exposuretime: 0.009995011, isospeedratings: 1250}
+  trim_bottom: 0.09
+moments/2026-10-24-fenghuangling-autumn-hike/images/fenghuangling-white-dog.jpg:
+  focus: "48% 65%"
+moments/2026-01-31-temple-of-heaven-night-tour/images/temple-of-heaven-evening.jpg:
+  focus: "52% 57%"
+moments/2026-05-16-temple-of-heaven-weekend/images/imperial-vault-of-heaven.jpg:
+  focus: "50% 35%"
+moments/2025-12-06-xian-city-walk/images/big-wild-goose-pagoda.jpg:
+  focus: "50% 18%"
+moments/2025-12-06-xian-city-walk/images/xian-bell-tower-night.jpg:
+  focus: "50% 28%"

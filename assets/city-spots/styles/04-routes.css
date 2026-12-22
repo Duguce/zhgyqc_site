@@ -1,0 +1,130 @@
+/* ── Route Display ── */
+.city-spots-route-bar { display: flex; align-items: center; gap: 0.45rem; margin-top: 0.25rem; }
+
+.city-spots-route-info {
+  flex: 1; min-width: 0;
+  padding: 0.42rem 0.6rem;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(10,138,235,0.05), rgba(232,149,10,0.04));
+  font-size: 0.73rem; color: var(--muted);
+  line-height: 1.4;
+  border: 1px solid rgba(10,138,235,0.08);
+}
+.city-spots-route-info strong { color: var(--accent-deep); font-weight: 750; }
+.city-spots-route-info.is-hidden { display: none; }
+
+/* ── Route Strategy Selector ── */
+.city-spots-strategy {
+  display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: var(--radius-md);
+  background: rgba(11,18,33,0.02);
+  border: 1px solid var(--border);
+}
+.city-spots-strategy.is-hidden { display: none; }
+.city-spots-strategy__label {
+  font-size: 0.72rem; font-weight: 700; color: var(--muted);
+  letter-spacing: 0.02em; white-space: nowrap;
+}
+.city-spots-strategy__radio {
+  display: inline-flex; align-items: center; gap: 0.25rem;
+  font-size: 0.75rem; font-weight: 600; color: var(--ink);
+  cursor: pointer; white-space: nowrap;
+}
+.city-spots-strategy__radio input[type="radio"] {
+  accent-color: var(--accent); margin: 0;
+}
+.city-spots-strategy--mode {
+  margin-top: 0.3rem;
+}
+
+/* ── Per-segment traffic info ── */
+.city-spots-item__traffic {
+  margin-top: 0.32rem; padding-top: 0.32rem;
+  border-top: 1px dashed var(--border);
+  font-size: 0.72rem; color: var(--muted);
+  display: flex; align-items: center; gap: 0.35rem;
+}
+.city-spots-item__traffic strong {
+  color: var(--accent-deep); font-weight: 700;
+}
+.city-spots-seg-mode {
+  display: inline-flex; align-items: center; gap: 0.2rem;
+  margin-left: auto; flex-shrink: 0;
+}
+.city-spots-seg-btn {
+  width: 1.55rem; height: 1.55rem;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #fff;
+  font-size: 0.6rem; line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  opacity: 0.45;
+  transition: opacity 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.city-spots-seg-btn:hover { opacity: 0.85; border-color: var(--accent-border); }
+.city-spots-seg-btn.sel {
+  opacity: 1;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(10,138,235,0.18);
+}
+
+.city-spots-item--routed {
+  border-left: 3px solid var(--accent);
+}
+
+.city-spots-seq-badge {
+  flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.55rem; height: 1.55rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-deep));
+  color: #fff;
+  font-size: 0.68rem; font-weight: 750; letter-spacing: -0.02em;
+  box-shadow: 0 3px 10px rgba(10,138,235,0.3);
+}
+.city-spots-seq-badge--start {
+  background: linear-gradient(135deg, var(--success), var(--success-deep));
+  box-shadow: 0 3px 10px rgba(15,169,104,0.3);
+}
+.city-spots-seq-badge--end {
+  background: linear-gradient(135deg, var(--warning), var(--warning-deep));
+  box-shadow: 0 3px 10px rgba(232,149,10,0.3);
+}
+
+/* ── Endpoint Row ── */
+.city-spots-endpoint-row {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-bottom: 0.4rem;
+}
+.city-spots-endpoint__label {
+  display: flex; align-items: center; gap: 0.3rem;
+  font-size: 0.7rem; font-weight: 700; color: var(--muted);
+  margin-bottom: 0.22rem; letter-spacing: 0.02em;
+}
+.city-spots-endpoint__dot {
+  width: 7px; height: 7px; border-radius: 999px; flex-shrink: 0;
+}
+.city-spots-endpoint__dot--start {
+  background: linear-gradient(135deg, var(--success), var(--success-deep));
+  box-shadow: 0 2px 5px rgba(15,169,104,0.35);
+}
+.city-spots-endpoint__dot--end {
+  background: linear-gradient(135deg, var(--warning), var(--warning-deep));
+  box-shadow: 0 2px 5px rgba(232,149,10,0.35);
+}
+
+/* ── Animations ── */
+@keyframes cs-fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes cs-rise-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.99); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes cs-pulse {
+  0%, 100% { box-shadow: 0 4px 16px rgba(232,149,10,0.45), 0 1px 3px rgba(0,0,0,0.15); }
+  50%      { box-shadow: 0 4px 28px rgba(232,149,10,0.65), 0 1px 3px rgba(0,0,0,0.2); }
+}

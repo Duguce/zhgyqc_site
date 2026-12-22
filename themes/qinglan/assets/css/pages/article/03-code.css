@@ -1,0 +1,129 @@
+/* ── Code blocks ── */
+.code-block {
+  position: relative;
+  margin: 1.8rem 0;
+}
+.scholar-body__content pre {
+  background: var(--sa-surface);
+  border: none;
+  border-radius: var(--sa-radius);
+  padding: 2.75rem 1.15rem 1.1rem;
+  color: var(--site-ink);
+  font-size: 0.9rem;
+  font-family: var(--site-font-code);
+  overflow-x: auto;
+  overflow-y: hidden;
+  position: relative;
+  margin: 0;
+  line-height: 1.65;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sa-border) transparent;
+}
+.scholar-body__content pre::-webkit-scrollbar {
+  height: 9px;
+}
+.scholar-body__content pre::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scholar-body__content pre::-webkit-scrollbar-thumb {
+  background: var(--sa-border);
+  border-radius: 999px;
+  border: 2px solid var(--sa-surface);
+}
+/* Soft edge that only appears while there is more code to the right. */
+.code-block::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  bottom: 10px;
+  right: 1px;
+  width: 3rem;
+  border-radius: 0 var(--sa-radius) var(--sa-radius) 0;
+  background: linear-gradient(90deg, transparent, var(--sa-surface) 72%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--site-duration-color);
+}
+.code-block.is-scrollable:not(.is-at-end)::after {
+  opacity: 1;
+}
+.code-block .code-lang {
+  position: absolute;
+  top: .82rem;
+  left: 1.15rem;
+  color: var(--sa-muted);
+  font: 500 .7rem/1.5 var(--site-font-ui);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.scholar-body__content pre code {
+  background: transparent;
+  padding: 0;
+  border: none;
+  font-size: inherit;
+}
+.code-tools {
+  position: absolute;
+  top: .4rem;
+  right: .55rem;
+  z-index: 1;
+  display: flex;
+  gap: .35rem;
+}
+.code-tools button {
+  min-height: 2rem;
+  min-width: 3.6rem;
+  padding: .2rem .7rem;
+  transition: background-color var(--site-duration-color), color var(--site-duration-color);
+  font: 500 .75rem/1.5 var(--site-font-ui);
+  border: 1px solid var(--sa-border);
+  border-radius: var(--sa-radius-sm);
+  background: var(--sa-card-bg);
+  color: var(--sa-ink-soft);
+  cursor: pointer;
+}
+.code-tools button:hover, .code-tools button[aria-pressed="true"], .code-copy.is-copied {
+  background: var(--sa-accent);
+  color: var(--site-on-accent);
+  border-color: var(--sa-accent);
+}
+.code-tools button:focus-visible {
+  outline: 2px solid var(--sa-accent);
+  outline-offset: 2px;
+}
+.code-block.is-wrapped :is(pre, code, .line) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .code-tools button { padding-inline: .5rem; }
+  .code-block .code-lang { max-width: 24%; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* Hugo Chroma tokens inherit the site's appearance, even on theme changes. */
+.chroma {
+  --syntax-keyword: #6c3c92;
+  --syntax-string: #196646;
+  --syntax-name: #215f90;
+  --syntax-number: #93461e;
+}
+:root[data-theme="dark"] .chroma {
+  --syntax-keyword: #d9adff;
+  --syntax-string: #96d9b9;
+  --syntax-name: #91ccff;
+  --syntax-number: #ffc19a;
+}
+.chroma :is(.k,.kc,.kd,.kn,.kp,.kr,.kt,.ow) { color: var(--syntax-keyword); font-weight: 600; }
+.chroma :is(.s,.sa,.sb,.sc,.dl,.sd,.s1,.s2,.se,.sh,.si,.sx,.sr,.ss) { color: var(--syntax-string); }
+.chroma :is(.nb,.nf,.nc,.nd,.nn,.nt,.fm,.bp) { color: var(--syntax-name); }
+.chroma :is(.m,.mf,.mh,.mi,.mo,.mb,.il) { color: var(--syntax-number); }
+.chroma :is(.c,.ch,.cm,.cp,.cpf,.c1,.cs) { color: var(--site-muted); font-style: italic; }
+.scholar-body__content :not(pre) > code {
+  background: var(--sa-surface);
+  padding: 0.14rem 0.45rem;
+  border-radius: 0.3rem;
+  font-size: 0.88rem;
+  color: var(--sa-ink-soft);
+  font-family: "JetBrains Mono", "Fira Code", monospace;
+  border: 1px solid var(--sa-border-soft);
+}

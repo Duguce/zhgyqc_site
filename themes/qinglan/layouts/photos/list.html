@@ -1,5 +1,5 @@
 {{ define "main" }}
-{{ $photos := partial "media/gallery-photos.html" . }}
+{{ $photos := partial "gallery/collect.html" . }}
 {{ if not $photos }}
 <main class="content not-found">
   <h1>{{ .Title }}</h1>
@@ -7,11 +7,11 @@
   <a href="{{ .Site.Home.RelPermalink }}">Back to home</a>
 </main>
 {{ else }}
-{{ $book := partial "media/series.html" (dict "page" . "photos" $photos) }}
+{{ $book := partial "gallery/series.html" (dict "page" . "photos" $photos) }}
 {{ $count := len $book.series }}
 <main class="photo-wall" data-mode="{{ if $count }}selected{{ else }}index{{ end }}" aria-label="{{ .Title }}">
   <header class="gallery-head">
-    <h1><a href="{{ .Site.Home.RelPermalink }}" aria-label="{{ .Title }} · Home">{{ .Title }}</a></h1>
+    <h1>{{ .Title }}</h1>
     <nav aria-label="Gallery views">
       {{ if $count }}
         <button data-mode="selected" aria-pressed="true">Selected</button>
@@ -37,13 +37,13 @@
         </div>
         {{ if in (slice "scroll" "ribbon") .layout }}<div class="print-scroll">{{ end }}
         {{ range $j, $photo := .prints }}
-          {{ partial "media/print.html" (dict "page" $ "photo" $photo "selected" true "lead" (eq $j 0) "first" (eq $i 0)) }}
+          {{ partial "gallery/print.html" (dict "page" $ "photo" $photo "selected" true "lead" (eq $j 0) "first" (eq $i 0)) }}
         {{ end }}
         {{ if in (slice "scroll" "ribbon") .layout }}</div>{{ end }}
       </section>
     {{ end }}
     {{ range $book.archive }}
-      {{ partial "media/print.html" (dict "page" $ "photo" . "selected" false "lead" false "first" false) }}
+      {{ partial "gallery/print.html" (dict "page" $ "photo" . "selected" false "lead" false "first" false) }}
     {{ end }}
   </div>
   <footer class="gallery-foot">
@@ -57,28 +57,7 @@
     <span class="index-count">{{ len $photos }} photograph{{ if ne (len $photos) 1 }}s{{ end }}</span>
     {{ with (partialCached "site/sections.html" site).moments }}<a class="index-back" href="{{ .RelPermalink }}">Moments ↗</a>{{ end }}
   </footer>
-  <dialog class="photo-wall__viewer" aria-label="Photo viewer">
-    <div class="viewer-head">
-      <button type="button" data-details aria-controls="print-details" aria-expanded="false">Details</button>
-      <button type="button" class="photo-wall__control" data-close aria-label="Close photo" autofocus></button>
-    </div>
-    <div class="photo-wall__frame">
-      <img class="photo-wall__image" data-preview alt="" fetchpriority="high" decoding="async" draggable="false" hidden>
-      <button type="button" class="photo-wall__control photo-wall__retry" data-retry hidden>Retry full-size image</button>
-    </div>
-    <aside id="print-details" aria-label="Photograph details" hidden>
-      <div data-caption></div>
-      <div data-date></div>
-      <div data-exposure></div>
-      <a data-moment>Read the moment ↗</a>
-    </aside>
-    <div class="photo-wall__toolbar">
-      <button type="button" class="photo-wall__control" data-step="-1" aria-label="Previous photo"></button>
-      <span class="photo-wall__position" aria-hidden="true"></span>
-      <button type="button" class="photo-wall__control" data-step="1" aria-label="Next photo"></button>
-    </div>
-    <span class="visually-hidden" aria-live="polite"></span>
-  </dialog>
+  {{ partial "gallery/viewer.html" . }}
 </main>
 {{ $gallery := resources.Get "js/gallery/photo-wall.js" | js.Build (dict "minify" true "target" "es2020") | fingerprint }}
 <script defer src="{{ $gallery.RelPermalink }}" integrity="{{ $gallery.Data.Integrity }}" crossorigin="anonymous"></script>

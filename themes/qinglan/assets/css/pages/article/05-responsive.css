@@ -1,0 +1,79 @@
+/* ── Responsive ── */
+@media (max-width: 720px) {
+  .content.scholar-content { padding: 0 16px; }
+  .scholar-content + .footer { --footer-inset: 16px; }
+  .scholar-hero {
+    padding-bottom: 1.4rem;
+    margin-bottom: 1.4rem;
+  }
+  .scholar-comments {
+    margin-top: 1.4rem;
+    padding-top: 1rem;
+  }
+  .scholar-nav { grid-template-columns: 1fr; }
+  .scholar-nav__card.is-next { grid-column: 1; text-align: left; }
+}
+
+/* ═══ Smooth scrolling ═══ */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+/* ═══ Custom selection ═══ */
+.scholar-article ::selection {
+  background: var(--site-border);
+  color: var(--sa-ink);
+}
+
+/* ═══ Heading anchor links ═══ */
+.scholar-body__content h2,
+.scholar-body__content h3 {
+  position: relative;
+  /* Clears the sticky site header when jumping from the outline. */
+  scroll-margin-top: var(--heading-offset, 5.5rem);
+}
+/* Top-level entries have a stronger base color than nested entries. */
+.scholar-body__toc nav a:is(:hover, :focus-visible, [aria-current]),
+.scholar-body__content :target:is(h2, h3) { color: var(--site-accent-hover); }
+.scholar-body__toc a[aria-current] {
+  box-shadow: -2px 0 var(--sa-accent);
+  background: linear-gradient(90deg, var(--site-accent-wash), transparent);
+}
+.scholar-body__content .heading-anchor {
+  position: absolute;
+  left: -1.15rem;
+  top: 0;
+  font-size: 1rem;
+  color: var(--sa-muted);
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity var(--site-duration-color);
+  line-height: inherit;
+  font-weight: 400;
+}
+.scholar-body__content h2:hover .heading-anchor,
+.scholar-body__content h3:hover .heading-anchor,
+.scholar-body__content h2:focus-within .heading-anchor,
+.scholar-body__content h3:focus-within .heading-anchor {
+  opacity: 0.5;
+}
+.scholar-body__content .heading-anchor:is(:hover, :focus-visible) {
+  opacity: 1;
+  color: var(--sa-accent);
+}
+
+/* Native list markers preserve numbering across nested lists and ol[start]. */
+.scholar-body__content :is(ul, ol):not(.scholar-tags ul) {
+  padding-inline-start: 1.5rem;
+  margin: .8rem 0 1.2rem;
+}
+.scholar-body__content :is(ul, ol):not(.scholar-tags ul) > li {
+  padding-inline-start: .2rem;
+  margin-bottom: .45rem;
+}
+.scholar-body__content li::marker {
+  color: var(--sa-accent);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}

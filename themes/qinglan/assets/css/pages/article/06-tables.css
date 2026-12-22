@@ -1,0 +1,91 @@
+/* ═══ Table styling ═══ */
+.scholar-body__content .table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 1.4rem 0;
+  scrollbar-width: thin;
+}
+.scholar-body__content table {
+  width: 100%;
+  min-width: 34rem;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  margin: 0;
+  border: 1px solid var(--sa-border);
+}
+.scholar-body__content thead {
+  background: var(--sa-surface);
+}
+.scholar-body__content thead th {
+  font-weight: 620;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sa-ink);
+  padding: 0.65rem 1rem;
+  border-bottom: 2px solid var(--sa-border);
+  text-align: left;
+}
+.scholar-body__content tbody td {
+  padding: 0.55rem 1rem;
+  border-bottom: 1px solid var(--sa-border-soft);
+  color: var(--sa-ink-soft);
+}
+.scholar-body__content tbody tr:nth-child(even) {
+  background: var(--sa-surface);
+}
+.scholar-body__content tbody tr:hover {
+  background: var(--sa-surface-alt);
+}
+
+/* ═══ Image display ═══ */
+.scholar-body__content img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin-inline: auto;
+  border-radius: var(--site-radius-sm);
+}
+.scholar-body__content figure {
+  margin: 1.6rem 0;
+  text-align: center;
+}
+.scholar-body__content figcaption {
+  margin-top: 0.6rem;
+  font-size: 0.8rem;
+  color: var(--sa-muted);
+  font-style: normal;
+}
+/* Photo notes are written as centred raw HTML blocks: give the block room and
+   treat the italic line under the picture as a caption. */
+.scholar-body__content div[align="center"] {
+  margin: 1.9rem 0;
+}
+.scholar-body__content div[align="center"] p {
+  margin: 0.7rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: var(--sa-muted);
+}
+.scholar-body__content div[align="center"] p em { font-style: normal; }
+/* A portrait photo at full column width eats a whole screen, so cap the height
+   and let the width follow instead of the authored percentage. */
+.scholar-article[data-variant="moments"] .scholar-body__content img {
+  width: auto;
+  max-height: 62vh;
+}
+
+/* ═══ Maths ═══
+   Long display equations scroll on their own instead of stretching the column. */
+mjx-container[jax="CHTML"][display="true"] {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.35rem 0;
+  margin: 1.2rem 0 !important;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sa-border) transparent;
+}
+mjx-container[jax="CHTML"]:focus,
+mjx-container[jax="CHTML"] svg:focus {
+  outline: none;
+}

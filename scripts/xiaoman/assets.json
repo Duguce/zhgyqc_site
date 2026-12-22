@@ -1,0 +1,40 @@
+{
+  "build": "make build-xiaoman",
+  "verify": "make check-xiaoman-assets",
+  "generators": [
+    {
+      "entry": "scripts/xiaoman/build.mjs",
+      "sources": ["scripts/xiaoman/model", "scripts/xiaoman/renderer", "assets/xiaoman/art/xiaoman.svg"],
+      "outputs": ["assets/models/xiaoman/companion.glb", "assets/models/xiaoman/companion.js"],
+      "consumers": ["layouts/partials/xiaoman/bundles.html", "layouts/partials/xiaoman/cascade.html"]
+    },
+    {
+      "entry": "scripts/xiaoman/camera/build.mjs",
+      "sources": ["scripts/xiaoman/camera"],
+      "outputs": ["assets/xiaoman/nest/rangefinder/qy35.glb"],
+      "consumers": ["layouts/partials/xiaoman/nest.html"]
+    },
+    {
+      "entry": "scripts/xiaoman/nest/build.mjs",
+      "sources": ["scripts/xiaoman/nest/world.js", "scripts/xiaoman/renderer", "scripts/xiaoman/workstation", "assets/xiaoman/nest", "assets/xiaoman/art/xiaoman.svg"],
+      "outputs": ["assets/models/xiaoman/cascade.js"],
+      "consumers": ["layouts/partials/xiaoman/cascade.html"]
+    },
+    {
+      "entry": "scripts/xiaoman/nest/bake.mjs",
+      "sources": ["scripts/xiaoman/lossless.mjs"],
+      "outputs": [
+        "assets/xiaoman/nest/cascade/bronze.webp",
+        "assets/xiaoman/nest/cascade/chalk.webp",
+        "assets/xiaoman/nest/cascade/elm.webp",
+        "assets/xiaoman/nest/cascade/fired.webp",
+        "assets/xiaoman/nest/cascade/granite.webp",
+        "assets/xiaoman/nest/cascade/irradiance.webp",
+        "assets/xiaoman/nest/cascade/lime.webp",
+        "assets/xiaoman/nest/cascade/nap.webp",
+        "assets/xiaoman/nest/cascade/washi.webp"
+      ],
+      "consumers": ["layouts/partials/xiaoman/cascade.html"]
+    }
+  ]
+}

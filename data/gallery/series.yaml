@@ -1,0 +1,60 @@
+# Paths are relative to content/. Order defines the Selected view.
+- title: From Day to Dusk
+  place: Beihai Park
+  period: August 2026
+  layout: time
+  prints:
+    - moments/2026-08-23-beihai-park-stroll/images/beihai-white-dagoba-night.jpg
+    - moments/2026-08-23-beihai-park-stroll/images/beihai-white-dagoba-day.jpg
+- title: Autumn Trails
+  place: Fenghuangling
+  period: October 2026
+  layout: portrait
+  prints:
+    - moments/2026-10-24-fenghuangling-autumn-hike/images/fenghuangling-autumn-leaves.jpg
+    - moments/2026-10-24-fenghuangling-autumn-hike/images/fenghuangling-white-dog.jpg
+    - moments/2026-10-24-fenghuangling-autumn-hike/images/fenghuangling-heavenly-ladder.jpg
+- title: Two Faces of the Moon
+  place: Night sky
+  period: June 2026
+  layout: moon
+  prints:
+    - moments/2026-06-01-capturing-the-moon/images/silver-moon.jpg
+    - moments/2026-06-01-capturing-the-moon/images/orange-moon.jpg
+- title: Beneath the Eaves
+  place: Temple of Heaven
+  period: Beijing, 2026
+  layout: portrait
+  prints:
+    - moments/2026-01-31-temple-of-heaven-night-tour/images/temple-of-heaven-evening.jpg
+    - moments/2026-05-16-temple-of-heaven-weekend/images/hall-of-prayer.jpg
+    - moments/2026-05-16-temple-of-heaven-weekend/images/imperial-vault-of-heaven.jpg
+- title: In Bloom
+  place: Beihang University
+  period: April 2026
+  layout: diptych
+  prints:
+    - moments/2026-04-09-beihang-spring-flowers/images/beihang-white-flowers.jpg
+    - moments/2026-04-09-beihang-spring-flowers/images/beihang-pink-flowers.jpg
+- title: Beyond the Ridge
+  place: The Great Wall
+  period: Winter 2026
+  layout: scroll
+  prints:
+    - photos/great-wall-along-the-ridge/great-wall-along-the-ridge.jpg
+    - photos/snow-dusted-mountain-ridge/snow-dusted-mountain-ridge.jpg
+    - photos/snow-on-green-leaves/snow-on-green-leaves.jpg
+- title: Echoes of Chang’an
+  place: Xi'an
+  period: December 2025
+  layout: diptych
+  prints:
+    - moments/2025-12-06-xian-city-walk/images/big-wild-goose-pagoda.jpg
+    - moments/2025-12-06-xian-city-walk/images/xian-bell-tower-night.jpg
+- title: After the Rain
+  place: Rainbows
+  period: November 2026
+  layout: landscape
+  prints:
+    - photos/shanghai-bund-rainbow/shanghai-bund-rainbow.jpg
+    - photos/rainbow-in-fountain-mist/rainbow-in-fountain-mist.jpg
