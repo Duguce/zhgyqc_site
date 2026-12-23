@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 export async function checkGallery(page, site) {
   const base = site + '/photos/';
   const wall = page.locator('main.photo-wall');
+  const home = wall.getByRole('link', {name:'Home', exact:true});
   const prints = wall.locator('.photo-wall__tile');
   const active = wall.locator('.spread.is-active');
   const viewer = wall.locator('dialog[open]');
@@ -23,6 +24,7 @@ export async function checkGallery(page, site) {
   await page.evaluate(() => document.fonts.ready);
   assert.equal(await wall.locator('h1').innerText(), 'Photographs');
   assert.equal(await wall.locator('h1 a, a:has(h1)').count(), 0);
+  assert.equal(await home.evaluate(a => a.href), site + '/');
   assert.equal(await wall.locator('.series-list').count(), 0);
   const ids = await prints.evaluateAll(links => links.map(a => a.id));
   assert.equal(ids.length, new Set(ids).size);
@@ -67,6 +69,14 @@ export async function checkGallery(page, site) {
 
   for (const [width,height] of [[320,640],[390,844],[844,390],[1366,768]]) {
     await page.setViewportSize({width,height});
+    assert.ok(await home.locator('svg').isVisible());
+    assert.equal(await home.locator('span').isVisible(), width > 560);
+    assert.ok(await home.evaluate(a => {
+      const rect = a.getBoundingClientRect();
+      const title = a.closest('header').querySelector('h1').getBoundingClientRect();
+      return rect.width >= 44 && rect.height >= 44 && rect.left >= title.right &&
+        rect.right <= a.nextElementSibling.getBoundingClientRect().left;
+    }), 'Home link overlaps gallery navigation at ' + width);
     const pager = await wall.locator('.series-paging').boundingBox();
     assert.ok(Math.abs(pager.x + pager.width / 2 - width / 2) < 1);
     for (let i = 0; i < await wall.locator('[data-series]').count(); i++) {
@@ -109,6 +119,8 @@ export async function checkGallery(page, site) {
   assert.equal(page.url(), base);
   assert.ok(await wall.locator('#great-wall-along-the-ridge').isVisible());
   await page.setViewportSize({width:320,height:780});
+  await home.click();
+  await page.waitForURL(site + '/');
 }
 
 // Chromium's touch dispatcher exercises implicit pointer capture on images.

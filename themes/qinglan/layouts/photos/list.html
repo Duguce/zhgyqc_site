@@ -12,7 +12,14 @@
 <main class="photo-wall" data-mode="{{ if $count }}selected{{ else }}index{{ end }}" aria-label="{{ .Title }}">
   <header class="gallery-head">
     <h1>{{ .Title }}</h1>
-    <nav aria-label="Gallery views">
+    <nav aria-label="Gallery navigation">
+      <a class="gallery-home" href="{{ .Site.Home.RelPermalink }}" aria-label="Home">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1.5 10.1Q3.1 10.3 5.25 9Q8 7.35 12 3.4Q16 7.35 18.75 9Q20.9 10.3 22.5 10.1"/>
+          <path d="M5.25 9v11.25h4.5v-6h4.5v6h4.5V9"/>
+        </svg>
+        <span>Home</span>
+      </a>
       {{ if $count }}
         <button data-mode="selected" aria-pressed="true">Selected</button>
         <button data-mode="index" aria-pressed="false">Index</button>
