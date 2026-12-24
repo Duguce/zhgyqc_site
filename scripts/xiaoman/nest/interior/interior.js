@@ -1,16 +1,17 @@
-import {lotusPanel} from './lotus.js';
+import {lotusPanel,leafFinish} from './lotus.js';
 import {polished} from '../materials/timber.js';
 import {spandrel,frieze,elevation,tenon} from '../architecture/joinery.js';
 import * as T from 'three';
 import {PI,box,mesh,surface,group} from '../core/studio.js';
+import {wallBays as bays,transom} from '../architecture/grid.js';
 
 // All bays share the same centre lines as the sliding doors and the roof.
-const bays=[0,1.84,3.76,5.58,7.42];
 const span=8.84/5;
 
 function furnishings(m){
-  const screen=m.transom=surface(0xffedd4,{map:m.fanlight,bumpMap:m.fanlight,bumpScale:.005,
-    emissiveMap:m.fanlight,emissive:0xffcb8b,emissiveIntensity:.24});
+  const screen=m.transom=surface(0xfff4df,{map:m.fanlight,bumpMap:m.fanlight,bumpScale:.005,
+    side:T.DoubleSide,emissiveMap:m.fanlight,emissive:0xffcb8b,emissiveIntensity:.24});
+  screen.name='Clerestory';
   function inlay(p,x,y,z,w,h){
     const g=new T.PlaneGeometry(w,h,4,4);
     const {uv,position}=g.attributes;
@@ -41,14 +42,15 @@ function walls(house,m,{inlay,plaster},carving){
       if(rear&&(x===grid[0]||x===grid.at(-1)))continue; // Corners share the side posts.
       box(p,m.wood,x,1.99,0,.218,3.98,.24,.009);
       box(p,m.oak,x,.122,.003,.258,.244,.26,.009);
-      for(const y of [.24,.286,2.83])box(p,m.brass,x,y,.003,.231,.018,.252);
+      box(p,m.oak,x,.266,.003,.231,.039,.252);
+      if(entry&&(x===grid[1]||x===grid[2]))box(p,m.brass,x,.24,.003,.233,.01,.254);
     }
     box(p,m.oak,0,2.961,.033,width+.24,.206,.246,.008);
     for(const x of grid.slice(1,-1))tenon(p,m,x,2.961,.156);
     // Narrow shadow steps above the rail keep the plaster set back.
     box(p,m.oak,0,2.837,.081,width,.037,.128);
     box(p,m.wood,0,3.1,.045,width+.26,.08,.275);
-    box(p,m.brass,0,3.048,.16,width+.218,.009,.008);
+    box(p,m.oak,0,3.048,.16,width+.218,.014,.011);
     box(p,m.oak,0,3.76,.015,width+.27,.224,.306);
     for(let j=1;j<grid.length;j++){
       const x=(grid[j-1]+grid[j])/2,w=Math.abs(grid[j]-grid[j-1])-.21;
@@ -66,11 +68,14 @@ function walls(house,m,{inlay,plaster},carving){
         box(p,m.oak,x,.334,.042,w,.668,.102);
         box(p,m.wood,x,.064,.068,w,.126,.113,.006);
         box(p,m.wood,x,.659,.069,w,.084,.12,.007);
-        box(p,m.brass,x,.616,.119,w,.009,.011);
+        box(p,m.oak,x,.616,.119,w,.012,.011);
         // Entry bays run in reverse order with a gap for the sliding doors.
         const first=entry?[null,4,null,2,0][j]:(rear?6:22)+2*(j-1);
-        carving.dado(p,x-w/4,.372,.096,w/2,first);
-        carving.dado(p,x+w/4,.372,.096,w/2,first+1);
+        // Uncarved returns frame the door and leave the painting a plain
+        // apron. The less visible back wall has a single landscape pair.
+        const feature=entry?j===4:rear?j===3:j===1||j===4;
+        carving.dado(p,x-w/4,.372,.096,w/2,feature?first:null);
+        carving.dado(p,x+w/4,.372,.096,w/2,feature?first+1:null);
         plaster(p,x,1.777,.026,w,2.16);
       }
       for(const side of [-1,1]){
@@ -81,7 +86,12 @@ function walls(house,m,{inlay,plaster},carving){
       // A narrow clerestory is centred over the entrance. Other bays
       // remain lime plaster so the room doesn't turn into a grid of lights.
       if(doorway){
-        for(let i=-1;i<=1;i++)inlay(p,x+i*w/3,3.395,.063,w/3,.52);
+        const {width,base,top}=transom,mid=(base+top)/2;
+        // One sheet of paper between the two faces of the opening.
+        for(let i=-1;i<=1;i++)inlay(p,x+i*width/3,mid,-.062,width/3,top-base);
+        for(const i of [-1.5,-.5,.5,1.5])
+          box(p,m.wood,x+i*width/3,mid,-.069,.038,top-base,.272);
+        for(const y of [base,top])box(p,m.oak,x,y,-.069,width,.036,.272);
       }else plaster(p,x,3.395,.026,w,.52);
     }
     p.updateMatrix();
@@ -102,7 +112,7 @@ function walls(house,m,{inlay,plaster},carving){
   // Cut the dado at the projecting sill of the moon window.
   for(const s of [-1,1]){
     box(house,m.oak,s*3.175,.321,.134,2.36,.642,.098);
-    for(let i=0;i<3;i++)carving.dado(house,s*(2.39+.785*i),.34,.186,.783,s<0?18-i:19+i);
+    for(let i=0;i<3;i++)carving.dado(house,s*(2.39+.785*i),.34,.186,.783,i===1?(s<0?17:20):null);
     box(house,m.wood,s*3.175,.626,.158,2.36,.07,.115,.005);
     box(house,m.oak,s*3.175,.051,.161,2.36,.096,.105);
   }
@@ -112,6 +122,7 @@ function ceiling(p,m,carving){
   const walnut=m.finish(surface(0xfff3df,{map:m.coffer,vertexColors:true,roughness:.69}),
     'elm',.22,.18,'ceiling');
   walnut.name='LotusCoffer';
+  leafFinish(walnut,m.wood.map);
   // Bearing beams sit directly on their posts. A stepped corbel carries
   // each end. Shallow coffer recesses keep the outside roof intact.
   for(const z of bays){
@@ -143,7 +154,7 @@ function ceiling(p,m,carving){
     for(let i=-2;i<=2;i++){
       const x=i*span,w=span-.1;
       if(i===0&&(j===2||j===3)){
-        const panel=mesh(p,lotusPanel(w,d),walnut,x,3.99,z);
+        const panel=mesh(p,lotusPanel(w,d,j===3),walnut,x,3.99,z);
         if(j===3)panel.rotation.y=PI;
       }else{
         for(let k=-3;k<=3;k++)box(p,m.overhead,x,4.004,z+k*d/7,w,.064,d/7-.004);

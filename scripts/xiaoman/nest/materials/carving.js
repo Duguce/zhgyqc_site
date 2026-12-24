@@ -122,7 +122,8 @@ export function carvings(m,maps){
   // shadow gap without putting another flat surface over the carving.
   function dado(p,x,y,z,width,id){
     const w=width-.028,h=.46;
-    insert(p,x,y,z,w,h,id);
+    if(id===null)box(p,m.wood,x,y,z-.005,w,h,.01);
+    else insert(p,x,y,z,w,h,id);
     for(const sign of [-1,1]){
       box(p,m.oak,x+sign*(width-.016)/2,y,z+.004,.016,.49,.035);
       box(p,m.oak,x,y+sign*.236,z+.004,width-.032,.022,.035);

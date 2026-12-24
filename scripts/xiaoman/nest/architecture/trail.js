@@ -2,11 +2,16 @@ import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {box,mesh,post,random,sin,cos} from '../core/studio.js';
 import {polished} from '../materials/timber.js';
+import {doorZ} from './grid.js';
 
 // World metres. The joists, bearing stones, paving and rails all use
 // the same survey, starting at the outer face of the door sill.
 export const bays=5,bayPitch=1.315,trestle=i=>-5.03-i*bayPitch;
 export const plankPitch=.246,plankStart=-5.078;
+// Widen the first six planks only. Both new corner posts sit on the
+// crossbeam, inboard of the last full-width plank's drip edge.
+export const platformHalf=1.37,railHalf=.87,platformRail=platformHalf-.12;
+export const platformBoards=6,platformEnd=plankStart-(platformBoards-.5)*plankPitch;
 export const boards=Math.ceil((plankStart-trestle(bays))/plankPitch)+1;
 export const landing=plankStart-(boards-.5)*plankPitch;
 export const bend=landing-1.96;
@@ -18,7 +23,7 @@ function section(x,y,z,angle){
 // The edge shared by two treads bisects their directions. This keeps
 // the inside of the turn walkable and the kerb stones flush at each joint.
 function survey(){
-  const rand=random(285),cuts=[section(bend,0,2.8,0)];
+  const rand=random(285),cuts=[section(bend,0,doorZ,0)];
   for(let i=1;i<=16;i++){
     const angle=1.48*T.MathUtils.smoothstep(i,1,12)+.68*T.MathUtils.smoothstep(i,11,16);
     const prev=cuts[i-1],run=.382+rand()*.026;
@@ -33,7 +38,7 @@ export const steps=survey();
 // Signed height is measured from the path rather than from sea level.
 // The rock shelf can rise around a step without poking through its top.
 export function nearestPath(x,z){
-  let distance=Math.hypot(x-T.MathUtils.clamp(x,bend,landing),z-2.8),height=0;
+  let distance=Math.hypot(x-T.MathUtils.clamp(x,bend,landing),z-doorZ),height=0;
   for(let i=1;i<steps.length;i++){
     const a=steps[i-1],b=steps[i],dx=b.x-a.x,dz=b.z-a.z;
     const u=T.MathUtils.clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz),0,1);
@@ -83,7 +88,7 @@ function rail(p,mat,a,b,drop,h,w){
 }
 
 function handrail(p,m,side){
-  let previous=[landing-.159,.743,2.8+.87*side];
+  let previous=[landing-.159,.743,doorZ+railHalf*side];
   for(let i=0;i<steps.length;i+=3){
     const a=steps[i],x=a.x+a.dx*.884*side,z=a.z+a.dz*.884*side;
     const y=a.y;
@@ -117,20 +122,20 @@ export function trail(p,m){
     }
   }
   // Four staggered courses turn the last riser into a level landing.
-  const apron=section(landing,0,2.8,0);
+  const apron=section(landing,0,doorZ,0);
   let a=apron;
   for(let i=1;i<=4;i++){
-    const b=section(T.MathUtils.lerp(landing,bend,i/4),0,2.8,0);
+    const b=section(T.MathUtils.lerp(landing,bend,i/4),0,doorZ,0);
     const split=(i%2?.31:-.23)+rand()*.13;
     for(const [left,right] of [[-1.05,split],[split,1.05]]){
       slab(p,m,a,b,left,right,rand()*.003,.19,.01,.94+rand()*.14,i-5);
     }
     a=b;
   }
-  box(p,m.sill,landing-.98,-.426,2.8,1.947,.49,2.027,.018);
-  box(p,m.sill,landing+.119,-.466,2.8,.27,.316,2.16,.013);
+  box(p,m.sill,landing-.98,-.426,doorZ,1.947,.49,2.027,.018);
+  box(p,m.sill,landing+.119,-.466,doorZ,.27,.316,2.16,.013);
   for(const side of [-1,1]){
-    const z=2.8+side*.87,x=landing-.159;
+    const z=doorZ+side*railHalf,x=landing-.159;
     box(p,m.sill,x,.056,z,.335,.145,.335,.015);
     box(p,m.sill,x,.367,z,.245,.53,.245,.012);
     box(p,m.sill,x,.641,z,.28,.066,.28,.008);

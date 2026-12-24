@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {wallLight} from '../interior/lighting.mjs';
 import {box,glow,group,mesh,post,surface,PI} from '../core/studio.js';
+import {doorZ} from './grid.js';
 
 // The chain and shade share a pivot. Gravity sets the natural period,
 // the shorter silk knot responds to the acceleration of its attachment.
@@ -78,7 +79,7 @@ export function lanterns(house,m,soft,{lanterns,silk,elm,bronze,wood}){
   trim.normalScale.setScalar(.27);
   const rigs=[];
   // Each elevation faces a different pair of paintings towards the path.
-  for(const [x,y,z,face] of [[-5.042,2.32,1.52,0],[-5.042,2.32,4.08,1],
+  for(const [x,y,z,face] of [[-5.042,2.32,doorZ-1.28,0],[-5.042,2.32,doorZ+1.28,1],
     [3,3.12,-.45,4],[-3,3.12,-.45,5]]){
     const gate=x< -4,front=z<0;
     const hook=gate?4.016:4.04;
@@ -86,7 +87,14 @@ export function lanterns(house,m,soft,{lanterns,silk,elm,bronze,wood}){
     post(house,m.brass,x,hook-.012,z,.041,.023,.026,12);
     // Cant the pair towards the middle of the bridge. The offset bearing
     // is housed in a projecting block under the gable tie.
-    if(gate)box(house,m.externalOak,-5.005,hook+.017,z,.19,.038,.147,.006);
+    if(gate){
+      // A small stepped cheek let into the tie, pinned on either side
+      // of the bronze ferrule. Keep the swing centre at the first link.
+      box(house,m.externalOak,-4.988,hook+.022,z,.23,.047,.17,.006);
+      box(house,m.exterior,-4.962,hook+.054,z,.216,.035,.192,.005);
+      for(const side of [-1,1])
+        post(house,m.brass,x,hook-.002,z+side*.059,.009,.007,.008,8);
+    }
     const yaw=(gate?-PI/2+(face?-.28:.28):PI)-face*PI/3;
     mesh(house,new T.TorusGeometry(.014,.004,6,14),m.brass,x,hook-.031,z).rotation.y=yaw;
     const pivot=group(house,x,hook-.039,z);

@@ -9,11 +9,13 @@ const ease=x=>clamp(x)**2*(3-2*clamp(x));
 const path=curve([[-3.6,1.8,-9.6],[-8.7,3.4,-11.6],[-15.4,5.2,-11.7],[-18.1,4.79,-5.15],
   [-14.63,2.32,2.32],[-10.2,1.49,2.8],[-6.8,1.48,2.8],[-4,1.51,2.8],
   [-1.71,1.62,3.59],[-.89,1.75,5.26],[0,1.78,5.99]]);
-// Ease the first and last metre without speeding up the threshold crossing.
+// Give the wider landing a moment of its own. Borrow time from the
+// straight approach and the indoor glide, keeping the 12.2 s handoff.
 function travel(t){
   const ramp=x=>x*x*(2-x);
   const p=t<.1?.1*ramp(t*10):t>.9?1-.1*ramp((1-t)*10):t;
-  return .46*p+.54*ease(t);
+  const landing=.012*ease((t-.385)/.145)-.026*ease((t-.521)/.145)+.014*ease((t-.65)/.179);
+  return .46*p+.54*ease(t)+landing;
 }
 // Camera, doors, feather drift and gaze share the original cue sheet.
 // Stretch only the arrival. The first glint and ambient motion use wall time.
@@ -84,17 +86,20 @@ export function journey(camera,scene,soft,m,door,options){
     // Let narrow viewports see the bend before we align with the rails.
     const bend=.247*(1-ease((camera.aspect-.46)/.95))*ease((u-.173)/.105)*(1-ease((u-.278)/.133));
     const turn=bend-1.215+2.192*ease(u/.248)-.977*ease((u-.248)/.194)
-      -Math.PI/2*ease((u-.615)/.355);
+      -Math.PI/2*ease((u-.655)/.328);
     // Hold a little more sky over the roofline until the rail takes over.
     const reveal=ease((u-.07)/.17)*(1-ease((u-.26)/.19));
     const sky=.068*(1-ease((u-.033)/.124));
+    // The framed painting is just above eye level on the bridge axis.
+    // Keep it in sight until the jamb passes, then follow the feather.
+    const painting=ease((u-.49)/.093)*(1-ease((u-.657)/.107));
     const down=.018-sky-.062*reveal+.386*ease(u/.31)-.404*ease((u-.31)/.17)
-      +.108*ease((u-.61)/.185)-(.108-.31/5.29)*ease((u-.795)/.205);
+      -.026*painting+.108*ease((u-.66)/.158)-(.108-.31/5.29)*ease((u-.818)/.182);
     // Lead the feather into the open valley, easing off as it turns
     // toward the eaves. No look-at feedback from a moving screen point.
     const breath=.008*sweep*sin(u*15.3)-.012*arc+.019*ease(u/.086)*(1-ease((u-.09)/.093));
     target.set(Math.cos(turn),-down+breath,sin(turn)).add(camera.position);
-    camera.fov=58+2.1*reveal-1.35*ease((u-.34)/.15)*(1-ease((u-.53)/.15))-9*ease((u-.68)/.32);
+    camera.fov=58+2.1*reveal-1.35*ease((u-.34)/.15)*(1-ease((u-.53)/.15))-2.2*painting-9*ease((u-.68)/.32);
     door(ease((u-.51)/.13)*(1-ease((u-.77)/.17)));
     approach(clamp(u+.078),ahead);
     fly(camera,target,ahead,cueAt(seconds),options.env?.gust??options.env?.wind??0,seconds);

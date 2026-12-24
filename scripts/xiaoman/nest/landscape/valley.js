@@ -24,12 +24,15 @@ function mist(scene,soft,clock,landscape){
   mat.color=scene.fog.color;
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,landscape);
-    shader.fragmentShader=clouds+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    shader.fragmentShader=clouds+'uniform vec3 slopeSun;'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
       float drift=layer(place.xz*.17+place.y*.28-vec2(advection,mistTime*.019));
       float curl=texture2D(grain,place.xy*.043+place.z*.012+drift*.058-vec2(advection*.04,mistTime*.001)).g;
       float edge=smoothstep(.18,.74,curl+drift*.43);
       diffuseColor.a*=.18+.76*edge;
-      diffuseColor.rgb*=mix(vec3(.72,.83,.96),vec3(1.13,1.09,1.04),edge);`);
+      diffuseColor.rgb*=mix(vec3(.72,.83,.96),vec3(1.13,1.09,1.04),edge);
+      // The high wisps catch warm light as the valley floor falls into shade.
+      float rim=smoothstep(.24,.66,curl)*(1.-edge*.52)*slopeSun.z;
+      diffuseColor.rgb+=rim*mix(vec3(.25,.135,.054),vec3(.089),slopeSun.y);`);
     shader.vertexShader='attribute vec4 centre; uniform float mistTime; varying vec3 place;\n'+shader.vertexShader.replace(
       '#include <project_vertex>',`
       float i=centre.w;
@@ -58,7 +61,7 @@ export function valley(scene,m,maps,soft,weights){
   const grain=turbulence(),clock={value:0};
   const humidity={value:0};
   const advection={value:0};
-  const landscape={basinLight:{value:scene.fog.color},growth:{value:m.phenology},humidity,advection,grain:{value:grain},mistTime:clock,seasons:{value:weights},conditions:{value:m.weather}};
+  const landscape={basinLight:{value:scene.fog.color},slopeSun:{value:m.sunlight},growth:{value:m.phenology},humidity,advection,grain:{value:grain},mistTime:clock,seasons:{value:weights},conditions:{value:m.weather}};
   const horizon=skyDome(scene,maps.sky,landscape,m.sunlight);
   scene.background=new T.Color(0xacc6de);
   const anchor=foundation(scene,m,landscape);
@@ -80,10 +83,12 @@ export function valley(scene,m,maps,soft,weights){
     terrain(color,t,e,alpha);
     scene.fog.color.lerp(color.copy(blue).lerp(beige,grazing*.86).lerp(dark,e.night?1-.21*Math.abs(e.light):0),alpha);
     const veil=e.veil||0;
-    scene.fog.density+=(.007+.014*veil+e.cloud*.011+(e.sky==='Fog'?.017:e.drizzle*.061)-scene.fog.density)*alpha;
+    // A little spring/summer dawn mist burns off as the sun climbs.
+    const dawn=e.night?0:(1-T.MathUtils.smoothstep(e.sun,.06,.36))*(weights.y+.54*weights.z);
+    scene.fog.density+=(.007+.006*dawn+.014*veil+e.cloud*.011+(e.sky==='Fog'?.017:e.drizzle*.061)-scene.fog.density)*alpha;
     humidity.value=T.MathUtils.smoothstep(scene.fog.density,.010,.035);
     scene.background.copy(scene.fog.color);
-    fog(t,.16*veil+(e.sky==='Fog'?.55:.37+.12*e.cloud+.096*weights.y),alpha);
+    fog(t,.16*veil+(e.sky==='Fog'?.55:.34+.12*e.cloud+.064*weights.y+.142*dawn),alpha);
     fall(dt,e);
   };
 }

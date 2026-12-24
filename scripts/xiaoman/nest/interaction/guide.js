@@ -56,6 +56,9 @@ export function guide(scene,soft,m,bookmark){
     const point=feather.position.copy(ahead);
     point.y+=.108*sin(phase)-.045+.027*wake;
     point.z+=.155*sin(phase*.85);
+    // Glide beside the painted sightline, back inside the open stile
+    // before the tail of the quill reaches the threshold.
+    point.z-=.163*smooth(t,5.18,5.73)*(1-smooth(t,6.01,6.64));
     if(air){
       front.subVectors(target,camera.position).normalize();
       right.set(-front.z,0,front.x).normalize();

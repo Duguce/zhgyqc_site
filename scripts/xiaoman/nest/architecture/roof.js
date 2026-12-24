@@ -2,12 +2,13 @@ import {panPitch,panCourses} from '../materials/patina.js';
 import {elevation,blossom,pendant,frieze,spandrel} from './joinery.js';
 import * as T from 'three';
 import {group,mesh,box,branch,random,PI} from '../core/studio.js';
+import {wallBays,gablePosts,gableTrim} from './grid.js';
 
 const eave=(x,t,s)=>[x,5.46-1.72*t+.37*t*t+.33*t**3*(x/5.25)**8,3.75+s*t*4.71];
 
 // The bedding follows the tile field. The spine gains height gradually
 // towards each stop, without lifting the lower ridge clear of the pans.
-const rise=x=>.146*(x/4.87)**4;
+const rise=x=>.112*(x/4.87)**4;
 function ridge(parent,clay){
   const path=Array.from({length:49},(_,i)=>{
     const x=4.87*(i/24-1);
@@ -41,9 +42,9 @@ function ridge(parent,clay){
 function ridgeEnd(parent,clay,side){
   const profile=new T.Shape();
   profile.moveTo(0,0);profile.lineTo(.54,0);profile.lineTo(.54,.22);
-  profile.bezierCurveTo(.55,.43,.697,.522,.823,.625);
-  profile.bezierCurveTo(.91,.692,.821,.753,.729,.713);
-  profile.bezierCurveTo(.49,.603,.404,.428,0,.404);
+  profile.bezierCurveTo(.55,.37,.619,.423,.71,.511);
+  profile.bezierCurveTo(.77,.568,.711,.627,.622,.59);
+  profile.bezierCurveTo(.446,.512,.343,.402,0,.398);
   profile.closePath();
   const end=mesh(parent,new T.ExtrudeGeometry(profile,{depth:.22,curveSegments:8,
     bevelThickness:.012,bevelSize:.012,bevelSegments:2}),clay,4.82*side,5.465,3.75-.11*side);
@@ -56,9 +57,9 @@ function ridgeEnd(parent,clay,side){
       const path=new T.CatmullRomCurve3(points.map(([u,v])=>new T.Vector3((4.82+u)*side,5.465+v,z)));
       mesh(parent,new T.TubeGeometry(path,24,r,7,false),clay);
     };
-    trace([[0,.32],[.22,.346],[.438,.419],[.636,.553],[.78,.673]],.019);
-    trace([[.11,.147],[.29,.17],[.493,.239],[.624,.394],[.696,.49]],.009);
-    trace([[.04,.202],[.32,.219],[.462,.301],[.396,.362],[.326,.311],[.374,.285]],.013);
+    trace([[0,.32],[.22,.337],[.411,.409],[.553,.494],[.684,.552]],.019);
+    trace([[.11,.147],[.29,.17],[.493,.239],[.569,.374],[.632,.452]],.009);
+    trace([[.04,.202],[.32,.219],[.454,.285],[.393,.353],[.324,.3],[.371,.277]],.013);
     blossomFacing(parent,clay,side*5.008,5.742,z,s);
   }
 }
@@ -105,7 +106,9 @@ function moulding(parent,material,path,section,axis){
   mesh(parent,g,material);
 }
 
-const lip=[[-.121,-.022],[-.121,-.172],[-.076,-.19],[-.014,-.19],
+// Run a drip groove along the bottom instead of cutting a flat soffit.
+const lip=[[-.121,-.022],[-.121,-.172],[-.076,-.19],[-.059,-.19],
+  [-.054,-.18],[-.043,-.18],[-.04,-.19],[-.014,-.19],
   [.002,-.175],[.002,-.153],[-.012,-.142],[-.012,-.068],
   [.005,-.058],[.005,-.032],[-.008,-.018]];
 const bead=[[-.015,-.117],[-.004,-.117],[.001,-.11],[.001,-.104],[-.004,-.098],[-.015,-.098]];
@@ -131,6 +134,9 @@ function overhang(p,m,s){
   for(const side of [-1,1]){
     const rake=Array.from({length:25},(_,i)=>eave(side*5.25,i/24,s));
     moulding(p,m.externalOak,rake,lip,[side,0,0]);
+    // Recessed lower edge of the bargeboard sits behind the purlin ends.
+    moulding(p,m.exterior,rake,[[-.104,-.18],[-.08,-.225],[-.05,-.232],
+      [-.04,-.221],[-.04,-.18]],[side,0,0]);
     moulding(p,m.exterior,rake,bead,[side,0,0]);
     moulding(p,m.roof,rake,[[.028,-.01],[.049,.001],[.049,.016],[.029,.028]],[side,0,0]);
     moulding(p,m.roof,rake,[[-.134,-.028],[.024,-.028],[.04,-.009],[.04,.059],
@@ -181,13 +187,15 @@ export function roof(house,m,carving){
         const j=i%profile.length;
         const x=-5.25+Math.floor(i/profile.length)*pitch+profile[j];
         const [a,y,z]=eave(x,t,s);
-        const raised=h+lift[j];
+        const tile=Math.min(49,Math.floor(i/profile.length));
+        // A slight warp at each lap, tapering to zero in the gutter.
+        // Individual hand-pressed covers share the continuous bed.
+        const kiln=fired[tile];
+        const raised=h+lift[j]*(1+.19*stock[tile]+.26*(kiln-1));
         const v=pos.length/3;
         pos.push(a,y+raised,z);
         uv.push(x/1.26,t*4);
-        const tile=Math.min(49,Math.floor(i/profile.length));
-        const kiln=fired[tile];
-        const shade=(.48+lift[j]*6.6)*row*kiln*(.98+.03*rand());
+        const shade=(.48+lift[j]*6.6)*row*kiln*(.98+.03*rand())*(1-.11*t*(1-lift[j]*11));
         color.push(shade*(.95+.14*stock[tile]),shade,shade*(1.058-.13*stock[tile]));
         if(i&&v>=cols){
           const u=v-cols;
@@ -209,23 +217,26 @@ export function roof(house,m,carving){
       g.setAttribute(name,new T.Float32BufferAttribute(values,n));
     g.setIndex(index);g.computeVertexNormals();
     mesh(skin,g,tiles);
-    overhang(p,m,s);
+    // Only the near eaves can be seen from the desk through the round
+    // opening. The solid back wall occludes the opposite pitch.
+    const verge=s<0?p:skin;
+    overhang(verge,m,s);
     for(let i=0;i<50;i++){
       const x=(i-24.5)*pitch,[,y,z]=eave(x,1,s);
       // A low pressed rosette catches the grazing light without another
       // texture. The lip remains visible through the moon window.
       const cap=[x,y+.023,z+.025*s];
-      branch(p,m.roof,[x,y+.023,z-.04*s],cap,.064,.064,24);
-      elevation(p,cap[0],cap[1],cap[2],s<0?PI:0,b=>{
+      branch(verge,m.roof,[x,y+.023,z-.04*s],cap,.064,.064,24);
+      elevation(verge,cap[0],cap[1],cap[2],s<0?PI:0,b=>{
         blossom(b,m.roof,0,0,-.0005,.052,6);
       });
       // A single drip tile between each pair of caps, never past the verge.
       if(i<49){
         const mid=x+pitch*.5,edge=eave(mid,1,s);
-        const drip=mesh(p,dripTile,m.roof,mid,edge[1],z-.018*s);
+        const drip=mesh(verge,dripTile,m.roof,mid,edge[1],z-.018*s);
         if(s<0)drip.rotation.y=PI;
         // Raised veins on the drip face converge at a single runoff point.
-        for(const side of [-1,1])branch(p,m.roof,
+        for(const side of [-1,1])branch(verge,m.roof,
           [mid+side*.039,edge[1]-.009,z+.023*s],
           [mid,edge[1]-.052,z+.023*s],.005,.003,5);
       }
@@ -294,9 +305,10 @@ function gables(p,m,carving){
     }
     // The inner supports follow the jambs rather than hanging over the
     // open door. Each arm projects far enough to carry the gable tie.
-    const posts=[.08,.755,1.84,3.76,4.825,6.197,7.39];
+    const jambs=wallBays.slice(1,3);
+    const posts=[...gablePosts,...gableTrim,...jambs].sort((a,b)=>a-b);
     for(const [index,z] of posts.entries()){
-      if(z===1.84||z===3.76){
+      if(jambs.includes(z)){
         box(p,trim,side*4.608,3.335,z,.159,.277,.132);
         box(p,wood,side*4.616,3.232,z,.17,.06,.182);
       }
@@ -310,7 +322,7 @@ function gables(p,m,carving){
       branch(p,trim,[side*5.059,3.773,z],[side*5.069,3.773,z],.016,.014,8);
       for(const dir of [-1,1]){
         const next=posts[index+dir];
-        if(next===undefined)continue;
+        if(next===undefined||Math.abs(next-z)<.7)continue;
         // Preserve a shoulder-width of daylight between opposing tips.
         const w=Math.min(.269,Math.abs(next-z)/2-.18);
         elevation(p,side*4.89,3.943,z,side*PI/2,b=>{

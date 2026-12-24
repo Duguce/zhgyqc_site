@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {foundation} from '../../../scripts/xiaoman/nest/landscape/bedrock.js';
-import {steps,boards,plankPitch,plankStart,bays,trestle} from '../../../scripts/xiaoman/nest/architecture/trail.js';
+import {doorZ} from '../../../scripts/xiaoman/nest/architecture/grid.js';
+import {steps,boards,plankPitch,plankStart,bays,trestle,platformBoards,platformHalf,
+  platformRail,railHalf} from '../../../scripts/xiaoman/nest/architecture/trail.js';
 import {bridge} from '../../../scripts/xiaoman/nest/architecture/structure.js';
 import {surface,V} from '../../../scripts/xiaoman/nest/core/studio.js';
 
@@ -56,16 +58,47 @@ for(let i=1;i<bays;i+=2){
     const bed=ray.intersectObject(rock)[0];
     assert.ok(bed && bed.point.y>=-3.062 && bed.point.y< -2.67,
       `Unseated or buried bridge support at bay ${i}, offset ${offset}`);
+    ray.ray.origin.set(trestle(i)+offset,0,4.79);
+    const seat=ray.intersectObject(rock)[0];
+    assert.ok(seat && seat.point.y> -1.52 && seat.point.y< -.6,
+      `Exposed or buried upper bearing at bay ${i}, offset ${offset}`);
   }
 }
 for(let i=0;i<boards;i++){
   for(const offset of [-.69,0,.69]){
-    ray.ray.origin.set(plankStart-i*plankPitch,3,2.8+offset);
+    ray.ray.origin.set(plankStart-i*plankPitch,3,doorZ+offset);
     const top=ray.intersectObject(scene)[0];
     assert.ok(top && top.object.material===m.walk && Math.abs(top.point.y)<.003,
       `Missing or obstructed bridge board ${i}, offset ${offset}`);
   }
 }
+
+// Both wings of the landing need continuous planks and a joist under
+// the widened rail. The first ordinary board must return to bridge width.
+const mid=(trestle(0)+trestle(1))/2;
+assert.ok(platformRail>railHalf && platformHalf>platformRail);
+for(const side of [-1,1]){
+  for(let i=0;i<=platformBoards;i++){
+    ray.ray.origin.set(plankStart-i*plankPitch,.05,doorZ+side*(platformHalf-.025));
+    const plank=ray.intersectObject(path)[0];
+    assert.equal(plank?.object.material===m.walk,i<platformBoards,
+      `Incorrect platform width at board ${i}, side ${side}`);
+  }
+  ray.ray.origin.set(mid,-.09,doorZ+side*platformRail);
+  const joist=ray.intersectObject(path)[0];
+  assert.ok(joist && joist.object.material===m.externalOak && Math.abs(joist.point.y+.13)<.005,
+    'Missing landing joist on side '+side);
+}
+// Probe both heights of the L-shaped rail, away from the corner posts.
+for(const side of [-1,1])for(const h of [.31,.795]){
+  ray.set(V(mid,h,doorZ),V(0,0,side));
+  const flank=ray.intersectObject(path)[0];
+  assert.ok(flank && Math.abs(flank.distance-platformRail)<.05,'Misplaced landing rail');
+  ray.set(V(mid,h,doorZ+side*(platformRail+railHalf)/2),V(-1,0,0));
+  const turn=ray.intersectObject(path)[0];
+  assert.ok(turn && Math.abs(turn.point.x-trestle(1))<.05,'Missing rail return');
+}
+console.log('Checked landing planks, joists, rail returns and upper bearings');
 
 // The new shoe, plates and bolts must stay outside the hand and walking
 // corridor. Cast across both rails between the tread and the handrail.
@@ -74,7 +107,7 @@ for(let i=0;i<boards;i++){
   for(const side of [-1,1]){
     ray.ray.direction.set(0,0,side);
     for(const h of [.094,.31,.795]){
-      ray.ray.origin.set(x,h,2.8);
+      ray.ray.origin.set(x,h,doorZ);
       const hit=ray.intersectObject(path)[0];
       if(hit)assert.ok(hit.distance>.762,'Rail intrusion above plank '+i);
     }

@@ -2,7 +2,8 @@ import {polished} from '../materials/timber.js';
 import * as T from 'three';
 import {box,beam,group,post,random,branch} from '../core/studio.js';
 import {piers} from '../landscape/bedrock.js';
-import {bays,bayPitch,boards,landing,plankPitch,plankStart,trail,trestle} from './trail.js';
+import {doorZ} from './grid.js';
+import {bays,bayPitch,boards,landing,plankPitch,plankStart,platformEnd,platformHalf,platformRail,railHalf,trail,trestle} from './trail.js';
 
 // A housed diagonal, with the pin passing through both oak cheeks.
 function brace(p,m,foot,head,width){
@@ -39,7 +40,8 @@ export function footing(house,m){
   const p=group(house);
   // Granite piers continue down into the bedrock, behind the cantilever.
   for(const x of piers){
-    box(p,m.externalOak,x,-.5,2,.29,.28,5);
+    // Each sleeper spans both masonry seats, with its nose over the brace.
+    box(p,m.externalOak,x,-.5,3.31,.29,.28,7.62);
     for(const z of [2.24,6.66]){
       box(p,m.sill,x,-.947,z,.722,.38,.842);
       box(p,m.sill,x,-.666,z,.84,.18,.98,.025);
@@ -69,7 +71,8 @@ export function bridge(house,m){
   for(let i=0;i<boards;i++){
     const x=plankStart-i*plankPitch;
     const top=rand()*.002;
-    const board=box(p,m.walk,x,top-.065,2.8,.238+rand()*.004,.13,1.98,.005);
+    const wide=x>platformEnd;
+    const board=box(p,m.walk,x,top-.065,doorZ,.238+rand()*.004,.13,wide?2*platformHalf:1.98,.005);
     const {position:pos,uv}=board.geometry.attributes,tones=[],base=.7+rand()*.46;
     // Take a different cut from the timber for each board. Continue
     // lengthwise around the bevel, turning the grain only at the ends.
@@ -87,17 +90,33 @@ export function bridge(house,m){
     // Fasten directly into the joists, clear of the post shoes.
     const offset=x-trestle(Math.round((trestle(0)-x)/bayPitch));
     if(Math.abs(offset)>.098){
-      for(const side of [-1,1])post(p,m.brass,x,top-.001,2.8+.826*side,.011,.016,.008,10);
+      for(const side of [-1,1])post(p,m.brass,x,top-.001,doorZ+((wide?platformRail:railHalf)-.044)*side,.011,.016,.008,10);
     }
   }
+  // The deck projects past the wall plate. Bind its inner ends into the
+  // existing sill beam, and the outer ends into the first cliff trestle.
+  const turn=trestle(1);
+  box(p,m.externalOak,-4.89,-.341,doorZ,.292,.249,2.84);
   for(const s of [-1,1]){
-    const z=2.8+s*.87;
-    const start=-4.96,end=landing-.072,mid=(start+end)/2,length=start-end;
-    box(p,m.externalOak,(start+landing)/2,-.218,z,start-landing,.183,.178);
-    polished(box(p,m.exterior,mid,.795,z,length,.08,.085,.011));
-    box(p,m.exterior,mid,.31,z,length,.07,.064,.006);
-    box(p,m.externalOak,mid,.728,z,length,.044,.062);
-    for(let i=0;i<=bays;i++){
+    const outer=doorZ+s*platformRail,inner=doorZ+s*railHalf;
+    for(const z of [outer,inner]){
+      const end=z===outer?platformEnd:landing;
+      box(p,m.externalOak,(-4.61+end)/2,-.225,z,-4.61-end,.194,.178);
+    }
+    // The return is housed inside the corner posts, not butted against
+    // the face of either rail. Keep the bevels clear at the mitres.
+    for(const [y,h,w,r] of [[.795,.08,.085,.011],[.31,.07,.064,.006],[.728,.044,.062,0]]){
+      const make=(x,z,l,d)=>{
+        const bar=box(p,r?m.exterior:m.externalOak,x,y,z,l,h,d,r);
+        if(y===.795)polished(bar);
+      };
+      make((trestle(0)+turn)/2,outer,bayPitch-.089,w);
+      make(turn,(outer+inner)/2,w,platformRail-railHalf-.089);
+      make((turn+landing-.115)/2,inner,turn-landing+.029,w);
+    }
+    // Two posts share the turning station, one for each rail width.
+    for(let k=0;k<=bays+1;k++){
+      const i=k<2?k:k-1,z=k<2?outer:inner;
       const x=trestle(i);
       box(p,m.exterior,x,.32,z,.119,1.18,.119,.005);
       box(p,m.externalOak,x,.066,z,.154,.13,.154,.006);
@@ -117,19 +136,20 @@ export function bridge(house,m){
         const bolt=post(p,m.brass,x,h,z-s*.061,.014,.014,.009,8);
         bolt.rotation.x=Math.PI/2;
       }
-      if(i<bays){
+      if(k!==1&&i<bays){
         // A recessed rail with two mitred knee braces per bay.
         beam(p,m.externalOak,[x-.057,.476,z],[x-.282,.71,z],.043,.046);
         beam(p,m.externalOak,[x-1.258,.476,z],[x-1.033,.71,z],.043,.046);
       }
-      if(s===-1&&i%2&&i<bays){
+      if(s===-1&&k>=2&&i%2&&i<bays){
         // Carry the inboard end of each crossbeam into the cliff face.
-        box(p,m.externalOak,x,-.43,3.31,.21,.25,3.16);
+        const toe=i===1?outer:inner;
+        box(p,m.externalOak,x,-.43,(toe+4.69)/2,.21,.25,5.09-toe);
         box(p,m.sill,x,-1.079,4.79,.51,.882,.66,.019);
         box(p,m.sill,x,-.594,4.79,.61,.103,.73,.014);
-        box(p,m.externalOak,x,-.38,1.93,.27,.18,.33,.009);
-        brace(p,m,[x,-2.54,4.01],[x,-.43,1.93],.19);
-        beam(p,m.exterior,[x,-.49,3.24],[x,-1.39,2.89],.114);
+        box(p,m.externalOak,x,-.38,toe,.27,.18,.33,.009);
+        brace(p,m,[x,-2.54,4.01],[x,-.43,toe],.19);
+        beam(p,m.exterior,[x,-.49,3.24],[x,-1.39,T.MathUtils.lerp(toe,4.01,.455)],.114);
         socket(p,m,x,-2.54,4.01,.61);
       }
     }

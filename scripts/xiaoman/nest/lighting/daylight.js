@@ -112,9 +112,10 @@ export function daylight(scene){
     const beam=m.sunlight;
     // Change the cached shadow projections only on a new sun position.
     // Keep the night sky's illustrative arc out of the moonlit room.
-    const refresh=!beam.y||(!env.night&&env.scene!=='Finder'&&Math.hypot(beam.x-x,beam.y-y)>.00064);
+    const azimuth=env.night?.32:x,height=env.night?.815:y;
+    const refresh=!beam.y||(env.scene!=='Finder'&&Math.hypot(beam.x-azimuth,beam.y-height)>.00064);
     if(refresh){
-      beam.set(env.night?.32:x,env.night?.815:y,beam.z);
+      beam.set(azimuth,height,beam.z);
       ray.set(-beam.x,beam.y,-1).normalize();
       sun.position.copy(sun.target.position).addScaledVector(ray,23);
       shaft.position.copy(shaft.target.position).addScaledVector(ray,8);
@@ -137,7 +138,7 @@ export function daylight(scene){
     sun.color.lerp(env.night?moon:mood,k);
     shaft.color.lerp(env.night?moon:mood,k);
     // Under cloud the broad key remains, without a second hard beam.
-    sun.intensity+=((env.night?.115:1.32*level*(1-env.cloud)*(1-.41*env.cloudShadow))-sun.intensity)*k;
+    sun.intensity+=((env.night?.115:1.32*level*visibility*(1-.41*env.cloudShadow))-sun.intensity)*k;
     shaft.intensity+=((env.night?.045:.61*clear)-shaft.intensity)*k;
     return refresh;
   }
@@ -158,18 +159,22 @@ export const aperture=`
     float radius=length(spot);
     if(sunlight.z<.002||radius>1.52)return 0.;
     #ifdef USE_SHADOWMAP
-      vec3 q=(windowProjection*vec4(p+vec3(0.,.005,0.),1.)).xyz;
+      vec3 face=normalize(upNormal);
+      vec3 q=(windowProjection*vec4(p+face*.005,1.)).xyz;
       float blur=.0023+.0029*p.z;
-      vec3 a=windowProjection[0].xyz*blur;
-      vec3 b=windowProjection[2].xyz*blur/max(.36,sunlight.y);
+      // Cast taps along the actual wall or floor, not into the receiver.
+      vec3 a=(abs(face.x)>.5?windowProjection[1]:windowProjection[0]).xyz*blur;
+      vec3 b=(abs(face.z)>.5?windowProjection[1]:windowProjection[2]).xyz*blur/max(.36,sunlight.y);
       float lit=2.*texture2DCompare(windowDepth,q.xy,q.z-.0003);
       lit+=texture2DCompare(windowDepth,q.xy+a.xy,q.z+a.z-.0003);
       lit+=texture2DCompare(windowDepth,q.xy-a.xy,q.z-a.z-.0003);
       lit+=texture2DCompare(windowDepth,q.xy+b.xy,q.z+b.z-.0003);
       lit+=texture2DCompare(windowDepth,q.xy-b.xy,q.z-b.z-.0003);
-      vec2 bough=vec2(.52,.71)+spot*vec2(.29,.24)+branchDrift*2.;
-      float leaf=textureLod(treeMask,bough,4.3).a*smoothstep(.21,1.31,radius);
-      return lit*(1.-.43*leaf)*(sunlight.z/6.)*(1.-smoothstep(1.39,1.52,radius));
+      // Project to the bough outside the frame, soften with distance.
+      vec2 bough=vec2(.54,.65)+spot*vec2(.29,.21)+vec2(-sunlight.x,sunlight.y)*.14;
+      float leaf=textureLod(treeMask,bough+branchDrift*1.8,3.2+.34*p.z).a;
+      float beam=lit*(sunlight.z/6.)*(1.-smoothstep(1.39,1.52,radius));
+      return beam*(1.-.57*leaf*smoothstep(.24,1.28,radius));
     #else
       return 0.;
     #endif

@@ -34,26 +34,88 @@ function contour(points){
 }
 const heart=contour(inner),bloom=contour(outer);
 
-export function lotusPanel(width,depth){
+// Rear bay: a single cupped leaf above water. Cut one irregular rim and
+// let the raised ribs spread from the stalk into softer folds at the lip.
+function leaf(radial,length,a){
+  const {sin,cos}=Math;
+  const fold=sin(3*a)+.5*cos(5*a);
+  const cut=((1+cos(a-1.32))*.5)**60;
+  const lip=length*(.7+.045*fold+.025*sin(7*a)+.013*cos(13*a)-.36*cut);
+  const curl=9*fold+3*sin(9*a);
+  radial(5,17,.49);
+  radial(9,25,1.38);
+  for(const r of [.19,.32,.46,.56,.67,.81,.92]){
+    const rib=15*a+1.1*sin(3*a)+1.9*r*fold;
+    const vein=((1+cos(rib))*.5)**5;
+    const rise=(vein+.42*((1+cos(2*rib+6*r))*.5)**4*r)*(1-.72*r);
+    radial(lip*r,12+(18+curl)*r+14*rise,.58+1.03*rise+.13*fold+.17*r);
+  }
+  radial(lip*.964,28+curl,.42);
+  radial(lip,43+curl,1.56);
+  radial(lip+3,35+curl,.79);
+  radial(lip+5,4,.12);
+  for(const r of [.87,.89,.9,.97,.999])
+    radial(length*r,r===.89?9:1,r===.89?.77:.24);
+}
+
+// The leaf and flower stay in one batch. Negative U identifies the
+// cut away from the painted octagon. Wide grain follows the board, with
+// remnants of the old paint sampled from the uppermost petal.
+export function leafFinish(walnut,wood){
+  const finish=walnut.onBeforeCompile;
+  walnut.onBeforeCompile=s=>{
+    finish(s);
+    s.uniforms.board={value:wood};
+    s.fragmentShader='uniform sampler2D board;\n'+s.fragmentShader.replace(
+      '#include <map_fragment>',`#include <map_fragment>
+      if(vMapUv.x<0.){
+        vec3 grain=texture2D(board,vMapUv*vec2(1.3,1.8)).rgb;
+        vec2 spot=abs(fract(vMapUv*vec2(7.,11.))-.5)-.25;
+        vec3 ochre=texture2D(map,vec2(.502,.71)+spot*vec2(.14,.089)).rgb;
+        diffuseColor.rgb=mix(grain*vec3(2.6,4.1,5.2),ochre,.51);
+      }`);
+  };
+}
+
+export function lotusPanel(width,depth,foliage=false){
   // A single, downward-facing skin. Adjacent petals share their valleys,
   // so there are no intersecting shells or floating edges at grazing angles.
   const pos=[],uv=[],color=[],index=[];
   const steps=128;
-  const point=(x,y,h,tone)=>{
+  const point=(x,y,h,tone,blade=false)=>{
     pos.push((x/627-.5)*width,-h*.001,(y/627-.5)*depth);
-    uv.push(x/627,1-y/627);
-    color.push(tone,tone,tone);
+    if(blade){
+      uv.push(x/627-1,1-y/627);
+      if(tone<.3)color.push(.51*tone,.94*tone,1.48*tone);
+      else color.push(.97*tone,.92*tone,.84*tone);
+    }else{
+      if(foliage)tone*=.77;
+      uv.push(x/627,1-y/627);
+      color.push(tone,tone,tone);
+    }
   };
-  point(...centre,71,1.06);
+  point(...centre,foliage?14:71,1.06,foliage);
   for(let i=0;i<steps;i++){
     const a=tau*i/steps,x=Math.sin(a),y=-Math.cos(a);
     const square=Math.max(Math.abs(x),Math.abs(y));
     const oct=Math.max(square,(Math.abs(x)+Math.abs(y))*Math.SQRT1_2);
     const dx=314+185*x/oct-centre[0],dy=305+185*y/oct-centre[1];
     const length=Math.hypot(dx,dy),ax=dx/length,ay=dy/length;
-    const angle=Math.atan2(dx,-dy);
+    const radial=(radius,h,tone)=>point(centre[0]+ax*radius,centre[1]+ay*radius,h,tone,foliage);
+    if(foliage)leaf(radial,length,a);
+    else bloomProfile(radial,ax,ay);
+    // Octagonal moulding, cloud spandrels, then a square bearing edge.
+    for(const [radius,h,tone] of [[185,0,.86],[190,1,.6],[194,25,.81],
+      [198,32,1.19],[205,29,.91],[210,36,1.18],[215,7,.52],[223,6,.93]]){
+      point(314+radius*x/oct,305+radius*y/oct,h,tone);
+    }
+    for(const [radius,h,tone] of [[264,6,.93],[274,4,.62],[284,22,1.08],[313.5,16,.48]]){
+      point(313.5+radius*x/square,313.5+radius*y/square,h,tone);
+    }
+  }
+  function bloomProfile(radial,ax,ay){
+    const angle=Math.atan2(ax,-ay);
     const [r,f]=heart(angle),[s,g]=bloom(angle);
-    const radial=(radius,h,tone)=>point(centre[0]+ax*radius,centre[1]+ay*radius,h,tone);
     // Turned lotus pod, its rolled bead and the shadow cut beneath it.
     const seed=1/Math.hypot(ax/34,ay/25);
     for(let k=1;k<=10;k++){
@@ -86,14 +148,6 @@ export function lotusPanel(width,depth){
     radial(s-.42*bevel,15+5*g,.92+.11*g);
     radial(s+1,4,.62);
     radial(s+6,1,.81);
-    // Octagonal moulding, cloud spandrels, then a square bearing edge.
-    for(const [radius,h,tone] of [[185,0,.86],[190,1,.6],[194,25,.81],
-      [198,32,1.19],[205,29,.91],[210,36,1.18],[215,7,.52],[223,6,.93]]){
-      point(314+radius*x/oct,305+radius*y/oct,h,tone);
-    }
-    for(const [radius,h,tone] of [[264,6,.93],[274,4,.62],[284,22,1.08],[313.5,16,.48]]){
-      point(313.5+radius*x/square,313.5+radius*y/square,h,tone);
-    }
   }
   const rows=(pos.length/3-1)/steps;
   for(let i=0;i<steps;i++){

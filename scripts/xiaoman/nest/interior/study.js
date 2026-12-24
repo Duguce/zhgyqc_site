@@ -2,7 +2,8 @@ import * as T from 'three';
 import {V,group,box,ring,post,mesh,branch,batch,contact,glow,surface,PI,sin} from '../core/studio.js';
 
 import {vapour} from './vapour.js';
-import {dressTimber} from '../materials/timber.js';
+import {dressTimber,polished} from '../materials/timber.js';
+import {doorZ} from '../architecture/grid.js';
 import {ceramics} from './ceramics.js';
 import {penjing} from './penjing.js';
 import {cabinet} from './cabinet.js';
@@ -79,16 +80,20 @@ function shelving(scene,m,soft){
   return (t,e)=>{
     drift.value=e.daylight.flutter.value.x*1.12;
     const angle=.0034*(.21+Math.abs(e.gust))*sin(1.27*t-.38)+.07*drift.value;
-    scroll.rotation.set(angle,-PI/2,0,"YXZ");
-    scroll.position.x=4.239+.86*sin(scroll.rotation.x);
+    scroll.rotation.x=T.MathUtils.clamp(angle,-.012,.012);
   };
 }
 
 // Shen Zhou, Twelve Views of Tiger Hill, Suzhou, leaf 1 (CMA 1964.371.1).
 // Preserve the entire sheet, seal and margins in a single curved surface.
 function hangingScroll(scene,m){
-  const mount=group(scene,4.239,1.737,3.18,'decor');
-  mount.rotation.y=-PI/2;
+  // Suspend the whole mount from the two hooks on the lintel. Even at
+  // the wind stop the roller clears the plaster and both side posts.
+  const hooks=group(scene,4.238,2.952,doorZ,'decor');
+  hooks.rotation.set(0,-PI/2,0,'YXZ');
+  hooks.scale.setScalar(.68);
+  const mount=group(hooks,0,-1.694,-.155);
+  mount.name='Hanging scroll';
   const map=m.scroll,halfHeight=.69,halfWidth=halfHeight*map.image.width/map.image.height;
   const wash=surface(0xffffff,{map,roughness:.97});
   wash.onBeforeCompile=shader=>{
@@ -120,12 +125,13 @@ function hangingScroll(scene,m){
   for(const s of [-1,1]){
     const r=s<0?.031:.019;
     branch(mount,m.oak,[-1.063,s*.86,0],[1.063,s*.86,0],r,r,24);
-    branch(mount,m.brass,[s*.897,.873,0],[s*.71,1.162,-.066],.004,.004);
-    box(mount,m.brass,s*.71,1.162,-.066,.034,.033,.111,.004);
+    branch(mount,m.brass,[s*.897,.873,0],[s*.71,1.694,.155],.004,.004);
+    box(mount,m.brass,s*.71,1.694,.155,.034,.033,.111,.004);
     branch(mount,m.brass,[s*1.06,-.86,0],[s*1.083,-.86,0],.033,.033,18);
     branch(mount,m.oak,[s*1.083,-.86,0],[s*1.124,-.86,0],.031,.025,18);
   }
-  batch(mount);return mount;
+  dressTimber(mount);
+  batch(mount);return hooks;
 }
 
 // Bake the footprint into the leather's own fragment pass. A translucent
@@ -176,16 +182,25 @@ export function study(scene,m,soft,qy,glass,mechanics){
   contact(desk,soft,0,.015,0,5.2,2.98,.49);
   for(const s of [-1,1]){
     for(const a of [-1,1]){
-      box(desk,m.wood,1.412*s,.383,.551*a,.152,.742,.152,.013);
-      for(const h of [.061,.107,.705])box(desk,m.brass,1.412*s,h,.551*a,.16,.02,.16);
+      box(desk,m.wood,1.412*s,.395,.551*a,.152,.766,.152,.011);
+      box(desk,m.brass,1.412*s,.027,.551*a,.155,.03,.155);
       contact(desk,soft,1.412*s,.017,.551*a,.61,.52,.74);
       contact(desk,soft,1.412*s,.016,.551*a,.322,.33,.91);
     }
-    box(desk,m.oak,1.412*s,.215,0,.083,.09,1.04);
-    box(desk,m.wood,0,.689,.552*s,2.674,.13,.117,.012);
-    box(desk,m.gold,0,.682,.612*s,2.67,.012,.005);
+    box(desk,m.oak,1.412*s,.215,0,.083,.084,1.04,.006);
+    // A continuous curved apron flares into each leg. The upper edge
+    // stays level to carry the rebated lip of the writing surface.
+    const apron=new T.BoxGeometry(2.674,.11,.104,48,2,1);
+    const pos=apron.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      const y=pos.getY(i);
+      pos.setY(i,y-(.055-y)*.83*(pos.getX(i)/1.337)**14);
+      if(y===0)pos.setZ(i,pos.getZ(i)*1.067);
+    }
+    apron.computeVertexNormals();
+    mesh(desk,apron,m.wood,0,.723,.551*s);
   }
-  box(desk,m.wood,0,.822,0,3.32,.076,1.449,.017);
+  polished(box(desk,m.wood,0,.829,0,3.32,.062,1.449,.014));
   const pool={value:0},onDesk={value:1};
   box(desk,deskMat(m,soft,pool,onDesk),0,.866,0,3.1,.012,1.26,.006);
   for(const s of [-1,1]){
@@ -198,8 +213,7 @@ export function study(scene,m,soft,qy,glass,mechanics){
     return holder;
   };
   // A rounded lip and a narrow dark reveal sit below the leather mat.
-  box(desk,m.oak,0,.768,0,3.325,.028,1.454,.01);
-  box(desk,m.brass,0,.783,0,3.315,.002,1.444,.001);
+  box(desk,m.oak,0,.788,0,3.273,.02,1.402,.006);
   const lamp=prop('lamp',-1.28,-.419,.73,.71);
   post(lamp,m.brass,0,.022,0,.193,.196,.044,64);
   ring(lamp,m.gold,0,.04,0,.192,.004,true);

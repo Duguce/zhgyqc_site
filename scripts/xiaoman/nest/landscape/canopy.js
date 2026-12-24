@@ -51,23 +51,32 @@ export function boughs(parent,mat,base,x,y,z,h,yaw,shrub,flip){
 // Compute at mesh vertices in rest space so gusts never move the colour
 // boundaries across the branches. No new seasonal texture sets are needed.
 export const stands=`
-  varying vec2 stand;
-  vec2 woodland(vec3 p){
+  varying vec3 stand;
+  uniform vec3 slopeSun;
+  vec3 woodland(vec3 p){
     vec2 a=p.xy+vec2(.68,-.37)*p.z;
     float ridge=sin(a.x*1.54+.71*sin(a.y*2.1))+cos(a.y*1.13-.64*a.x);
     float cluster=sin(3.1*a.y-2.4*a.x)+sin(4.2*a.x+a.y);
-    return vec2(.5+.18*ridge+.096*cluster,smoothstep(-3.,11.,p.y));
+    // Slopes face into the gorge. Keep the lee bank cooler as the
+    // light moves, fading the difference when the sun goes behind cloud.
+    float bank=clamp(.12*(p.x-3.44),-1.,1.);
+    return vec3(.5+.18*ridge+.096*cluster,smoothstep(-3.,11.,p.y),bank*slopeSun.x*slopeSun.z);
   }
 `;
 
 export const canopy=`
-  varying vec2 stand;
+  varying vec3 stand;
   uniform vec4 seasons,conditions,growth;
   vec3 landscape(vec3 c,float deciduous){
     // Separate foliage from neutral granite, warm rock and blue water.
     // The source plates are sampled in linear light.
     float luma=dot(c,vec3(.24,.68,.08));
     float leaf=smoothstep(.062,.36,min(c.g-c.b,c.g-.69*c.r)/(luma+.02));
+    // The cliff plate has scattered ochre shrubs. Separate those from
+    // bare warm granite so their yellow leaves also turn green in spring.
+    float ochre=smoothstep(.28,.53,min(c.g-c.b,c.r-c.b)/(luma+.03));
+    leaf=max(leaf,ochre);
+    c=mix(c,luma*vec3(.83,1.12,.39),ochre*(1.-seasons.w));
     float tips=smoothstep(.024,.235,luma);
     float patchiness=smoothstep(.24,.69,stand.x+.16*tips);
     float broadleaf=patchiness*deciduous;
@@ -86,10 +95,11 @@ export const canopy=`
     // sheltered slopes. Keep granite and the falls colour-neutral.
     foliage*=mix(vec3(1.08,1.024,.91),vec3(.84,.966,1.09),stand.y);
     vec3 result=mix(c,foliage,leaf);
+    result*=1.+stand.z*vec3(.38,.23,.081)*(.33+.67*stand.y);
     result*=1.-conditions.z*(.19-.085*leaf)*(1.-tips);
     // Only sun-facing branch tips catch the first dusting. Rock stays
     // visible between stands, including at full snowfall.
-    float snow=conditions.w*leaf*smoothstep(.015,.19,luma+.044*stand.x);
+    float snow=conditions.w*leaf*smoothstep(.057,.203,luma+.082*(stand.x+stand.y-.81));
     vec3 ice=vec3(.74,.84,.96)*(.38+.44*tips+.25*stand.y);
     return mix(result,ice,min(.93,snow*(.7+.31*stand.y)));
   }

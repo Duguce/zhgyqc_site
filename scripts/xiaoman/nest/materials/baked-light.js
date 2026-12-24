@@ -1,5 +1,7 @@
 import {alcove,paperSpill} from '../lighting/atmosphere.js';
 import {limewash} from './patina.js';
+import {platformHalf,trestle} from '../architecture/trail.js';
+import {doorZ} from '../architecture/grid.js';
 
 // Keep the projected bake fixed in building coordinates when geometry batches
 // merge. Moving props never use these coordinates.
@@ -13,7 +15,7 @@ const projection={
     float bay=rear?4.:3.;`,
   floor:'vec2 uv=vec2(housePos.x*.1+.5,(housePos.z+.25)/8.);float bay=5.;',
   ceiling:'vec2 uv=vec2(housePos.x*.1+.5,(housePos.z+.25)/8.);float bay=6.;',
-  bridge:'vec2 uv=vec2((-housePos.x-5.03)/16.,(housePos.z-2.8)*.5+.5);float bay=7.;'
+  bridge:`vec2 uv=vec2((${trestle(0)}-housePos.x)/16.,(housePos.z-${doorZ})/${platformHalf*2}+.5);float bay=7.;`
 };
 
 export function bakedLight(plane,kind){
@@ -67,9 +69,8 @@ ${plane==='window'||plane==='outside'?`
   totalEmissiveRadiance+=diffuseColor.rgb*soffitEdge*climate.x*vec3(.072,.042,.021);
   ${plane==='outside'?`
     float z=housePos.z;
-    float pier=min(min(abs(z-.755),abs(z-4.825)),abs(z-6.197));
-    float lintel=max(abs(z-2.8)-2.08,abs(housePos.y-3.12)-.084);
-    float trim=min(pier-.052,min(lintel,abs(housePos.y-3.47)-.035));
+    float lintel=max(abs(z-${doorZ})-2.08,abs(housePos.y-3.12)-.084);
+    float trim=min(zPost-.052,min(lintel,abs(housePos.y-3.47)-.035));
     float seam=max(0.,trim+.018*grain);
     diffuseColor.rgb*=1.-.32*exp(-18.*seam)-.13*exp(-4.2*seam);
   `:''}
@@ -93,13 +94,23 @@ ${plane==='window'||plane==='outside'?`
 ${plane==='inside'?`
   // Contact behind the scroll on the east wall.
   if(housePos.x>4.) {
-    vec2 mounting=abs(housePos.zy-vec2(3.22,1.69))-vec2(1.03,.86);
-    diffuseColor.rgb*=.99-.32*exp(-13.*length(max(mounting,0.)));
+    vec2 mounting=abs(housePos.zy-vec2(${doorZ}+.018,1.777))-vec2(.70,.585);
+    diffuseColor.rgb*=.99-.32*exp(-22.*length(max(mounting,0.)));
   }
   totalEmissiveRadiance+=diffuseColor.rgb*sunTint()*windowLight(housePos)*1.26;
-  vec2 doorDelta=housePos.zy-vec2(2.8,1.82);
+  vec2 doorDelta=housePos.zy-vec2(${doorZ},1.82);
   float doorField=(1.-smoothstep(-4.5,-.5,housePos.x))/(1.+.743*dot(doorDelta,doorDelta));
   float doorSky=opening*doorField;
+  // Daylight through the fixed upper lights remains after the doors
+  // close. Wind breaks up their diffuse return along the lime reveals.
+  vec2 fan=vec2(doorDelta.x,doorDelta.y-1.57);
+  float clerestory=light.r*(1.-smoothstep(-4.4,-1.4,housePos.x))/(1.+dot(fan,fan));
+  vec2 branch=vec2(.51,.64)+doorDelta*.18+branchDrift;
+  float canopy=textureLod(treeMask,branch,4.9).a*sunlight.z;
+  totalEmissiveRadiance+=diffuseColor.rgb*clerestory*climate.x*(1.-.56*canopy)*vec3(.27,.32,.39);
+  // A warmer reflection from the sunlit rug grazes the walls.
+  vec2 path=housePos.xz-poolDepth*vec2(sunlight.x,1.);
+  totalEmissiveRadiance+=diffuseColor.rgb*lift*sunlight.z*vec3(.48,.26,.118)/(1.+.27*dot(path,path));
   // Cool, diffuse return on plaster. Keep the moon window legible
   // when the desk lamp goes out without brightening the whole room.
   totalEmissiveRadiance+=diffuseColor.rgb*light.g*bounceLight.z*vec3(.023,.049,.098);
@@ -118,6 +129,9 @@ ${plane==='ceiling'?`
   vec2 deskDelta=housePos.xz-vec2(-1.24,1.25);
   float deskFace=max(0.,dot(face,normalize(vec3(-deskDelta.x,-2.48,-deskDelta.y))));
   float amber=lampBounce*deskFace/(1.+.46*dot(deskDelta,deskDelta));
+  vec2 fan=housePos.xz-vec2(-4.41,${doorZ});
+  float reflected=light.r*climate.x/(1.+dot(fan,fan));
+  totalEmissiveRadiance+=diffuseColor.rgb*reflected*vec3(.30,.34,.39);
   totalEmissiveRadiance+=diffuseColor.rgb*light.r*(skyFace*light.g*climate.x*sky+
     amber*vec3(.63,.237,.078));
   light.b*=smoothstep(.22,.98,climate.y);
@@ -125,12 +139,13 @@ ${plane==='ceiling'?`
 ${kind==='nap'&&plane==='floor'?`
   vec2 foot=abs(abs(housePos.xz-vec2(0.,1.67))-vec2(1.412,.551));
   float pressure=1.-smoothstep(.074,.128,max(foot.x,foot.y));
+  float heel=smoothstep(.072,.088,max(foot.x,foot.y))*(1.-smoothstep(.088,.107,max(foot.x,foot.y)));
   float dent=length((housePos.xz-vec2(-1.723,3.55))*vec2(3.7,5.1));
   pressure+=resting*(1.-smoothstep(.54,1.24,dent));
   float napDir=texture2D(normalMap,housePos.xz*vec2(1.3,.36)).b-.5;
   vec3 viewDir=normalize(cameraPosition-housePos);
   float comb=(.5+.5*viewDir.z)*(1.-pressure);
-  diffuseColor.rgb*=1.+.37*napDir-.28*pressure;
+  diffuseColor.rgb*=1.+.37*napDir-.32*pressure+.16*heel;
   totalEmissiveRadiance+=diffuseColor.rgb*comb*climate.x*.19*(1.-abs(viewDir.y));
   roughnessFactor=clamp(roughnessFactor+.19*napDir-.08*pressure,.57,1.);
 `:''}

@@ -17,18 +17,29 @@ function fired(mat,grain,metal){
       float broad=texture2D(grain,p*.004).b-.5;
       float roughnessFactor=roughness-.22*grit;
       ${metal?`
-        float verdigris=smoothstep(.09,.29,broad+.57*grit);
+        // Tarnish survives below the rim. The lip and finial are
+        // rubbed brighter where the cover is lifted to add incense.
+        float cut=1.-smoothstep(0.,8.,abs(p.y-743.));
+        float rub=1.-smoothstep(0.,4.5,abs(p.y-736.));
+        rub+=1.-smoothstep(678.,693.,p.y);
+        float verdigris=smoothstep(.09,.29,broad+.57*grit+.09*cut-.19*rub);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.087,.065),.68*verdigris);
-        roughnessFactor+=.19*verdigris;
+        diffuseColor.rgb*=1.-.18*cut+vec3(.34,.24,.15)*rub;
+        roughnessFactor+=.19*verdigris-.17*rub;
         // Open the pierced band under the finial, leaving the lip intact.
         if(p.y>708.&&p.y<728.&&sampledDiffuseColor.r<.025)discard;
       `:`
         float fine=1.-smoothstep(.34,2.4,length(fwidth(p)));
         float crack=(1.-smoothstep(.003,.019,abs(broad+.058*grit)))*fine;
-        float foot=smoothstep(293.,310.,p.y)*(1.-step(316.,p.y));
+        float band=p.y<316.?p.y-309.:p.y-574.;
+        float foot=smoothstep(-9.,0.,band);
+        float rim=1.-smoothstep(0.,5.,min(abs(p.y-90.),abs(p.y-478.)));
+        float pool=smoothstep(-15.,-10.,band)*(1.-foot);
         diffuseColor.rgb*=1.+.17*grit-.165*crack;
-        roughnessFactor+=.13*crack+.11*foot;
-        if(p.y<316.)diffuseColor.rgb*=vec3(.91,1.,.976)+broad*.16;
+        diffuseColor.rgb*=1.+.17*rim-.2*pool;
+        roughnessFactor+=.13*crack+.23*foot-.072*pool;
+        if(p.y<316.)diffuseColor.rgb*=vec3(.88,1.,.989)+broad*.16;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.17,.1),.43*foot);
       `}
     `);
   };

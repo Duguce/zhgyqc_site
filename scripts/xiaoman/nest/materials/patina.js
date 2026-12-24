@@ -1,3 +1,5 @@
+import {gableTrim,valleyPosts} from '../architecture/grid.js';
+
 // One wet film in the open, another in the drainage channels. Initialise
 // from the observation at warm-up. After a shower, the exposed crowns dry
 // first. Times are in scene seconds, independent of refresh rate.
@@ -137,8 +139,10 @@ export const limewash=`
   float drip=smoothstep(.046,.24,seep+.41*wash)*surround*smoothstep(1.37,3.18,housePos.y);
   // Water collects in the narrow reveals beside posts, then breaks into
   // thin trails. Use the same spacing as the entrance and window casings.
-  float zPost=min(abs(abs(housePos.z-2.8)-2.045),abs(housePos.z-6.197));
-  float xPost=min(abs(abs(housePos.x)-1.92),min(abs(abs(housePos.x)-3.34),abs(abs(housePos.x)-4.34)));
+  vec3 zDistance=abs(housePos.z-vec3(${gableTrim.join(',')}));
+  vec3 xDistance=abs(abs(housePos.x)-vec3(${valleyPosts.join(',')}));
+  float zPost=min(min(zDistance.x,zDistance.y),zDistance.z);
+  float xPost=min(min(xDistance.x,xDistance.y),xDistance.z);
   float postDist=mix(xPost,zPost,abs(upNormal.x));
   float reveal=1.-smoothstep(.06,.27,postDist+.18*seep+.1*grain);
   float runoff=smoothstep(-.026,.147,seep+.18*grain-.1*stroke-.55*soakDepth);

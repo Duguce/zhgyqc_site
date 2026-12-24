@@ -20,8 +20,17 @@ export async function roomTour({page,baseURL,shot,ready,escape,click,command}){
       }
       const time=fall.time.value;
       for(let i=0;i<4;i++)await new Promise(requestAnimationFrame);
+      const reeds=scene.getObjectByName('Reed screens');
+      const roll=scene.getObjectByName('Reed rollers');
+      const slats=reeds.children[0].geometry;
+      // The last drawn reed must be inside the roller, even mid-travel.
+      const drop=reeds.position.y-roll.position.y;
+      const drawn=slats.drawRange.count;
+      const length=-slats.attributes.position.getY(slats.index.getX(drawn-1));
+      if(!Number.isFinite(length)||Math.abs(length-drop)>.043)
+        throw Error('Detached blind roller');
       const gl=renderer.getContext();
-      return {season:env.season,weights:fall.seasons.value.toArray(),
+      return {drop,season:env.season,weights:fall.seasons.value.toArray(),
         wet:fall.conditions.value.z,snow:fall.conditions.value.w,
         moving:fall.time.value>time,paused:env.paused,
         instances:mist.geometry.instanceCount,ratio:renderer.getPixelRatio(),
@@ -32,6 +41,8 @@ export async function roomTour({page,baseURL,shot,ready,escape,click,command}){
     names.forEach((name,i)=>assert.ok(Math.abs(data.weights[i]-Number(name===season))<.001));
     assert.equal(data.wet>.5,wet);
     assert.equal(data.snow>.5,snow);
+    assert.ok(data.drop>0&&data.drop<2);
+    assert.equal(data.drop>.2,wet||snow,'Seasonal screen position');
     assert.equal(data.moving,!data.paused);
     assert.equal(data.instances,39);
     assert.equal(data.ratio,data.device);
@@ -48,15 +59,25 @@ export async function roomTour({page,baseURL,shot,ready,escape,click,command}){
   // Sample both passages independently of the machine's render speed.
   await page.evaluate(()=>{
     const {tour,scene,camera}=retreat;
-    const lamps=[],panels=[];
+    const lamps=[],panels=[],screens=[];
     scene.traverse(o=>{
       if(o.name==='study'||(o.isPointLight&&o.getWorldPosition(camera.position.clone()).y>3))
         throw Error('Unexpected hanging lamp or overhead point light');
       if(o.material?.name==='LotusCoffer')panels.push(o);
+      if(o.material?.name==='Clerestory')screens.push(o);
       if(o.name==='wall')lamps.push(o.getWorldPosition(camera.position.clone()));
     });
     if(lamps.length!==2)throw Error('Missing wall lights');
     if(panels.length!==1||!panels[0].visible)throw Error('Expected one batch of lotus panels');
+    if(screens.length!==1)throw Error('Expected a single batch of clerestory panes');
+    const transom=screens[0],scroll=scene.getObjectByName('Hanging scroll');
+    transom.geometry.computeBoundingBox();
+    const opening=transom.geometry.boundingBox.clone().applyMatrix4(transom.matrixWorld);
+    const centre=opening.getCenter(camera.position.clone());
+    const art=scroll.getWorldPosition(camera.position.clone());
+    if(centre.x< -4.59||centre.x> -4.41||opening.min.y<3.1||opening.max.y>3.7||
+      Math.abs(centre.z-art.z)>.01||opening.max.z-opening.min.z<1.65)
+      throw Error('Clerestory is outside the entrance bay');
     function clearance(){
       if(lamps.some(p=>p.distanceTo(camera.position)<.7))throw Error('Camera too close to study lighting');
     }
@@ -75,6 +96,11 @@ export async function roomTour({page,baseURL,shot,ready,escape,click,command}){
       clearance();
       const {x,y,z}=camera.position,gap=right.position.z-left.position.z-.92;
       const t=(i+1)/60;
+      if(t>=7.6&&t<=7.8){
+        const focus=art.clone().project(camera);
+        if(Math.hypot(focus.x,focus.y)>.045||focus.z<=0||focus.z>=1)
+          throw Error('Lost the hanging scroll at the threshold');
+      }
       if(i+1<frames&&tour.view!=='entry')throw Error('Entry ended early at '+t);
       if(t>1.5&&t<11.86&&!guide.visible)throw Error('Guide disappeared at '+t);
       if((t<1.4||t>11.9)&&guide.visible)throw Error('Unexpected guide at '+t);
@@ -145,6 +171,7 @@ export async function roomTour({page,baseURL,shot,ready,escape,click,command}){
           clearance();
           const {x,y,z}=camera.position;
           if(Math.abs(z)<.21&&(Math.abs(x)>.94||Math.hypot(x,y-2.17)>1.25))throw Error('Window collision '+[view,x,y,z]);
+          if(Math.abs(z+.336)<.16&&Math.abs(x)>.71)throw Error('Blind collision '+[view,x,y,z]);
           if(z>.95&&z<2.4&&Math.abs(x)<1.69&&y<1.88)throw Error('Low desk pass '+[view,x,y,z]);
         }
       }

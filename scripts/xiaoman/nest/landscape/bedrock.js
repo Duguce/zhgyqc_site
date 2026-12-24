@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {bays,bend,landing,nearestPath,steps,trestle} from '../architecture/trail.js';
+import {bays,bend,landing,nearestPath,platformEnd,platformHalf,steps,trestle} from '../architecture/trail.js';
 import {mesh,random,sin,cos} from '../core/studio.js';
 
 // Sample the same moving cloud field along each view ray. Blending
@@ -41,7 +41,10 @@ export const cloudField=`
   // Keep the leading edge below the deck, lifting it in wet weather.
   float cloudBank(vec3 p,float wave,float range,float humidity){
     float distanceFade=smoothstep(2.,18.,range);
-    float level=p.y-wave*(1.79+.73*humidity);
+    // The bank curls around the spur. Thin the upper fringe in its lee
+    // for the rock, timbers and foliage together, never in screen space.
+    float lee=1.-smoothstep(1.,3.9,max(abs(p.x+1.5)-4.4,abs(p.z-1.)));
+    float level=p.y-wave*(1.79+.73*humidity)+lee*(1.21-.48*humidity);
     // Wind opens small windows in the upper layer while the ravine
     // stays filled. Ground and vegetation share this world-space boundary.
     float gap=smoothstep(.09,.73,-wave+.18*sin(p.x*.21+p.z*.13));
@@ -110,6 +113,12 @@ export function foundation(scene,m,landscape){
   // boulders. Keep the rim clear of the kerb even on the tight bend.
   const summit=steps.at(-1);
   function seatRock(x,y,z){
+    // Dress the high side of the shelf below the bridge crossbeams.
+    // Keep the natural lip on either side of each stone cap.
+    if(x>landing&&x<-5&&z>4&&y>-.8){
+      const cut=Math.min(Math.abs(x-trestle(1)),Math.abs(x-trestle(3)));
+      y=T.MathUtils.lerp(Math.min(y,-.71),y,smooth(Math.max(cut,Math.abs(z-4.79)),.56,1.03));
+    }
     if(x>landing+1.4||z>8.5||y<-.8)return y;
     const {distance,height}=nearestPath(x,z);
     const limit=height-.29;
@@ -151,7 +160,10 @@ export function foundation(scene,m,landscape){
       const bearing=support*(1-smooth(x,4.42,4.76))*smooth(depth,1.02,1.85)*(1-smooth(depth,2.28,3.55));
       const bedY=T.MathUtils.lerp(natural,foot+1.94-depth,bearing);
       const seat=support*smooth(bedY,-3.87,-3.12);
-      const shelf=toe*bearing*(1+.09*cos(8*x)+.045*sin(19*x));
+      // Expose a broken lower course beyond the masonry, with a flat
+      // top right under each sill and a receding seam below it.
+      const heel=house*smooth(depth,1.89,2.17)*(1-smooth(depth,2.4,3.18));
+      const shelf=(toe+heel*(.46+.12*sin(5*x)))*bearing*(1+.09*cos(8*x)+.045*sin(19*x));
       const reach=7.62+2.3*smooth(-row,1,9)*smooth(slope,0,1.55);
       const z=row<0?lip-row*reach/capRows:edge+(step*relief+lip-edge)*(1-.94*seat)-shelf;
       // Leave a flat bedding under the pier feet. In the open bays
@@ -168,9 +180,11 @@ export function foundation(scene,m,landscape){
       const y=row<0?shoulder(x,cut,z):cut;
       positions.push(x,y,z);
       const shelter=(1-smooth(depth,0,2.44))*house*(1-smooth(x,4.1,5));
-      const shadow=1-.47*seat*(1-smooth(Math.abs(y-foot-.15),.16,.61));
+      const shadow=1-.51*seat*(1-smooth(Math.abs(y-foot-.15),.16,.61))*
+        (.47+.53*smooth(z,.52,1.08));
       const value=(1+(tone-1)*Math.min(1,relief))*(.94-.44*shelter)*(1-.97*crack)*shadow;
-      colors.push(value*.97,value,value*(1.03-.21*knuckle));
+      const moss=heel*support*smooth(4*knuckle+crack,-.24,.66);
+      colors.push(value*(.97-.21*moss),value,value*(1.03-.21*knuckle-.36*moss));
       if(row>-capRows&&j){
         const i=positions.length/3-1;
         indices.push(i-columns-1,i-columns,i,i-columns-1,i,i-1);
@@ -232,7 +246,8 @@ export function foundation(scene,m,landscape){
       const height=seatRock(a,py+.08*h*chip(),b);
       // Use exact rim vertices. Keep the full spread of the leaves
       // outside the steps, the bridge and the building footprint.
-      if(a<-5.3 && height> -3.3 && (a<landing?nearestPath(a,b).distance>1.31:Math.abs(b-2.8)>1.36)){
+      const gap=a>platformEnd-.37?platformHalf+.37:1.36;
+      if(a<-5.3 && height> -3.3 && (a<landing?nearestPath(a,b).distance>1.31:Math.abs(b-2.8)>gap)){
         const slope=Math.abs(py-height)/Math.max(.02,Math.hypot(px-a,pz-b));
         roots.push([a,height,b,slope,(b-z)/d]);
       }

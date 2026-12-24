@@ -10,7 +10,7 @@ const file=new URL('../../../assets/xiaoman/nest/cascade/lanterns.glb',import.me
 const model=await checkRoomModel(file);
 const house=new Group(),maps={lanterns:model};
 for(const name of ['silk','wood','elm','bronze'])maps[name]=new Texture();
-const m={weather:new Vector4(),externalOak:surface(0),brass:surface(0)};
+const m={weather:new Vector4(),externalOak:surface(0),exterior:surface(0),brass:surface(0)};
 const update=lanterns(house,m,new Texture(),maps);
 batch(house);
 const pivots=house.children.filter(o=>o.name.startsWith('Lantern'));

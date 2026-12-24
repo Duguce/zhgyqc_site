@@ -2,6 +2,8 @@
 // no network. Linear maps must bypass Hugo's colour image processing.
 import './models/lanterns.mjs';
 import {wallLight} from '../nest/interior/lighting.mjs';
+import {wallBays,doorZ,valleyPosts,gablePosts,gableTrim} from '../nest/architecture/grid.js';
+import {bayPitch,platformHalf,platformRail,railHalf} from '../nest/architecture/trail.js';
 import {paintedSilk} from './textures/silk.mjs';
 import {lossless,sharp} from './textures/lossless.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
@@ -63,7 +65,7 @@ function field(bay,u,v){
   const glow=(x,y,r)=>1/(1+(x*x+y*y)/(r*r));
   const edge=(d,s=.1)=>1-.33*shade(d,s)-.19*shade(d,.021);
   const corner=edge(4.02-y,.41)*edge(y-.1,.22);
-  const posts=distance(z,[0,1.84,3.76,5.58,7.42]);
+  const posts=distance(z,wallBays);
   // Soft contact from the scroll brackets. The web tapers away from
   // the post, leaving open plaster beneath the pierced tip.
   const bracket=(dx,dy,w,h)=>{
@@ -75,7 +77,7 @@ function field(bay,u,v){
   if(bay<2){
     const out=bay===1;
     const radius=hypot(x,y-2.17);
-    const gap=distance(abs(x),out?[1.92,3.34,4.34]:[1.92,2.44,3.34,4.34])-.072;
+    const gap=distance(abs(x),out?valleyPosts:[...valleyPosts,2.44])-.072;
     const cabinet=hypot(max(0,abs(x-2.63)-.82),max(0,y-2.61));
     // Only the centre bay has a projecting window sill. The two
     // horizontal rails continue across the full outer elevation.
@@ -92,11 +94,11 @@ function field(bay,u,v){
     return [f*trim*corbel*lintel*blind,daylight,out?glow(abs(x)-3,y-3.12,.55):0];
   }
   if(bay===2){
-    const dx=abs(z-2.8);
+    const dx=abs(z-doorZ);
     const jamb=hypot(max(dx-1.94,0),max(0,y-3.09));
     const ledge=1-.26*shade(abs(y-3.48)-.03,.16);
     const screen=1-.21*shade(abs(dx-1.89)-.056,.085)*smooth((3.25-y)*6);
-    const beam=distance(z,[.08,.755,4.825,5.01,6.197,7.39])-.06;
+    const beam=distance(z,[...gablePosts,...gableTrim])-.06;
     const head=bracket(abs(1.86-dx),2.81-y,.55,.41);
     const tie=edge(abs(y-3.8)-.062,.17);
     return [corner*edge(beam)*edge(jamb,.16)*screen*ledge*head*tie*edge(y-.29,.22)*edge(abs(y-3.47)-.04,.07)*(1-.55*shade(3.81-y,.64)),
@@ -128,7 +130,7 @@ function field(bay,u,v){
     const rim=min(4.3-abs(x),depth-.15,7.27-depth);
     const day=glow(x,depth-1.21,2.42);
     if(bay===6){
-      const timbers=edge(distance(depth,[0,1.84,3.76,5.58,7.42])-.094,.18)*edge(distance(x,[-2.652,-.884,.884,2.652])-.08,.16);
+      const timbers=edge(distance(depth,wallBays)-.094,.18)*edge(distance(x,[-2.652,-.884,.884,2.652])-.08,.16);
       const inner=1-.32*shade(abs(distance(x,[-3.536,-1.768,0,1.768,3.536])-.766),.055);
       // Broad skylight from the round window, screened by each tie.
       // Only the wall sconces leave a warm return on the side bays.
@@ -146,8 +148,12 @@ function field(bay,u,v){
     return [carpet*edge(rim,.38)*occlusion*edge(feet-.08,.06),day*occlusion,.77*glow(x+4.3,depth-2.8,1.44)+
       .19*occlusion*glow(abs(x)-wallLight[0],depth-wallLight[2],.73)];
   }
-  const run=u*16,across=abs(v-.5)*2;
-  return [edge(.91-across,.17)*edge(hypot(abs(run-1.315*Math.round(run/1.315)),across-.87)-.064),
+  const run=u*16,across=abs(v-.5)*2*platformHalf;
+  const along=run/bayPitch;
+  const shoe=min(hypot(run-bayPitch*min(1,Math.round(along)),across-platformRail),
+    hypot(run-bayPitch*max(1,Math.round(along)),across-railHalf));
+  const rail=mix(platformRail,railHalf,smooth((along-.96)/.08));
+  return [edge(rail+.04-across,.17)*edge(shoe-.064),
     .6+.3*exp(-across*across*5),glow(run-.2,across-1.28,1.08)];
 }
 await emit('silk',...paintedSilk());

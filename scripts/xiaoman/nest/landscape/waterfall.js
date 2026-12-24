@@ -58,6 +58,10 @@ export function waterfall(parent,plate,landscape){
         vec3 moving=mix(first,second,abs(2.*a-1.));
         vec3 col=mix(base,moving,.72*mask);
         col*=1.+mask*(ribbon*.66+thread*.34+eddy*.22);
+        // At high discharge, aerated strands fill the dark gaps below
+        // the lip. Hold the rim and the two split points on the rock.
+        float white=mask*runoff*smoothstep(.008,.11,h)*smoothstep(-.22,.32,ribbon+.52*eddy);
+        col=mix(col,vec3(.66,.79,.88),white*.31);
         // Fine spray spreads sideways where the upper fall breaks.
         vec2 impact=vec2(x-.005*gust,(drop-.293)*1.95);
         impact/=1.+.21*runoff+.055*sin(time*4.3+eddy);
@@ -68,7 +72,9 @@ export function waterfall(parent,plate,landscape){
         float splash=1.-smoothstep(.004,.035,length(jet)+.012*thread);
         float plume=1.-smoothstep(.009,.077,length(impact)+.016*eddy);
         // Fast fine spray drifts sideways after striking the shelf.
-        vec2 driftUV=impact*vec2(1.7,1.)-vec2(.039*gust,-.088)*time;
+        // Integrate wind once, so a gust late in a visit doesn't move
+        // the spray by an amount proportional to the whole session.
+        vec2 driftUV=impact*vec2(1.7,1.)-vec2(.91*advection,-.088*time);
         float flecks=smoothstep(.17,.43,noiseAt(driftUV));
         plume=max(plume,splash)*(.89+.32*flecks);
         col+=vec3(.23,.26,.28)*splash*(.29+flecks)*(.64+.36*runoff);
@@ -185,7 +191,7 @@ export function waterfall(parent,plate,landscape){
   return (dt,env)=>{
     const a=1-Math.exp(-dt*2.7);
     gust.value+=((env.gust??env.wind)-gust.value)*a;
-    const volume=.56*env.weights.z+.24*env.weights.y;
+    const volume=.69*env.weights.z+.35*env.weights.y*T.MathUtils.smoothstep(env.temp,-2,8);
     runoff.value+=(volume+(1-volume)*(env.sky==='Rain'?env.intensity:0)-runoff.value)*a;
     frost.value+=(T.MathUtils.clamp((-env.temp-3)/18,0,.85)-frost.value)*a;
     const light=env.night?0:env.daylight.bounce.value.x*T.MathUtils.smoothstep(Math.abs(env.sun-.5),.09,.31);

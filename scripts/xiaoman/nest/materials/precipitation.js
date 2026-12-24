@@ -19,7 +19,8 @@ ${kind==='fired'?`
   wet=max(wet,water*channel*(.76+.24*glaze));
   wet=min(1.,wet+.24*water*lap*channel);
 `:plane==='bridge'?`
-  wet=max(wet,water*edge*max(up,0.));
+  // Shelter the board ends inside the drip line, including their seams.
+  wet=max(wet,water*edge*max(up,0.)*exposure);
 `:kind==='granite'&&!vertexColors?`
   wet=max(wet,water*.61*shade);
 `:''}
@@ -30,7 +31,15 @@ ${kind==='fired'?`
   // Powder fills the pans instead of tracing a bright grid on
   // every ridge. Keep the vertical drip lips readable at a distance.
   float coat=smoothstep(.21,.74,up+.17*patina);
-  snow=mix(snow,climate.w*coat*(.67+.26*channel),.68);
+  float leeward=smoothstep(3.24,4.16,housePos.z);
+  // Powder holds at the tile laps, especially on the sheltered slope.
+  // Reuse mineral grain so exposed clay reappears in broken patches.
+  float drift=smoothstep(-.21,.18,deposit+.46*patina+.11*lap);
+  float hold=.43+.29*channel+.19*drift+.13*leeward;
+  snow=mix(snow,climate.w*coat*min(1.,hold),.81);
+`:kind==='granite'&&vertexColors?`
+  // Broken shelves take snow on their ledges, leaving joints exposed.
+  snow*=clamp(.76+.43*pocket-.64*fault-.29*seep,.13,1.);
 `:''}
 ${plane==='bridge'?`
   float drift=texture2D(powder,housePos.xz*vec2(.34,.48)).b-.5;

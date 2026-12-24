@@ -42,7 +42,9 @@ function frame(shelf,m,art){
     for(let i=0;i<uv.count;i++){
       const u=uv.getX(i),v=uv.getY(i);
       const f=(.28+.31*(1-v)+.29*(1-u)**1.6)*(.55+.45*Math.sin(PI*u)**.38)*(.6+.4*Math.sin(PI*v)**.45);
-      shades.push(f,f,f);
+      // A quiet grey cast in the two recesses furthest from the front.
+      const dust=.15*(2*u-1)**4*(1-v)**6;
+      shades.push(f+.37*dust,f+.69*dust,f+dust);
       uv.setXY(i,v*.28+a*.007,u*.98);
     }
     g.setAttribute('color',new T.Float32BufferAttribute(shades,3));

@@ -79,8 +79,10 @@ export function bank(scene,maps,landscape,anchor){
   outcrop(land,granite,-12.45,15.3,-26.9,14.7,33,.15,1.1,false,ridge(2,-.7,-.86));
   outcrop(land,granite,16.25,12.1,-26.5,15.6,29,-.24,1.3,true,ridge(-2.1,.96,.48));
   outcrop(land,granite,-17.2,13.8,-18.2,22,34,.47,1.4,true,ridge(-1,1.8,.9));
-  outcrop(land,granite,18.8,10.2,-16.6,24.4,28,-.91,1.55,false,
-    ridge(.87,-.78,-.42,[.79,.86,7.5,.24,true,true]));
+  // Let the upper saddle open to the light on just one bank. Keep the
+  // shoulder's pine anchored to the altered crest, clear of the cascade.
+  outcrop(land,granite,18.8,8.95,-16.6,24.4,28,-.91,1.55,false,
+    ridge(-1.19,-1.34,-.74,[.74,.85,7.5,.24,true,true]));
   // Peaks behind the house, with the high ledges kept behind the rear wall.
   outcrop(land,granite,18.6,7.85,17,21,32,-2.72,3.2,true,
     ridge(-3.1,1.1,.67,[.58,.75,7.7,-.34,false,false]));
@@ -114,14 +116,15 @@ export function bank(scene,maps,landscape,anchor){
   grove(land,pines,-14.47,-.23,5.56,3.45,-1.98,true);
   grove(land,pines,-12.32,-1.81,.84,2.18,-2.39,true,true);
   grove(land,pines,-12.38,-.6,1.16,1.02,-2.47,true);
-  grove(land,pines,-6.35,-1.72,5.14,2.16,-1.84,true,true);
-  grove(land,pines,-5.85,-1.5,4.58,1.51,-2.2,true);
-  grove(land,pines,-7.72,-1.71,4.92,2.59,-1.94,true);
+  // Keep the far sprays behind the return of the wider landing rail.
+  grove(land,pines,-6.35,-1.72,5.32,2.16,-1.84,true,true);
+  grove(land,pines,-5.85,-1.5,4.99,1.51,-2.2,true);
+  grove(land,pines,-7.72,-1.71,5.1,2.59,-1.94,true);
   grove(land,pines,6.16,-2.65,1.48,5.15,-2.69);
 
   // Turn the trunk towards the approach so that it stays in view as
   // the eye passes the rock. The roots tuck into the near buttress.
-  grove(land,pines,-6.64,-3.48,.03,4.81,-1.98,false,true,.43);
+  grove(land,pines,-6.64,-3.48,.03,4.29,-2.17,false,true,.43);
   grove(land,pines,-8.93,-2.84,6.48,6.2,-2.36);
   grove(land,pines,-10.62,-1.92,6.12,4.56,-1.39,true);
   grove(land,pines,-12.27,-1.87,5.99,4.82,-1.86,true);

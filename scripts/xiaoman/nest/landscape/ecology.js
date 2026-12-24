@@ -4,7 +4,7 @@ import {panPitch} from '../materials/patina.js';
 
 // In metres, outside the path swept by the bridge and the feather.
 // A folded leaf and a tapering droplet both use four triangular facets.
-const stands=[[-6.64,1.33,.03],[-8.93,3.36,6.48],[-10.62,2.64,6.12],
+const stands=[[-6.64,.81,.03],[-8.93,3.36,6.48],[-10.62,2.64,6.12],
   [-12.27,2.95,5.99],[-17.84,3,.98],[-16.48,6.1,8.89],[10.62,5.72,-19.16],
   [-9.17,3.26,-17.5],[-1.48,3.43,-2.7],[1.62,3.79,-2.4]];
 export function ecology(scene){

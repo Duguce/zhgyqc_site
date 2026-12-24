@@ -1,3 +1,5 @@
+import {doorZ,gablePosts,gableTrim,transom,valleyPosts,wallBays} from './grid.js';
+import {reedBlinds} from './reed-blinds.js';
 import {dressTimber} from '../materials/timber.js';
 import {elevation,spandrel,frieze} from './joinery.js';
 import {carvings} from '../materials/carving.js';
@@ -45,14 +47,13 @@ export function lodge(scene,m,soft,maps){
       }
     }
     box(house,m.wood,s*2.44,1.97,.12,.16,4,.18);
-    for(const x of [1.92,3.34,4.34]){
+    for(const x of valleyPosts){
       box(trim,m.oak,s*x,2,0,.15,4,.24);
-      for(const y of [.38,.54,3.32,3.4])box(trim,m.gold,s*x,y,0,.16,.023,.25);
+      for(const y of [.38,3.34])box(trim,m.wood,s*x,y,0,.17,.048,.26);
     }
     for(const y of [.22,.46,3.83,4.1])box(trim,m.wood,0,y,.13*s,9.07,.1,.12);
-    for(let i=0;i<10;i++)box(trim,m.wood,0,3.8-i*.029,.2*s,3.53,.022,.03);
-    for(const x of [-1.32,1.32])box(trim,m.oak,x,3.68,.227*s,.019,.37,.021);
   }
+  const lowerBlinds=reedBlinds(scene,trim,m);
   // Deep timber reveal, visible when gliding past the round opening.
   const lining=mesh(trim,new T.CylinderGeometry(1.493,1.493,.228,128,1,true),
     m.finish(m.oak.clone(),'elm',.47,.32),0,2.17,0);
@@ -62,12 +63,15 @@ export function lodge(scene,m,soft,maps){
   const band=lining.geometry.attributes.uv;
   for(let i=0;i<band.count;i++)band.setXY(i,band.getX(i)*6,.49+.228*band.getY(i));
   lining.rotation.x=PI/2;
-  box(house,m.wood,0,.62,.11,4.23,.118,.61,.024);
+  // The exterior nosing falls outwards, with a drip at the underside.
+  // Keep the inner ledge level.
+  box(house,m.wood,0,.62,.162,4.23,.118,.506,.024);
+  box(house,m.externalOak,0,.602,-.19,4.23,.104,.243,.009).rotation.x=-.105;
+  box(house,m.externalOak,0,.536,-.292,4.16,.017,.026);
   box(house,m.oak,0,.494,.11,4,.124,.4);
   // The raised sill ends in a pair of inward-facing cloud scrolls.
-  for(let i=-7;i<=7;i++){
-    carving.insert(house,i*.264,.494,.312,.264,.102,Math.abs(i)===7?31:30,1,i<0);
-  }
+  for(const s of [-1,1])for(let i=5;i<=7;i++)
+    carving.insert(house,s*i*.264,.494,.312,.264,.102,i===7?31:30,1,s<0);
   box(house,m.oak,0,-.215,3.75,9.53,.36,8.04);
 
   interior(house,m,carving);
@@ -75,14 +79,21 @@ export function lodge(scene,m,soft,maps){
   box(house,m.facade,4.5,2.04,3.75,.2,4.08,7.5);
   // The door jambs sit behind the exterior sliding track.
   for(const [z,w] of [[.94,1.88],[5.61,3.78]])box(house,m.facade,-4.5,2.04,z,.17,4.08,w);
-  box(house,m.facade,-4.5,3.48,2.8,.17,1.22,1.86);
+  const {base,top,width}=transom;
+  for(const [lo,hi] of [[2.87,base],[top,4.09]])
+    box(house,m.facade,-4.5,(lo+hi)/2,doorZ,.17,hi-lo,1.86);
+  for(const s of [-1,1])
+    box(house,m.wood,-4.547,(base+top)/2,doorZ+s*(width/2+.037),.174,top-base,.087);
   const supports=footing(house,m);
   box(house,m.oak,0,4.12,3.75,9.8,.16,8.25);
   // Tie the exterior casing into the roof, clear of the sliding leaves.
   for(const s of [-1,1]){
-    for(const z of [.08,5.01,7.39])box(house,m.wood,4.56*s,2.01,z,.16,4.08,.17);
+    for(const z of gablePosts)box(house,m.wood,4.56*s,2.01,z,.16,4.08,.17);
+    // The opening at the bridge and the opposite painting share one bay.
+    for(const z of wallBays.slice(1,3))
+      box(house,m.exterior,4.56*s,s<0?3.48:2.04,z,.16,s<0?1.14:4.08,.182);
     for(const y of [.14,3.8,3.98])box(house,m.oak,4.57*s,y,3.75,.164,.126,7.59);
-    box(house,m.wood,4.59*s,3.13,2.8,.194,.15,4.52);
+    box(house,m.wood,4.59*s,3.085,doorZ,.194,.124,4.52);
   }
   // A low drip course and recessed end bays anchor the plaster at
   // sill level. All trim stays behind the moving screen tracks.
@@ -94,12 +105,13 @@ export function lodge(scene,m,soft,maps){
       }
       box(house,m.externalOak,side*4.58,.26,mid,.121,.076,w,.006);
     }
-    for(const z of [.755,4.825,6.197]){
+    for(const z of gableTrim){
       box(house,m.exterior,side*4.594,1.994,z,.093,3.42,.114,.006);
       box(house,m.externalOak,side*4.597,.417,z,.102,.232,.143,.008);
       box(house,m.brass,side*4.598,.492,z,.104,.017,.149);
     }
-    box(house,m.exterior,side*4.598,3.47,3.75,.099,.081,7.5);
+    for(const [a,b] of side<0?[[0,wallBays[1]],[wallBays[2],7.5]]:[[0,7.5]])
+      box(house,m.exterior,side*4.598,3.47,(a+b)/2,.099,.081,b-a);
   }
   // The long gallery beam on the valley side bears on the post caps.
   // Keep both sides of the moon opening clear of braces and lanterns.
@@ -107,7 +119,7 @@ export function lodge(scene,m,soft,maps){
   elevation(house,0,0,-.253,PI,b=>{
     frieze(b,m,carving,3.664,0,8.993,.139,27);
     for(const sign of [-1,1]){
-      for(const x of [1.92,3.34,4.34]){
+      for(const x of valleyPosts){
         for(const dir of [-1,1]){
           if((x<2&&dir<0)||(x>4&&dir>0))continue;
           spandrel(b,m,sign*(x+dir*.078),3.59,-.079,sign*dir,
@@ -117,7 +129,7 @@ export function lodge(scene,m,soft,maps){
     }
   });
   for(const side of [-1,1]){
-    for(const x of [1.92,3.34,4.34]){
+    for(const x of valleyPosts){
       const axis=side*x;
       box(house,m.exterior,axis,1.954,-.154,.161,3.36,.136,.007);
       box(house,m.sill,axis,.154,-.142,.225,.305,.216,.012);
@@ -130,7 +142,7 @@ export function lodge(scene,m,soft,maps){
     }
     // A weathered stone toe and a projecting cap shed water clear
     // of the plaster at both ends of the entrance elevation.
-    for(const z of [.08,5.01,7.39]){
+    for(const z of gablePosts){
       box(house,m.sill,side*4.585,.168,z,.237,.327,.242,.013);
       box(house,m.externalOak,side*4.585,.353,z,.219,.052,.226,.005);
       box(house,m.exterior,side*4.611,3.67,z,.176,.124,.288,.006);
@@ -151,6 +163,7 @@ export function lodge(scene,m,soft,maps){
     tiles.visible=walk.visible=supports.visible=!behindWall;
     updateLamps(behindWall,t,wind,dt);
     m.doorPaper.emissiveIntensity=.024+.39*m.weather.y;
-    m.transom.emissiveIntensity=.032+.28*m.weather.y;
+    m.transom.emissiveIntensity=.012+.19*m.weather.x+.35*m.weather.y;
+    lowerBlinds(dt,wind);
   }};
 }

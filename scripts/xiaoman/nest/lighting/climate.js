@@ -153,7 +153,9 @@ export function climate(scene,params,preview){
     // Recover luminance slowly enough to keep the paper screens legible.
     const pupil=4*indoor*(1-indoor)*(1-env.cloud)*level;
     const adaptation=1-Math.exp(-dt*(3.9-1.85*indoor));
-    fill.intensity+=((.15+.49*level+.075*level*env.cloud-.052*pupil+(.069+.031*level)*indoor)-fill.intensity)*adaptation;
+    const diffuse=env.snow||wet||env.sky==='Overcast'||env.sky==='Fog';
+    const overcast=diffuse?.20:.095*env.cloud;
+    fill.intensity+=((.15+(.49+overcast)*level-.052*pupil+(.069+.031*level)*indoor)-fill.intensity)*adaptation;
     scene.environmentIntensity+=((.066+.16*level+(.04-.031*dusk)*indoor)-scene.environmentIntensity)*adaptation;
     const theme=env.night?'dark':'light';
     if(document.documentElement.dataset.theme!==theme)document.documentElement.dataset.theme=theme;

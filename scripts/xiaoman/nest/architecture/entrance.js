@@ -2,17 +2,22 @@ import {dressTimber,polished} from '../materials/timber.js';
 import {spandrel,frieze,tenon} from './joinery.js';
 import * as T from 'three';
 import {PI,group,mesh,box,post,ring,batch,surface} from '../core/studio.js';
+import {doorZ} from './grid.js';
 
 // The track is outside the plaster and pilasters. Each 92 cm leaf travels
 // along its own half of a 3.8 m sill, clear of both lanterns and bridge rails.
 export function entrance(scene,m,carving){
-  const frame=group(scene,-4.7,0,2.8);
+  const frame=group(scene,-4.7,0,doorZ);
   frame.rotation.y=-PI/2;
   const leaves=[];
   const paper=m.doorPaper=m.finish(surface(0xf0dfbf,{roughness:.96,emissive:0xffbf73}),
     'washi',.32,.26);
   // Stone threshold under the rail, continuous with the first bridge plank.
   box(frame,m.sill,0,-.071,-.005,4.07,.142,.51,.01);
+  // The weather lip faces down onto the stone. Keep both fine beads
+  // clear of the slot used by the sliding shoes.
+  polished(box(frame,m.oak,0,.021,.121,3.72,.015,.027,.004));
+  box(frame,m.oak,0,.01,.115,3.72,.014,.021);
   polished(box(frame,m.wood,0,.024,0,3.87,.048,.21,.008));
   box(frame,m.brass,0,.052,0,3.75,.008,.034);
   box(frame,m.oak,0,2.94,0,4.06,.19,.27,.012);
@@ -41,7 +46,7 @@ export function entrance(scene,m,carving){
     box(frame,m.wood,s*.93,1.43,-.134,.137,2.86,.115,.006);
     box(frame,m.oak,s*1.894,1.43,0,.098,2.86,.19,.008);
     box(frame,m.brass,s*1.894,.116,0,.103,.232,.2,.004);
-    const leaf=group(scene,-4.7,0,2.8);
+    const leaf=group(scene,-4.7,0,doorZ);
     leaf.name=s<0?'DoorLeft':'DoorRight';
     leaf.rotation.y=-PI/2;
     leaves.push(leaf);
@@ -108,7 +113,7 @@ export function entrance(scene,m,carving){
     // Smooth the last centimetres, preserving the release and clear times.
     const distance=.914*t*(1+.36*(1-t)*(2*t-1));
     m.opening.value=distance/.914;
-    leaves[0].position.z=2.8-(.46+distance);
-    leaves[1].position.z=2.8+(.46+distance);
+    leaves[0].position.z=doorZ-(.46+distance);
+    leaves[1].position.z=doorZ+(.46+distance);
   };
 }
