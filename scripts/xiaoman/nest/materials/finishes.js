@@ -7,6 +7,7 @@ import * as T from 'three';
 
 import {bakedLight} from './baked-light.js';
 import {precipitation} from './precipitation.js';
+import {doorZ} from '../architecture/grid.js';
 
 export function finishes(m,maps,daylight,weights){
   const scatter={value:leafFall()};
@@ -26,6 +27,7 @@ export function finishes(m,maps,daylight,weights){
     const normal=maps[kind];
     const timber=kind==='elm'&&(!plane||plane==='ceiling');
     mat.userData.timber=timber;
+    mat.userData.interior=timber&&!exposed;
     const weathered=kind==='elm'&&exposed;
     const shaded=weathered||plane==='outside'||plane==='window'||kind==='washi';
     if(exposed)m.openAir.push(mat);
@@ -119,7 +121,24 @@ export function finishes(m,maps,daylight,weights){
           vec2 poolPos=housePos.xz-vec2(.93+2.3*bounceLight.y,2.5);
           float returnLight=underside/(1.+.18*dot(poolPos,poolPos));
           totalEmissiveRadiance+=diffuseColor.rgb*returnLight*
-            (vec3(.28,.17,.09)*climate.x+vec3(.59,.25,.075)*bounceLight.x);`:''}
+            (vec3(.28,.17,.09)*climate.x+vec3(.59,.25,.075)*bounceLight.x);
+          // Pores on the unhandled beam faces stay matte. Filter the
+          // intermittent plane tracks before the blades are subpixel.
+          if(woodcut.y<-.25&&woodcut.y>-.5){
+            float track=fract(vMapUv.y*31.+.31*layer+.13*patina);
+            float tool=(1.-smoothstep(.018,.12,abs(track-.5)))*(1.-smoothstep(.002,.014,pitch));
+            float dust=max(0.,upNormal.y)*(.23+.39*patina);
+            pores.y+=.067*tool;
+            roughnessFactor=min(.95,roughnessFactor+.135+.11*tool+dust);
+            diffuseColor.rgb*=1.+dust*vec3(.18,.32,.49)-.095*tool;
+          }
+          // Light crossing the high paper screen grazes the web and the
+          // cut shoulders. Preserve the dark line at the bearing.
+          vec3 fanRay=vec3(-4.41,3.39,${doorZ})-housePos;
+          float high=smoothstep(3.1,3.38,housePos.y);
+          float fanSide=max(0.,dot(upNormal,fanRay))*high/(.29+dot(fanRay,fanRay));
+          totalEmissiveRadiance+=diffuseColor.rgb*fanSide*(1.-pore)*climate.x*vec3(.53,.65,.84);
+          diffuseColor.rgb*=1.-high*pore*.25;`:''}
         ${weathered?`
           diffuseColor.rgb*=1.-.42*pineShade(housePos);
           // Silvery fibres on sunlit rails, intact resin underneath.

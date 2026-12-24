@@ -1,12 +1,9 @@
 import {lotusPanel,leafFinish} from './lotus.js';
-import {polished} from '../materials/timber.js';
+import {polished,timberSeed} from '../materials/timber.js';
 import {spandrel,frieze,elevation,tenon} from '../architecture/joinery.js';
 import * as T from 'three';
 import {PI,box,mesh,surface,group} from '../core/studio.js';
-import {wallBays as bays,transom} from '../architecture/grid.js';
-
-// All bays share the same centre lines as the sliding doors and the roof.
-const span=8.84/5;
+import {wallBays as bays,transom,span,tieHalf,battenHalf,frameWidth} from '../architecture/grid.js';
 
 function furnishings(m){
   const screen=m.transom=surface(0xfff4df,{map:m.fanlight,bumpMap:m.fanlight,bumpScale:.005,
@@ -118,20 +115,70 @@ function walls(house,m,{inlay,plaster},carving){
   }
 }
 
-function ceiling(p,m,carving){
+// A single cut underside. The bottom of the sweep stays level over
+// the full 622 mm shoulder of each spandrel. A rolled edge catches
+// grazing light above a narrow shadow line.
+function camberedTie(p,m,z){
+  const section=[[.101,3.752,0,.67],[.106,3.737,.25,.13],[.107,3.728,.6,.02],
+    [.097,3.723,.04,.84],[.097,3.712,.1,.5],[.103,3.708,.75,.03],
+    [.098,3.696,.55,0],[.079,3.682,.31,.04],[.066,3.6805,0,.1]];
+  const n=section.length,steps=44,g=new T.PlaneGeometry(8.6,1,steps,2*n-1);
+  g.userData.handCut=true;
+  mesh(p,g,m.wood,0,0,z);
+  const seed=timberSeed(0,3.858,z);
+  const {position,uv,timber}=g.attributes;
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),row=Math.floor(i/(steps+1));
+    const [r,h,sheen,shadow]=section[Math.min(row,2*n-1-row)];
+    const t=Math.max(0,1-(x/3.52)**2);
+    const y=h+.049*t*t*(3.752-h)/.0715,v=row<n?r:-r;
+    position.setXYZ(i,x,y,v);
+    uv.setXY(i,seed+x/1.85,.61*seed+(y-3.858+.83*v)/.96);
+    timber.setXYZW(i,Math.sin(4.33*seed),-.33,sheen,Math.min(1,shadow+.23*(1-t)));
+  }
+  g.computeVertexNormals();
+}
+
+// Four mitres meet on a 45 degree line through the full profile. Return
+// the inner edge behind the painted field, even in the shallower leaf bay.
+function cofferFrame(p,m,z,w,d,height){
+  const section=[[0,height,0,.61],[0,.006,.09,.18],[.006,0,.54,0],
+    [.016,0,.25,.04],[.022,.007,.06,.62],[.026,.008,0,.8],
+    [.032,.003,.42,.09],[.043,.004,.55,.04],[.061,.018,.17,.13],
+    [frameWidth,.033,.08,.24],[frameWidth,height,0,.87]];
+  for(let side=0;side<4;side++){
+    const g=new T.PlaneGeometry(1,1,1,section.length-1);
+    g.userData.handCut=true;
+    mesh(p,g,m.wood,0,3.9825-height,z).rotation.y=side*PI/2;
+    const seed=timberSeed(side,height,z);
+    const {position,uv,timber}=g.attributes;
+    for(let i=0;i<position.count;i++){
+      const [r,y,sheen,shade]=section[Math.floor(i/2)];
+      const x=(i%2?1:-1)*((side%2?d:w)/2-r);
+      position.setXYZ(i,x,y,(side%2?w:d)/2-r);
+      uv.setXY(i,seed+x/1.85,.61*seed+(r+.83*y)/.96);
+      timber.setXYZW(i,Math.sin(4.33*seed),0,sheen,shade);
+    }
+    g.computeVertexNormals();
+  }
+}
+
+export function ceiling(p,m,carving){
   const walnut=m.finish(surface(0xfff3df,{map:m.coffer,vertexColors:true,roughness:.69}),
     'elm',.22,.18,'ceiling');
   walnut.name='LotusCoffer';
   leafFinish(walnut,m.wood.map);
-  // Bearing beams sit directly on their posts. A stepped corbel carries
-  // each end. Shallow coffer recesses keep the outside roof intact.
+  // The long ties run parallel to the ridge. Keep the end walls
+  // straight above the roller and the rear plaster.
   for(const z of bays){
-    box(p,m.wood,0,3.833,z,8.88,.265,.212,.012);
-    for(const side of [-1,1]){
-      box(p,m.oak,0,3.749,z+side*.108,8.64,.026,.022);
-      box(p,m.oak,0,3.93,z+side*.108,8.64,.038,.032);
+    const inner=z!==0&&z!==bays.at(-1);
+    if(inner){
+      box(p,m.wood,0,3.858,z,8.84,.242,2*tieHalf,.006);
+      camberedTie(p,m,z);
+    }else{
+      box(p,m.wood,0,3.833,z,8.88,.265,2*tieHalf,.012);
+      box(p,m.oak,0,3.703,z,8.58,.045,.161,.005);
     }
-    box(p,m.oak,0,3.703,z,8.58,.045,.161,.005);
     for(const s of [-1,1]){
       const x=4.285*s;
       box(p,m.oak,x,3.483,z,.105,.412,.272,.007);
@@ -141,27 +188,44 @@ function ceiling(p,m,carving){
       const shoulder=z===0?.057:z===7.42?z-.041:z;
       spandrel(p,m,4.245*s,3.682,shoulder,-s,.622,.383,.145);
       box(p,m.oak,x,3.668,z,.265,.061,.288,.006);
-      // End walls have only one visible face. Keep clear of the blind.
-      if(z===0||(z===7.42&&s>0))continue;
-      elevation(p,0,3.839,z+s*.106,s<0?PI:0,b=>{
-        frieze(b,m,carving,0,0,8.13,.137,z===3.76?20:27);
-      });
+      if(inner){
+        // The tie covers the inner end of the shoulder. Show the
+        // transverse key on the two exposed cheeks, clear of the web.
+        box(p,m.wood,x,3.744,z,.247,.096,.238,.005);
+        for(const face of [-1,1])
+          elevation(p,4.198*s,3.744,z+face*.119,face>0?0:PI,b=>tenon(b,m,0,0,0,.62));
+      }
+      // Reserve the medallion for the tie separating flower and leaf.
+      if(z===bays[2])elevation(p,0,3.839,z+s*tieHalf,s<0?PI:0,b=>
+        frieze(b,m,carving,0,0,8.13,.137,20));
     }
   }
-  for(let i=-2.5;i<=2.5;i++)box(p,m.oak,i*span,3.924,3.71,.104,.214,7.43);
   for(let j=1;j<bays.length;j++){
-    const z=(bays[j-1]+bays[j])/2,d=bays[j]-bays[j-1]-.21;
+    const z=(bays[j-1]+bays[j])/2,d=bays[j]-bays[j-1]-2*tieHalf+.002;
+    // Short joists seat in the faces of successive ties. A narrow
+    // stepped shoulder masks the joint, leaving the main face unbroken.
+    for(let i=-2.5;i<=2.5;i++){
+      const x=i*span,h=Math.abs(i)===.5?.186:.141;
+      box(p,m.oak,x,3.995-h/2,z,2*battenHalf,h,d);
+      if(Math.abs(i)<2)for(const sign of [-1,1]){
+        box(p,m.wood,x,3.99-h/2,z+sign*(d/2-.025),.13,h+.009,.053,.003,1);
+      }
+    }
     for(let i=-2;i<=2;i++){
-      const x=i*span,w=span-.1;
-      if(i===0&&(j===2||j===3)){
+      const x=i*span,w=span-2*battenHalf+.004;
+      const coffer=i===0&&(j===2||j===3);
+      if(coffer){
         const panel=mesh(p,lotusPanel(w,d,j===3),walnut,x,3.99,z);
         if(j===3)panel.rotation.y=PI;
-      }else{
-        for(let k=-3;k<=3;k++)box(p,m.overhead,x,4.004,z+k*d/7,w,.064,d/7-.004);
+        cofferFrame(p,m,z,w,d,j===2?.1025:.077);
+        continue;
       }
+      for(let k=-3;k<=3;k++)box(p,m.overhead,x,4.004,z+k*d/7,w,.064,d/7-.004);
+      const height=.077;
+      const y=3.9825-height/2;
       for(const s of [-1,1]){
-        box(p,m.wood,x+s*(w/2-.034),3.944,z,.069,.077,d);
-        box(p,m.wood,x,3.944,z+s*(d/2-.034),w-.138,.077,.069);
+        box(p,m.wood,x+s*(w-frameWidth)/2,y,z,frameWidth,height,d);
+        box(p,m.wood,x,y,z+s*(d-frameWidth)/2,w-2*frameWidth,height,frameWidth);
       }
     }
   }

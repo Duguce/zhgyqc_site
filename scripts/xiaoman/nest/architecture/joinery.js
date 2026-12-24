@@ -17,11 +17,11 @@ export function elevation(parent,x,y,z,angle,draw){
 
 // Cut the scroll and the raised ridges from the same blank. Carry the
 // annual layers through the thickness, even along the pierced edges.
-function grain(x,y,z){
-  return [.23+(x+.11*z)/1.85,.47+(y+.62*z)/.96];
+function grain(x,y,z,offset=0){
+  return [.23+(x+.11*z)/1.85+offset,.47+(y+.62*z)/.96+.61*offset];
 }
 
-function board(p,mat,shape,depth,bevel){
+function board(p,mat,shape,depth,bevel,offset){
   const g=new T.ExtrudeGeometry(shape,{depth,steps:2,curveSegments:6,bevelSize:bevel,
     bevelThickness:bevel,bevelSegments:1});
   mesh(p,g,mat,0,0,-depth/2);
@@ -29,29 +29,38 @@ function board(p,mat,shape,depth,bevel){
   for(let i=0;i<uv.count;i++){
     const x=position.getX(i),y=position.getY(i),z=position.getZ(i)-depth/2;
     const face=Math.abs(normal.getZ(i));
-    uv.setXY(i,...grain(x,y,z));
+    uv.setXY(i,...grain(x,y,z,offset));
     const bevelLight=4*face*(1-face);
     // The middle row of the pierced edge receives less sky than the
     // bevels. A single extra station lets this survive oblique views.
-    const shadow=(1-face)*(.14+.56*(1-Math.min(1,2*Math.abs(z)/depth)));
-    timber.setXYZW(i,0,0,bevelLight,shadow);
+    const bedding=offset==null?0:Math.max(0,1-Math.min(x,-y)/.045);
+    const shadow=(1-face)*(.14+.56*(1-Math.min(1,2*Math.abs(z)/depth)))+.46*bedding;
+    timber.setXYZW(i,0,0,bevelLight,Math.min(1,shadow));
   }
 }
 
 // A shallow knife ridge, sunk into the stock on both flanks. Its crest
 // tapers towards the ends. Grain follows the board, even around a curl.
-function fillet(p,mat,points,z,r){
+function fillet(p,mat,points,z,r,stock){
   const path=new T.CatmullRomCurve3(points.map(([x,y])=>new T.Vector3(x,y,z)));
   const pos=[],uv=[],idx=[],wear=[],side=z<0?-1:1;
   const steps=points.length*3;
   for(let i=0;i<=steps;i++){
     const t=i/steps,c=path.getPoint(t),dir=path.getTangent(t);
-    const taper=Math.min(1,.03+6*Math.min(t,1-t));
+    let taper=Math.min(1,.03+6*Math.min(t,1-t));
+    // Where a cloud tip turns back tightly the inner edge can fold
+    // onto itself. Stop short of the intersection of adjacent normals.
+    if(stock!=null)for(const j of [i-1,i+1]){
+      if(j<0||j>steps)continue;
+      const next=path.getTangent(j/steps),delta=path.getPoint(j/steps).sub(c);
+      const turn=Math.abs(dir.x*next.y-dir.y*next.x);
+      taper=Math.min(taper,.85*Math.abs(delta.dot(next))/(r*turn+1e-8));
+    }
     for(const [offset,lift] of [[-1,-.13],[-.36,.42],[.24,.53],[1,-.13]]){
       const x=c.x-dir.y*r*taper*offset,y=c.y+dir.x*r*taper*offset;
       const j=pos.length/3;
       pos.push(x,y,z+side*r*lift*taper);
-      uv.push(...grain(x,y,z));
+      uv.push(...grain(x,y,z,stock));
       // Darken only the two feet of the ridge, leaving the crown rubbed.
       wear.push(lift>0?lift*taper:0,lift<0?.88*taper:0);
       if(i&&offset>-1)idx.push(j-5,j-1,j,j-5,j,j-4);
@@ -105,10 +114,20 @@ export function spandrel(p,m,x,y,z,dir,w,h,depth,outside=false){
   elevation(p,x,y,z,dir>0?0:PI,b=>{
     const cut=new T.Shape();
     cut.moveTo(0,0);cut.lineTo(w,0);cut.lineTo(w,-.104*h);
-    cut.bezierCurveTo(.94*w,-.23*h,.87*w,-.17*h,.82*w,-.27*h);
-    cut.bezierCurveTo(.76*w,-.4*h,.64*w,-.33*h,.59*w,-.423*h);
-    cut.quadraticCurveTo(.55*w,-.526*h,.435*w,-.51*h);
-    cut.bezierCurveTo(.288*w,-.55*h,.376*w,-.818*h,.207*w,-.828*h);
+    if(outside){
+      cut.bezierCurveTo(.94*w,-.23*h,.87*w,-.17*h,.82*w,-.27*h);
+      cut.bezierCurveTo(.76*w,-.4*h,.64*w,-.33*h,.59*w,-.423*h);
+      cut.quadraticCurveTo(.55*w,-.526*h,.435*w,-.51*h);
+      cut.bezierCurveTo(.288*w,-.55*h,.376*w,-.818*h,.207*w,-.828*h);
+    }else{
+      // Three rounded cloud lobes with a re-entrant cut at each throat.
+      // Keep a generous heel so the toe can bear into the post.
+      cut.bezierCurveTo(.97*w,-.23*h,.926*w,-.176*h,.856*w,-.243*h);
+      cut.bezierCurveTo(.896*w,-.39*h,.731*w,-.426*h,.708*w,-.335*h);
+      cut.bezierCurveTo(.627*w,-.337*h,.652*w,-.53*h,.523*w,-.535*h);
+      cut.bezierCurveTo(.418*w,-.55*h,.334*w,-.494*h,.332*w,-.698*h);
+      cut.bezierCurveTo(.333*w,-.844*h,.254*w,-.91*h,.207*w,-.828*h);
+    }
     cut.quadraticCurveTo(.14*w,-h,.061*w,-h);cut.lineTo(0,-h);cut.closePath();
     const leaf=new T.Path();
     leaf.moveTo(.328*w,-.3*h);
@@ -122,23 +141,40 @@ export function spandrel(p,m,x,y,z,dir,w,h,depth,outside=false){
       bud.quadraticCurveTo(.39*w,-.125*h,.318*w,-.127*h);
       cut.holes.push(bud);
     }
-    board(b,stock,cut,depth,.004*scale);
+    // Take a different length of stock at each bearing. The raised
+    // ridges keep the same cut as the face below them.
+    const offset=outside?undefined:x*.29+z*.37;
+    board(b,stock,cut,depth,.004*scale,offset);
     // Both faces of the freestanding shoulders are seen from the room.
     for(const side of (outside?[dir]:[-1,1])){
       const face=side*(depth/2+.004*scale);
-      const trace=(coords,r,mat)=>fillet(b,mat,coords.map(([u,v])=>[u*w,-v*h]),face,r*scale*1.4);
-      trace([[.064,.94],[.15,.805],[.247,.737],[.303,.507],[.41,.443],[.53,.441],
-        [.605,.34],[.756,.297],[.838,.191],[.974,.085]],.009,shade);
+      const trace=(coords,r,mat)=>fillet(b,mat,coords.map(([u,v])=>[u*w,-v*h]),face,r*scale*1.4,offset);
+      trace(outside?[[.064,.94],[.15,.805],[.247,.737],[.303,.507],[.41,.443],[.53,.441],
+        [.605,.34],[.756,.297],[.838,.191],[.974,.085]]:
+        [[.064,.94],[.154,.786],[.215,.68],[.281,.527],[.41,.443],[.53,.441],
+        [.605,.34],[.723,.266],[.821,.176],[.974,.085]],.009,shade);
       trace([[.094,.773],[.169,.649],[.199,.476],[.317,.226],[.465,.154],[.701,.173],
-        [.847,.104],[.682,.093],[.524,.116]],.01,m.lacquer);
-      trace([[.286,.237],[.235,.119],[.128,.147],[.075,.297],[.112,.433],
+        ...(outside?[[.847,.104]]:[[.813,.123],[.81,.069]]),[.682,.093],[.524,.116]],.01,m.lacquer);
+      trace([outside?[.286,.237]:[.26,.214],[.235,.119],[.128,.147],[.075,.297],[.112,.433],
         [.201,.377],[.2,.262],[.145,.279],[.155,.34]],.011,m.lacquer);
       trace([[.342,.365],[.414,.397],[.492,.345],[.55,.32]],.005,m.lacquer);
       trace([[.078,.446],[.102,.542],[.09,.668],[.148,.59],[.18,.447]],.006,m.lacquer);
-      trace([[.798,.192],[.68,.24],[.602,.212],[.644,.162]],.006,shade);
-      for(const [a,d] of [[.065,.096],[.066,.804],[.908,.078]]){
-        const peg=post(b,m.brass,a*w,-d*h,face,.009*scale,.009*scale,.007,10);
-        peg.rotation.x=PI/2;
+      if(outside){
+        trace([[.798,.192],[.68,.24],[.602,.212],[.644,.162]],.006,shade);
+        for(const [a,d] of [[.065,.096],[.066,.804],[.908,.078]]){
+          const peg=post(b,m.brass,a*w,-d*h,face,.009*scale,.009*scale,.007,10);
+          peg.rotation.x=PI/2;
+        }
+      }else{
+        trace([[.846,.212],[.822,.31],[.76,.342],[.758,.311],[.781,.297]],.008,m.lacquer);
+        trace([[.308,.613],[.285,.778],[.233,.792],[.236,.756]],.007,m.lacquer);
+        // A single hardwood pin spans both faces at each joint. The
+        // narrow dark collars reuse the cut oak on the beam underside.
+        for(const [a,d] of [[.052,.681],[.89,.064]]){
+          const r=.011*scale;
+          post(b,shade,a*w,-d*h,face,r+.003,r+.003,.002,12).rotation.x=PI/2;
+          if(side>0)post(b,stock,a*w,-d*h,0,r,r,face*2+.006,12).rotation.x=PI/2;
+        }
       }
     }
   });
@@ -207,7 +243,7 @@ export function pendant(p,m){
 export function tenon(p,m,x,y,z,scale=1){
   const rim=new T.PlaneGeometry(1,1,3,3);
   mesh(p,rim,m.oak,x,y,z+.001);
-  box(p,m.wood,x,y,z-.051,.075*scale,.099*scale,.108,.002);
+  box(p,m.wood,x,y,z+.003-.054*scale,.075*scale,.099*scale,.108*scale,.002*scale,scale<1?1:2);
   // Feather the mortise shadow into the bearing face over the outer
   // few millimetres. Keep the exposed end grain bright at its centre.
   rim.userData.handCut=true;

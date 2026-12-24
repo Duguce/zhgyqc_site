@@ -2,7 +2,7 @@
 // no network. Linear maps must bypass Hugo's colour image processing.
 import './models/lanterns.mjs';
 import {wallLight} from '../nest/interior/lighting.mjs';
-import {wallBays,doorZ,valleyPosts,gablePosts,gableTrim} from '../nest/architecture/grid.js';
+import {wallBays,doorZ,valleyPosts,gablePosts,gableTrim,span,tieHalf,battenHalf,frameWidth} from '../nest/architecture/grid.js';
 import {bayPitch,platformHalf,platformRail,railHalf} from '../nest/architecture/trail.js';
 import {paintedSilk} from './textures/silk.mjs';
 import {lossless,sharp} from './textures/lossless.mjs';
@@ -130,13 +130,23 @@ function field(bay,u,v){
     const rim=min(4.3-abs(x),depth-.15,7.27-depth);
     const day=glow(x,depth-1.21,2.42);
     if(bay===6){
-      const timbers=edge(distance(depth,wallBays)-.094,.18)*edge(distance(x,[-2.652,-.884,.884,2.652])-.08,.16);
-      const inner=1-.32*shade(abs(distance(x,[-3.536,-1.768,0,1.768,3.536])-.766),.055);
-      // Broad skylight from the round window, screened by each tie.
-      // Only the wall sconces leave a warm return on the side bays.
-      const window=glow(x*.83,depth-.31,2.68);
+      // Trace both sides of every frame. At the unequal bays the inner
+      // shadow follows the rebate rather than repeating a square tile.
+      const side=span/2-abs(x-Math.round(x/span)*span)-battenHalf;
+      const end=distance(depth,wallBays)-tieHalf;
+      const central=abs(x)<span/2;
+      const timbers=edge(end,.17)*edge(side,central?.126:.09);
+      const inner=1-.34*shade(abs(min(side,end)-frameWidth),.044);
+      const corner=1-.17*shade(hypot(side,end)-frameWidth,.098);
+      const near=wallBays.filter(z=>z<=depth).at(-1)??0;
+      // The near timber screens the top of the window. Its penumbra
+      // widens across the rear bays. Retain some diffuse return.
+      const foot=depth-near-tieHalf;
+      const beam=1-.56*shade(foot,.12+.071*depth);
+      const window=glow(x*.83,depth-.31,2.92)*beam;
+      const fan=glow(x+4.36,(depth-doorZ)*.87,1.4);
       const wall=.32*glow(abs(x)-wallLight[0],depth-wallLight[2],1.34);
-      return [edge(rim,.6)*timbers*inner,window*timbers*.94,wall*timbers];
+      return [edge(rim,.49)*timbers*inner*corner,(.97*window+.33*fan)*timbers,wall*timbers];
     }
     const furniture=hypot(max(abs(x)-1.55,0),max(abs(depth-1.67)-.76,0));
     const feet=hypot(abs(x)-1.412,abs(depth-1.67)-.551);

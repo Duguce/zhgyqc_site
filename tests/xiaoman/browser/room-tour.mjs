@@ -59,7 +59,7 @@ export async function roomTour({page,baseURL,shot,ready,escape,click,command}){
   await ready('room');
   assert.ok(await page.evaluate(()=>retreat.pet.actor.travel.matrixWorld.elements.every(Number.isFinite)));
   // Sample both passages independently of the machine's render speed.
-  await page.evaluate(()=>{
+  await page.evaluate(async()=>{
     const {tour,scene,camera}=retreat;
     const lamps=[],panels=[],screens=[];
     scene.traverse(o=>{
@@ -72,6 +72,34 @@ export async function roomTour({page,baseURL,shot,ready,escape,click,command}){
     if(lamps.length!==2)throw Error('Missing wall lights');
     if(panels.length!==1||!panels[0].visible)throw Error('Expected one batch of lotus panels');
     if(screens.length!==1)throw Error('Expected a single batch of clerestory panes');
+    // Check the real drag stop as well as the local preview angle. Even
+    // when both bays project on screen the middle beam can hide a petal.
+    const {Raycaster}=await document.querySelector('main').cameraStage.engine;
+    const ray=new Raycaster(),aspect=camera.aspect;
+    const ceiling=panels[0].parent.children.filter(o=>o.isMesh&&o.visible&&!o.material.transparent);
+    for(const view of ['room','beams'])for(const ratio of [16/9,16/10,390/844]){
+      camera.aspect=ratio;
+      tour.go(view,true);
+      if(view==='room')tour.drag(0,-1.4);
+      tour.update(1,0);
+      for(const [z,depth] of [[2.8,.855],[4.67,.805]]){
+        for(const x of [-.834,.834])for(const dz of [-depth,depth]){
+          const p=camera.position.clone().set(x,3.99,z+dz).project(camera);
+          if(!(Math.max(Math.abs(p.x),Math.abs(p.y))<.96&&p.z>0&&p.z<1))
+            throw Error('Coffer outside frame '+[view,ratio,z]);
+        }
+        if(ratio!==16/9)continue;
+        for(const [x,dz] of [[0,0],[0,-.48],[0,.48],[-.48,0],[.48,0]]){
+          // Stay off the exact centre seam shared by radial triangles.
+          const p=camera.position.clone().set(x+.008,3.97,z+dz).project(camera);
+          ray.setFromCamera(p,camera);
+          if(ray.intersectObjects(ceiling,false)[0]?.object!==panels[0])
+            throw Error('Obstructed lotus relief '+[view,z,x,dz]);
+        }
+      }
+    }
+    camera.aspect=aspect;
+    tour.go('room',true);tour.update(0,0);
     const transom=screens[0],scroll=scene.getObjectByName('Hanging scroll');
     transom.geometry.computeBoundingBox();
     const opening=transom.geometry.boundingBox.clone().applyMatrix4(transom.matrixWorld);

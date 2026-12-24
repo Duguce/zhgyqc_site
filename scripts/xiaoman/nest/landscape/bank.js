@@ -85,14 +85,17 @@ export function bank(scene,maps,landscape,anchor){
   // Peaks behind the house, with the high ledges kept behind the rear wall.
   outcrop(land,granite,18.6,7.85,17,21,32,-2.72,3.2,true,
     ridge(-3.1,1.1,.67,[.58,.75,7.7,-.34,false,false]));
-  outcrop(land,granite,1.3,13.8,15.9,24,41,Math.PI,3.8,false,ridge(2.1,-.83,-.72));
+  outcrop(land,granite,1.3,14.6,15.9,24,41,Math.PI,3.8,false,ridge(2.1,1.15,-.72));
   outcrop(land,granite,-12.2,17,14.2,16,39,-2.94,3.1,true,ridge(-2.1,1.2,.49));
   // The foundation extends underneath the floor and down into the mist.
   outcrop(land,granite,8.1,3.21,3.3,11.2,21,-2.41,1.5,true,
     ridge(-1.35,.76,-.37,[.77,.84,4.76,.19,true,true]));
   outcrop(land,granite,-7.25,-2.88,2.56,11,16,-2.84,2.3,true);
   outcrop(land,granite,-12.2,.65,7.4,18,29,Math.PI,3.1);
-  outcrop(land,granite,-2,5.5,10.6,17,30,-2.85,1.6,true);
+  // Step the lower shoulder back from the rear eave. A rooted pine
+  // closes the gap beside the gable without crossing the approach.
+  outcrop(land,granite,-2,6.74,11.28,17,30,-2.94,1.7,true,
+    ridge(-1.45,-.76,.39,[.29,.85,4.86,.36,false,true]));
   // Beyond the bend, the trail disappears behind a pine-covered spur.
   outcrop(land,granite,-18.85,6.35,10.23,10,23,-2.58,1.65,true);
   // Continue the outer face into the lower cloud layer. The broken

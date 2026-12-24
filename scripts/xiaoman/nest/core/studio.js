@@ -44,8 +44,8 @@ export function mesh(parent,geometry,material,x=0,y=0,z=0){
   parent.add(obj);
   return obj;
 }
-export function box(p,m,x,y,z,w,h,d,r=0){
-  const geometry=r?new RoundedBoxGeometry(w,h,d,2,r):new T.BoxGeometry(w,h,d);
+export function box(p,m,x,y,z,w,h,d,r=0,segments=2){
+  const geometry=r?new RoundedBoxGeometry(w,h,d,segments,r):new T.BoxGeometry(w,h,d);
   // Keep grain density in metres. The long axis follows each plank,
   // including the narrow vertical pillars and the sides of the desk.
   if(m.map?.name==='wood'){

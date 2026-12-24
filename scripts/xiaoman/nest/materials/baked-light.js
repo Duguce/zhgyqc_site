@@ -151,8 +151,18 @@ ${plane==='ceiling'?`
   // shoulders facing the opening catch light, recessed cuts stay cool.
   vec3 face=normalize(upNormal);
   float skyFace=max(0.,dot(face,normalize(vec3(-housePos.x,-1.82,-housePos.z))));
-  vec3 sky=mix(vec3(.44,.51,.6),vec3(.14,.29,.61),bounceLight.z);
+  vec3 sky=mix(vec3(.48,.59,.77),vec3(.14,.29,.61),bounceLight.z);
   sky+=bounceLight.x*vec3(.61,.18,.025);
+  // A moving patch on the rug returns a broad low-angle light to one
+  // side of each petal. Keep a weak cool rim on the other side at night.
+  float run=min(5.48,2.17/max(.35,sunlight.y));
+  vec3 rug=vec3(run*sunlight.x,0.,run)-housePos;
+  float petal=max(0.,dot(face,normalize(rug)));
+  float pool=sunlight.z*petal/(1.+.18*dot(rug.xz,rug.xz));
+  float edgeLight=max(0.,dot(face,normalize(vec3(-housePos.x,-.52,-housePos.z))));
+  totalEmissiveRadiance+=diffuseColor.rgb*light.r*(
+    pool*vec3(.38,.22,.09)+light.g*edgeLight*(vec3(.19,.32,.63)*bounceLight.z+
+    vec3(.93,.46,.18)*bounceLight.x+vec3(.13,.24,.37)*climate.w));
   vec2 deskDelta=housePos.xz-vec2(-1.24,1.25);
   float deskFace=max(0.,dot(face,normalize(vec3(-deskDelta.x,-2.48,-deskDelta.y))));
   float amber=lampBounce*deskFace/(1.+.46*dot(deskDelta,deskDelta));

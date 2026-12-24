@@ -31,7 +31,7 @@ function remember(){
 const positions={
   room:[[0,1.78,5.99],[0,1.47,.7],49],
   door:[[-.62,1.59,3.36],[-4.5,1.67,2.8],54],
-  beams:[[0,1.73,5.85],[0,3.65,1.92],65],
+  beams:[[0,1.36,5.99],[0,3.89,4.06],61],
   desk:[[0,1.96,3.79],[0,1.08,1.55],51],
   outside:[[.29,2.21,-2.87],[3.4,.28,-29],59],
   rest:[[-2.32,.721,5.17],[-1.723,.262,3.55],40]
@@ -39,7 +39,7 @@ const positions={
 // Drag limits in radians. The room can look up at the beams and down at
 // the rug. At the desk the elevation moves the eye around the work surface.
 const limits={
-  room:[1.46,-.49,.54],
+  room:[1.46,-.82,.54],
   desk:[.88,-.29,.66],
   outside:[1.28,-.31,.4]
 };
@@ -149,8 +149,10 @@ export function journey(camera,scene,soft,m,door,options){
         endDirection.set(...positions[next][1]).sub(ahead.set(...positions[next][0])).normalize();
       }
       from.copy(camera.position);startFov=camera.fov-Math.max(0,1.48-camera.aspect)*26;
+      // A full upward glance adds half a radian to the return to the desk.
+      // Allow time to lower the gaze without speeding up the usual trip.
       duration=next==='entry'?entryDuration:instant||reduced.matches?0:
-        through?2.36:1.23;
+        through?2.36:1.23+(view==='room'?.32*ease((direction.y-.42)/.4):0);
       elapsed=0;view=next;
       pan=tilt=yaw=pitch=glance=lower=0;manual=false;
     },
@@ -203,10 +205,15 @@ export function journey(camera,scene,soft,m,door,options){
             const weight=follow?(landingSoon?.28:1):0;
             glance+=(-Math.atan2(x,pos[2]-z)*(.47+.46*narrow)*weight-glance)*k;
             lower+=(.265*weight-lower)*k;
-            const down=Math.atan2(pos[1]-look[1],pos[2]-look[2])+pitch+lower;
+            // Above the window, let the gaze travel farther than the eye.
+            // Keep both reliefs inside the frame and the flower tips just
+            // below the intervening beam, without moving the orbit back.
+            const up=ease((-pitch-.2)/.62);
+            const down=Math.atan2(pos[1]-look[1],pos[2]-look[2])+pitch+lower-.215*up;
             camera.position.x+=radius*sin(yaw);
             camera.position.z-=radius*(1-Math.cos(yaw));
-            camera.position.y+=pitch*.74;
+            camera.position.y+=pitch*.74+.105*up;
+            camera.fov+=3*up;
             target.set(-sin(yaw+glance),-Math.tan(down),-Math.cos(yaw+glance)).add(camera.position);
           }else if(view==='outside'||view==='door'){
             target.sub(camera.position).applyEuler(orbit.set(pitch,yaw,0,'YXZ')).add(camera.position);

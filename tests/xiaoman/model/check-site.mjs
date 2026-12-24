@@ -9,6 +9,7 @@ import {walks,carpetHeight} from '../../../scripts/xiaoman/nest/companion/walks.
 import './check-cabinet.mjs';
 import './check-lanterns.mjs';
 import './check-lotus.mjs';
+import './check-ceiling.mjs';
 import {checkRoomModel} from './check-loader.mjs';
 import {ecology} from '../../../scripts/xiaoman/nest/landscape/ecology.js';
 import {panPitch} from '../../../scripts/xiaoman/nest/materials/patina.js';

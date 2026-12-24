@@ -17,16 +17,21 @@ export function polished(piece,handle=false){
   return piece;
 }
 
-function sawn(g,seed,tone){
+export function timberSeed(x,y,z){
+  return 5.3*Math.sin(17.37*x+7.1*y+2.17*z);
+}
+
+function sawn(g,seed,tone,y){
   const {width:w,height:h,depth:d,radius}=g.parameters;
   const {position,uv,normal,timber}=g.attributes;
   const axis=h>=Math.max(w,d)?1:d>w?2:0;
   const a=(axis+1)%3,b=(axis+2)%3;
   const section=[w,h,d];
   const size=Math.min(section[a],section[b]);
-  // Reserve the negative end-grain range for the long faces of a post.
+  // Reserve the negative range for long cuts on posts and interior beams.
   // The slot is constant over each face, even after merging by material.
   const post=axis===1&&h>2.6&&size>.08;
+  const beam=axis!==1&&y>3.5&&size>=.1&&Math.max(w,d)>1.5;
   const contact=g.userData.contact||0;
   const wear=radius?Math.min(1,180*radius):0;
   for(let i=0;i<uv.count;i++){
@@ -44,7 +49,7 @@ function sawn(g,seed,tone){
       uv.setXY(i,seed+u/1.85,.61*seed+(v+.83*q)/.96);
     }
     const bevel=1-Math.abs(normal.getComponent(i,face));
-    timber.setXYZW(i,tone,end?1:post?-1:0,wear*Math.min(1,4*bevel),contact);
+    timber.setXYZW(i,tone,end?1:post?-1:beam?-.33:0,wear*Math.min(1,4*bevel),contact);
   }
 }
 
@@ -67,9 +72,9 @@ export function dressTimber(root){
     const g=o.geometry;
     if(!g?.hasAttribute('timber')||g.userData.handCut)return;
     const {x,y,z}=o.position;
-    const seed=5.3*Math.sin(17.37*x+7.1*y+2.17*z);
+    const seed=timberSeed(x,y,z);
     const tone=Math.sin(4.33*seed);
-    if(g.type==='BoxGeometry'||g.type==='RoundedBoxGeometry')sawn(g,seed,tone);
+    if(g.type==='BoxGeometry'||g.type==='RoundedBoxGeometry')sawn(g,seed,tone,o.material.userData.interior?y:0);
     else if(g.type==='CylinderGeometry')turned(g,seed,tone);
   });
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {tenon} from '../../../scripts/xiaoman/nest/architecture/joinery.js';
+import {spandrel,tenon} from '../../../scripts/xiaoman/nest/architecture/joinery.js';
 import {reedBlinds} from '../../../scripts/xiaoman/nest/architecture/reed-blinds.js';
 import {batch,box,surface} from '../../../scripts/xiaoman/nest/core/studio.js';
 import {dressTimber,polished} from '../../../scripts/xiaoman/nest/materials/timber.js';
@@ -27,7 +27,7 @@ for(const [plane,kind,expected] of [
 // Check the signed face masks on real geometry. The merged draws must
 // distinguish post sides, end grain, worn ledges and the mortise shadow.
 const require=createRequire(new URL('../../../scripts/xiaoman/package.json',import.meta.url));
-const {Group}=require('three');
+const {Group,Raycaster,Vector3}=require('three');
 const frame=new Group(),wood=surface(0xffffff),oak=surface(0xffffff);
 wood.userData.timber=oak.userData.timber=true;
 box(frame,wood,0,1.99,0,.218,3.98,.24,.009);
@@ -46,6 +46,42 @@ assert.ok(any(stock,(a,i)=>a.getY(i)>.5),'Missing end grain');
 assert.ok(any(stock,(a,i)=>a.getW(i)<0),'Missing sill polish');
 assert.ok(any(beam,(a,i)=>a.getW(i)>.9),'Missing socket shadow');
 assert.ok(!any(beam,(a,i)=>a.getY(i)<0),'Post checks leaked onto the rail');
+
+// Look down both faces of a carved shoulder before the static merge.
+// No raised stroke or pin may project across a pierced opening or
+// float clear of its stock, including on the reflected installation.
+for(const dir of [-1,1]){
+  const piece=new Group(),lacquer=surface(0xffffff);
+  lacquer.userData.timber=true;
+  const w=.622,h=.383,d=.145;
+  spandrel(piece,{wood,oak,lacquer},0,0,0,dir,w,h,d);
+  piece.updateMatrixWorld();
+  const blank=piece.children.find(o=>o.geometry.type==='ExtrudeGeometry');
+  const ray=new Raycaster();
+  const point=new Vector3();
+  for(const mesh of piece.children){
+    if(mesh===blank)continue;
+    const pos=mesh.geometry.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      point.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld);
+      if(Math.abs(point.z)<d/2)continue;
+      const side=Math.sign(point.z);
+      ray.ray.origin.set(point.x,point.y,side*d);
+      ray.ray.direction.set(0,0,-side);
+      const hit=ray.intersectObject(blank)[0];
+      assert.ok(hit&&hit.distance<d/2,'Trim left the carved face');
+    }
+  }
+  dressTimber(piece);
+  batch(piece);
+  piece.updateMatrixWorld();
+  assert.equal(piece.children.length,3);
+  for(const v of [.09,.28]){
+    ray.ray.origin.set(.4*w*dir,-v*h,d);
+    ray.ray.direction.set(0,0,-1);
+    assert.equal(ray.intersectObjects(piece.children).length,0,'Pierced leaf blocked');
+  }
+}
 
 // The cloth, hanging rods and their projected shade must stay together
 // when the weather changes, even if animation frames arrive irregularly.

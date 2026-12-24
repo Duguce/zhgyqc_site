@@ -82,8 +82,11 @@ export function lotusPanel(width,depth,foliage=false){
   // so there are no intersecting shells or floating edges at grazing angles.
   const pos=[],uv=[],color=[],index=[];
   const steps=128;
-  const point=(x,y,h,tone,blade=false)=>{
-    pos.push((x/627-.5)*width,-h*.001,(y/627-.5)*depth);
+  // Centre the painted octagon, not the off-axis seed pod. A single scale
+  // keeps the turned seat round. Only the spandrels take up the bay's taper.
+  const scale=Math.min(width,depth)/627;
+  const point=(x,y,h,tone,blade=false,u=(x-314)*scale,v=(y-305)*scale)=>{
+    pos.push(u,-h*.001,v);
     if(blade){
       uv.push(x/627-1,1-y/627);
       if(tone<.3)color.push(.51*tone,.94*tone,1.48*tone);
@@ -102,15 +105,28 @@ export function lotusPanel(width,depth,foliage=false){
     const dx=314+185*x/oct-centre[0],dy=305+185*y/oct-centre[1];
     const length=Math.hypot(dx,dy),ax=dx/length,ay=dy/length;
     const radial=(radius,h,tone)=>point(centre[0]+ax*radius,centre[1]+ay*radius,h,tone,foliage);
-    if(foliage)leaf(radial,length,a);
-    else bloomProfile(radial,ax,ay);
-    // Octagonal moulding, cloud spandrels, then a square bearing edge.
-    for(const [radius,h,tone] of [[185,0,.86],[190,1,.6],[194,25,.81],
-      [198,32,1.19],[205,29,.91],[210,36,1.18],[215,7,.52],[223,6,.93]]){
-      point(314+radius*x/oct,305+radius*y/oct,h,tone);
+    if(foliage){
+      leaf(radial,length,a);
+      point(314+185*x/oct,305+185*y/oct,0,.86);
+    }else{
+      bloomProfile(radial,ax,ay);
+      // A continuous round bead inside the eight mitres. Leave the
+      // incised line clear of the longest petal, even at its rolled tip.
+      for(const [r,h,tone] of [[174,1,.58],[178,14,1.52],[182,5,.57]]){
+        point(314+r*x,305+r*y,h,tone);
+      }
     }
-    for(const [radius,h,tone] of [[264,6,.93],[274,4,.62],[284,22,1.08],[313.5,16,.48]]){
-      point(313.5+radius*x/square,313.5+radius*y/square,h,tone);
+    // Two stepped octagonal fillets, then the cloud panels and a square
+    // return seated under the 69 mm frame. Lower relief on the rear leaf.
+    const rise=foliage?.67:1;
+    for(const [r,h,tone] of [[188,6,.62],[193,28,.68],[196,36,1.21],
+      [202,32,.66],[207,53,1.25],[212,55,.99],[216,35,.53]]){
+      point(314+r*x/oct,305+r*y/oct,h*rise,tone);
+    }
+    for(const [r,inset,h,tone] of [[260,.16,34,.99],[269,.119,36,.49],
+      [277,.107,78,1.33],[286,.078,61,.55],[313.5,0,26,.21]]){
+      point(313.5+r*x/square,313.5+r*y/square,h*rise,tone,false,
+        x/square*(width/2-inset),y/square*(depth/2-inset));
     }
   }
   function bloomProfile(radial,ax,ay){
@@ -147,7 +163,6 @@ export function lotusPanel(width,depth,foliage=false){
     radial(s-bevel,17+7*g,1+.17*g);
     radial(s-.42*bevel,15+5*g,.92+.11*g);
     radial(s+1,4,.62);
-    radial(s+6,1,.81);
   }
   const rows=(pos.length/3-1)/steps;
   for(let i=0;i<steps;i++){
