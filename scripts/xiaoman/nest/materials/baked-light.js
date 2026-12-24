@@ -91,20 +91,36 @@ ${plane==='window'||plane==='outside'?`
   `:''}
 `:''}
 ${plane==='inside'?`
-  // The warm lamp by the door never reaches the opposite wall.
+  // Contact behind the scroll on the east wall.
   if(housePos.x>4.) {
-    light.b=0.;
     vec2 mounting=abs(housePos.zy-vec2(3.22,1.69))-vec2(1.03,.86);
     diffuseColor.rgb*=.99-.32*exp(-13.*length(max(mounting,0.)));
   }
   totalEmissiveRadiance+=diffuseColor.rgb*sunTint()*windowLight(housePos)*1.26;
-  float doorSky=opening*(1.-smoothstep(-4.5,-.5,housePos.x))*light.b;
+  vec2 doorDelta=housePos.zy-vec2(2.8,1.82);
+  float doorField=(1.-smoothstep(-4.5,-.5,housePos.x))/(1.+.743*dot(doorDelta,doorDelta));
+  float doorSky=opening*doorField;
+  // Cool, diffuse return on plaster. Keep the moon window legible
+  // when the desk lamp goes out without brightening the whole room.
+  totalEmissiveRadiance+=diffuseColor.rgb*light.g*bounceLight.z*vec3(.023,.049,.098);
+  light.b=(1.62*light.b+.56*doorField)*smoothstep(.18,.96,climate.y);
   diffuseColor.rgb*=mix(vec3(.53,.54,.58),vec3(.96,.99,1.),light.g);
   totalEmissiveRadiance+=diffuseColor.rgb*climate.x*
     (doorSky*vec3(.25,.29,.34)+light.g*vec3(.21,.12,.055)*(1.-uv.y));
 `:''}
 ${plane==='ceiling'?`
-  totalEmissiveRadiance+=diffuseColor.rgb*light.g*vec3(.22,.134,.072)*climate.x;
+  // Resolve the window and the writing lamp in house space. Petal
+  // shoulders facing the opening catch light, recessed cuts stay cool.
+  vec3 face=normalize(upNormal);
+  float skyFace=max(0.,dot(face,normalize(vec3(-housePos.x,-1.82,-housePos.z))));
+  vec3 sky=mix(vec3(.44,.51,.6),vec3(.14,.29,.61),bounceLight.z);
+  sky+=bounceLight.x*vec3(.61,.18,.025);
+  vec2 deskDelta=housePos.xz-vec2(-1.24,1.25);
+  float deskFace=max(0.,dot(face,normalize(vec3(-deskDelta.x,-2.48,-deskDelta.y))));
+  float amber=lampBounce*deskFace/(1.+.46*dot(deskDelta,deskDelta));
+  totalEmissiveRadiance+=diffuseColor.rgb*light.r*(skyFace*light.g*climate.x*sky+
+    amber*vec3(.63,.237,.078));
+  light.b*=smoothstep(.22,.98,climate.y);
 `:''}
 ${kind==='nap'&&plane==='floor'?`
   vec2 foot=abs(abs(housePos.xz-vec2(0.,1.67))-vec2(1.412,.551));
@@ -129,6 +145,7 @@ ${plane==='floor'?`
   // retain their contrast as they reach the carpet border.
   float shelter=(1.-light.g)*(1.-min(1.,shaft*2.));
   float skyReturn=climate.x/(1.+.48*dot(sunPatch,sunPatch));
+  totalEmissiveRadiance+=diffuseColor.rgb*light.g*light.r*bounceLight.z*vec3(.049,.085,.16);
   totalEmissiveRadiance+=diffuseColor.rgb*(skyReturn*vec3(.087,.123,.175)
     +lampBounce*vec3(.26,.111,.032)/(1.+2.3*distance(housePos.xz,vec2(-1.28,1.25))));
   diffuseColor.rgb*=1.-vec3(.19,.14,.06)*bounceLight.z

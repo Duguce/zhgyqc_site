@@ -1,6 +1,7 @@
 // Deterministic, offline material and irradiance bake. Node 22+, no browser,
 // no network. Linear maps must bypass Hugo's colour image processing.
 import './models/lanterns.mjs';
+import {wallLight} from '../nest/interior/lighting.mjs';
 import {paintedSilk} from './textures/silk.mjs';
 import {lossless,sharp} from './textures/lossless.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
@@ -112,7 +113,15 @@ function field(bay,u,v){
     const shoulder=rear?bracket(abs(abs(x)-4.245),3.68-y,.622,.383):
       1-.4*shade(hypot(max(0,posts-.148),max(0,3.28-y)),.113);
     const rail=edge(abs(y-3.1)-.04,.075)*edge(abs(y-.659)-.042,.068);
-    return [f*corner*bounce*shoulder*rail,sky*corner,rear?0:glow(z-2.8,y-1.82,1.16)];
+    // The two sconces share one side elevation. Occlude under the
+    // mounting board. Each cap cuts a soft notch in the vertical spill.
+    const dx=abs(z-wallLight[2]),dy=abs(y-wallLight[1]);
+    const seat=hypot(max(dx-.096,0),max(dy-.174,0));
+    const contact=rear?1:1-.55*shade(seat,.033)-.14*shade(seat,.11);
+    const cutoff=1-.7*smooth((dy-.11)*9)*shade(dx-.055,.108);
+    const paper=glow(dx,1.17*max(dy-.084,0),.225);
+    return [f*corner*bounce*shoulder*rail*contact,sky*corner,rear?0:
+      contact*cutoff*(.88*paper+.2*glow(dx,dy,.67))];
   }
   if(bay===5||bay===6){
     const depth=v*8-.25;
@@ -121,7 +130,11 @@ function field(bay,u,v){
     if(bay===6){
       const timbers=edge(distance(depth,[0,1.84,3.76,5.58,7.42])-.094,.18)*edge(distance(x,[-2.652,-.884,.884,2.652])-.08,.16);
       const inner=1-.32*shade(abs(distance(x,[-3.536,-1.768,0,1.768,3.536])-.766),.055);
-      return [edge(rim,.6)*timbers*inner,day*timbers*.87,glow(x-2.65,depth-5.58,1.4)];
+      // Broad skylight from the round window, screened by each tie.
+      // Only the wall sconces leave a warm return on the side bays.
+      const window=glow(x*.83,depth-.31,2.68);
+      const wall=.32*glow(abs(x)-wallLight[0],depth-wallLight[2],1.34);
+      return [edge(rim,.6)*timbers*inner,window*timbers*.94,wall*timbers];
     }
     const furniture=hypot(max(abs(x)-1.55,0),max(abs(depth-1.67)-.76,0));
     const feet=hypot(abs(x)-1.412,abs(depth-1.67)-.551);
@@ -130,7 +143,8 @@ function field(bay,u,v){
     const cabinet=hypot(max(0,abs(x-2.63)-.82),max(0,abs(depth-.56)-.263));
     const alcove=hypot(max(0,abs(x+2.74)-.72),max(0,abs(depth-.52)-.315));
     const occlusion=(1-.54*shade(cabinet,.19))*(1-.24*shade(alcove,.28))*(1-.33*shade(furniture,.48));
-    return [carpet*edge(rim,.38)*occlusion*edge(feet-.08,.06),day*occlusion,glow(x+4.3,depth-2.8,1.44)];
+    return [carpet*edge(rim,.38)*occlusion*edge(feet-.08,.06),day*occlusion,.77*glow(x+4.3,depth-2.8,1.44)+
+      .19*occlusion*glow(abs(x)-wallLight[0],depth-wallLight[2],.73)];
   }
   const run=u*16,across=abs(v-.5)*2;
   return [edge(.91-across,.17)*edge(hypot(abs(run-1.315*Math.round(run/1.315)),across-.87)-.064),

@@ -59,6 +59,7 @@
       "entry": "scripts/xiaoman/authoring/bake.mjs",
       "sources": [
         "scripts/xiaoman/authoring/models/lanterns.mjs",
+        "scripts/xiaoman/nest/interior/lighting.mjs",
         "scripts/xiaoman/authoring/textures",
         "scripts/xiaoman/nest/core/studio.js",
         "scripts/xiaoman/build/output.mjs",

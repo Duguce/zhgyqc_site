@@ -1,4 +1,4 @@
-// Author in metres. Store the two reusable shades, rigging and knot as
+// Author in metres. Store the reusable shades, rigging and knot as
 // indexed primitives. No procedural joinery or curve tessellation at entry.
 import * as T from 'three';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -16,7 +16,7 @@ function part(name,build){
   function add(geo,tint=0xffffff,yaw=0,x=0,y=0,z=0){
     geo.translate(x,y,z).rotateY(yaw);
     // Solid materials need no texture coordinates or duplicate UV seams.
-    if(kind==='Chain'||kind==='Knot'||kind==='Cane')geo.deleteAttribute('uv');
+    if(kind==='Chain'||kind==='Knot')geo.deleteAttribute('uv');
     if(tinted){
       const color=new T.Color(tint),rgb=[];
       for(let i=0;i<geo.attributes.position.count;i++)rgb.push(color.r,color.g,color.b);
@@ -133,28 +133,71 @@ part('Silk',add=>{
   }
 });
 
-// A shaded study lamp. Split cane follows the curved silk in meridians.
-const ribs=[[.091,-.175],[.127,-.137],[.151,-.073],[.156,0],[.151,.073],[.127,.137],[.091,.175]];
-part('Plain',add=>{
-  const shape=new T.CatmullRomCurve3(ribs.map(([x,y])=>new T.Vector3(x,y,0)));
-  const g=new T.LatheGeometry(shape.getPoints(18),12,0,turn);
-  const uv=g.attributes.uv;
-  for(let i=0;i<uv.count;i++)uv.setX(i,(6.01+.98*uv.getX(i))/7);
-  for(let i=0;i<6;i++)add(g.clone(),0xffffff,i*turn);
-});
-part('Cane',add=>{
-  for(let i=0;i<18;i++)add(thread(ribs.map(([r,y])=>[0,y,r+.001]),.0025),0xffffff,i*PI/9);
+// Map the grain along each sconce member, including the short returns.
+function member(w,h,d){
+  const g=new T.BoxGeometry(w,h,d);
+  const {position,uv}=g.attributes;
+  const axis=h>=Math.max(w,d)?1:d>w?2:0;
+  for(let i=0;i<uv.count;i++){
+    const face=Math.floor(i/8);
+    const u=axis===face?(face+1)%3:axis;
+    const v=3-u-face;
+    uv.setXY(i,.37+position.getComponent(i,u)*1.24,.52+position.getComponent(i,v)*2.41);
+  }
+  return g;
+}
+// Short returning keys mirror the rails of the sliding screens.
+function fret(add,a,z,half,height){
   for(const s of [-1,1]){
-    const cap=[[0,-.21],[.076,-.21],[.094,-.193],[.094,-.177],[.1,-.17],[0,-.168]]
-      .map(([x,y])=>[x,y*s]);
-    profile(add,s===1?cap:cap.reverse(),24);
-    add(loop(.121,.003,48).rotateX(PI/2),0xffffff,0,0,s*.146);
+    const rail=(x,y,w,h)=>add(member(w,h,.005),0xf5cfaa,a,s*x,y,z);
+    for(const k of [-1,1]){
+      const top=k*(height-.022);
+      rail(half-.018,top,.031,.004);
+      rail(half-.0315,top+k*.012,.004,.02);
+      rail(half-.012,top-k*.0075,.004,.011);
+      rail(half-.007,top-k*.015,.014,.004);
+    }
+  }
+}
+function pane(add,a,r,h,tile,offset=0){
+  const g=new T.PlaneGeometry(r,h*2,4,6);
+  const {position,uv}=g.attributes;
+  for(let j=0;j<uv.count;j++){
+    const u=uv.getX(j),v=uv.getY(j);
+    position.setZ(j,-.0014*sin(PI*u)*sin(PI*v));
+    uv.setXY(j,(tile+.015+.97*u)/7,.012+.976*v);
+  }
+  g.computeVertexNormals();
+  add(g.translate(0,0,r*cos(turn/2)).rotateY(a),0xffffff,0,0,0,offset);
+}
+
+// A half-hexagonal wall light. The flat back bears directly against the
+// plaster. Only the forward three leaves and the two end caps project.
+part('Wood_wall',add=>{
+  add(member(.195,.352,.02),0xc59b78,0,0,0,.009);
+  for(const k of [-1,1]){
+    for(const [w,y,depth] of [[.099,.134,.018],[.106,.149,.012]]){
+      const g=new T.CylinderGeometry(w,w,depth,3,1,false,-PI/2,PI);
+      add(g,0xffffff,0,0,k*y,.018);
+    }
+    for(const j of [.5,1.5]){
+      const post=member(.011,.253,.012).translate(0,0,.092).rotateY(k*j*turn);
+      add(post,0xffe7c8,0,0,0,.018);
+    }
+  }
+  fret(add,0,.099,.046,.125);
+});
+part('Bronze_wall',add=>{
+  for(const k of [-1,1]){
+    for(const a of [-turn,0,turn]){
+      const band=member(.099,.003,.002).translate(0,0,.086).rotateY(a);
+      add(band,0xe2bd8d,0,0,k*.137,.018);
+    }
+    for(const s of [-1,1])add(new T.SphereGeometry(.004,6,4),0xe5c18e,0,s*.079,k*.164,.019);
   }
 });
-part('Bronze_study',add=>{
-  profile(add,[[0,.207],[.046,.209],[.024,.225],[.015,.238],[0,.239]],12);
-  add(loop(.017,.004),0xffffff,0,0,.25);
-  profile(add,[[0,-.244],[.014,-.24],[.026,-.223],[.05,-.21],[0,-.206]],12);
+part('Silk_wall',add=>{
+  for(const i of [-1,0,1])pane(add,i*turn,.09,.127,i?6:0,.018);
 });
 part('Knot',add=>{
   const rand=random(218);
@@ -173,7 +216,7 @@ part('Knot',add=>{
 });
 // Alternate the planes of adjoining oval links. One pitch includes
 // the overlap of two wire radii at each bearing surface.
-for(const [key,length,count] of [['gate',1.696-.303-.052,37],['window',.92-.303*.78-.049,19],['study',.991-.25-.05,21]]){
+for(const [key,length,count] of [['gate',1.696-.303-.052,37],['window',.92-.303*.78-.049,19]]){
   part('Chain_'+key,add=>{
     const pitch=length/count;
     for(let i=0;i<count;i++){

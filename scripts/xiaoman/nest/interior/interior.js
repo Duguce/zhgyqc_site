@@ -1,3 +1,4 @@
+import {lotusPanel} from './lotus.js';
 import {polished} from '../materials/timber.js';
 import {spandrel,frieze,elevation,tenon} from '../architecture/joinery.js';
 import * as T from 'three';
@@ -8,10 +9,9 @@ const bays=[0,1.84,3.76,5.58,7.42];
 const span=8.84/5;
 
 function furnishings(m){
-  const walnut=surface(0xe7d4c4,{map:m.coffer,bumpMap:m.coffer,bumpScale:.005,roughness:.61});
   const screen=m.transom=surface(0xffedd4,{map:m.fanlight,bumpMap:m.fanlight,bumpScale:.005,
     emissiveMap:m.fanlight,emissive:0xffcb8b,emissiveIntensity:.24});
-  function inlay(p,x,y,z,w,h,overhead=false){
+  function inlay(p,x,y,z,w,h){
     const g=new T.PlaneGeometry(w,h,4,4);
     const {uv,position}=g.attributes;
     const lip=[0,.065,.5,.935,1];
@@ -22,8 +22,7 @@ function furnishings(m){
       uv.setXY(i,.008+a*.984,.008+b*.984);
     }
     g.computeVertexNormals();
-    const piece=mesh(p,g,overhead?walnut:screen,x,y,z);
-    if(overhead)piece.rotation.x=PI/2;
+    mesh(p,g,screen,x,y,z);
   }
   function plaster(p,x,y,z,w,h){
     const g=new T.PlaneGeometry(w,h),uv=g.attributes.uv;
@@ -109,7 +108,10 @@ function walls(house,m,{inlay,plaster},carving){
   }
 }
 
-function ceiling(p,m,{inlay},carving){
+function ceiling(p,m,carving){
+  const walnut=m.finish(surface(0xfff3df,{map:m.coffer,vertexColors:true,roughness:.69}),
+    'elm',.22,.18,'ceiling');
+  walnut.name='LotusCoffer';
   // Bearing beams sit directly on their posts. A stepped corbel carries
   // each end. Shallow coffer recesses keep the outside roof intact.
   for(const z of bays){
@@ -141,13 +143,8 @@ function ceiling(p,m,{inlay},carving){
     for(let i=-2;i<=2;i++){
       const x=i*span,w=span-.1;
       if(i===0&&(j===2||j===3)){
-        inlay(p,x,3.981,z,w,d,true);
-        // Recessed octagonal lip around the two lotus ceiling panels.
-        for(let k=0;k<8;k++){
-          const a=k*PI/4,r=.39*Math.min(w,d);
-          const lip=box(p,m.oak,x+r*Math.cos(a),3.967,z+r*Math.sin(a),.027,.04,2*r*Math.tan(PI/8));
-          lip.rotation.y=-a;
-        }
+        const panel=mesh(p,lotusPanel(w,d),walnut,x,3.99,z);
+        if(j===3)panel.rotation.y=PI;
       }else{
         for(let k=-3;k<=3;k++)box(p,m.overhead,x,4.004,z+k*d/7,w,.064,d/7-.004);
       }
@@ -195,6 +192,6 @@ export function interior(house,m,carving){
   boards(house,m);
   const art=furnishings(m);
   walls(house,m,art,carving);
-  ceiling(house,m,art,carving);
+  ceiling(house,m,carving);
   carpet(house,m);
 }

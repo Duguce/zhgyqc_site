@@ -137,9 +137,7 @@ export function lodge(scene,m,soft,maps){
     }
   }
   const tiles=roof(house,m,carving),walk=bridge(house,m);
-  const pendants=lanterns(house,m,soft,maps);
-  const lantern=new T.PointLight(0xffbb77,2.8,4.1);
-  lantern.position.set(-4.02,2.31,2.44);house.add(lantern);
+  const updateLamps=lanterns(house,m,soft,maps);
   dressTimber(house);
   batch(house);
   house.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true});
@@ -151,8 +149,7 @@ export function lodge(scene,m,soft,maps){
     const {x,z}=camera.position;
     const behindWall=!warm&&x>-3.2&&z>.9;
     tiles.visible=walk.visible=supports.visible=!behindWall;
-    const lit=pendants(behindWall,t,wind,dt);
-    lantern.intensity=.15+lit*2.4;
+    updateLamps(behindWall,t,wind,dt);
     m.doorPaper.emissiveIntensity=.024+.39*m.weather.y;
     m.transom.emissiveIntensity=.032+.28*m.weather.y;
   }};

@@ -48,6 +48,18 @@ export async function roomTour({page,baseURL,shot,ready,escape,click,command}){
   // Sample both passages independently of the machine's render speed.
   await page.evaluate(()=>{
     const {tour,scene,camera}=retreat;
+    const lamps=[],panels=[];
+    scene.traverse(o=>{
+      if(o.name==='study'||(o.isPointLight&&o.getWorldPosition(camera.position.clone()).y>3))
+        throw Error('Unexpected hanging lamp or overhead point light');
+      if(o.material?.name==='LotusCoffer')panels.push(o);
+      if(o.name==='wall')lamps.push(o.getWorldPosition(camera.position.clone()));
+    });
+    if(lamps.length!==2)throw Error('Missing wall lights');
+    if(panels.length!==1||!panels[0].visible)throw Error('Expected one batch of lotus panels');
+    function clearance(){
+      if(lamps.some(p=>p.distanceTo(camera.position)<.7))throw Error('Camera too close to study lighting');
+    }
     const left=scene.getObjectByName('DoorLeft'),right=scene.getObjectByName('DoorRight');
     const guide=scene.getObjectByName('ArrivalFeather');
     const bookmark=scene.getObjectByName('PageBookmark');
@@ -60,6 +72,7 @@ export async function roomTour({page,baseURL,shot,ready,escape,click,command}){
     const frames=12.2*60;
     for(let i=0;i<frames+2;i++){
       tour.update(1/60,i/60);
+      clearance();
       const {x,y,z}=camera.position,gap=right.position.z-left.position.z-.92;
       const t=(i+1)/60;
       if(i+1<frames&&tour.view!=='entry')throw Error('Entry ended early at '+t);
@@ -115,12 +128,13 @@ export async function roomTour({page,baseURL,shot,ready,escape,click,command}){
     if(guide.visible||!bookmark.material.visible)throw Error('Bookmark handoff failed');
     tour.update(2,12.67);
     bookmark.visible=saved;
-    for(const view of ['room','desk','rest'])for(const side of [-1,1])for(const tilt of [-1,1]){
+    for(const view of ['room','desk','rest'])for(const side of [-1,0,1])for(const tilt of [-1,1]){
       tour.go(view,true);tour.drag(side*2,tilt*2);tour.update(1,0);
+      clearance();
       if(view!=='rest'){
         const dir=camera.getWorldDirection(camera.position.clone());
         const angle=Math.atan2(-dir.x,-dir.z)*side;
-        if(angle<(view==='room'?1.44:.86))throw Error('Restricted orbit '+view);
+        if(side&&angle<(view==='room'?1.44:.86))throw Error('Restricted orbit '+view);
         if(view==='room'&&(Math.abs(camera.position.x)>3.8||camera.position.z<2.65||
           -tilt*dir.y<.39))throw Error('Unsafe or restricted room view');
       }
@@ -128,6 +142,7 @@ export async function roomTour({page,baseURL,shot,ready,escape,click,command}){
         tour.go(destination);
         for(let i=0;i<145;i++){
           tour.update(1/60,i/60);
+          clearance();
           const {x,y,z}=camera.position;
           if(Math.abs(z)<.21&&(Math.abs(x)>.94||Math.hypot(x,y-2.17)>1.25))throw Error('Window collision '+[view,x,y,z]);
           if(z>.95&&z<2.4&&Math.abs(x)<1.69&&y<1.88)throw Error('Low desk pass '+[view,x,y,z]);
