@@ -2,7 +2,7 @@ import * as T from 'three';
 import {mesh} from '../core/studio.js';
 import {clouds} from './scattering.js';
 import {vapourAt} from './vapour.js';
-import {moonPhase} from '../../../../themes/qinglan/assets/js/weather/sky.mjs';
+import {moonPhase} from '../core/weather.js';
 
 // Direction-only dome. A camera translation changes the near bank of
 // mist but cannot drag the skyline or stars along with the foreground.

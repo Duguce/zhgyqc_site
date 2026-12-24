@@ -23,7 +23,8 @@ export async function shutter(browser,baseURL) {
   },[name,id]);
   const active = attrs=>el('#inspect[open]'+attrs).waitFor();
   async function lift() {
-    await page.waitForFunction(()=>window.retreat?.tour.view==='desk');
+    await page.waitForFunction(()=>window.retreat?.tour.view==='desk'||document.documentElement.hasAttribute('data-unavailable'),null,{timeout:30000});
+    assert.equal(await page.locator('main[data-stage=desk]:not([inert])').count(),1,'Desk did not finish rendering');
     await press('h');
     await el('#list button').filter({hasText:'Inspect camera'}).tap();
     await active('[data-mode=live]');
@@ -35,7 +36,7 @@ export async function shutter(browser,baseURL) {
     return inspect.getAttribute('data-photo');
   };
   try {
-    await page.goto('/nest/?weather=snow&period=day&view=desk');
+    await page.goto('/nest/?weather=snow&period=day&view=desk',{waitUntil:'domcontentloaded',timeout:30000});
     if (!await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'))) return;
     // Simulate a v1 roll with seven negatives. A grid may migrate only
     // the six thumbnails on the visible page. New shots use the v2 store.
@@ -107,7 +108,7 @@ export async function shutter(browser,baseURL) {
     await button.click();
     await print.waitFor();
     await el('#projector .close').click();
-    await page.reload();
+    await page.reload({waitUntil:'domcontentloaded',timeout:30000});
     await lift();
     assert.equal(await local(),id);
     await press('Backspace');
@@ -164,7 +165,7 @@ export async function shutter(browser,baseURL) {
         throw new DOMException('Storage is blocked','SecurityError');
       }});
     });
-    await page.reload();
+    await page.reload({waitUntil:'domcontentloaded',timeout:30000});
     await lift();
     await press('Space');
     await page.waitForFunction(()=>document.querySelector('#inspect output').value.includes('Session only'));

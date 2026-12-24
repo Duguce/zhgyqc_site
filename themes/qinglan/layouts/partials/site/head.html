@@ -8,7 +8,7 @@
 {{ end }}
 {{ partialCached "site/styles.html" . }}
 {{ if .IsHome }}
-  {{ partial "stylesheet.html" "css/pages/home.css" }}
+  {{ partial "stylesheet.html" (dict "source" "css/pages/home/*.css" "target" "css/pages/home.css") }}
 {{ else if eq .Type "photos" }}
   {{ partial "stylesheet.html" (dict "source" "css/pages/gallery/*.css" "target" "css/pages/photo-wall.css") }}
 {{ else if in (slice "blogs" "moments") .Type }}

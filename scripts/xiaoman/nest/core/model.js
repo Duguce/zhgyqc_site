@@ -14,11 +14,28 @@ export async function roomModel(file,decode){
     throw Error('Incomplete room model');
   const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(file,20,end-20)));
   const base=end+8;
+  function array(id,Type,count){
+    const view=doc.bufferViews[id];
+    if(view.byteLength!==count*Type.BYTES_PER_ELEMENT)throw Error('Unexpected room buffer size');
+    return new Type(file,base+view.byteOffset,count);
+  }
   const attributes=doc.accessors.map(a=>{
-    const view=doc.bufferViews[a.bufferView],Type=types[a.componentType],size=sizes[a.type];
-    if(!Type||!size||a.sparse||a.byteOffset||a.normalized||view.byteLength!==a.count*size*Type.BYTES_PER_ELEMENT)
-      throw Error('Unexpected room attribute');
-    return new T.BufferAttribute(new Type(file,base+view.byteOffset,a.count*size),size);
+    const Type=types[a.componentType],size=sizes[a.type],s=a.sparse;
+    if(!Type||!size||a.byteOffset||a.normalized)throw Error('Unexpected room attribute');
+    if(!s)return new T.BufferAttribute(array(a.bufferView,Type,a.count*size),size);
+    // The exporter uses zero-based sparse VEC3 morph deltas only.
+    if(Type!==Float32Array||size!==3||a.bufferView!=null||a.count>65535||
+        s.indices.componentType!==5123||s.count>a.count||s.indices.byteOffset||s.values.byteOffset)
+      throw Error('Unexpected sparse morph');
+    const ids=array(s.indices.bufferView,Uint16Array,s.count);
+    const values=array(s.values.bufferView,Type,s.count*3);
+    const data=new Type(a.count*3);
+    for(let i=0;i<ids.length;i++){
+      const j=ids[i]*3;
+      if(j>=data.length||ids[i]<=ids[i-1])throw Error('Invalid morph index');
+      data[j]=values[3*i];data[j+1]=values[3*i+1];data[j+2]=values[3*i+2];
+    }
+    return new T.BufferAttribute(data,size);
   });
   const textures=await Promise.all((doc.textures||[]).map(async entry=>{
     const img=doc.images[entry.extensions.EXT_texture_webp.source];

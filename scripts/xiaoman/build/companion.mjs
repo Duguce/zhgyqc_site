@@ -2,15 +2,15 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { Group } from 'three';
 import { bundle, exportModel } from './output.mjs';
-import { inks } from './model/palette.mjs';
-import { occlusion } from './model/occlusion.mjs';
-import { body } from './model/body.mjs';
-import { finery } from './model/finery.mjs';
-import { sculpt } from './model/sculpt.mjs';
-import { bind } from './model/rig.mjs';
-import { face } from './model/face.mjs';
-import { paint } from './model/paint.mjs';
-import { ears, tail } from './model/plumes.mjs';
+import { inks } from '../model/palette.mjs';
+import { occlusion } from '../model/occlusion.mjs';
+import { body } from '../model/body.mjs';
+import { finery } from '../model/finery.mjs';
+import { sculpt } from '../model/sculpt.mjs';
+import { bind } from '../model/rig.mjs';
+import { face } from '../model/face.mjs';
+import { paint } from '../model/paint.mjs';
+import { ears, tail } from '../model/plumes.mjs';
 
 const model = new Group();
 model.name = 'Xiaoman';
@@ -24,9 +24,9 @@ for (const mesh of model.children) {
 sculpt(bind(model));
 await exportModel('models/xiaoman/companion.glb', model, paint);
 
-const art = new URL('../../assets/xiaoman/art/xiaoman.svg', import.meta.url);
-await bundle('models/xiaoman/companion.js', 'build.mjs', {
+const art = new URL('../../../assets/xiaoman/art/xiaoman.svg', import.meta.url);
+await bundle('models/xiaoman/companion.js', 'build/companion.mjs', {
   define: { XIAOMAN_INKS: JSON.stringify(inks(await readFile(art, 'utf8'))) },
-  entryPoints: [fileURLToPath(new URL('./renderer/live.js', import.meta.url))],
+  entryPoints: [fileURLToPath(new URL('../renderer/live.js', import.meta.url))],
   legalComments: 'inline'
 });

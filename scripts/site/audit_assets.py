@@ -24,7 +24,35 @@ def generated(root, errors):
             file = root / name
             if not file.is_file() or not file.stat().st_size:
                 errors.append(f"Missing or empty {name}. Run {manifest['build']}.")
+    if "room" in manifest:
+        check_room(root, manifest["room"], outputs, errors)
     return outputs
+
+
+def check_room(root, room, outputs, errors):
+    keys, targets = set(), set()
+    requires = {"controls": {"lab", "capture"}, "inspect": {"controls"}}
+    for item in room:
+        key, source, kind = item["key"], item["source"], item["kind"]
+        target = item.get("target", source)
+        if key in keys or target in targets:
+            errors.append(f"Duplicate room key or target: {key} -> {target}")
+        if requires.get(key, set()) - keys:
+            errors.append(f"Module before its dependencies: {key}")
+        if not (root / "assets" / source).is_file():
+            errors.append(f"Missing room source: {source}")
+        if kind in {"model", "bundle"} or item.get("relief"):
+            if "assets/" + source not in outputs:
+                errors.append(f"Undeclared generated asset: {source}")
+        if kind not in {"model", "color", "linear", "module", "bundle"} or (
+                item["phase"] not in {"scene", "entry", "interaction"} or
+                (item["phase"] == "scene") != (kind in {"model", "color", "linear"})):
+            errors.append(f"Invalid loader type or phase: {key}")
+        if item.get("relief") and (kind != "linear" or item.get("process")):
+            errors.append(f"Relief must preserve linear bytes: {key}")
+        keys.add(key)
+        targets.add(target)
+
 
 
 def inspect_media(root, outputs):
@@ -56,6 +84,9 @@ def inspect_media(root, outputs):
     # Hugo expands some texture paths from quoted atlas keys. Flag candidates
     # for review only. A dynamic reference is not proof that a file is unused.
     templates = "\n".join(p.read_text() for p in (root / "layouts/partials/xiaoman").glob("*.html"))
+    manifest = root / "scripts/xiaoman/assets.json"
+    if manifest.is_file():
+        templates += "\n".join(row["source"] for row in json.loads(manifest.read_text()).get("room", []))
     for base in ("assets/models/xiaoman", "assets/xiaoman"):
         for file in sorted((root / base).rglob("*")):
             suffix = file.suffix.lower()

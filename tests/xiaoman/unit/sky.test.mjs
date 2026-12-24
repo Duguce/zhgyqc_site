@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {noiseField,vapourAt} from '../../../scripts/xiaoman/nest/landscape/vapour.js';
-import {compactShaders} from '../../../scripts/xiaoman/nest/shaders.mjs';
+import {compactShaders} from '../../../scripts/xiaoman/build/shaders.mjs';
 
 test('Packed cloud noise preserves the waterfall sequence and wraps at the sun ray',()=>{
   let seed=108;

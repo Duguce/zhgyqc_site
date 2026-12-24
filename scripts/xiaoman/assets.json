@@ -3,26 +3,67 @@
   "verify": "make check-xiaoman-assets",
   "generators": [
     {
-      "entry": "scripts/xiaoman/build.mjs",
-      "sources": ["scripts/xiaoman/model", "scripts/xiaoman/renderer", "assets/xiaoman/art/xiaoman.svg"],
-      "outputs": ["assets/models/xiaoman/companion.glb", "assets/models/xiaoman/companion.js"],
-      "consumers": ["layouts/partials/xiaoman/bundles.html", "layouts/partials/xiaoman/cascade.html"]
+      "entry": "scripts/xiaoman/build/companion.mjs",
+      "sources": [
+        "scripts/xiaoman/model",
+        "scripts/xiaoman/renderer",
+        "assets/xiaoman/art/xiaoman.svg",
+        "scripts/xiaoman/build/output.mjs",
+        "scripts/xiaoman/build/packing.mjs",
+        "scripts/xiaoman/authoring/textures/lossless.mjs"
+      ],
+      "outputs": [
+        "assets/models/xiaoman/companion.glb",
+        "assets/models/xiaoman/companion.js"
+      ],
+      "consumers": [
+        "layouts/partials/xiaoman/bundles.html",
+        "layouts/partials/xiaoman/cascade.html"
+      ]
     },
     {
-      "entry": "scripts/xiaoman/camera/build.mjs",
-      "sources": ["scripts/xiaoman/camera"],
-      "outputs": ["assets/xiaoman/nest/rangefinder/qy35.glb"],
-      "consumers": ["layouts/partials/xiaoman/nest.html"]
+      "entry": "scripts/xiaoman/authoring/camera/build.mjs",
+      "sources": [
+        "scripts/xiaoman/authoring/camera",
+        "scripts/xiaoman/build/output.mjs",
+        "scripts/xiaoman/build/packing.mjs"
+      ],
+      "outputs": [
+        "assets/xiaoman/nest/rangefinder/qy35.glb"
+      ],
+      "consumers": [
+        "layouts/partials/xiaoman/cascade.html"
+      ]
     },
     {
-      "entry": "scripts/xiaoman/nest/build.mjs",
-      "sources": ["scripts/xiaoman/nest/world.js", "scripts/xiaoman/renderer", "scripts/xiaoman/workstation", "assets/xiaoman/nest", "assets/xiaoman/art/xiaoman.svg"],
-      "outputs": ["assets/models/xiaoman/cascade.js"],
-      "consumers": ["layouts/partials/xiaoman/cascade.html"]
+      "entry": "scripts/xiaoman/build/nest.mjs",
+      "sources": [
+        "scripts/xiaoman/nest",
+        "scripts/xiaoman/build",
+        "scripts/xiaoman/model",
+        "scripts/xiaoman/assets.json",
+        "themes/qinglan/assets/js/weather",
+        "scripts/xiaoman/renderer",
+        "scripts/xiaoman/workstation",
+        "assets/xiaoman/nest",
+        "assets/xiaoman/art/xiaoman.svg"
+      ],
+      "outputs": [
+        "assets/models/xiaoman/cascade.js"
+      ],
+      "consumers": [
+        "layouts/partials/xiaoman/cascade.html"
+      ]
     },
     {
-      "entry": "scripts/xiaoman/nest/bake.mjs",
-      "sources": ["scripts/xiaoman/lossless.mjs", "scripts/xiaoman/nest/architecture/lantern-model.mjs", "scripts/xiaoman/nest/materials/silk.mjs"],
+      "entry": "scripts/xiaoman/authoring/bake.mjs",
+      "sources": [
+        "scripts/xiaoman/authoring/models/lanterns.mjs",
+        "scripts/xiaoman/authoring/textures",
+        "scripts/xiaoman/nest/core/studio.js",
+        "scripts/xiaoman/build/output.mjs",
+        "scripts/xiaoman/build/packing.mjs"
+      ],
       "outputs": [
         "assets/xiaoman/nest/cascade/bronze.webp",
         "assets/xiaoman/nest/cascade/chalk.webp",
@@ -36,7 +77,52 @@
         "assets/xiaoman/nest/cascade/nap.webp",
         "assets/xiaoman/nest/cascade/washi.webp"
       ],
-      "consumers": ["layouts/partials/xiaoman/cascade.html"]
+      "consumers": [
+        "layouts/partials/xiaoman/cascade.html"
+      ]
     }
-  ]
+  ],
+  "room": [
+    {"key": "actor", "source": "models/xiaoman/companion.glb", "kind": "model", "phase": "scene", "limitKiB": 8192},
+    {"key": "camera", "source": "xiaoman/nest/rangefinder/qy35.glb", "kind": "model", "phase": "scene", "target": "nest/qy35.glb", "limitKiB": 1024},
+    {"key": "lanterns", "source": "xiaoman/nest/cascade/lanterns.glb", "kind": "model", "phase": "scene", "target": "nest/cascade/lanterns.glb", "limitKiB": 1024},
+    {"key": "silk", "source": "xiaoman/nest/cascade/silk.webp", "kind": "color", "phase": "scene", "target": "nest/cascade/silk.webp", "limitKiB": 600},
+    {"key": "sky", "source": "xiaoman/nest/cascade/sky.png", "kind": "color", "phase": "scene", "target": "nest/cascade/sky.webp", "process": "webp q97"},
+    {"key": "gorge", "source": "xiaoman/nest/cascade/gorge.png", "kind": "color", "phase": "scene", "target": "nest/cascade/gorge.webp", "process": "webp q97"},
+    {"key": "crag", "source": "xiaoman/nest/cascade/crag.png", "kind": "color", "phase": "scene", "target": "nest/cascade/crag.webp", "process": "webp q97"},
+    {"key": "ledge", "source": "xiaoman/nest/cascade/ledge.png", "kind": "color", "phase": "scene", "target": "nest/cascade/ledge.webp", "process": "webp q97"},
+    {"key": "penjing", "source": "xiaoman/nest/cascade/penjing.png", "kind": "color", "phase": "scene", "target": "nest/cascade/penjing.webp", "process": "webp q97"},
+    {"key": "cabinet", "source": "xiaoman/nest/cascade/cabinet.png", "kind": "color", "phase": "scene", "target": "nest/cascade/cabinet.webp", "process": "webp q97"},
+    {"key": "valleys", "source": "xiaoman/nest/cascade/valleys.png", "kind": "linear", "phase": "scene", "target": "nest/cascade/valleys.webp", "process": "webp q94"},
+    {"key": "sprigs", "source": "xiaoman/nest/cascade/sprigs.png", "kind": "linear", "phase": "scene", "target": "nest/cascade/sprigs.webp", "process": "webp q94"},
+    {"key": "portal", "source": "xiaoman/nest/cascade/portal.png", "kind": "linear", "phase": "scene", "target": "nest/cascade/portal.webp", "process": "webp q94"},
+    {"key": "carpet", "source": "xiaoman/nest/cascade/carpet.png", "kind": "color", "phase": "scene", "target": "nest/cascade/carpet.webp", "process": "webp q97"},
+    {"key": "coffer", "source": "xiaoman/nest/cascade/joinery.png", "kind": "color", "phase": "scene", "target": "nest/cascade/coffer.webp", "corner": "TopRight", "process": "webp q97"},
+    {"key": "transom", "source": "xiaoman/nest/cascade/joinery.png", "kind": "color", "phase": "scene", "target": "nest/cascade/transom.webp", "corner": "BottomLeft", "process": "webp q97"},
+    {"key": "scroll", "source": "xiaoman/nest/cascade/tiger-hill.jpg", "kind": "color", "phase": "scene", "target": "nest/cascade/scroll.webp", "process": "webp q96"},
+    {"key": "rock", "source": "xiaoman/nest/cascade/materials.png", "kind": "color", "phase": "scene", "target": "nest/cascade/rock.webp", "corner": "TopRight", "process": "webp q96"},
+    {"key": "wood", "source": "xiaoman/nest/cascade/materials.png", "kind": "color", "phase": "scene", "target": "nest/cascade/wood.webp", "corner": "TopLeft", "process": "webp q96"},
+    {"key": "clay", "source": "xiaoman/nest/cascade/materials.png", "kind": "color", "phase": "scene", "target": "nest/cascade/clay.webp", "corner": "BottomLeft", "process": "webp q96"},
+    {"key": "rug", "source": "xiaoman/nest/cascade/materials.png", "kind": "color", "phase": "scene", "target": "nest/cascade/rug.webp", "corner": "BottomRight", "process": "webp q96"},
+    {"key": "feather", "source": "xiaoman/nest/art/feather.svg", "kind": "color", "phase": "scene", "target": "nest/feather.svg"},
+    {"key": "fixtures", "source": "xiaoman/nest/art/fixtures.png", "kind": "color", "phase": "scene", "target": "nest/fixtures.webp", "crop": ["768x368 TopLeft", "208x208 BottomRight"], "process": "webp q97", "limitKiB": 40},
+    {"key": "surface", "source": "xiaoman/nest/art/surface.png", "kind": "color", "phase": "scene", "target": "nest/surface.webp", "process": "webp q97", "limitKiB": 600},
+    {"key": "lime", "source": "xiaoman/nest/cascade/lime.webp", "kind": "linear", "phase": "scene", "target": "nest/cascade/lime.webp", "relief": true},
+    {"key": "chalk", "source": "xiaoman/nest/cascade/chalk.webp", "kind": "linear", "phase": "scene", "target": "nest/cascade/chalk.webp", "relief": true},
+    {"key": "elm", "source": "xiaoman/nest/cascade/elm.webp", "kind": "linear", "phase": "scene", "target": "nest/cascade/elm.webp", "relief": true},
+    {"key": "fired", "source": "xiaoman/nest/cascade/fired.webp", "kind": "linear", "phase": "scene", "target": "nest/cascade/fired.webp", "relief": true},
+    {"key": "granite", "source": "xiaoman/nest/cascade/granite.webp", "kind": "linear", "phase": "scene", "target": "nest/cascade/granite.webp", "relief": true},
+    {"key": "washi", "source": "xiaoman/nest/cascade/washi.webp", "kind": "linear", "phase": "scene", "target": "nest/cascade/washi.webp", "relief": true},
+    {"key": "bronze", "source": "xiaoman/nest/cascade/bronze.webp", "kind": "linear", "phase": "scene", "target": "nest/cascade/bronze.webp", "relief": true},
+    {"key": "nap", "source": "xiaoman/nest/cascade/nap.webp", "kind": "linear", "phase": "scene", "target": "nest/cascade/nap.webp", "relief": true},
+    {"key": "irradiance", "source": "xiaoman/nest/cascade/irradiance.webp", "kind": "linear", "phase": "scene", "target": "nest/cascade/irradiance.webp", "relief": true},
+    {"key": "world", "source": "models/xiaoman/cascade.js", "kind": "bundle", "phase": "entry"},
+    {"key": "panels", "source": "xiaoman/nest/panels.js", "kind": "module", "phase": "entry", "target": "nest/panels.js"},
+    {"key": "browser", "source": "xiaoman/nest/workstation/browser.js", "kind": "module", "phase": "interaction", "target": "nest/browser.js"},
+    {"key": "lab", "source": "xiaoman/nest/rangefinder/capture/lab.js", "kind": "module", "phase": "entry", "target": "nest/lab.js", "limitKiB": 10},
+    {"key": "capture", "source": "xiaoman/nest/rangefinder/capture/index.js", "kind": "module", "phase": "entry", "target": "nest/capture.js", "limitKiB": 12},
+    {"key": "controls", "source": "xiaoman/nest/rangefinder/controls.js", "kind": "module", "phase": "entry", "target": "nest/controls.js", "limitKiB": 8},
+    {"key": "inspect", "source": "xiaoman/nest/rangefinder/index.js", "kind": "module", "phase": "entry", "target": "nest/inspect.js", "limitKiB": 9}
+  ],
+  "budgets": {"codeKiB":250, "indexKiB":20, "totalMiB":21}
 }

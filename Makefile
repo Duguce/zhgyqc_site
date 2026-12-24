@@ -1,4 +1,7 @@
-HUGO ?= hugo
+HUGO ?= $(if $(wildcard .cache/tools/hugo),.cache/tools/hugo,hugo)
+ifneq ($(wildcard .cache/tools/browsers),)
+export PLAYWRIGHT_BROWSERS_PATH ?= $(CURDIR)/.cache/tools/browsers
+endif
 PYTHON ?= python3
 NODE ?= node
 # Leave empty to use config.toml; hosting providers may override the base URL.
@@ -18,11 +21,14 @@ DRAFT_FLAGS = --buildDrafts --buildFuture --buildExpired
 endif
 
 .PHONY: build-xiaoman check-xiaoman-assets studio test-xiaoman verify-xiaoman browser-xiaoman compare-xiaoman test-nest
-.PHONY: audit-assets help check doctor demo init template verify-template release-check build verify test ui ui-update serve preview clean publish deploy
+.PHONY: check-publish clean-audit check-budget audit-assets help check doctor demo init template verify-template release-check build verify test ui ui-update serve preview clean publish deploy
 
 help:
-	@echo "  make doctor   Diagnose this site in a temporary build."
 	@echo "Available targets:"
+	@echo "  make check-publish Review files and verify changed artwork without staging."
+	@echo "  make clean-audit   Preview old local reports only. Never removes files."
+	@echo "  make check-budget  Check an existing production build without a GPU."
+	@echo "  make doctor   Diagnose this site in a temporary build."
 	@echo "  make check    Check the Hugo Extended version against .hugo-version."
 	@echo "  make build    Render the production site into $(BUILD_DIR)."
 	@echo "  make verify   Build and check local links, resources, and critical pages."
@@ -57,11 +63,21 @@ build: check
 	"$(HUGO)" --gc --minify --cleanDestinationDir --printPathWarnings --panicOnWarning \
 		--environment "$(ENV)" --destination "$(BUILD_DIR)" $(BASE_URL_FLAG)
 
+check-publish:
+	"$(PYTHON)" -m scripts.site.publication
+
+clean-audit:
+	"$(PYTHON)" -m scripts.site.audit_space
+
+check-budget:
+	"$(NODE)" scripts/site/check-budget.mjs "$(BUILD_DIR)"
+
 audit-assets:
 	"$(PYTHON)" -m scripts.site.audit_assets
 
 verify: build audit-assets
 	"$(PYTHON)" -m scripts.site.check_site "$(BUILD_DIR)" $(VERIFY_URL_FLAG)
+	@$(MAKE) check-budget
 
 test:
 	"$(PYTHON)" -m unittest discover -s tests -p 'test_*.py'

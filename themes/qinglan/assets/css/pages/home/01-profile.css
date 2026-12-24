@@ -1,0 +1,143 @@
+/* ═══════════════════════════════════════════════════════════════
+   Home page · hero, section headings and record lists
+   ═══════════════════════════════════════════════════════════════ */
+
+/* Keep the stronger home accents out of the publication cards. */
+:root[data-theme="light"] :is(.hero, .section-title, .timeline) {
+  --site-ink: #203142;
+  --site-ink-soft: #40505c;
+  --site-muted: #586b76;
+  --site-border: #d5dee1;
+  --site-border-soft: #e2e7e7;
+}
+
+:root[data-theme="dark"] :is(.hero, .section-title, .timeline) {
+  --site-ink: #e8edf0;
+  --site-ink-soft: #c5d1d8;
+  --site-muted: #a3b6c1;
+  --site-border: #364754;
+  --site-border-soft: #2e3e4a;
+}
+
+:root:not([data-accent])[data-theme="light"] :is(.hero, .section-title, .timeline) { --site-accent: #245d7b; }
+:root:not([data-accent])[data-theme="dark"] :is(.hero, .section-title, .timeline) { --site-accent: #a2d5eb; }
+
+/* Keep long names, addresses and identifiers within their columns. */
+.home-list-page { overflow-wrap: anywhere; }
+
+.hero {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  column-gap: 28px;
+  align-items: center;
+  margin: 0 0 10px;
+}
+
+.hero-photo {
+  display: block;
+  width: 132px;
+  height: auto;
+  border-radius: var(--site-radius);
+  border: 1px solid var(--site-border);
+  box-shadow: 0 2px 8px var(--site-shadow);
+  transition: border-color var(--site-duration-color), box-shadow var(--site-duration-card);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero-photo:hover {
+    border-color: var(--site-border-hover);
+    box-shadow: 0 4px 14px var(--site-shadow);
+  }
+}
+
+.hero-name {
+  font-size: 31px;
+  font-weight: 600;
+  letter-spacing: -0.022em;
+  line-height: 1.15;
+  text-align: left;
+  color: var(--site-ink);
+  margin: 0 0 5px;
+}
+
+.hero-role {
+  font-size: 16.5px;
+  line-height: 1.5;
+  color: var(--site-ink-soft);
+  margin: 0 0 9px;
+}
+
+.hero-intro {
+  font-size: 16.5px;
+  line-height: 1.6;
+  color: var(--site-ink-soft);
+  margin: 0 0 9px;
+}
+
+.hero-contact {
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: var(--site-ink-soft);
+  margin: 0 0 14px;
+}
+
+.hero-contact-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--site-muted);
+  margin-right: 7px;
+}
+
+.hero-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+
+.content .hero-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 13px;
+  border: 1px solid var(--site-border);
+  border-radius: 999px;
+  background-color: var(--site-surface);
+  background-color: color-mix(in srgb, var(--site-surface) 84%, transparent);
+  background-image: none;
+  font-size: 14.5px;
+  color: var(--site-ink-soft);
+  text-decoration: none;
+  box-shadow: none;
+  text-shadow: none;
+  letter-spacing: 0;
+  transition: color var(--site-duration-color), border-color var(--site-duration-color),
+    background-color var(--site-duration-color), box-shadow var(--site-duration-card), transform var(--site-duration-link);
+}
+
+.content .hero-links a:is(:hover, :focus-visible, :active) {
+  color: var(--site-accent-hover);
+  border-color: var(--site-border-hover);
+  background-color: var(--site-surface-soft);
+  box-shadow: 0 2px 6px var(--site-shadow);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .content .hero-links a:hover:not(:active) { transform: translateY(-1px); }
+}
+
+.content .hero-links a:active {
+  background-color: var(--site-accent-wash);
+  box-shadow: none;
+  transition-duration: var(--site-duration-press);
+}
+
+.hero-links .fa {
+  font-size: 14px;
+  color: var(--site-muted);
+  transition: color var(--site-duration-color);
+}
+
+.content .hero-links a:is(:hover, :focus-visible, :active) .fa { color: inherit; }

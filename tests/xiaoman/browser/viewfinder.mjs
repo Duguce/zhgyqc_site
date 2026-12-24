@@ -10,9 +10,10 @@ export async function viewfinder(browser,baseURL) {
   const open=()=>active('[data-finder=open]');
   const back=()=>active(':not([data-finder])');
   try {
-    await page.goto('/nest/?weather=snow&period=day&view=desk');
+    await page.goto('/nest/?weather=snow&period=day&view=desk',{waitUntil:'domcontentloaded',timeout:30000});
     if (!await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'))) return;
-    await page.waitForFunction(()=>window.retreat?.tour.view==='desk');
+    await page.waitForFunction(()=>window.retreat?.tour.view==='desk'||document.documentElement.hasAttribute('data-unavailable'),null,{timeout:30000});
+    assert.equal(await page.locator('main[data-stage=desk]:not([inert])').count(),1,'Desk did not finish rendering');
     await page.mouse.click(1114,523);
     await page.waitForFunction(()=>document.querySelector('#inspect').style.getPropertyValue('--lift')==='1');
     await active('[data-mode=live]');

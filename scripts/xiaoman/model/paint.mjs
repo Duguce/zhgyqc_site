@@ -1,6 +1,6 @@
 // Bake the painted surfaces once. The exported GLB needs no custom shader,
 // canvas implementation, CDN textures or runtime random numbers.
-import {lossless} from '../lossless.mjs';
+import {lossless} from '../authoring/textures/lossless.mjs';
 import {pleatAxis} from './pleat.mjs';
 import {stemFraction} from './plumes.mjs';
 import {PI,cos,sin,ramp} from './geometry.mjs';

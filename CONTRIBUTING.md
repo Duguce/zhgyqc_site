@@ -6,7 +6,7 @@ content, analytics identifiers, and private API keys out of examples and bug rep
 ## Local setup
 
 Use Hugo Extended from [.hugo-version](.hugo-version), Make, Python 3.9+, and
-Node.js 18+. The optional local weather API needs Python 3.11+.
+Node.js 22+. The optional local weather API needs Python 3.11+.
 
 ```sh
 make demo             # Standalone example at http://localhost:1313/
@@ -22,6 +22,17 @@ Keep city map and analytics assets in [city-spots](assets/city-spots/) and
 
 Run `make audit-assets` for a fast local check of the
 [asset manifest](scripts/xiaoman/assets.json).
+
+Run `make check-publish` to preview changed paths and check generated art
+before publishing. The same preflight runs in `update.sh`. For a deliberate
+large addition or partial release, review and stage the intended files, then
+use `sh update.sh --staged "message"`. Local archives, caches and process
+files remain excluded. Keep source changes and their generated assets together.
+
+Store optional local tools in `.cache/tools/hugo` and `.cache/tools/browsers/`.
+Keep original local artwork in `.local-assets/`. Use `make clean-audit` to
+list possible old captures and reports under `.audit/`. It skips the three
+most recent runs and never removes files.
 
 Run Make targets from the repository root. Keep build tools in `scripts/` and
 group tests by feature in `tests/`. Use snake_case for Python files and
@@ -52,13 +63,27 @@ The [2D artwork](assets/xiaoman/art/xiaoman.svg) supplies the fallback and the
 3D palette. Hugo uses prebuilt assets. To edit the [3D sources](scripts/xiaoman/) with Node.js 22+,
 run `npm ci --prefix scripts/xiaoman` once, then `make build-xiaoman` and
 `make check-xiaoman-assets`. Keep the files in `assets/models/xiaoman/`
-and the camera's `qy35.glb` in sync with
-their sources. Keep local studies, captures and build copies under `.audit/`.
+and the generated camera, lantern and texture files in sync with their
+sources. Keep local studies, captures and build copies under `.audit/`.
 
-The art build verifies the RGB bytes of lossless WebP textures. The room
-loads only the two bundled GLBs. Its [reader](scripts/xiaoman/nest/core/model.js)
-expects tightly packed, indexed triangles. Run the comparison against
-Three.js with `make check-xiaoman-assets` after changing either exporter.
+[Authoring](scripts/xiaoman/authoring/) holds the offline camera,
+lantern and texture sources. [Build tools](scripts/xiaoman/build/) pack GLBs
+and bundle the browser code. The shared character model and motion math live
+in `model/` and `renderer/`. Keep Three.js pinned and review the viewer-only
+shader and serialization transforms when upgrading.
+
+The ordered [asset manifest](scripts/xiaoman/assets.json) feeds the Hugo
+template, renderer build and budget check. List dependencies before consumers.
+Use `scene` for models and textures required before entry, `entry` for modules
+loaded during startup and `interaction` for the on-demand projector browser.
+Rebuild and restart the preview after changing this list. The art build checks
+linear texture pixels and compares all three GLBs (companion, camera and
+lanterns) with Three.js. The [reader](scripts/xiaoman/nest/core/model.js)
+supports packed indexed triangles and zero-based sparse float morph targets.
+
+`make verify` includes the CPU-only `make check-budget` against the production
+build. Local WebGL regression tests additionally cover lighting, movement,
+context restoration and photography. CI does not launch a browser.
 
 Use `make test-xiaoman` for unit tests. With Playwright set up as described
 below, `make verify-xiaoman` runs browser checks on a temporary server.
@@ -101,8 +126,8 @@ Reading, the camera and pointer input take priority over idle routines.
 
 The [scene](scripts/xiaoman/nest/) owns the camera path, weather and
 lighting. It uses [room textures](assets/xiaoman/nest/cascade/) and the
-[desk artwork](assets/xiaoman/nest/art/). Keep the cup crop in the Hugo
-partial aligned with the UV coordinates in `ceramics.js`. The [camera](assets/xiaoman/nest/rangefinder/)
+[desk artwork](assets/xiaoman/nest/art/). Keep the cup crop in the asset
+manifest aligned with the UV coordinates in `ceramics.js`. The [camera](assets/xiaoman/nest/rangefinder/)
 reads the live scene for its viewfinder and saved photographs.
 
 Run `make test-nest` against a running Studio server with WebGL 2 for

@@ -11,6 +11,9 @@ venv/
 
 # Build artifacts
 build/
+!/scripts/xiaoman/build/
+/scripts/xiaoman/build/*
+!/scripts/xiaoman/build/*.mjs
 dist/
 
 # Runtime outputs

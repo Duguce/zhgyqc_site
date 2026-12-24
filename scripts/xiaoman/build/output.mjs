@@ -1,13 +1,14 @@
 // Only asset authors need Three.js and esbuild. Hugo consumes the generated outputs directly.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { packGeometry } from './packing.mjs';
 import { build } from 'esbuild';
-import { GLTFExporter } from './model/gltf.mjs';
+import { GLTFExporter } from '../model/gltf.mjs';
 
 const check = process.argv.includes('--check');
-const license = await readFile(new URL('./node_modules/three/LICENSE', import.meta.url), 'utf8');
+const license = await readFile(new URL('../node_modules/three/LICENSE', import.meta.url), 'utf8');
 
 async function emit(path, data) {
-  const url = new URL('../../assets/' + path, import.meta.url);
+  const url = new URL('../../../assets/' + path, import.meta.url);
   if (check) {
     if (!(await readFile(url)).equals(data)) throw Error(path + ' is stale. Run make build-xiaoman.');
   } else {
@@ -35,6 +36,7 @@ export async function exportModel(path, model, plugin) {
   };
   const exporter = new GLTFExporter();
   if (plugin) exporter.register(plugin);
+  exporter.register(packGeometry);
   const binary = await exporter.parseAsync(model, { binary: true });
   await emit(path, new Uint8Array(binary));
 }

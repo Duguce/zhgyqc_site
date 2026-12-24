@@ -2,6 +2,7 @@
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import './check-trail.mjs';
+import './check-finishes.mjs';
 import {createRequire} from 'node:module';
 import {journey} from '../../../scripts/xiaoman/nest/interaction/journey.js';
 import {walks,carpetHeight} from '../../../scripts/xiaoman/nest/companion/walks.mjs';

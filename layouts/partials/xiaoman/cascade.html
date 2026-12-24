@@ -1,37 +1,28 @@
-{{- $assets := dict "camera" .camera "surface" .art.surface "inspect" .inspect "capture" .capture "lab" .lab "feather" .art.feather "fixtures" .art.fixtures -}}
-{{- range $key, $path := dict "actor" "models/xiaoman/companion.glb" "world" "models/xiaoman/cascade.js" -}}
-  {{- $file := resources.Get $path | fingerprint -}}
-  {{- $assets = merge $assets (dict $key $file.RelPermalink) -}}
-{{- end -}}
-{{- $lamps := resources.Get "xiaoman/nest/cascade/lanterns.glb" | resources.Copy "nest/cascade/lanterns.glb" | fingerprint -}}
-{{- $assets = merge $assets (dict "lanterns" $lamps.RelPermalink) -}}
-{{- range $name, $path := dict "panels" "panels" "browser" "workstation/browser" -}}
-  {{- $module := resources.Get (printf "xiaoman/nest/%s.js" $path) | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" (printf "nest/%s.js" $name)) | fingerprint -}}
-  {{- $assets = merge $assets (dict $name $module.RelPermalink) -}}
-{{- end -}}
-{{- range $image := slice "sky" "gorge" "crag" "ledge" "penjing" "cabinet" "carpet" "valleys" "sprigs" "portal" -}}
-  {{- $src := resources.Get (printf "xiaoman/nest/cascade/%s.png" $image) -}}
-  {{- $format := cond (in (slice "valleys" "sprigs" "portal") $image) "webp q94" "webp q97" -}}
-  {{- $map := $src.Process $format | resources.Copy (printf "nest/cascade/%s.webp" $image) | fingerprint -}}
-  {{- $assets = merge $assets (dict $image $map.RelPermalink) -}}
-{{- end -}}
-{{- /* Only the clerestory and ceiling still use the original joinery sheet. */ -}}
-{{- $joinery := resources.Get "xiaoman/nest/cascade/joinery.png" -}}
-{{- range $key, $corner := dict "coffer" "TopRight" "transom" "BottomLeft" -}}
-  {{- $map := $joinery.Crop (printf "%dx%d %s webp q97" (div $joinery.Width 2) (div $joinery.Height 2) $corner) | resources.Copy (printf "nest/cascade/%s.webp" $key) | fingerprint -}}
-  {{- $assets = merge $assets (dict $key $map.RelPermalink) -}}
-{{- end -}}
-{{- range $key := slice "lime" "chalk" "elm" "fired" "granite" "washi" "bronze" "nap" "irradiance" "silk" -}}
-  {{- $file := resources.Get (printf "xiaoman/nest/cascade/%s.webp" $key) | resources.Copy (printf "nest/cascade/%s.webp" $key) | fingerprint -}}
-  {{- $assets = merge $assets (dict $key $file.RelPermalink) -}}
-{{- end -}}
-{{- $painting := resources.Get "xiaoman/nest/cascade/tiger-hill.jpg" -}}
-{{- $scroll := $painting.Process "webp q96" | resources.Copy "nest/cascade/scroll.webp" | fingerprint -}}
-{{- $assets = merge $assets (dict "scroll" $scroll.RelPermalink) -}}
-{{- $atlas := resources.Get "xiaoman/nest/cascade/materials.png" -}}
-{{- range $name,$anchor := dict "wood" "TopLeft" "rock" "TopRight" "clay" "BottomLeft" "rug" "BottomRight" -}}
-  {{- $map := $atlas.Crop (printf "%dx%d %s webp q96" (div $atlas.Width 2) (div $atlas.Height 2) $anchor) | resources.Copy (printf "nest/cascade/%s.webp" $name) | fingerprint -}}
-  {{- $assets = merge $assets (dict $name $map.RelPermalink) -}}
+{{- /* The ordered manifest also feeds the offline bundler and CPU-only budget check. */ -}}
+{{- $manifest := readFile "scripts/xiaoman/assets.json" | transform.Unmarshal -}}
+{{- $assets := dict -}}
+{{- range $item := $manifest.room -}}
+  {{- $src := resources.Get $item.source -}}
+  {{- if not $src }}{{ errorf "Missing Nest asset %s" $item.source }}{{ end -}}
+  {{- if eq $item.kind "module" -}}
+    {{- $defines := dict -}}
+    {{- if eq $item.key "controls" -}}
+      {{- $defines = dict "LAB" (jsonify $assets.lab) "CAPTURE" (jsonify $assets.capture) "FILM" (jsonify (jsonify $.film)) -}}
+    {{- else if eq $item.key "inspect" -}}
+      {{- $defines = dict "CONTROLS" (jsonify $assets.controls) "PREVIEW" (cond hugo.IsServer "true" "false") -}}
+    {{- end -}}
+    {{- $src = $src | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" $item.target "defines" $defines) -}}
+  {{- else -}}
+    {{- range $item.crop }}{{ $src = $src.Crop . }}{{ end -}}
+    {{- if $item.corner -}}
+      {{- $src = $src.Crop (printf "%dx%d %s %s" (div $src.Width 2) (div $src.Height 2) $item.corner $item.process) -}}
+    {{- else if $item.process -}}
+      {{- $src = $src.Process $item.process -}}
+    {{- end -}}
+    {{- with $item.target }}{{ $src = $src | resources.Copy . }}{{ end -}}
+  {{- end -}}
+  {{- $file := $src | fingerprint -}}
+  {{- $assets = merge $assets (dict $item.key $file.RelPermalink) -}}
 {{- end -}}
 {{- $style := slice (resources.Get "xiaoman/nest/rangefinder/view.css") (resources.Get "xiaoman/nest/papers.css") (resources.Get "xiaoman/nest/workstation/screen.css") (resources.Get "xiaoman/nest/cascade/world.css") | resources.Concat "nest/cascade/world.css" | minify | fingerprint -}}
 {{- $view := merge . (dict "files" $assets "style" $style.RelPermalink "screen" (resources.Get "xiaoman/nest/workstation/screen.html").Content) -}}

@@ -11,7 +11,12 @@ if [ "$(git symbolic-ref --quiet --short HEAD)" != "master" ]; then
   exit 1
 fi
 
-git add -A
+# Reject local material before touching the index. --staged is opt-in.
+case "${1:-}" in
+  --staged) shift; python3 -m scripts.site.publication --staged ;;
+  *) python3 -m scripts.site.publication --stage ;;
+esac
+git diff --cached --check
 if git diff --cached --quiet; then
   echo "No new changes to commit; pushing existing commits."
 else

@@ -1,3 +1,5 @@
+import { loadPhoto, discard, printTransition } from './print.js';
+import { photoURL, tileFromLocation } from './location.js';
 import { createBook } from './book.js';
 import { viewerGestures } from './gestures.js';
 
@@ -79,68 +81,12 @@ import { viewerGestures } from './gestures.js';
   infoButton.addEventListener('click', () => toggleDetails(details.hidden));
   for (const event of ['pointerdown','pointermove','focusin','keydown']) dialog.addEventListener(event, wake);
 
-  let transition;
+  const transition = printTransition(frame, motion);
 
   function neighbor(direction) {
     const count = tiles.length;
     const index = tiles.indexOf(current);
     return tiles[(index + direction + count) % count];
-  }
-
-  function loadPhoto(tile, priority) {
-    const image = new Image();
-    image.className = 'photo-wall__image';
-    image.draggable = false;
-    image.alt = tile.querySelector('img').alt;
-    image.fetchPriority = priority;
-    image.src = tile.href;
-    const ready = image.decode().then(() => true, () => false);
-    return { tile, image, ready };
-  }
-
-  function discard(load) {
-    if (!load) return;
-    load.image.remove();
-    load.image.removeAttribute('src');
-  }
-
-  motion.addEventListener('change', () => {
-    if (!motion.matches) transition?.cancel();
-  });
-
-  function animatePhoto(tile, opening, direction, reverse = false) {
-    transition?.cancel();
-    if (!motion.matches || !frame.animate || document.hidden) return;
-    const end = { transform: 'none', opacity: 1, clipPath: 'inset(0)' };
-    let start = { ...end, transform: 'translateX(' + direction * 8 + 'px)', opacity: .86 };
-    if (opening && opener === tile && tile.offsetWidth) {
-      // Animate the frame so decoding the full image never interrupts the zoom.
-      // Scale uniformly and uncover the portion hidden by the thumbnail crop.
-      const box = frame.getBoundingClientRect();
-      const thumb = tile.getBoundingClientRect();
-      const { width, height } = tile.dataset;
-      const image = tile.querySelector('img');
-      const [fx, fy] = getComputedStyle(image).objectPosition.split(' ').map(value => parseFloat(value) / 100);
-      // Some prints omit a strip at the bottom. Align the top of the uncut photo.
-      const cropHeight = tile.dataset.preview ? width * image.getAttribute('height') / image.getAttribute('width') : height;
-      const fit = Math.min(1, box.width / width, box.height / height);
-      const contain = getComputedStyle(image).objectFit === 'contain';
-      const cover = (contain ? Math.min : Math.max)(thumb.width / width, thumb.height / cropHeight);
-      const scale = cover / fit;
-      const left = (box.width - width * fit) / 2 + (width * cover - thumb.width) * fx / scale;
-      const top = (box.height - height * fit) / 2 + (cropHeight * cover - thumb.height) * fy / scale;
-      const right = box.width - thumb.width / scale - left;
-      const bottom = box.height - thumb.height / scale - top;
-      const x = thumb.left - box.left - box.width / 2 + (box.width / 2 - left) * scale;
-      const y = thumb.top - box.top - box.height / 2 + (box.height / 2 - top) * scale;
-      start = { transform: 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')',
-                clipPath: 'inset(' + [top, right, bottom, left].join('px ') + 'px)', opacity: .9 };
-    }
-    if (reverse && (!opening || opener !== tile || !tile.offsetWidth)) return;
-    transition = frame.animate(reverse ? [end, start] : [start, end], {
-      fill: reverse ? 'forwards' : 'none',
-      duration: reverse ? 210 : opening ? 290 : 180, easing: 'cubic-bezier(.2,.72,.25,1)'
-    });
   }
 
   async function show(tile, direction = 1) {
@@ -175,7 +121,7 @@ import { viewerGestures } from './gestures.js';
       displayed = undefined;
       frame.style.setProperty('--photo-width', tile.dataset.width + 'px');
       frame.style.setProperty('--full-ratio', tile.dataset.width / tile.dataset.height);
-      if (previous !== tile) animatePhoto(tile, !previous, direction);
+      if (previous !== tile) transition.animatePhoto(opener, tile, !previous, direction);
     }
 
     async function showPreview() {
@@ -216,27 +162,13 @@ import { viewerGestures } from './gestures.js';
     }
   }
 
-  function photoURL(tile) {
-    const url = new URL(location.href);
-    url.hash = tile ? encodeURIComponent(tile.id) : '';
-    return url;
-  }
-
-  function tileFromLocation() {
-    try {
-      return tilesById.get(decodeURIComponent(location.hash.slice(1)));
-    } catch {
-      return undefined;
-    }
-  }
-
   function syncLocation() {
     closing = false;
     dialog.classList.remove('is-closing');
-    const tile = tileFromLocation();
+    const tile = tileFromLocation(tilesById);
     if (!tile) {
       if (!dialog.open) return;
-      transition?.cancel();
+      transition.cancel();
       dialog.close();
       document.documentElement.style.overflow = previousOverflow;
       if (!opener) book.reveal(current);
@@ -284,8 +216,8 @@ import { viewerGestures } from './gestures.js';
     if (opener === current && motion.matches && frame.animate && !document.hidden) {
       gestures.reset();
       dialog.classList.add('is-closing');
-      animatePhoto(current, true, 0, true);
-      await transition?.finished.catch(() => {});
+      transition.animatePhoto(opener, current, true, 0, true);
+      await transition.finished();
       if (!closing || !dialog.open) return;
     }
     if (tilesById.has(history.state?.photoWallOpener)) {

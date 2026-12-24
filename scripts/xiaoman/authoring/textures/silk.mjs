@@ -2,7 +2,7 @@
 // Stroke coordinates start at the bottom of a 192 × 416 silk panel.
 // A pressure-varying quadratic brush keeps the bake independent of system
 // fonts, SVG rasterizers and the device's drawing buffer.
-import {random} from '../core/studio.js';
+import {random} from '../../nest/core/studio.js';
 
 export function paintedSilk(){
   const rand=random(178),w=192,h=416,width=w*7;

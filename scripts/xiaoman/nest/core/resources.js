@@ -1,8 +1,7 @@
 import * as T from 'three';
 import {roomModel} from './model.js';
-import {reliefs} from '../materials/finishes.js';
 
-const carvings=['valleys','sprigs','portal'];
+const assets=ROOM_ASSETS;
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
 async function model(file,alternate){
@@ -47,7 +46,7 @@ async function image(blob,key){
 
 // Only retry the failed resource. A stalled fetch or decoder must never
 // keep a visitor behind an unfinished progress bar indefinitely.
-async function load(key,url,signal){
+async function load(key,url,signal,binary){
   for(let attempt=0;attempt<2;attempt++){
     const controller=new AbortController();
     const cancel=()=>controller.abort();
@@ -56,7 +55,6 @@ async function load(key,url,signal){
     try{
       const response=await fetch(url,{signal:controller.signal,cache:attempt?'reload':'default'});
       if(!response.ok)throw Error('HTTP '+response.status);
-      const binary=key==='camera'||key==='actor'||key==='lanterns';
       const data=await (binary?response.arrayBuffer():response.blob());
       const value=await Promise.race([
         binary?model(data,attempt):image(data,key),
@@ -75,21 +73,19 @@ async function load(key,url,signal){
 }
 
 export async function loadRoom(files,renderer,progress,signal){
-  const keys=['actor','camera','lanterns','silk','sky','gorge','crag','ledge','penjing','cabinet',...carvings,
-    'carpet','coffer','transom','scroll','rock','wood','clay','rug','feather','fixtures','surface',...reliefs];
   const maps={},anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   let next=0,loaded=0;
   async function worker(){
-    while(next<keys.length&&!signal.aborted){
-      const key=keys[next++];
-      Object.assign(maps,await load(key,files[key],signal));
+    while(next<assets.length&&!signal.aborted){
+      const [key,kind]=assets[next++];
+      Object.assign(maps,await load(key,files[key],signal,kind==='model'));
       const texture=maps[key];
       if(texture.isTexture){
-        texture.colorSpace=reliefs.includes(key)||carvings.includes(key)?T.NoColorSpace:T.SRGBColorSpace;
+        texture.colorSpace=kind==='linear'?T.NoColorSpace:T.SRGBColorSpace;
         texture.anisotropy=anisotropy;
       }
       // The last 28% belongs to assembly, inspection, shaders and reveal.
-      progress(Math.floor(72*(loaded+1)/keys.length)-Math.floor(72*loaded/keys.length));
+      progress(Math.floor(72*(loaded+1)/assets.length)-Math.floor(72*loaded/assets.length));
       loaded++;
     }
   }

@@ -3,8 +3,7 @@ import {ecology} from '../landscape/ecology.js';
 import {dampness} from '../materials/patina.js';
 import {daylight} from './daylight.js';
 import * as T from 'three';
-import {watchWeather} from '../../../../themes/qinglan/assets/js/weather/source.mjs';
-import {localSky,seasonBlend} from '../../../../themes/qinglan/assets/js/weather/sky.mjs';
+import {watchWeather,localSky,seasonBlend} from '../core/weather.js';
 import {random} from '../core/studio.js';
 
 function weatherField(scene){

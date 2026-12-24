@@ -1,0 +1,158 @@
+/* ═══════════════════════════════════════════════════════════════
+   Publication list
+   Fixed-size thumbnail frames + one shared vertical rhythm keep
+   entries aligned even though the figures have different aspect
+   ratios and the entries have different numbers of text lines.
+   ═══════════════════════════════════════════════════════════════ */
+
+.pub-note {
+  font-size: 15px;
+  color: var(--site-muted);
+  margin: -6px 0 22px;
+}
+
+.pub-list {
+  --site-accent: var(--site-paper-link);
+  --site-accent-hover: var(--site-paper-link-hover);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0 0 34px;
+}
+
+.pub-item[id] { scroll-margin-top: 7rem; }
+.pub-item {
+  display: grid;
+  grid-template-columns: 176px 1fr;
+  column-gap: 20px;
+  align-items: center;
+  /* Height of the tallest entry's four lines (its title runs to two), so every
+     card matches it; shorter entries centre their lines instead of opening a
+     gap. Content-box, so the padding below is added on top. */
+  min-height: 135px;
+  padding: 14px 18px;
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius);
+  background: var(--site-surface);
+  transition: border-color var(--site-duration-color), box-shadow var(--site-duration-card);
+}
+
+.pub-item:is(:hover, :focus-within) {
+  border-color: var(--site-border-hover);
+  box-shadow: 0 3px 12px var(--site-shadow);
+}
+
+.pub-thumb {
+  width: 176px;
+  aspect-ratio: 16 / 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  box-sizing: border-box;
+  background: var(--site-surface);
+  box-shadow: inset 0 0 0 1px var(--site-border-soft);
+  border-radius: var(--site-radius-sm);
+  overflow: hidden;
+}
+
+.pub-thumb img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.pub-body {
+  font-size: 16px;
+  line-height: 1.6;
+  /* Let long publication text wrap inside the grid column. */
+  min-width: 0;
+}
+
+.pub-title {
+  display: block;
+  font-weight: 650;
+  /* Tight enough that a two-line title still fits the thumbnail's row height,
+     so every entry occupies exactly the same vertical space. */
+  line-height: 1.5;
+  color: var(--site-ink);
+  letter-spacing: -0.003em;
+}
+
+.pub-authors {
+  display: block;
+  font-size: 15.5px;
+  color: var(--site-ink-soft);
+  margin-top: 3px;
+}
+
+/* Keep the full venue visible, wrapping when the available width is smaller. */
+.pub-venue {
+  display: block;
+  margin-top: 5px;
+  font-size: 14px;
+  font-style: italic;
+  line-height: 1.5;
+  color: var(--site-muted);
+  white-space: normal;
+}
+
+.pub-venue-short {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--site-gold);
+}
+
+.pub-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 3px;
+  margin-top: 5px;
+  font-size: 15px;
+}
+
+.content .pub-links a {
+  color: var(--site-accent);
+  background-image: none;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.16em;
+  text-decoration-color: transparent;
+  box-shadow: none;
+  text-shadow: none;
+  letter-spacing: 0;
+  flex: 0 0 auto;
+  max-width: 100%;
+  white-space: normal;
+  transition: color var(--site-duration-color), text-decoration-color var(--site-duration-link);
+}
+
+.content .pub-links a:hover {
+  color: var(--site-accent-hover);
+  text-decoration-color: var(--site-accent-hover);
+  text-underline-offset: 0.16em;
+  letter-spacing: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+/* Overrides the site-wide dotted style for external links: inside this row the
+   label already names the destination, so a solid rule reads cleaner. */
+.content .pub-list .pub-item .pub-links a[href] {
+  text-decoration-style: solid;
+}
+
+/* The separator is an atomic inline-level box, so the link's underline
+   stops at the text instead of running through the divider. */
+.pub-links a:not(:last-child)::after {
+  content: "|";
+  display: inline-block;
+  color: var(--site-border);
+  font-weight: 400;
+  margin: 0 0.26em 0 0.4em;
+}

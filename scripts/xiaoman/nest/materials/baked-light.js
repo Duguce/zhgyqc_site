@@ -1,0 +1,144 @@
+import {alcove,paperSpill} from '../lighting/atmosphere.js';
+import {limewash} from './patina.js';
+
+// Keep the projected bake fixed in building coordinates when geometry batches
+// merge. Moving props never use these coordinates.
+const projection={
+  window:`bool outwards=housePos.z<0.;
+    vec2 uv=vec2(housePos.x*.1+.5,housePos.y/4.5);
+    float bay=outwards?1.:0.;`,
+  outside:'vec2 uv=vec2((housePos.z+.25)/8.,housePos.y/4.5);float bay=2.;',
+  inside:`bool rear=housePos.z>7.3;
+    vec2 uv=vec2(rear?housePos.x*.1+.5:(housePos.z+.25)/8.,housePos.y/4.5);
+    float bay=rear?4.:3.;`,
+  floor:'vec2 uv=vec2(housePos.x*.1+.5,(housePos.z+.25)/8.);float bay=5.;',
+  ceiling:'vec2 uv=vec2(housePos.x*.1+.5,(housePos.z+.25)/8.);float bay=6.;',
+  bridge:'vec2 uv=vec2((-housePos.x-5.03)/16.,(housePos.z-2.8)*.5+.5);float bay=7.;'
+};
+
+export function bakedLight(plane,kind){
+  if(!plane)return '';
+  return `
+${projection[plane]}
+vec2 cell=vec2(mod(bay,2.),floor(bay*.5));
+vec3 light=texture2D(baked,(vec2(2.5)+clamp(uv,0.,1.)*vec2(507.,251.)+cell*vec2(512.,256.))/1024.).rgb;
+diffuseColor.rgb*=light.r;
+${plane==='inside'||plane==='outside'||plane==='window'?`
+  // Lime plaster is applied in overlapping passes. Use metres
+  // across bays so staining doesn't start over at every stile.
+  vec2 wall=uv*vec2(8.,4.5);
+  float wash=texture2D(normalMap,wall*.36).b-.5;
+  float grain=texture2D(normalMap,wall*2.26+wash*.052).b-.5;
+  float wear=clamp(.47+1.35*wash+.63*grain+.5*patina,0.,1.);
+  diffuseColor.rgb*=mix(vec3(.78,.694,.584),vec3(1.07,1.04,1.),wear);
+  float eave=smoothstep(3.01,3.88,housePos.y);
+  diffuseColor.rgb*=1.-.23*eave;
+  ${plane!=='outside'?`
+    // The warm pool on the floor lights the lower limewash.
+    // Upper plaster remains in cool open shade.
+    float room=${plane==='window'?'outwards?0.:1.':'1.'};
+    float flank=clamp(housePos.x*.26,-1.,1.);
+    float warmth=max(0.,.58*bounceLight.x+.42*bounceLight.y*flank);
+    float poolDepth=clamp(2.17/max(.34,sunlight.y),1.7,5.5);
+    float falloff=housePos.z-poolDepth;
+    float reach=1./(1.+.43*falloff*falloff);
+    float lift=(1.-smoothstep(.78,3.18,housePos.y))*(.19+.81*reach)*light.r;
+    float topShade=smoothstep(2.03,3.75,housePos.y);
+    float corner=max(abs(housePos.x)-4.,abs(housePos.z-3.71)-3.34);
+    float joint=1.-smoothstep(.0,.33,min(abs(housePos.y-.69),abs(housePos.y-2.85)));
+    float age=smoothstep(.03,.38,wash+.42*grain+.27*patina);
+    diffuseColor.rgb*=1.-room*(.15*joint+.18*smoothstep(.09,.4,corner)+age*joint*vec3(.04,.069,.101));
+    diffuseColor.rgb*=1.-room*topShade*vec3(.17,.133,.075)*climate.x;
+    diffuseColor.rgb*=1.-room*(bounceLight.x*vec3(.14,.18,.21)
+      +bounceLight.z*vec3(.37,.29,.17))*(.42+.58*eave);
+    totalEmissiveRadiance+=diffuseColor.rgb*room*lift*warmth*
+      mix(vec3(.87,.311,.052),vec3(.65,.39,.154),smoothstep(-.62,.62,bounceLight.y));
+  `:''}
+`:''}
+${plane==='bridge'?'diffuseColor.rgb*=.64+.55*light.g;':''}
+${plane==='window'||plane==='outside'?`
+  float outer=${plane==='window'?'float(outwards)':'1.'};
+  ${limewash}
+  // Preserve the cool sky component in the shadow of a bough.
+  float shadow=pineShade(housePos)*outer;
+  diffuseColor.rgb*=1.-shadow*vec3(.56,.50,.41);
+  float soffitEdge=smoothstep(2.52,3.97,housePos.y)*outer;
+  diffuseColor.rgb*=1.-soffitEdge*vec3(.20,.164,.111);
+  totalEmissiveRadiance+=diffuseColor.rgb*soffitEdge*climate.x*vec3(.072,.042,.021);
+  ${plane==='outside'?`
+    float z=housePos.z;
+    float pier=min(min(abs(z-.755),abs(z-4.825)),abs(z-6.197));
+    float lintel=max(abs(z-2.8)-2.08,abs(housePos.y-3.12)-.084);
+    float trim=min(pier-.052,min(lintel,abs(housePos.y-3.47)-.035));
+    float seam=max(0.,trim+.018*grain);
+    diffuseColor.rgb*=1.-.32*exp(-18.*seam)-.13*exp(-4.2*seam);
+  `:''}
+  ${plane==='window'?`
+    // The reveal catches cool sky. Warm reflected light from
+    // the floor falls off above the sill and behind the cabinet.
+    ${alcove}
+    float bounce=climate.x*(1.-outer)*light.g;
+    float shelter=(1.-outer)*(1.-light.g);
+    diffuseColor.rgb*=1.-shelter*(vec3(.51,.47,.4)*climate.x+
+      vec3(.29,.28,.234)*bounceLight.x+vec3(.31,.23,.144)*bounceLight.z);
+    float skylight=smoothstep(.54,2.42,housePos.y);
+    vec3 washTint=mix(vec3(.46,.26,.095),vec3(.135,.26,.434),skylight);
+    float flankGlow=clamp(.5+.29*housePos.x*sign(bounceLight.y),0.,1.);
+    washTint+=bounceLight.x*vec3(.94,.362,.063)*flankGlow;
+    totalEmissiveRadiance+=diffuseColor.rgb*bounce*washTint;
+    float pool=dot(housePos.xy-vec2(-1.12,1.42),housePos.xy-vec2(-1.12,1.42));
+    totalEmissiveRadiance+=diffuseColor.rgb*vec3(.63,.266,.082)*lampBounce*(1.-outer)/(1.+pool*3.7);
+  `:''}
+`:''}
+${plane==='inside'?`
+  // The warm lamp by the door never reaches the opposite wall.
+  if(housePos.x>4.) {
+    light.b=0.;
+    vec2 mounting=abs(housePos.zy-vec2(3.22,1.69))-vec2(1.03,.86);
+    diffuseColor.rgb*=.99-.32*exp(-13.*length(max(mounting,0.)));
+  }
+  totalEmissiveRadiance+=diffuseColor.rgb*sunTint()*windowLight(housePos)*1.26;
+  float doorSky=opening*(1.-smoothstep(-4.5,-.5,housePos.x))*light.b;
+  diffuseColor.rgb*=mix(vec3(.53,.54,.58),vec3(.96,.99,1.),light.g);
+  totalEmissiveRadiance+=diffuseColor.rgb*climate.x*
+    (doorSky*vec3(.25,.29,.34)+light.g*vec3(.21,.12,.055)*(1.-uv.y));
+`:''}
+${plane==='ceiling'?`
+  totalEmissiveRadiance+=diffuseColor.rgb*light.g*vec3(.22,.134,.072)*climate.x;
+`:''}
+${kind==='nap'&&plane==='floor'?`
+  vec2 foot=abs(abs(housePos.xz-vec2(0.,1.67))-vec2(1.412,.551));
+  float pressure=1.-smoothstep(.074,.128,max(foot.x,foot.y));
+  float dent=length((housePos.xz-vec2(-1.723,3.55))*vec2(3.7,5.1));
+  pressure+=resting*(1.-smoothstep(.54,1.24,dent));
+  float napDir=texture2D(normalMap,housePos.xz*vec2(1.3,.36)).b-.5;
+  vec3 viewDir=normalize(cameraPosition-housePos);
+  float comb=(.5+.5*viewDir.z)*(1.-pressure);
+  diffuseColor.rgb*=1.+.37*napDir-.28*pressure;
+  totalEmissiveRadiance+=diffuseColor.rgb*comb*climate.x*.19*(1.-abs(viewDir.y));
+  roughnessFactor=clamp(roughnessFactor+.19*napDir-.08*pressure,.57,1.);
+`:''}
+${plane==='floor'?`
+  // Venetian red and amber bounced off the interior wood soften
+  // the boundary between sunlight, reflected sky and shade.
+  float shaft=windowLight(housePos);
+  float run=min(5.48,2.17/max(.35,sunlight.y));
+  vec2 sunPatch=housePos.xz-vec2(run*sunlight.x,run);
+  float glow=bounceLight.x/(1.+dot(sunPatch,sunPatch)*.48);
+  // Diffuse skylight falls off past the desk. Direct beams
+  // retain their contrast as they reach the carpet border.
+  float shelter=(1.-light.g)*(1.-min(1.,shaft*2.));
+  float skyReturn=climate.x/(1.+.48*dot(sunPatch,sunPatch));
+  totalEmissiveRadiance+=diffuseColor.rgb*(skyReturn*vec3(.087,.123,.175)
+    +lampBounce*vec3(.26,.111,.032)/(1.+2.3*distance(housePos.xz,vec2(-1.28,1.25))));
+  diffuseColor.rgb*=1.-vec3(.19,.14,.06)*bounceLight.z
+    -shelter*(climate.x*vec3(.26,.226,.176)+bounceLight.x*vec3(.09,.136,.17));
+  totalEmissiveRadiance+=diffuseColor.rgb*glow*vec3(.79,.31,.088);
+  ${paperSpill}
+  totalEmissiveRadiance+=diffuseColor.rgb*light.r*
+    shaft*sunTint()*(2.08+1.09*bounceLight.x);
+`:''}
+totalEmissiveRadiance+=diffuseColor.rgb*(light.g*climate.x*vec3(.115,.165,.205)
+  +light.b*climate.y*vec3(.82,.36,.13));
+`;
+}

@@ -2,26 +2,37 @@ import {shutterSound} from './sound.js';
 import {scene} from './scene.js';
 import {clamp,stops,speeds} from './optics.mjs';
 import {pan} from './tracking.mjs';
-import {cadence} from './exposure.mjs';
+import {sensor} from './sensor.js';
+import {shutter} from './shutter.js';
+import {rolls} from './rolls.js';
 import {negative} from './negative.js';
 import {lastWrite,saveFrame} from './writes.js';
-import {playback} from './playback.js';
 
-let selected,wallHash;
+let wallHash;
 export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,display,image,hash,fallback}) {
   const sound = shutterSound(room.hasAttribute('data-silent'));
-  const {count,list,read,project,stocks,grade}=lab;
+  const {count,stocks,grade}=lab;
   const album=display(), studio=scene(room,lab.lightMeter(),reduced);
   const output = panel.querySelector('output');
-  const play=playback(lab,album,panel,output,update);
+  const rollView=rolls({lab,album,panel,output,update,cell,putDown});
   const view = studio.view;
   const state={info:1,film:0,grain:false};
-  const drag=pan(view), clock=cadence();
-  let sampling=0, busy=false, nextQuiet=0, panTime, finishExposure;
-  let session = true,roll,photos=[],index=0,mode,prior,request=0;
-  let frame,panFrame,sampleTimer,focusTimer,reviewTimer,hintTimer,pressTimer,thumbTimer,releaseTimer;
-  let started,source,pending=false,full=false,distance=0;
+  const drag=pan(view);
+  let panTime,finishExposure,session=true,roll;
+  let frame,panFrame,reviewTimer,hintTimer,thumbTimer,releaseTimer;
+  let full=false,distance=0;
   const live = ()=>session && roll==='live';
+  const trigger=shutter({state,panel,studio,sound,reduced,live,expose,abort,draw,hint,queue,
+    show:()=>show(),resume:()=>{if(roll)resume()},
+    ready:()=>!finishExposure && frame,
+    prepare(){
+      if (state.choosing) choose();
+      stopPan();
+      rollView.invalidate();
+      if (state.review) endReview();
+    }
+  });
+  const {focus,begin,fire,release}=trigger;
   const eye=lab.eyepiece(panel,reduced,{
     show:()=>{ stopPan(); show(); },
     drag:(dx,dy,width)=>move('display',dx,dy,width*3350/1500),
@@ -34,7 +45,7 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     },
     shoot(){ if (state.choosing) choose(); else { begin('glass'); fire(); } },
     zoom(factor,u,v) {
-      if (state.review || pending || state.choosing) return;
+      if (state.review || trigger.pending || state.choosing) return;
       stopPan();
       drag.zoom(factor,u,v);
       if (!state.down) studio.focus();
@@ -91,28 +102,14 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     draw();
     if (moving) panFrame=requestAnimationFrame(glide);
   }
-  async function sample(now=performance.now()) {
-    if (!session || (roll && !live())) return;
-    sampleTimer=requestAnimationFrame(sample);
-    if (busy || document.hidden || state.review ||
-        (reduced.matches ? now<nextQuiet : !clock.due(now))) return;
-    nextQuiet=now+450;
-    clock.begin(now);
-    busy=true;
-    const token=sampling, start=performance.now();
-    try {
-      await studio.sample(true);
-      if (!session || token!==sampling || state.review) return;
-      if (!roll) {
-        studio.resetFocus();
-        site.cancel();
-        enter();
-      }
-      if (!panFrame) draw();
-      clock.finish(performance.now()-start);
-    } catch { if (session && token===sampling) fallback(); }
-    finally { busy=false; }
-  }
+  const stream=sensor(studio,reduced,state,()=>{
+    if (!roll) {
+      studio.resetFocus();
+      site.cancel();
+      enter();
+    }
+    if (!panFrame) draw();
+  },fallback);
   let subject;
   function dismiss() {
     subject?.stop();
@@ -134,11 +131,11 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     show();
   }
   function resume() {
-    request++;
+    rollView.invalidate();
     if (roll==='site' && panel.dataset.photo) wallHash = '#'+encodeURIComponent(panel.dataset.photo);
     site.cancel();
     enter();
-    sample();
+    stream.start();
   }
   function abort(interrupt=true) {
     eye.clear();
@@ -146,14 +143,13 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     finishExposure?.(true);
     if (interrupt) subject?.clear();
     studio.lock(null);
-    clearTimeout(focusTimer);
-    clearTimeout(pressTimer);
     clearTimeout(releaseTimer);
     state.dim=false;
     clearTimeout(thumbTimer);
-    if (source==='pointer') { state.hint = ''; output.value = 'Live view'; }
-    source = state.focus = null;
-    pending = state.down = full = false;
+    if (trigger.source==='pointer') { state.hint = ''; output.value = 'Live view'; }
+    trigger.clear();
+    state.focus = null;
+    state.down = full = false;
     delete panel.dataset.focus;
     queue();
     show();
@@ -170,9 +166,8 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     eye.dispose();
     delete panel.dataset.choosing;
     sound.close();
-    request++;
-    sampling++;
-    cancelAnimationFrame(sampleTimer);
+    rollView.invalidate();
+    stream.stop();
     clearTimeout(hintTimer);
     clearTimeout(reviewTimer);
     abort();
@@ -180,63 +175,16 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     delete panel.dataset.roll;
     delete panel.dataset.review;
   }
-  function focus(manual=false) {
-    clearTimeout(focusTimer);
-    state.focus = panel.dataset.focus = 'seek';
-    state.seeking=performance.now();
-    studio.focus(manual);
-    draw();
-    focusTimer = setTimeout(()=>{
-      state.focus = panel.dataset.focus = 'locked';
-      sound.play('focus');
-      show();
-      if (pending) expose();
-      else if (!state.down) focusTimer = setTimeout(()=>{
-        state.focus=null;
-        delete panel.dataset.focus;
-        show();
-      },760);
-    },reduced.matches?30:view.plane===1?66:92);
-  }
-  function begin(input) {
-    if (!live()) { if (roll) resume(); return; }
-    if (source || pending || finishExposure) return;
-    if (state.choosing) choose();
-    stopPan();
-    request++;
-    if (state.review) endReview();
-    sound.arm();
-    source = input;
-    started = performance.now();
-    state.down = true;
-    if (state.focus==='locked') { clearTimeout(focusTimer); show(); }
-    else focus();
-    studio.lock(frame.exposure);
-    queue();
-    if (input==='pointer') pressTimer = setTimeout(()=>hint('Slide down to shoot'),340);
-  }
-  function fire() {
-    if (!live() || !state.down || pending) return;
-    pending = true;
-    if (state.focus==='locked') expose();
-  }
-  function release(input,tap) {
-    if (source!==input) return;
-    clearTimeout(pressTimer);
-    if (pending) return;
-    if (tap && input!=='f' && performance.now()-started<260) fire();
-    else abort(false);
-  }
   function expose() {
     stopPan();
     // The shutter may follow a focus tap before the next live-view refresh.
     if (studio.freeze() || frame.moving) frame=studio.paint(undefined,true);
     const {print,photo,slow,exposure,sample,develop}=negative(studio,frame,state,grade);
-    clearTimeout(pressTimer);
     clearTimeout(hintTimer);
-    state.focus = source = null;
+    trigger.clear();
+    state.focus = null;
     delete panel.dataset.focus;
-    pending = state.down = false;
+    state.down = false;
     state.dim = !reduced.matches;
     full = state.writing = state.review = true;
     state.hint = '';
@@ -286,7 +234,7 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     const committing=saveFrame(lab,photo,print);
     committing.then(ok=>{
       if (committing!==lastWrite) return;
-      selected = photo.id;
+      rollView.select(photo.id);
       if (!session) return;
 
       if (finishExposure) return;
@@ -308,33 +256,25 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     });
   }
 
-  async function refresh() {
-    await lastWrite?.catch(()=>{});
-    const items = await list();
-    if (session) photos=items;
-  }
   function leave() {
     dismiss();
     abort();
-    sampling++;
-    cancelAnimationFrame(sampleTimer);
+    stream.stop();
     clearTimeout(reviewTimer);
     state.review = false;
     state.hint = '';
     delete panel.dataset.review;
     if (roll==='site' && panel.dataset.photo) wallHash = '#'+encodeURIComponent(panel.dataset.photo);
     site.cancel();
-    request++;
+    rollView.invalidate();
   }
   async function openAlbum(switchRoll=false) {
     if (finishExposure || state.down) return;
     if (state.choosing) choose();
     if (eye.open) eye.toggle();
     const from = roll;
-    const ticket = ++request;
-    await refresh();
-    if (!session || request!==ticket || from!==roll) return;
-    const local = photos.length && (from==='site' || (from!=='nest' && !switchRoll));
+    if (!await rollView.refresh() || !session || from!==roll) return;
+    const local = rollView.count && (from==='site' || (from!=='nest' && !switchRoll));
     if (from==='site' && !local) return;
     leave();
     if (!local) {
@@ -344,22 +284,13 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
       if (from==='nest' && wallHash) site.select(wallHash);
     } else {
       roll = panel.dataset.roll = 'nest';
-      index = Math.max(0,photos.indexOf(selected));
-      showLocal(switchRoll?'album':'single');
+      rollView.first();
+      rollView.showLocal(switchRoll?'album':'single');
     }
-  }
-  function showLocal(next) {
-    mode = next;
-    const ticket = ++request;
-    selected=photos[index];
-    return play(photos,index,mode,()=>ticket===request && session);
   }
   function step(delta) {
     if (roll==='site') return site.step(delta);
-    if (roll==='nest') {
-      index = (index+delta%photos.length+photos.length)%photos.length;
-      return showLocal(mode);
-    }
+    if (roll==='nest') return rollView.step(delta);
     if (!live() || state.down || state.review) return;
     sound.play('dial');
     if (state.choosing) {
@@ -394,19 +325,10 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     view.fy=clamp(v,.1,.88);
     focus(true);
   }
-  async function projectLocal(id,ticket) {
-    const photo=await read(id).catch(()=>null);
-    if (!session || ticket!==request) return;
-    const projection=photo && await project(photo).catch(()=>null);
-    if (!session || ticket!==request) return;
-    if (projection) putDown(projection);
-    else output.value='Photo unavailable';
-  }
   async function latest() {
-    const ticket = ++request;
-    await Promise.all([refresh(),eye.lower()]);
-    if (!live() || ticket!==request || eye.open) return;
-    if (photos.length) return projectLocal(photos[0],ticket);
+    const valid=await rollView.refresh(eye.lower());
+    if (!live() || !valid || eye.open) return;
+    if (rollView.count) return rollView.latest();
     // With an empty local roll, retain the original desk print shortcut.
     site.start(image,hash);
     site.press('project');
@@ -447,30 +369,13 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     }
     if (part==='back' && panel.dataset.mode==='single') return resume();
     if (roll==='site') return site.press(part,hit);
-    if (part==='album') return showLocal(mode==='album'?'single':'album');
-    if (part==='info') {
-      if (mode==='info') return showLocal(prior);
-      prior = mode;
-      return showLocal('info');
-    }
-    if (part==='back') return showLocal(mode==='info'?prior:'single');
-    if (part==='display' || part==='ok') {
-      if (mode==='album') {
-        if (hit) {
-          const slot = cell(hit.u,hit.v);
-          if (slot<0 || index-index%6+slot>=photos.length) return;
-          index = index-index%6+slot;
-        }
-        return showLocal('single');
-      }
-    } else if (part!=='project') return;
-    if (panel.dataset.photo) projectLocal(panel.dataset.photo,++request);
+    return rollView.press(part,hit);
   }
   let switched;
   function move(part,dx,dy,size){
     clearTimeout(thumbTimer);
     if (part==='shutter') {
-      if (source!=='pointer') return true;
+      if (trigger.source!=='pointer') return true;
       distance=clamp(dy,0,10);
       queue();
       if (dy>=10 && Math.abs(dx)<28) fire();
@@ -479,7 +384,7 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
     }
     if (!live()) return false;
     if (part==='display') {
-      if (state.review || pending || state.choosing) return true;
+      if (state.review || trigger.pending || state.choosing) return true;
       const now=performance.now();
       drag.drag(-dx*3350/size/view.zoom,-dy*3350/size/view.zoom,now);
       if (!panFrame) { panTime=now-8; panFrame=requestAnimationFrame(glide); }
@@ -501,9 +406,9 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
         try { await studio.prepare(()=>session); }
         catch { if (session) fallback(); return; }
       }
-      if (session) sample();
+      if (session) stream.start();
     },cancel,abort,press,step,adjust,
-    get travel(){ return full ? .83 : state.down ? .35+(source==='pointer'?distance*.035:0) : 0; },
+    get travel(){ return full ? .83 : state.down ? .35+(trigger.source==='pointer'?distance*.035:0) : 0; },
     get settings(){ return view; },
     escape(){
       if (state.choosing) { choose(true); return true; }
@@ -546,7 +451,7 @@ export function capture({lab,room,panel,reduced,update,queue,putDown,site,cell,d
       if (key==='m') { if (!e.repeat) hint(sound.toggle()); return true; }
       if (key===' ' || key==='f') {
         if (!e.repeat) {
-          if (key===' ' && source) fire();
+          if (key===' ' && trigger.source) fire();
           else begin(key);
         }
         return true;

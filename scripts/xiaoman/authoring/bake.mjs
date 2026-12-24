@@ -1,8 +1,8 @@
 // Deterministic, offline material and irradiance bake. Node 22+, no browser,
 // no network. Linear maps must bypass Hugo's colour image processing.
-import './architecture/lantern-model.mjs';
-import {paintedSilk} from './materials/silk.mjs';
-import {lossless,sharp} from '../lossless.mjs';
+import './models/lanterns.mjs';
+import {paintedSilk} from './textures/silk.mjs';
+import {lossless,sharp} from './textures/lossless.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 
 const root=new URL('../../../assets/xiaoman/nest/cascade/',import.meta.url);

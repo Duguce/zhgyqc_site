@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {sharp} from '../../../scripts/xiaoman/lossless.mjs';
+import {sharp} from '../../../scripts/xiaoman/authoring/textures/lossless.mjs';
 import {GLTFLoader,Texture} from '../../../scripts/xiaoman/model/gltf.mjs';
 
 export async function readModel(buffer) {

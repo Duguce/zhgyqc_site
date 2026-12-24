@@ -19,7 +19,7 @@ class AssetAuditTest(unittest.TestCase):
         return path
 
     def test_manifest_requires_real_unique_outputs(self):
-        entry = "scripts/xiaoman/build.mjs"
+        entry = "scripts/xiaoman/build/companion.mjs"
         self.put(entry)
         self.put("assets/empty.js", b"")
         self.put("scripts/xiaoman/assets.json", json.dumps({
@@ -52,3 +52,17 @@ class AssetAuditTest(unittest.TestCase):
             self.put("assets/xiaoman/" + file, file.encode())
         notes = inspect_media(self.root, set())
         self.assertEqual(notes, ["No static Hugo reference found: assets/xiaoman/orphan.png"])
+
+    def test_room_registry_rejects_lossy_normals_and_out_of_order_modules(self):
+        from scripts.site.audit_assets import check_room
+        self.put("assets/wood.webp")
+        self.put("assets/inspect.js")
+        entries = [
+            dict(key="wood", source="wood.webp", kind="linear", phase="scene",
+                 relief=True, process="webp q80"),
+            dict(key="inspect", source="inspect.js", kind="module", phase="entry")
+        ]
+        errors = []
+        check_room(self.root, entries + entries[:1], {"assets/wood.webp"}, errors)
+        for problem in ("Relief", "Module before", "Duplicate"):
+            self.assertTrue(any(problem in error for error in errors), errors)

@@ -2,8 +2,8 @@
 // indexed primitives. No procedural joinery or curve tessellation at entry.
 import * as T from 'three';
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
-import {exportModel} from '../../output.mjs';
-import {random} from '../core/studio.js';
+import {exportModel} from '../../build/output.mjs';
+import {random} from '../../nest/core/studio.js';
 
 const {PI,cos,sin}=Math;
 const turn=PI/3;
