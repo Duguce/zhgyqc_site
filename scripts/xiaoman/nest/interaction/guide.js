@@ -99,7 +99,9 @@ export function guide(scene,soft,m,bookmark){
     const span=.78+.22*fade;
     feather.scale.set(T.MathUtils.lerp(span,.205/.26,settle),T.MathUtils.lerp(span,.129/.164,settle),1);
     const glint=sin(phase-.5)**4;
-    vane.material.color.setScalar(1+(.35*glint-.04)*(1-settle));
+    const key=m.sunlight?.z||0;
+    vane.material.color.setRGB(1,.978+.022*key,.91+.09*key)
+      .multiplyScalar(1+((.17+.23*key)*glint-.04)*(1-settle));
     halo.material.opacity=fade*(.1+.14*glint+.11*(m.weather?.y||0))*(1-indoor);
   }};
 }

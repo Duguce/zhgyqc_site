@@ -73,7 +73,7 @@ export function climate(scene,params,preview){
   }
   const season=calendar({utcOffset:Number(hints.get('utcOffset'))||0},Date.now(),true);
   const env={alive:true,scene:'Room',lamp:1,holo:0,temp:18,cold:0,sky:'Clear',wind:.2,cloud:.1,
-    sun:.5,light:0,snow:false,night:document.documentElement.dataset.theme==='dark',intensity:.6,
+    sun:.5,cloudShadow:0,light:0,snow:false,night:document.documentElement.dataset.theme==='dark',intensity:.6,
     season,weights:target.clone(),observed:false,paused:reduced.matches};
   let offset=Number(hints.get('utcOffset')??28800),nextDay=0;
   if(!Number.isFinite(offset)||Math.abs(offset)>50400)offset=28800;
@@ -127,7 +127,10 @@ export function climate(scene,params,preview){
     m.pine.color.lerp(leaves.multiplyScalar(env.night?.36:.85),k);
     const low=Math.min(1,Math.abs(env.light)),wet=env.sky==='Rain';
     const indoor=T.MathUtils.smoothstep(camera.position.x,-5.9,-3.3)*T.MathUtils.smoothstep(camera.position.z,-1,1);
-    const level=env.night?.12:(1-(.42-.066*env.lush)*low)*(1-.34*env.cloud);
+    // Keep some cool skylight on both sides of sunset. The lamp still
+    // reads as warm when the last sunlight leaves the valley.
+    const blueHour=env.night?low:0;
+    const level=env.night?.12+.21*blueHour:(1-(.49-.066*env.lush)*low)*(1-.34*env.cloud);
     const frost=env.term==='shuangjiang'?.17:env.term==='xiaoxue'?.31:.12*ice;
     const rime=wet?0:Math.max(.32*winter*T.MathUtils.smoothstep(-env.temp,0,9),
       frost*(1-T.MathUtils.smoothstep(env.temp,0,6)));
@@ -137,13 +140,14 @@ export function climate(scene,params,preview){
     field(dt,env);
     dampness(m.film,dt,weather.z,env.night?0:level*(1-env.cloud));
     const refresh=env.daylight.update(m,env,k,level,low,target,dt,camera);
-    for(const mat of m.openAir)mat.envMapIntensity=.12+.81*m.weather.x;
+    const reflected=.12+.81*m.weather.x*(1-.16*env.cloudShadow*(1-env.cloud));
+    for(const mat of m.openAir)mat.envMapIntensity=reflected;
     // Indirect skylight is cooler above snow. The low sun catches the
     // timber at the threshold before the viewer reaches the warm interior.
     // A cool vault remains above the warm horizon at sunset. Let the
     // lamp and reflected sun, rather than uniform fill, warm the walls.
     const dusk=env.daylight.bounce.value.x;
-    fill.color.lerp(hue.setRGB(.69-.17*dusk,.81+.07*spring-.16*dusk,.97+.12*m.weather.w),k);
+    fill.color.lerp(hue.setRGB(.69-.17*dusk-.18*blueHour,.81+.07*spring-.16*dusk-.08*blueHour,.97+.12*m.weather.w+.12*blueHour),k);
     fill.groundColor.lerp(hue.setRGB(.30+.056*autumn,.163+.045*summer,.10+.108*m.weather.w),k);
     // The eye adjusts a little later than the change in sky coverage.
     // During the doorway crossing only a strip of sky remains visible.

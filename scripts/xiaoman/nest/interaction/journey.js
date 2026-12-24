@@ -46,7 +46,7 @@ export function journey(camera,scene,soft,m,door,options){
   const {feather,fly}=guide(scene,soft,m,options.bookmark),target=V(),ahead=V(),from=V();
   // A straight line from an oblique orbit crosses the wall or the lamp.
   // Bend into the clear space above the desk before crossing the moon gate.
-  const inside=V(),outside=V(),direction=V(),endDirection=V();
+  const inside=V(),outside=V(),direction=V(),endDirection=V(),orbit=new T.Euler();
   const passage=new T.CubicBezierCurve3(inside,V(0,2.83,3.16),V(0,2.13,-.38),outside);
   const reduced=options.reduced;
   let through=false,outbound=false;
@@ -75,8 +75,10 @@ export function journey(camera,scene,soft,m,door,options){
       approach(u-.013,from);approach(u+.013,ahead);
       camera.position.lerp(from.add(ahead).multiplyScalar(.5),sweep*.59);
     }
-    camera.position.x-=.37*arc;
-    camera.position.y+=.17*arc;
+    // Gain a little altitude over the near pines, then settle before
+    // reaching the bridge. Keep the doorway and landing rails unchanged.
+    camera.position.x-=.51*arc;
+    camera.position.y+=.26*arc;
     // Pan independently of forward speed. Frame the waterfall, then the
     // facade and the open doors, finally settle on the desk's exact axis.
     // Let narrow viewports see the bend before we align with the rails.
@@ -85,9 +87,12 @@ export function journey(camera,scene,soft,m,door,options){
       -Math.PI/2*ease((u-.615)/.355);
     // Hold a little more sky over the roofline until the rail takes over.
     const reveal=ease((u-.07)/.17)*(1-ease((u-.26)/.19));
-    const down=.018-.036*reveal+.386*ease(u/.31)-.404*ease((u-.31)/.17)
+    const sky=.068*(1-ease((u-.033)/.124));
+    const down=.018-sky-.062*reveal+.386*ease(u/.31)-.404*ease((u-.31)/.17)
       +.108*ease((u-.61)/.185)-(.108-.31/5.29)*ease((u-.795)/.205);
-    const breath=.009*sweep*sin(u*15.3)-.011*arc;
+    // Lead the feather into the open valley, easing off as it turns
+    // toward the eaves. No look-at feedback from a moving screen point.
+    const breath=.008*sweep*sin(u*15.3)-.012*arc+.019*ease(u/.086)*(1-ease((u-.09)/.093));
     target.set(Math.cos(turn),-down+breath,sin(turn)).add(camera.position);
     camera.fov=58+2.1*reveal-1.35*ease((u-.34)/.15)*(1-ease((u-.53)/.15))-9*ease((u-.68)/.32);
     door(ease((u-.51)/.13)*(1-ease((u-.77)/.17)));
@@ -196,7 +201,7 @@ export function journey(camera,scene,soft,m,door,options){
             camera.position.y+=pitch*.74;
             target.set(-sin(yaw+glance),-Math.tan(down),-Math.cos(yaw+glance)).add(camera.position);
           }else if(view==='outside'||view==='door'){
-            target.sub(camera.position).applyEuler(new T.Euler(pitch,yaw,0,'YXZ')).add(camera.position);
+            target.sub(camera.position).applyEuler(orbit.set(pitch,yaw,0,'YXZ')).add(camera.position);
           }else{
             const arm=ahead.subVectors(camera.position,target);
             // Ease the centre towards the front edge to keep the nearest

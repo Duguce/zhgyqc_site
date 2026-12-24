@@ -130,6 +130,9 @@ export function batch(root){
     if(!geometry)throw Error('Incompatible geometry in '+root.name);
     root.remove(...parts);
     const merged=mesh(root,geometry,mat);
+    // The whole rigid transform is baked above. The parent is still
+    // free to move (door, lantern, desk) without recomposing every part.
+    merged.matrixAutoUpdate=false;
     merged.castShadow=parts.some(o=>o.castShadow);
   }
 }

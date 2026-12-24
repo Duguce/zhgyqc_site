@@ -13,7 +13,7 @@ import {PI,mesh,group,post,box,ring,batch,glow} from '../core/studio.js';
 export function lodge(scene,m,soft,maps){
   const carving=carvings(m,maps);
   const house=group(scene),front=group(house),trim=group(house);
-  const lights=[];
+  const lights=[],pendants=[];
   const shape=new T.Shape();
   shape.moveTo(-4.5,0);shape.lineTo(4.5,0);shape.lineTo(4.5,4.12);shape.lineTo(-4.5,4.12);
   const aperture=new T.Path();
@@ -141,12 +141,14 @@ export function lodge(scene,m,soft,maps){
     // Seat the chains under the gable tie, projecting eave and crossbeam.
     const hook=x<-4?4.016:z<0?4.04:3.681;
     if(z<0)box(house,m.externalOak,x,4.092,-.425,.156,.104,.31,.006);
-    post(house,m.oak,x,(y+hook)/2,z,.014,.014,hook-y);
+    const frame=group(house,x,hook,z),drop=y-hook;
+    if(z<0||x< -4)pendants.push(frame);
+    post(frame,m.oak,0,drop/2,0,.014,.014,-drop);
     post(house,m.brass,x,hook-.012,z,.044,.026,.026,12);
-    post(house,m.bulb,x,y,z,.126,.126,.39,12);
-    for(const a of [-1,1])post(house,m.wood,x,y+a*.219,z,.169,.169,.049,8);
-    for(let i=0;i<8;i++)box(house,m.oak,x+.128*Math.cos(i*PI/4),y,z+.128*Math.sin(i*PI/4),.013,.42,.013);
-    lights.push(glow(house,soft,x,y,z,1.22,.29));
+    post(frame,m.bulb,0,drop,0,.126,.126,.39,12);
+    for(const a of [-1,1])post(frame,m.wood,0,drop+a*.219,0,.169,.169,.049,8);
+    for(let i=0;i<8;i++)box(frame,m.oak,.128*Math.cos(i*PI/4),drop,.128*Math.sin(i*PI/4),.013,.42,.013);
+    lights.push(glow(frame,soft,0,drop,0,1.22,.29));
   }
   const lantern=new T.PointLight(0xffbb77,2.8,4.1);
   lantern.position.set(-4.02,2.31,2.44);house.add(lantern);
@@ -154,13 +156,22 @@ export function lodge(scene,m,soft,maps){
   batch(house);
   house.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true});
   const slide=entrance(scene,m,carving);
-  return {slide,light(camera,warm){
+  return {slide,light(camera,warm,t,wind){
     // The roof skin and bridge are fully occluded behind the ceiling and
     // closed wall. Keep the eave lining visible through the moon window.
     // Render both during the shadow bake, even on a direct room visit.
     const {x,z}=camera.position;
     const behindWall=!warm&&x>-3.2&&z>.9;
     tiles.visible=walk.visible=supports.visible=!behindWall;
+    // Turn around the fixed hook, keeping the halo and frame together.
+    // The room lantern stays still. The eave pair is visible through the
+    // opening from oblique viewpoints, so only cull the gallery pair.
+    for(let i=0;i<pendants.length;i++){
+      const frame=pendants[i];
+      frame.visible=i>=2||!behindWall;
+      const angle=.019*wind+.008*Math.sin(t*(i<2?2.4:3.15)+i*.84)*Math.abs(wind);
+      frame.rotation.set(angle*.37,0,angle);
+    }
     const lit=m.weather.y;
     lantern.intensity=.15+lit*2.4;
     m.bulb.color.setRGB(.52+lit*.99,.42+lit*.59,.26+lit*.23);

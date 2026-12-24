@@ -82,6 +82,9 @@ export const canopy=`
     foliage*=1.+growth.y*vec3(-.05,.065,-.03);
     foliage=mix(foliage,luma*maple,broadleaf*growth.z*.29);
     foliage+=vec3(.21,.31,.36)*growth.w*fresh*smoothstep(.21,.38,luma);
+    // A cooler crown above the spray line and warmer young leaves on
+    // sheltered slopes. Keep granite and the falls colour-neutral.
+    foliage*=mix(vec3(1.08,1.024,.91),vec3(.84,.966,1.09),stand.y);
     vec3 result=mix(c,foliage,leaf);
     result*=1.-conditions.z*(.19-.085*leaf)*(1.-tips);
     // Only sun-facing branch tips catch the first dusting. Rock stays

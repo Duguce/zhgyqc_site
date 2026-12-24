@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {noiseField,vapourAt} from '../../../scripts/xiaoman/nest/landscape/vapour.js';
+import {compactShaders} from '../../../scripts/xiaoman/nest/shaders.mjs';
+
+test('Packed cloud noise preserves the waterfall sequence and wraps at the sun ray',()=>{
+  let seed=108;
+  const rand=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
+  const data=noiseField(rand);
+  seed=108;
+  for(let i=0;i<256*256;i++)assert.equal(data[2*i],Math.floor(rand()*256));
+  for(const [x,y] of [[0,0],[255,0],[1,255],[123,77]]){
+    const u=(x+.5)/256,v=(y+.5)/256;
+    assert.equal(vapourAt(data,u,v),data[2*(x+256*y)+1]/255);
+    assert.equal(vapourAt(data,u-1,v+1),vapourAt(data,u,v));
+  }
+  const corners=[1,511,255*512+1,256*512-1];
+  assert.equal(vapourAt(data,0,0),corners.reduce((s,i)=>s+data[i],0)/1020);
+});
+
+test('Nest GLSL pruning preserves relief, skinning, lighting and nested alternative paths',()=>{
+  const shader=[
+    '#ifdef USE_DISPLACEMENTMAP','float carving;', '#endif',
+    '#ifdef USE_TRANSMISSION','#if NUM_DIR_LIGHTS > 0','float unused;', '#endif',
+    '#else','#include <skinning_vertex>','#endif',
+    '#ifdef USE_SHEEN','float unused;','#endif',
+    '#include <lights_lambert_fragment>'
+  ].join('\n');
+  const output=compactShaders('var chunk = '+JSON.stringify(shader)+';');
+  assert.doesNotMatch(output,/unused/);
+  for(const token of ['USE_DISPLACEMENTMAP','carving','skinning_vertex','lights_lambert_fragment'])
+    assert.ok(output.includes(token));
+  assert.equal(output.match(/#if/g).length,output.match(/#endif/g).length);
+});

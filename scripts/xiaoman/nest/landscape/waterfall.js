@@ -1,3 +1,4 @@
+import {noiseField} from './vapour.js';
 import * as T from 'three';
 import {stands,canopy} from './canopy.js';
 import {airPath,clouds} from './scattering.js';
@@ -7,7 +8,7 @@ import {sin,mesh,random} from '../core/studio.js';
 // spray. Mipmapping lets them merge naturally in the distant window view.
 export function turbulence(){
   const rand=random(108);
-  const map=new T.DataTexture(Uint8Array.from({length:256*256},()=>rand()*256),256,256,T.RedFormat);
+  const map=new T.DataTexture(noiseField(rand),256,256,T.RGFormat);
   map.wrapS=map.wrapT=T.RepeatWrapping;
   map.magFilter=T.LinearFilter;
   map.minFilter=T.LinearMipmapLinearFilter;
@@ -135,7 +136,7 @@ export function waterfall(parent,plate,landscape){
         col=mix(col,lowSky,air.x*(.065+.15*hollow+.11*pool)*(1.-haze));
         if(v.y<.24){
           float wave=stratus(place);
-          col=mix(lowSky*(1.+.39*wave),col,smoothstep(.055,.207,v.y-.04*wave));
+          col=mix(seaLight(wave),col,smoothstep(.055,.207,v.y-.04*wave));
         }
         gl_FragColor=vec4(col,pixel.a*coverage);
         #include <colorspace_fragment>
@@ -188,7 +189,7 @@ export function waterfall(parent,plate,landscape){
     runoff.value+=(volume+(1-volume)*(env.sky==='Rain'?env.intensity:0)-runoff.value)*a;
     frost.value+=(T.MathUtils.clamp((-env.temp-3)/18,0,.85)-frost.value)*a;
     const light=env.night?0:env.daylight.bounce.value.x*T.MathUtils.smoothstep(Math.abs(env.sun-.5),.09,.31);
-    prism.value+=(light-prism.value)*a;
+    prism.value+=(light*(1-env.cloudShadow)-prism.value)*a;
     if(!env.paused)time.value+=dt*(1-.38*frost.value)*(.94+.18*runoff.value);
     shade.value+=(+env.night-shade.value)*a;
     haze.value+=((env.sky==='Fog'?.56:.006+.085*env.cloud)-haze.value)*a;

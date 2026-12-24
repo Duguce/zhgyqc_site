@@ -29,7 +29,10 @@ export const deck = `
   diffuseColor.rgb*=1.+.23*path-.46*edge-.38*contact;
   float scuff=path*smoothstep(.07,.26,patina-.44*fibre);
   roughnessFactor-=.115*path+.057*scuff;
-  diffuseColor.rgb*=1.+.13*scuff-.18*edge*film.y;
+  // Wet fibres gather around the rail sockets, clear of the worn path.
+  float soakRing=facing*(1.-path)*smoothstep(.1,.8,contact+.29*weather+.31*fibre);
+  diffuseColor.rgb*=1.+.13*scuff-.18*edge*film.y-.36*soakRing;
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.054,.052,.027),.39*soakRing*weather);
   float polish=smoothstep(.69,.84,housePos.y)*facing;
   roughnessFactor=mix(roughnessFactor,.36+.11*weather,polish);
   vec2 at=vec2((housePos.x-(${landing}))/${boards*plankPitch},.5*(housePos.z-2.8)+.5);
@@ -68,7 +71,8 @@ export const dressedSteps = `
   float wornStone=ledge*(1.-border)*(1.-recess);
   diffuseColor.rgb*=course.z*(.78+.56*ledge-.12*border-.39*ledge*recess+.31*coarse);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.056,.079,.023),stain*.73);
-  diffuseColor.rgb*=1.-.5*cavity;
+  float wetMargin=film.y*max(border*recess,cavity)*smoothstep(-.21,.14,coarse+.39*grain);
+  diffuseColor.rgb*=1.-.5*cavity-.24*wetMargin;
   roughnessFactor=clamp(roughnessFactor-.16*wornStone+.13*stain,.44,.97);
 `;
 

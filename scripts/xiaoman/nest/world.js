@@ -49,7 +49,7 @@ async function start(){
     if(failed||lost)return;
     lost=true;
     if(restoreScene){
-      cancelAnimationFrame(nextFrame);
+      cancelAnimationFrame(nextFrame);nextFrame=null;
       main.cameraStage?.release();
       // A lost context already owns and discards these GPU handles.
       // Never dispose them through a newly restored context.
@@ -97,13 +97,13 @@ async function start(){
   scene.environmentIntensity=.38;
   // The mountain panorama supplies outdoor reflections. Downsample only
   // the probe, keeping the horizon plate at its native resolution.
-  const probe=document.createElement('canvas');
-  probe.width=512;probe.height=256;
-  probe.getContext('2d').drawImage(maps.sky.image,0,0,512,256);
   // Reflection probes are GPU render targets. Re-bake just these after
   // restoration, retaining decoded assets, the tour and the live rig.
   function reflections(){
     const room=new RoomEnvironment(),baker=new T.PMREMGenerator(renderer);
+    const probe=document.createElement('canvas');
+    probe.width=512;probe.height=256;
+    probe.getContext('2d').drawImage(maps.sky.image,0,0,512,256);
     const sky=new T.CanvasTexture(probe);
     sky.colorSpace=T.SRGBColorSpace;
     inside=baker.fromScene(room,.035);
@@ -111,6 +111,7 @@ async function start(){
     scene.environment=inside.texture;
     for(const mat of m.openAir)mat.envMap=outside.texture;
     sky.dispose();room.dispose();baker.dispose();
+    probe.width=probe.height=0;
   }
   const soft=softMap(),m=finishes(paints(maps),maps,env.daylight,env.weights);
   Object.assign(m,{carpet:maps.carpet,coffer:maps.coffer,fanlight:maps.transom,cabinet:maps.cabinet,scroll:maps.scroll,feather:maps.feather,fixtures:maps.fixtures,surface:maps.surface});
@@ -138,7 +139,7 @@ async function start(){
     ambient+=flowing;
     tour.update(dt,time);
     const refresh=env.update(warm?5:dt,time,camera,m);
-    house.light(camera,warm||refresh);
+    house.light(camera,warm||refresh,ambient,env.gust);
     valleyTick(warm?5:dt,ambient,env);
     desk.update(warm?5:dt,ambient,env);
     env.moving=tour.moving||card.open&&card.dataset.kind==='menu';
@@ -167,6 +168,7 @@ async function start(){
     renderer.initTexture(texture);
     if(performance.now()-slice>6){await frame();slice=performance.now()}
   }
+  textures.clear();
   await renderer.compileAsync(scene,camera);
   if(lost||renderer.getContext().isContextLost())return;
   progress(7);
@@ -218,7 +220,7 @@ async function start(){
   for(const event of ['pointerdown','pointermove','wheel','keydown'])
     addEventListener(event,wake,{passive:true,capture:true});
   function schedule(){
-    if(!document.hidden&&!lost&&!failed)nextFrame=requestAnimationFrame(draw);
+    if(nextFrame==null&&!document.hidden&&!lost&&!failed)nextFrame=requestAnimationFrame(draw);
   }
   restoreScene=async()=>{
     renderer.shadowMap.enabled=true;
@@ -235,6 +237,7 @@ async function start(){
     main.inert=false;screen.remove();schedule();
   };
   function draw(now){
+    nextFrame=null;
     if(failed||lost||document.hidden)return;
     if(now-active>90000&&!tour.moving&&['table','sleep'].includes(pet.phase)&&!pet.actor.gesture&&env.scene==='Room'&&now-last<32){
       schedule();return;
@@ -248,8 +251,18 @@ async function start(){
     }catch(error){fallback(error);return}
     schedule();
   }
-  document.addEventListener('visibilitychange',()=>{
-    cancelAnimationFrame(nextFrame);last=0;wake();schedule();
+  function resume(){
+    cancelAnimationFrame(nextFrame);nextFrame=null;last=0;wake();schedule();
+  }
+  document.addEventListener('visibilitychange',resume);
+  addEventListener('pageshow',e=>{if(e.persisted)resume()});
+  addEventListener('pagehide',e=>{
+    cancelAnimationFrame(nextFrame);nextFrame=null;
+    // Cached tabs resume with the same GPU objects and the same tour.
+    if(e.persisted||lost)return;
+    main.cameraStage?.release();
+    inside?.dispose();outside?.dispose();
+    renderer.dispose();
   });
   schedule();
 }

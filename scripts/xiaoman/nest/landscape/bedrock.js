@@ -7,9 +7,16 @@ import {mesh,random,sin,cos} from '../core/studio.js';
 export const cloudField=`
   uniform sampler2D grain;
   uniform float mistTime,advection;
+  uniform vec3 basinLight;
+  vec3 seaLight(float wave){
+    return basinLight*mix(vec3(.6,.71,.84),vec3(1.22,1.19,1.14),smoothstep(-.66,.6,wave));
+  }
   float layer(vec2 p){
     vec2 f=fract(p);
     return texture2D(grain,(floor(p)+f*f*(3.-2.*f)+.5)/256.).r-.5;
+  }
+  float curls(vec3 p){
+    return texture2D(grain,vec2(p.x+.64*p.z,p.y)*.067-vec2(.06*advection,.002*mistTime)).g-.5;
   }
   float stratus(vec3 place){
     vec3 ray=place-cameraPosition;
@@ -17,12 +24,18 @@ export const cloudField=`
     // the cloud deck. Extrapolating beyond a near ledge makes mist swim.
     float reach=clamp((cameraPosition.y+4.)/max(-ray.y,.001),0.,1.);
     vec2 bank=cameraPosition.xz+ray.xz*reach;
-    vec2 drift=bank*vec2(.12,.21)-vec2(.013*mistTime+advection,.01*mistTime);
+    vec2 drift=bank*vec2(.12,.21)+vec2(.071,.114)*max(place.y+4.,0.)-vec2(.013*mistTime+advection,.01*mistTime);
     // A low slow river of cloud follows the gorge. Shear the faster
     // filaments around its bends, using the same coordinates on every surface.
     float ribbon=layer(bank*vec2(.043,.096)+vec2(.004*mistTime,-.29*advection));
     drift.y+=.69*ribbon+.19*sin(bank.x*.31);
-    return .71*ribbon+layer(drift)+.48*layer(drift*2.53+vec2(.014,-.008)*mistTime)+.21*layer(drift*6.7)+.09*layer(drift*16.);
+    // The lower stratum travels more slowly. Sample the second octave
+    // field with its own parallax, through the openings in the upper bank.
+    vec2 floorUV=(cameraPosition.xz+ray.xz*clamp((cameraPosition.y+8.)/max(-ray.y,.001),0.,1.))*.038;
+    float lower=texture2D(grain,floorUV-vec2(advection*.024,.0007*mistTime)).g-.5;
+    float roll=texture2D(grain,drift*.39+.072*lower).g-.5;
+    float crest=layer(drift)+.48*layer(drift*2.53+vec2(.014,-.008)*mistTime);
+    return .53*ribbon+.71*crest+1.19*roll+.91*lower*(1.-smoothstep(-.18,.38,crest));
   }
   // One lower bank for the rock, foliage and the timber footings.
   // Keep the leading edge below the deck, lifting it in wet weather.
@@ -42,8 +55,17 @@ export const lowMist=`
   float density=0.;
   if(place.y<.95){
     float wave=stratus(place);
-    density=cloudBank(place,wave,vFogDepth,smoothstep(.011,.036,fogDensity));
-    gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*(1.+.24*wave),density);
+    // At grazing angles a second, vertical sample keeps mist from
+    // stretching into horizontal stripes along the cliff face.
+    float curl=curls(place);
+    density=cloudBank(place,wave*.79+curl*.81,vFogDepth,smoothstep(.011,.036,fogDensity));
+    vec3 vapourTint=mix(vec3(.72,.82,.94),vec3(1.14,1.12,1.07),smoothstep(-.73,.63,.48*wave+1.38*curl));
+    // At the base of the cliff the same ray must resolve to the same
+    // colour as the open valley, including in the camera's sRGB target.
+    float deep=1.-smoothstep(-8.,-3.1,place.y);
+    vec3 lower=linearToOutputTexel(vec4(seaLight(wave),1.)).rgb;
+    vec3 tint=mix(fogColor*vapourTint,lower,deep);
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,tint,mix(density,1.,deep));
   }
 `;
 
@@ -51,7 +73,7 @@ function inMist(mat,landscape){
   const finish=mat.onBeforeCompile;
   mat.onBeforeCompile=shader=>{
     finish(shader);
-    Object.assign(shader.uniforms,{grain:landscape.grain,advection:landscape.advection,mistTime:landscape.mistTime});
+    Object.assign(shader.uniforms,{basinLight:landscape.basinLight,grain:landscape.grain,advection:landscape.advection,mistTime:landscape.mistTime});
     shader.fragmentShader=cloudField+shader.fragmentShader.replace(
       '#include <fog_fragment>',`#include <fog_fragment>
       vec3 place=housePos;

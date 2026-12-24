@@ -62,7 +62,14 @@ export const firedClay=field=>`
     float salt=pocket*smoothstep(.014,.18,patina+.15*deposit);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.092,.119,.059),.34*pocket);
     diffuseColor.rgb+=vec3(.065,.054,.038)*salt*(1.-film.y);
-    roughnessFactor=mix(roughnessFactor,.89,pocket*.55);
+    // Rain washes the middle of each run. Shaded lips on the rear
+    // slope retain more green, and convex arrises catch a dry glint.
+    float shade=.39+.61*smoothstep(3.65,3.85,housePos.z);
+    float tuft=shade*lap*smoothstep(.09,.31,deposit+.47*patina+.064*channel);
+    float arris=(1.-channel)*(1.-lap)*smoothstep(.07,.19,deposit-patina);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.046,.062,.023),.56*tuft);
+    diffuseColor.rgb*=1.+.13*arris-.18*film.y*channel;
+    roughnessFactor=mix(roughnessFactor-.067*arris,.89,.55*pocket+.28*tuft);
   `:''}
   ${field?'':rosette}
 `;
@@ -87,7 +94,9 @@ export const seasonedWood=`
   vec3 oldGrain=vec3(1.51,1.31,1.14)*grey;
   diffuseColor.rgb=mix(diffuseColor.rgb,oldGrain,.55*bleach);
   diffuseColor.rgb*=1.-.42*checks-vec3(.32,.225,.18)*stain;
-  roughnessFactor=mix(roughnessFactor,.9,.33*bleach+.25*checks);
+  float capillary=endFace*smoothstep(-.14,.12,patina-fibre)*(.32+.68*film.y);
+  diffuseColor.rgb*=1.-.32*capillary-.13*film.y*checks;
+  roughnessFactor=mix(roughnessFactor,.9,.33*bleach+.25*checks+.19*capillary);
 `;
 
 // Use the local cut for mineral grain and the building coordinates for
@@ -147,7 +156,10 @@ export const limewash=`
   plaster*=1.+.06*mend-.28*mend*(1.-smoothstep(.001,.006+fwidth(crack),crack));
   plaster*=1.-vec3(.24,.28,.34)*streak-vec3(.26,.19,.25)*damp*runoff;
   plaster=mix(plaster,vec3(.45,.34,.231)*(1.+grain),chips);
-  plaster+=vec3(.16,.14,.109)*bloom;
+  float trail=streak*smoothstep(-.064,.107,seep-.37*stroke+.28*grain);
+  float runoffEdge=1.-smoothstep(.009,.046+fwidth(seep),abs(seep-.081));
+  plaster*=1.-.22*trail*film.y;
+  plaster+=vec3(.16,.14,.109)*(bloom+.52*runoffEdge*streak*(1.-film.x));
   plaster*=mix(vec3(1.),vec3(.87,.91,.95),smoothstep(2.97,4.,housePos.y));
   diffuseColor.rgb*=mix(vec3(1.),plaster,outer);
   roughnessFactor=mix(roughnessFactor,clamp(.91+.08*sand-.12*rising*film.y,.61,1.),outer);
@@ -189,7 +201,8 @@ export const cliffSurface=`
   moisture=clamp(moisture+.41*cleft+.32*film.y*(1.-ledge),0.,1.);
   diffuseColor.rgb*=mix(vec3(1.),vec3(1.21,1.03,.84),smoothstep(.06,.28,vein-pocket)*split);
   diffuseColor.rgb*=mix(vec3(1.26,1.19,1.04),vec3(.67,.74,.8),moisture);
-  diffuseColor.rgb*=1.-.51*fault;
+  float seep=moisture*(1.-ledge)*smoothstep(-.062,.14,vein+.24*pocket);
+  diffuseColor.rgb*=1.-.51*fault-.21*seep*(.56+.44*film.y);
   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.76,.99,.38)
     +vec3(.013,.021,.004)*ledge,lichen);
   roughnessFactor=clamp(roughnessFactor+.2*lichen-.115*moisture,.55,.99);

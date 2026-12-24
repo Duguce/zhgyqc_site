@@ -107,7 +107,8 @@ export function daylight(scene){
     if(solar==null||dt>1||Math.abs(env.sun-solar)>.04)solar=env.sun;
     else solar+=(env.sun-solar)*(1-Math.exp(-dt/19));
     const x=.32+(.5-solar)*1.24;
-    const y=.46+.355*Math.sin(Math.PI*solar)+.135*summer-.092*winter;
+    const elevation=Math.sin(Math.PI*solar);
+    const y=.125+elevation*(.69+.135*summer-.092*winter);
     const beam=m.sunlight;
     // Change the cached shadow projections only on a new sun position.
     // Keep the night sky's illustrative arc out of the moonlit room.
@@ -120,7 +121,9 @@ export function daylight(scene){
       sun.shadow.needsUpdate=shaft.shadow.needsUpdate=true;
     }
     const visibility=sunVisibility(env.sky,env.cloud);
-    const clear=level*visibility;
+    // Clouds soften the existing key without invalidating either shadow
+    // map. The same beam drives the desk, dust, timber and coat highlights.
+    const clear=level*visibility*(1-.72*env.cloudShadow);
     beam.z+=((env.night?0:clear)-beam.z)*k;
     // Low sun picks out the wall opposite the incoming light. Overcast
     // weather and the night arc cannot produce a sunset reflection.
@@ -134,7 +137,7 @@ export function daylight(scene){
     sun.color.lerp(env.night?moon:mood,k);
     shaft.color.lerp(env.night?moon:mood,k);
     // Under cloud the broad key remains, without a second hard beam.
-    sun.intensity+=((env.night?.115:1.32*level*(1-env.cloud))-sun.intensity)*k;
+    sun.intensity+=((env.night?.115:1.32*level*(1-env.cloud)*(1-.41*env.cloudShadow))-sun.intensity)*k;
     shaft.intensity+=((env.night?.045:.61*clear)-shaft.intensity)*k;
     return refresh;
   }
