@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {GLTFLoader,Texture} from '../../../scripts/xiaoman/model/gltf.mjs';
 import {roomModel} from '../../../scripts/xiaoman/nest/core/model.js';
 
-// The user-facing room reads only our two generated GLBs. Fail the art
+// The user-facing room reads only our generated GLBs. Fail the art
 // build if an exporter change would silently diverge from Three's loader.
 export async function checkRoomModel(file,reference){
   const data=await readFile(file);

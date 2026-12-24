@@ -30,12 +30,12 @@ export async function fallback(browser,baseURL) {
   }finally{await page.close()}
 }
 
-// Hold both required models. A resize while loading must not reveal a partial scene.
+// Hold all three models and the painted silk. A resize while loading must not reveal a partial scene.
 export async function preflight(browser,baseURL) {
   const page=await browser.newPage({baseURL,reducedMotion:'reduce'});
   try{
     const actor='**/models/xiaoman/companion.*.glb',camera='**/nest/qy35.*.glb';
-    const pending=[actor,camera].map(pattern=>{
+    const pending=[actor,camera,'**/nest/cascade/lanterns.*.glb','**/nest/cascade/silk.*.webp'].map(pattern=>{
       const received=page.waitForRequest(pattern);
       let release;
       const gate=new Promise(resolve=>release=resolve);
@@ -79,7 +79,7 @@ export async function preflight(browser,baseURL) {
 }
 
 // Cover transient failures separately from unsupported graphics. A retry
-// must replace only the missing texture, leaving both models intact.
+// must replace only the missing texture, leaving all three models intact.
 export async function recovery(browser,baseURL){
   const page=await browser.newPage({baseURL,reducedMotion:'reduce',viewport:{width:840,height:510}});
   const pattern='**/nest/cascade/gorge.*.webp';
@@ -98,7 +98,7 @@ export async function recovery(browser,baseURL){
     await page.goto('/nest/?period=night&weather=clear');
     await page.locator('main[data-stage=room]:not([inert])').waitFor();
     assert.equal(count,2);
-    assert.equal(models,2);
+    assert.equal(models,3);
     assert.equal(await page.locator('#arrival').count(),0);
     await page.unroute(pattern);
     count=0;

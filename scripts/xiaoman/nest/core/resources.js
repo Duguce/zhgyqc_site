@@ -56,7 +56,7 @@ async function load(key,url,signal){
     try{
       const response=await fetch(url,{signal:controller.signal,cache:attempt?'reload':'default'});
       if(!response.ok)throw Error('HTTP '+response.status);
-      const binary=key==='camera'||key==='actor';
+      const binary=key==='camera'||key==='actor'||key==='lanterns';
       const data=await (binary?response.arrayBuffer():response.blob());
       const value=await Promise.race([
         binary?model(data,attempt):image(data,key),
@@ -75,7 +75,7 @@ async function load(key,url,signal){
 }
 
 export async function loadRoom(files,renderer,progress,signal){
-  const keys=['actor','camera','sky','gorge','crag','ledge','penjing','cabinet',...carvings,
+  const keys=['actor','camera','lanterns','silk','sky','gorge','crag','ledge','penjing','cabinet',...carvings,
     'carpet','coffer','transom','scroll','rock','wood','clay','rug','feather','fixtures','surface',...reliefs];
   const maps={},anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   let next=0,loaded=0;

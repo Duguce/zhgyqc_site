@@ -17,7 +17,8 @@ export async function nest(browser,baseURL) {
     assert.equal(await page.locator('[data-unavailable]').count(),0,'The 3D Nest suite requires WebGL 2');
     assert.equal(await page.locator('main[data-stage=room]:not([inert])').count(),1);
     assert.equal(await page.locator('#arrival,#skip,#return,#sound,#menu').count(),0);
-    assert.equal(models.length,2);
+    const loaded=models.slice();
+    assert.deepEqual(loaded.map(url=>url.split('/').pop().split('.')[0]).sort(),['companion','lanterns','qy35']);
     assert.ok(await page.evaluate(()=>retreat.renderer.info.render.calls>0&&retreat.env.snow&&retreat.env.night));
     await command('Research papers');
     const first=page.locator('#papers article').first();
@@ -44,7 +45,7 @@ export async function nest(browser,baseURL) {
       }).catch(()=>page.url()));
       throw error;
     }
-    assert.equal(models.length,2,'Inspection must reuse both loaded models');
+    assert.deepEqual(models,loaded,'Inspection must reuse the loaded models');
     await page.keyboard.press('Escape');
     await page.locator('main[data-stage=room]').waitFor();
     await page.keyboard.press('Escape');

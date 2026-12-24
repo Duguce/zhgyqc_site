@@ -6,6 +6,7 @@ import {createRequire} from 'node:module';
 import {journey} from '../../../scripts/xiaoman/nest/interaction/journey.js';
 import {walks,carpetHeight} from '../../../scripts/xiaoman/nest/companion/walks.mjs';
 import './check-cabinet.mjs';
+import './check-lanterns.mjs';
 import {checkRoomModel} from './check-loader.mjs';
 import {ecology} from '../../../scripts/xiaoman/nest/landscape/ecology.js';
 import {panPitch} from '../../../scripts/xiaoman/nest/materials/patina.js';

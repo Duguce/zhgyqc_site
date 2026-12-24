@@ -3,6 +3,8 @@
   {{- $file := resources.Get $path | fingerprint -}}
   {{- $assets = merge $assets (dict $key $file.RelPermalink) -}}
 {{- end -}}
+{{- $lamps := resources.Get "xiaoman/nest/cascade/lanterns.glb" | resources.Copy "nest/cascade/lanterns.glb" | fingerprint -}}
+{{- $assets = merge $assets (dict "lanterns" $lamps.RelPermalink) -}}
 {{- range $name, $path := dict "panels" "panels" "browser" "workstation/browser" -}}
   {{- $module := resources.Get (printf "xiaoman/nest/%s.js" $path) | js.Build (dict "format" "esm" "minify" true "target" "es2020" "targetPath" (printf "nest/%s.js" $name)) | fingerprint -}}
   {{- $assets = merge $assets (dict $name $module.RelPermalink) -}}
@@ -19,7 +21,7 @@
   {{- $map := $joinery.Crop (printf "%dx%d %s webp q97" (div $joinery.Width 2) (div $joinery.Height 2) $corner) | resources.Copy (printf "nest/cascade/%s.webp" $key) | fingerprint -}}
   {{- $assets = merge $assets (dict $key $map.RelPermalink) -}}
 {{- end -}}
-{{- range $key := slice "lime" "chalk" "elm" "fired" "granite" "washi" "bronze" "nap" "irradiance" -}}
+{{- range $key := slice "lime" "chalk" "elm" "fired" "granite" "washi" "bronze" "nap" "irradiance" "silk" -}}
   {{- $file := resources.Get (printf "xiaoman/nest/cascade/%s.webp" $key) | resources.Copy (printf "nest/cascade/%s.webp" $key) | fingerprint -}}
   {{- $assets = merge $assets (dict $key $file.RelPermalink) -}}
 {{- end -}}

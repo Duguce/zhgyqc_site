@@ -96,18 +96,26 @@ export const paperSpill=`
     (tone*(1.-gap)+gap*vec3(.72,.84,1.));
 `;
 
-// Fold the two pairs of paper lanterns about the centre of each facade.
+// Fold the two pairs of silk lanterns about the centre of each facade.
 // The soft footprint extends onto the stone landing, below the paper.
 export const lanternSpill=`
-  if(climate.y>.12&&housePos.y<4.08&&housePos.y>-.8){
-    vec3 side=vec3(housePos.x+5.018,housePos.y-2.32,abs(housePos.z-2.8)-1.28);
+  if(climate.y>.14&&housePos.y<4.08&&housePos.y>-.8){
+    vec3 side=vec3(housePos.x+5.042,housePos.y-2.32,abs(housePos.z-2.8)-1.28);
     vec3 front=vec3(abs(housePos.x)-3.,housePos.y-3.12,housePos.z+.45);
-    float shade=smoothstep(.12,.96,climate.y);
+    float shade=smoothstep(.14,.96,climate.y);
     float sideLight=1./(1.+3.8*dot(side,side));
     float frontLight=1./(1.+3.6*dot(front,front));
     float entry=sideLight*(1.-smoothstep(-5.05,-4.53,housePos.x));
     float porch=frontLight*(1.-smoothstep(-.4,.17,housePos.z));
-    float reach=smoothstep(-.8,-.21,housePos.y)*(1.-smoothstep(3.54,4.08,housePos.y));
-    totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.05,.39,.086)*(entry+porch)*shade*reach;
+    float reach=smoothstep(-.8,-.21,housePos.y)*(1.-smoothstep(3.9,4.08,housePos.y));
+    vec3 bounce=vec3(1.14,.49,.145)*shade*reach;
+    totalEmissiveRadiance+=diffuseColor.rgb*bounce*(entry+.77*porch);
+    // A broken reflection on wet boards, stretched along the view ray.
+    if(film.y>.01&&housePos.x< -4.55&&housePos.y<.24&&upNormal.y>.35){
+      vec3 ray=reflect(normalize(housePos-cameraPosition),vec3(0.,1.,0.));
+      vec2 hit=housePos.xz-ray.xz*side.y/max(.07,ray.y);
+      vec2 d=vec2((hit.x+5.042)*.42,abs(hit.y-2.8)-1.28);
+      totalEmissiveRadiance+=bounce*film.y*(.12+.1*patina)/(1.+5.*dot(d,d));
+    }
   }
 `;

@@ -22,7 +22,7 @@
     },
     {
       "entry": "scripts/xiaoman/nest/bake.mjs",
-      "sources": ["scripts/xiaoman/lossless.mjs"],
+      "sources": ["scripts/xiaoman/lossless.mjs", "scripts/xiaoman/nest/architecture/lantern-model.mjs", "scripts/xiaoman/nest/materials/silk.mjs"],
       "outputs": [
         "assets/xiaoman/nest/cascade/bronze.webp",
         "assets/xiaoman/nest/cascade/chalk.webp",
@@ -30,7 +30,9 @@
         "assets/xiaoman/nest/cascade/fired.webp",
         "assets/xiaoman/nest/cascade/granite.webp",
         "assets/xiaoman/nest/cascade/irradiance.webp",
+        "assets/xiaoman/nest/cascade/lanterns.glb",
         "assets/xiaoman/nest/cascade/lime.webp",
+        "assets/xiaoman/nest/cascade/silk.webp",
         "assets/xiaoman/nest/cascade/nap.webp",
         "assets/xiaoman/nest/cascade/washi.webp"
       ],

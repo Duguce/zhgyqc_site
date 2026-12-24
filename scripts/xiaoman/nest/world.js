@@ -139,7 +139,7 @@ async function start(){
     ambient+=flowing;
     tour.update(dt,time);
     const refresh=env.update(warm?5:dt,time,camera,m);
-    house.light(camera,warm||refresh,ambient,env.gust);
+    house.light(camera,warm||refresh,ambient,env.gust,flowing);
     valleyTick(warm?5:dt,ambient,env);
     desk.update(warm?5:dt,ambient,env);
     env.moving=tour.moving||card.open&&card.dataset.kind==='menu';

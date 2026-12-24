@@ -1,19 +1,19 @@
 import {dressTimber} from '../materials/timber.js';
 import {elevation,spandrel,frieze} from './joinery.js';
 import {carvings} from '../materials/carving.js';
+import {lanterns} from './lanterns.js';
 import {roof} from './roof.js';
 import {footing,bridge} from './structure.js';
 import {interior} from '../interior/interior.js';
 import {entrance} from './entrance.js';
 import * as T from 'three';
-import {PI,mesh,group,post,box,ring,batch,glow} from '../core/studio.js';
+import {PI,mesh,group,box,ring,batch} from '../core/studio.js';
 
 // Metres. The threshold is (-4.5,0,2.8), the cliff faces -Z. The moon
 // window is a hole in the wall, not a second view rendered to a texture.
 export function lodge(scene,m,soft,maps){
   const carving=carvings(m,maps);
   const house=group(scene),front=group(house),trim=group(house);
-  const lights=[],pendants=[];
   const shape=new T.Shape();
   shape.moveTo(-4.5,0);shape.lineTo(4.5,0);shape.lineTo(4.5,4.12);shape.lineTo(-4.5,4.12);
   const aperture=new T.Path();
@@ -137,46 +137,23 @@ export function lodge(scene,m,soft,maps){
     }
   }
   const tiles=roof(house,m,carving),walk=bridge(house,m);
-  for(const [x,y,z] of [[-5.018,2.32,1.52],[-5.018,2.32,4.08],[3,3.12,-.45],[-3,3.12,-.45],[2.65,2.69,5.58]]){
-    // Seat the chains under the gable tie, projecting eave and crossbeam.
-    const hook=x<-4?4.016:z<0?4.04:3.681;
-    if(z<0)box(house,m.externalOak,x,4.092,-.425,.156,.104,.31,.006);
-    const frame=group(house,x,hook,z),drop=y-hook;
-    if(z<0||x< -4)pendants.push(frame);
-    post(frame,m.oak,0,drop/2,0,.014,.014,-drop);
-    post(house,m.brass,x,hook-.012,z,.044,.026,.026,12);
-    post(frame,m.bulb,0,drop,0,.126,.126,.39,12);
-    for(const a of [-1,1])post(frame,m.wood,0,drop+a*.219,0,.169,.169,.049,8);
-    for(let i=0;i<8;i++)box(frame,m.oak,.128*Math.cos(i*PI/4),drop,.128*Math.sin(i*PI/4),.013,.42,.013);
-    lights.push(glow(frame,soft,0,drop,0,1.22,.29));
-  }
+  const pendants=lanterns(house,m,soft,maps);
   const lantern=new T.PointLight(0xffbb77,2.8,4.1);
   lantern.position.set(-4.02,2.31,2.44);house.add(lantern);
   dressTimber(house);
   batch(house);
   house.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true});
   const slide=entrance(scene,m,carving);
-  return {slide,light(camera,warm,t,wind){
+  return {slide,light(camera,warm,t,wind,dt){
     // The roof skin and bridge are fully occluded behind the ceiling and
     // closed wall. Keep the eave lining visible through the moon window.
     // Render both during the shadow bake, even on a direct room visit.
     const {x,z}=camera.position;
     const behindWall=!warm&&x>-3.2&&z>.9;
     tiles.visible=walk.visible=supports.visible=!behindWall;
-    // Turn around the fixed hook, keeping the halo and frame together.
-    // The room lantern stays still. The eave pair is visible through the
-    // opening from oblique viewpoints, so only cull the gallery pair.
-    for(let i=0;i<pendants.length;i++){
-      const frame=pendants[i];
-      frame.visible=i>=2||!behindWall;
-      const angle=.019*wind+.008*Math.sin(t*(i<2?2.4:3.15)+i*.84)*Math.abs(wind);
-      frame.rotation.set(angle*.37,0,angle);
-    }
-    const lit=m.weather.y;
+    const lit=pendants(behindWall,t,wind,dt);
     lantern.intensity=.15+lit*2.4;
-    m.bulb.color.setRGB(.52+lit*.99,.42+lit*.59,.26+lit*.23);
-    for(const lamp of lights)lamp.material.opacity=.028+lit*.42;
-    m.doorPaper.emissiveIntensity=.024+.39*lit;
-    m.transom.emissiveIntensity=.032+.28*lit;
+    m.doorPaper.emissiveIntensity=.024+.39*m.weather.y;
+    m.transom.emissiveIntensity=.032+.28*m.weather.y;
   }};
 }

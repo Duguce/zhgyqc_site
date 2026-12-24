@@ -45,6 +45,7 @@ for(const dir of [nestDir,join(nestDir,'cascade'),join(build,'models','xiaoman')
 assert.ok(bytes.index<20*1024 && bytes.cascade+bytes.world+bytes.panels+bytes.browser<250*1024,'Room code budget');
 assert.ok(bytes.companion<8*1024*1024 && bytes.qy35<1024*1024,'Model budget');
 assert.ok(bytes.inspect<9*1024 && bytes.controls<8*1024 && bytes.lab<10*1024 && bytes.capture<12*1024,'Camera code budget');
+assert.ok(bytes.lanterns<1024*1024 && bytes.silk<600*1024,'Lantern geometry and silk');
 assert.ok(bytes.surface<600*1024 && bytes.fixtures<40*1024,'Desk textures');
 assert.ok(!['room','table','roam','three','worktop','loft','study'].some(name=>name in bytes));
 const total=Object.values(bytes).reduce((a,b)=>a+b,0);

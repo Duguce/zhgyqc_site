@@ -1,5 +1,7 @@
 // Deterministic, offline material and irradiance bake. Node 22+, no browser,
 // no network. Linear maps must bypass Hugo's colour image processing.
+import './architecture/lantern-model.mjs';
+import {paintedSilk} from './materials/silk.mjs';
 import {lossless,sharp} from '../lossless.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 
@@ -134,4 +136,5 @@ function field(bay,u,v){
   return [edge(.91-across,.17)*edge(hypot(abs(run-1.315*Math.round(run/1.315)),across-.87)-.064),
     .6+.3*exp(-across*across*5),glow(run-.2,across-1.28,1.08)];
 }
+await emit('silk',...paintedSilk());
 await emit('irradiance',1024,1024,(x,y)=>field(floor(x/512)+2*floor(y/256),clamp((x%512-2)/507),clamp((y%256-2)/251)));

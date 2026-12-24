@@ -33,8 +33,7 @@ export function paints(maps){
     gold:surface(0xc78a45,{metalness:.72,roughness:.33}),
     brass:surface(0x87512d,{metalness:.64,roughness:.46}),
     dark:surface(0x211c20), paper:surface(0xffdfaa),
-    pad:tile('clay',0x33445c,.008,.6),
-    bulb:new T.MeshBasicMaterial({color:0xffdb8c})
+    pad:tile('clay',0x33445c,.008,.6)
   };
 }
 export function mesh(parent,geometry,material,x=0,y=0,z=0){
