@@ -147,7 +147,9 @@ export function climate(scene,params,preview){
     // lamp and reflected sun, rather than uniform fill, warm the walls.
     const dusk=env.daylight.bounce.value.x;
     fill.color.lerp(hue.setRGB(.69-.17*dusk-.18*blueHour,.81+.07*spring-.16*dusk-.08*blueHour,.97+.12*m.weather.w+.12*blueHour),k);
-    fill.groundColor.lerp(hue.setRGB(.30+.056*autumn,.163+.045*summer,.10+.108*m.weather.w),k);
+    const snowReturn=m.weather.w*(1-.64*indoor);
+    fill.groundColor.lerp(hue.setRGB(.30+.056*autumn+.19*snowReturn,
+      .163+.045*summer+.28*snowReturn,.10+.108*m.weather.w+.31*snowReturn),k);
     // The eye adjusts a little later than the change in sky coverage.
     // During the doorway crossing only a strip of sky remains visible.
     // Recover luminance slowly enough to keep the paper screens legible.

@@ -64,8 +64,9 @@ const atmosphere=clouds+`
     float edge=vapour(uv+sun.xz*.014);
     float fine=vapour(uv*4.1+drift*.23)-.5;
     float density=body+.29*fine+.17*(vapour(uv*13.+fine*.12)-.5);
-    float wisp=vapour(plane*vec2(.102,.51)-drift*.47+fine*.048+body*.059);
-    float veilHigh=smoothstep(.54,.92,wisp+.17*fine);
+    vec2 jet=vec2(plane.x,plane.y+.36*plane.x)*vec2(.094,.51);
+    float wisp=vapour(jet-drift*vec2(.47,.87)+fine*.048+body*.059);
+    float veilHigh=smoothstep(.54,.92,wisp+.17*fine)*(1.-.81*cloud);
     float cover=smoothstep(.603,.837,density+.49*cloud);
     float rim=clamp(.46+2.45*(body-edge)-.81*(body-.62),0.,1.);
     vec3 lit=mix(vec3(.986,.991,1.),vec3(1.,.561,.264),warm);
@@ -76,7 +77,7 @@ const atmosphere=clouds+`
     folds+=lit*fringe*(.53+warm*sunward);
     folds=mix(folds,overcast*(.72+.58*rim+.31*veil),cloud);
     folds=mix(folds,vec3(.018,.031,.064)*(.77+.86*rim)+.12*warm*lit,night);
-    folds+=vec3(.12,.16,.21)*silver*(.33+fringe);
+    folds+=vec3(.12,.16,.21)*silver*(.23+fringe+.64*rim*(1.-cover));
     clear=mix(clear,mix(folds,lit,(1.-night)*.31*sunward),.45*veilHigh*smoothstep(.01,.34,h));
     return mix(clear,folds,cover*(.51+.47*smoothstep(.0,.205,h)));
   }
@@ -101,12 +102,13 @@ export function skyDome(scene,map,landscape,beam){
       vec3 ridge=texture2D(map,vec2(vMapUv.x,clamp(y,.005,.6))).rgb;
       // The original warm-coloured negative supplies the mountain mask.
       // Do not stretch its cloud pixels over the zenith.
-      float openSky=max(smoothstep(.54,.56,y),smoothstep(.118,.34,ridge.r-ridge.b)*smoothstep(.461,.49,y));
+      float openSky=max(smoothstep(.54,.56,y),smoothstep(.12,.237,ridge.r-ridge.b)*smoothstep(.461,.49,y));
       float snow=conditions.w*smoothstep(.17,.59,ridge.g);
       ridge=mix(ridge,vec3(.71,.81,.94),snow);
       float luma=dot(ridge,vec3(.24,.68,.08));
       ridge=mix(luma*vec3(.75,.93,1.15),ridge,.59+.41*skyState.z);
-      ridge=mix(ridge*diffuse,basinLight,.47*skyState.w);
+      float farBank=smoothstep(.31,.535,y)*smoothstep(.012,.38,luma);
+      ridge=mix(ridge*diffuse,basinLight,.47*skyState.w+(.112+.088*skyState.x)*farBank);
       if(y>.46)ridge=mix(ridge,mix(vault(ray),basinLight,.83*skyState.w),openSky);
       if(y<.39){
         float wave=stratus(cameraPosition+place);

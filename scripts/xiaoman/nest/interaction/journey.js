@@ -85,7 +85,10 @@ export function journey(camera,scene,soft,m,door,options){
     // facade and the open doors, finally settle on the desk's exact axis.
     // Let narrow viewports see the bend before we align with the rails.
     const bend=.247*(1-ease((camera.aspect-.46)/.95))*ease((u-.173)/.105)*(1-ease((u-.278)/.133));
-    const turn=bend-1.215+2.192*ease(u/.248)-.977*ease((u-.248)/.194)
+    // Start following the vane after clearing the jamb. Ease the lead
+    // back out before the stationary room pose.
+    const lead=.128*ease((u-.66)/.098)*(1-ease((u-.758)/.19));
+    const turn=bend-lead-1.215+2.192*ease(u/.248)-.977*ease((u-.248)/.194)
       -Math.PI/2*ease((u-.655)/.328);
     // Hold a little more sky over the roofline until the rail takes over.
     const reveal=ease((u-.07)/.17)*(1-ease((u-.26)/.19));

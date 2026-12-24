@@ -61,7 +61,8 @@ export const lowMist=`
     // At grazing angles a second, vertical sample keeps mist from
     // stretching into horizontal stripes along the cliff face.
     float curl=curls(place);
-    density=cloudBank(place,wave*.79+curl*.81,vFogDepth,smoothstep(.011,.036,fogDensity));
+    density=cloudBank(place,wave*.79+curl*.81,length(place-cameraPosition),smoothstep(.011,.036,fogDensity));
+    density*=1.-smoothstep(.48,.95,place.y);
     vec3 vapourTint=mix(vec3(.72,.82,.94),vec3(1.14,1.12,1.07),smoothstep(-.73,.63,.48*wave+1.38*curl));
     // At the base of the cliff the same ray must resolve to the same
     // colour as the open valley, including in the camera's sRGB target.

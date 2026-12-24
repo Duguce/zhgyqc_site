@@ -1,6 +1,6 @@
 import {doorZ,gablePosts,gableTrim,transom,valleyPosts,wallBays} from './grid.js';
 import {reedBlinds} from './reed-blinds.js';
-import {dressTimber} from '../materials/timber.js';
+import {dressTimber,polished} from '../materials/timber.js';
 import {elevation,spandrel,frieze} from './joinery.js';
 import {carvings} from '../materials/carving.js';
 import {lanterns} from './lanterns.js';
@@ -65,7 +65,7 @@ export function lodge(scene,m,soft,maps){
   lining.rotation.x=PI/2;
   // The exterior nosing falls outwards, with a drip at the underside.
   // Keep the inner ledge level.
-  box(house,m.wood,0,.62,.162,4.23,.118,.506,.024);
+  polished(box(house,m.wood,0,.62,.162,4.23,.118,.506,.024));
   box(house,m.externalOak,0,.602,-.19,4.23,.104,.243,.009).rotation.x=-.105;
   box(house,m.externalOak,0,.536,-.292,4.16,.017,.026);
   box(house,m.oak,0,.494,.11,4,.124,.4);

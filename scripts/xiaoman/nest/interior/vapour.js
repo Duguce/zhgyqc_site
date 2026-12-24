@@ -38,8 +38,10 @@ export function vapour(parent,x,y,z,height,smoke=false){
   plume.geometry.boundingSphere=new T.Sphere(new T.Vector3(0,.5,0),.93);
   parent.add(plume);
   return (t,e,heat=1,bloom=0)=>{
-    const intensity=smoke?.115*(.8+.2*Math.sin(.76*t)):heat*(.061+.064*e.cold)+.16*bloom;
+    const lift=smoke?1:1+.19*e.weights.x-.28*e.weights.z;
+    const intensity=smoke?.115*(.8+.2*Math.sin(.76*t)):heat*lift*(.061+.064*e.cold)+.16*bloom;
     plume.visible=!e.paused&&intensity>.003;
+    if(!smoke)plume.scale.y=height*lift*(.57+.43*heat);
     flow.value.set(t*(smoke?1.14:2.8),.23*e.gust,intensity*(e.night?.63:1),height*(smoke?.52:1.38));
   };
 }

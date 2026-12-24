@@ -91,12 +91,13 @@ export function daylight(scene){
   const depth={value:null},matrix={value:shaft.shadow.matrix};
   function bind(material,shader=material){
     shader.uniforms.windowDepth=depth;
+    shader.uniforms.blindHeight=blindHeight;
     shader.uniforms.branchDrift=flutter;
     shader.uniforms.windowProjection=matrix;
     material.onBeforeRender=()=>{depth.value=shaft.shadow.map?.texture||null};
   }
   const bounce={value:new T.Vector3()},target=new T.Vector3();
-  const flutter={value:new T.Vector2()};
+  const flutter={value:new T.Vector2()},blindHeight={value:3.56};
   const motes=dust(scene,bind);
   let time=0,solar;
   function update(m,env,k,level,low,calendar,dt,camera){
@@ -142,7 +143,7 @@ export function daylight(scene){
     shaft.intensity+=((env.night?.045:.61*clear)-shaft.intensity)*k;
     return refresh;
   }
-  return {update,bind,bounce,flutter};
+  return {update,bind,bounce,flutter,blindHeight};
 }
 
 // Evaluate visibility on the receiver plane. Move the depth reference with
@@ -150,7 +151,25 @@ export function daylight(scene){
 export const aperture=`
   uniform sampler2D windowDepth,treeMask;
   uniform vec2 branchDrift;
+  uniform float blindHeight;
   uniform mat4 windowProjection;
+  // The two side screens share a roller height. Intersect rays at the
+  // exterior reed plane, behind the round opening, in building metres.
+  float reedShade(vec2 q,float blur){
+    return smoothstep(-blur,blur,abs(q.x)-.88)*smoothstep(-blur,blur,q.y-blindHeight);
+  }
+  // A broad lobe of sky light remains on wet days. Project the darker
+  // cheeks of the frame with a much softer edge than the direct sun.
+  vec3 windowWash(vec3 p){
+    vec2 ray=vec2(-.18*sunlight.x,.64);
+    vec2 q=p.xy+ray*p.z;
+    float dist=length(q-vec2(0.,2.17));
+    float wash=1.-smoothstep(.63,2.72,dist);
+    float shade=reedShade(q+.336*ray,.17+.07*p.z);
+    vec3 sky=vec3(.124,.18,.237)+vec3(.13,.156,.172)*climate.w;
+    sky=mix(sky,vec3(.045,.086,.167),bounceLight.z);
+    return wash*(1.-.68*shade)*sky*(climate.x+.69*bounceLight.z);
+  }
   vec3 sunTint(){
     return mix(vec3(1.,.54,.24),vec3(1.,.92,.78),smoothstep(.39,.84,sunlight.y));
   }
@@ -174,7 +193,9 @@ export const aperture=`
       vec2 bough=vec2(.54,.65)+spot*vec2(.29,.21)+vec2(-sunlight.x,sunlight.y)*.14;
       float leaf=textureLod(treeMask,bough+branchDrift*1.8,3.2+.34*p.z).a;
       float beam=lit*(sunlight.z/6.)*(1.-smoothstep(1.39,1.52,radius));
-      return beam*(1.-.57*leaf*smoothstep(.24,1.28,radius));
+      vec2 screen=p.xy+vec2(-sunlight.x,sunlight.y)*(p.z+.336);
+      return beam*(1.-.57*leaf*smoothstep(.24,1.28,radius))*
+        (1.-.86*reedShade(screen,.031+.018*p.z));
     #else
       return 0.;
     #endif

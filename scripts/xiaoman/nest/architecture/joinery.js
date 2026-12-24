@@ -205,11 +205,19 @@ export function pendant(p,m){
 // recessed shoulder surrounds the flush cut. Both faces share the
 // existing material batches and stay attached to their elevation.
 export function tenon(p,m,x,y,z,scale=1){
-  const rim=box(p,m.oak,x,y,z-.005,.082*scale,.106*scale,.012);
-  box(p,m.wood,x,y,z-.052,.075*scale,.099*scale,.108,.002);
-  // Mark only this insert as hand cut. The normal sawn pass would
-  // otherwise run a full plank UV across the dark socket.
-  rim.geometry.userData.handCut=true;
-  const {timber}=rim.geometry.attributes;
-  for(let i=0;i<timber.count;i++)timber.setW(i,1);
+  const rim=new T.PlaneGeometry(1,1,3,3);
+  mesh(p,rim,m.oak,x,y,z+.001);
+  box(p,m.wood,x,y,z-.051,.075*scale,.099*scale,.108,.002);
+  // Feather the mortise shadow into the bearing face over the outer
+  // few millimetres. Keep the exposed end grain bright at its centre.
+  rim.userData.handCut=true;
+  const {position,uv,timber}=rim.attributes;
+  for(let i=0;i<position.count;i++){
+    const a=position.getX(i),b=position.getY(i);
+    const u=Math.sign(a)*scale*(Math.abs(a)>.4?.046:.039);
+    const v=Math.sign(b)*scale*(Math.abs(b)>.4?.058:.051);
+    position.setXY(i,u,v);
+    uv.setXY(i,x+u,y+v);
+    timber.setW(i,Math.max(Math.abs(a),Math.abs(b))>.4?0:1);
+  }
 }

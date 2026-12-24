@@ -48,17 +48,21 @@ function tablet(prop,m){
 export function stationery(prop,m){
   const ink=new T.MeshBasicMaterial({map:m.surface,side:T.DoubleSide});
   const breeze={value:new T.Vector2()};
+  // The last folios and the exposed page block lift together. Keep the
+  // binding's lower edge fixed even under a strong draft.
+  const draft='uniform vec2 breeze;\n';
+  const corner=`
+      transformed.y+=(.005+breeze.y)*step(.02,position.y)*
+        smoothstep(.258,.433,position.x)*(1.-smoothstep(-.224,-.037,position.z));`;
   ink.onBeforeCompile=s=>{
     s.uniforms.breeze=breeze;
     s.uniforms.warm=m.lampBounce;
-    s.vertexShader='uniform vec2 breeze;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    s.vertexShader=draft+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       vec2 sheet=uv*vec2(2172.,-724.)+vec2(0.,724.);
       float loose=smoothstep(605.,651.,sheet.y);
       transformed.x+=breeze.x*loose;
       transformed.z+=breeze.x*.37*loose+breeze.y*loose*loose;
-      float corner=smoothstep(1330.,1455.,sheet.x)*smoothstep(303.,317.,sheet.y)
-        *(1.-smoothstep(325.,403.,sheet.y));
-      transformed.y+=breeze.y*corner;`);
+      ${corner}`);
     s.uniforms.stock={value:m.doorPaper.normalMap};
     s.fragmentShader='uniform float warm; uniform sampler2D stock;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
       vec2 pixel=vMapUv*vec2(2172.,-724.)+vec2(0.,724.);
@@ -67,11 +71,14 @@ export function stationery(prop,m){
       float seam=(1.-smoothstep(1.,19.,abs(pixel.x-1168.)))*smoothstep(300.,320.,pixel.y);
       float flap=abs(pixel.y-247.+abs(pixel.x-1423.)*.33);
       float fold=(1.-smoothstep(.4,3.4,flap))*step(pixel.y,278.)*step(1246.,pixel.x);
-      diffuseColor.rgb*=1.+.32*tooth*paper-.18*seam-.12*fold;
+      float fibre=texture2D(stock,vMapUv*vec2(3.,12.)+.21*tooth).b-.5;
+      diffuseColor.rgb*=1.+(.36*tooth+.16*fibre)*paper-.18*seam-.12*fold;
       vec2 wax=(pixel-vec2(1423.,249.))/vec2(33.,19.);
       float edge=1.-smoothstep(.035,.146,abs(length(wax)-.88));
       float warmEdge=warm*edge*smoothstep(.0,.8,-wax.x-.47*wax.y);
-      diffuseColor.rgb+=vec3(.24,.13,.046)*warmEdge;
+      vec2 sheen=wax+normalize(cameraPosition).xz*.54;
+      diffuseColor.rgb+=vec3(.24,.13,.046)*warmEdge+
+        vec3(.082,.111,.16)*exp(-11.*dot(sheen,sheen))*(.61+warm);
       float barrel=smoothstep(1498.,1510.,pixel.x)*step(332.,pixel.y);
       float line=pixel.x-(1514.+(pixel.y-341.)*.236);
       float glint=exp(-.11*pow(abs(line+4.*normalize(cameraPosition).x),2.));
@@ -139,7 +146,9 @@ export function stationery(prop,m){
   const binding=cover.clone();
   binding.color.setHex(0xa77d50);
   binding.onBeforeCompile=s=>{
-    s.vertexShader='varying vec3 page;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npage=position;');
+    s.uniforms.breeze=breeze;
+    s.vertexShader=draft+'varying vec3 page;\n'+s.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\npage=position;'+corner);
     s.fragmentShader='varying vec3 page;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       float h=page.y+.0013*sin(18.*page.x+8.*page.z);
       diffuseColor.rgb*=1.+.27*cos(h*1310.)*(1.-smoothstep(.001,.004,fwidth(h)));`);

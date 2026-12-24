@@ -18,8 +18,16 @@ function turn(profile){
 }
 
 export function ceramics(cup,m,soft){
-  const glaze=surface(0xffffff,{map:m.fixtures,roughness:.33,envMapIntensity:.46});
-  const porcelain=surface(0xb09072,{roughness:.38});
+  const glaze=surface(0xffffff,{map:m.fixtures,roughness:.33,envMapIntensity:.46,
+    normalMap:m.lime.normalMap,normalScale:new T.Vector2(.13,.13)});
+  // The room reliefs pack slope in RG and grain in B, not a unit normal.
+  glaze.onBeforeCompile=s=>{
+    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`
+      vec3 pore=texture2D(normalMap,vNormalMapUv).rgb-.5;
+      normal=normalize(tbn*vec3(2.*pore.xy*normalScale,1.));
+      roughnessFactor=clamp(roughnessFactor-.21*pore.z,.24,.48);`);
+  };
+  const porcelain=surface(0xd0b89e,{map:m.wall.map,roughness:.31});
   const cork=surface(0xc78448,{map:m.wall.map,bumpMap:m.wall.map,bumpScale:.018});
   const liquid=surface(0x612706,{roughness:.13,envMapIntensity:.45});
   post(cup,cork,0,.009,0,.159,.16,.018,64);
@@ -43,13 +51,15 @@ export function ceramics(cup,m,soft){
       float wave=(sin(r*124.-tea.x*15.)+.37*sin(r*213.-tea.x*11.))*tea.y*.039;
       normal=normalize(normal+mat3(viewMatrix)*vec3(water.x,0.,water.y)*wave*9.6);
       float edge=smoothstep(.085,.104,r);
-      diffuseColor.rgb*=1.-.41*edge;
+      diffuseColor.rgb*=1.-.59*edge;
       vec3 ray=reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
       vec2 q=vec2(-1.222,-1.078)+2.088*ray.xy/max(.12,-ray.z);
       float windowRef=(1.-smoothstep(1.39,1.56,length(q)))*smoothstep(.1,.26,-ray.z);
       totalEmissiveRadiance+=vec3(.14,.205,.27)*sky.x*windowRef
         +vec3(.44,.245,.109)*tea.z*pow(max(dot(ray,normalize(vec3(-.06,.43,-.84))),0.),48.);
-      totalEmissiveRadiance+=vec3(.28,.118,.026)*tea.z*edge*smoothstep(-.04,.04,-water.y);`);
+      totalEmissiveRadiance+=vec3(.28,.118,.026)*tea.z*edge*smoothstep(-.04,.04,-water.y);
+      totalEmissiveRadiance+=vec3(.31,.17,.065)*(.3*sky.x+tea.z)*
+        (1.-smoothstep(0.,.0017+fwidth(r),abs(r-.102)));`);
   };
   mesh(cup,turn([[.104,.212],[.103,.209],[.101,.2082],[.097,.208],[0,.208]]),liquid);
   const handle=new T.CatmullRomCurve3([V(-.107,.202,0),V(-.161,.201,0),
@@ -58,9 +68,12 @@ export function ceramics(cup,m,soft){
   cup.rotation.y=.22;
   contact(cup,soft,0,.001,0,.29,.27,.62);
   const hot=liquid.color.clone(),cool=new T.Color(0x421b05);
-  return (t,bloom,heat)=>{
+  return (t,bloom,heat,season)=>{
     tea.value.set(t,bloom,m.lampBounce.value);
     liquid.color.lerpColors(cool,hot,heat);
+    // Paler spring green, a lighter summer infusion and red winter tea.
+    liquid.color.g*=1.+1.42*season.y+.71*season.z-.18*season.x;
+    liquid.color.r*=1.+.21*season.w+.09*season.z-.17*season.y;
     glaze.roughness=.37-.068*Math.min(1,m.lampBounce.value);
   };
 }

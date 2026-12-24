@@ -58,8 +58,7 @@ export function bank(scene,maps,landscape,anchor){
       shader.fragmentShader=shader.fragmentShader.replace(
         '#include <fog_fragment>',`
         vec3 veil=fogColor*mix(vec3(.82,.91,1.01),vec3(1.025,1.012,1.),air.y);
-        float depthLayer=smoothstep(13.,43.,vFogDepth);
-        gl_FragColor.rgb=mix(gl_FragColor.rgb,veil,air.x+(1.-air.x)*depthLayer*(.061+.082*air.y));
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,veil,air.x);
         ${lowMist}
         ${pine?'':`
           // Damp joints darken below the treeline. Break up the green on

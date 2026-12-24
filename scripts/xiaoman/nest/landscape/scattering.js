@@ -19,6 +19,7 @@ export const airPath=`
     // A second, drier layer separates the high ridges behind the gorge.
     tau+=smoothstep(14.,64.,range)*(.049+.086*humidity)*layer;
     tau+=smoothstep(24.,78.,range)*(.084+.12*humidity)*(1.-.62*layer);
+    tau+=smoothstep(13.,43.,range)*(.074+.099*layer+.047*vapour(p.y));
     tau+=spray*(.061+.083*humidity)*layer;
     return vec2(1.-exp(-tau),layer);
   }

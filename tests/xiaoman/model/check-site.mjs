@@ -107,7 +107,17 @@ await checkRoomModel(new URL('../../../assets/xiaoman/nest/rangefinder/qy35.glb'
 const next={scene:await checkRoomModel(file,(await readModel(await readFile(file))).scene)};
 const pet=friend(scene,next.scene,null);
 const env={alive:true,scene:'Room',lamp:1,holo:0,temp:18,cold:0,sky:'Clear',wind:.2,
-  cloud:.1,light:.7,snow:false,night:false,intensity:.6};
+  cloud:.1,light:.7,snow:false,night:false,intensity:.6,
+  daylight:{flutter:{value:{x:.012}}}};
+// Contact discs are the four smallest receivers below the native rig.
+// Check the actual toe height in metres, not the joint in model units.
+pet.tick(1/60,{...env,sun:.5,direct:.78});
+const footprints=pet.root.children.filter(o=>o.isMesh&&o.geometry.parameters.width<.16);
+assert.equal(footprints.length,4);
+for(const disc of footprints){
+  assert.ok(disc.visible&&disc.material.opacity>.7);
+  assert.ok(disc.position.toArray().every(Number.isFinite));
+}
 // A motion pause must not respawn leaves or move their supporting branches.
 const gust=ecology(scene);
 const air={...env,weights:{x:0,w:1},wind:1};
@@ -152,6 +162,8 @@ for(const [goal,jump,height] of [['sleep','down',.012],['table','up',.872]]){
   for(let i=0;i<1200&&pet.phase!==goal;i++){
     pet.tick(1/60,env);
     phases.add(pet.phase);
+    if(pet.root.position.y>.13&&pet.root.position.y<.73)
+      assert.ok(footprints.every(disc=>!disc.visible),'Airborne paw shadow');
     assert.ok(pet.root.position.y>=.012-1e-6);
     for(const leg of pet.actor.rig.legs)assert.ok(leg.toe.matrixWorld.elements.every(Number.isFinite));
     frames++;

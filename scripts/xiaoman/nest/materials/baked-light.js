@@ -29,7 +29,8 @@ ${plane==='inside'||plane==='outside'||plane==='window'?`
   // Lime plaster is applied in overlapping passes. Use metres
   // across bays so staining doesn't start over at every stile.
   vec2 wall=uv*vec2(8.,4.5);
-  float wash=texture2D(normalMap,wall*.36).b-.5;
+  vec3 daub=texture2D(normalMap,wall*.36).rgb-.5;
+  float wash=daub.b;
   float grain=texture2D(normalMap,wall*2.26+wash*.052).b-.5;
   float wear=clamp(.47+1.35*wash+.63*grain+.5*patina,0.,1.);
   diffuseColor.rgb*=mix(vec3(.78,.694,.584),vec3(1.07,1.04,1.),wear);
@@ -49,6 +50,12 @@ ${plane==='inside'||plane==='outside'||plane==='window'?`
     float corner=max(abs(housePos.x)-4.,abs(housePos.z-3.71)-3.34);
     float joint=1.-smoothstep(.0,.33,min(abs(housePos.y-.69),abs(housePos.y-2.85)));
     float age=smoothstep(.03,.38,wash+.42*grain+.27*patina);
+    // Smooth chalk repairs catch light across the older trowel furrows.
+    // A tide mark remains where the plaster meets the low timber rail.
+    float chalk=room*smoothstep(.09,.156,wash+.19*grain-.036*joint);
+    float tide=room*(1.-smoothstep(.74,.99,housePos.y+.32*wash+.11*grain));
+    pores.xy=mix(pores.xy+.38*room*daub.xy,vec2(.5),.47*chalk);
+    diffuseColor.rgb*=1.+.047*chalk-vec3(.088,.095,.112)*tide;
     diffuseColor.rgb*=1.-room*(.15*joint+.18*smoothstep(.09,.4,corner)+age*joint*vec3(.04,.069,.101));
     diffuseColor.rgb*=1.-room*topShade*vec3(.17,.133,.075)*climate.x;
     diffuseColor.rgb*=1.-room*(bounceLight.x*vec3(.14,.18,.21)
@@ -84,8 +91,21 @@ ${plane==='window'||plane==='outside'?`
       vec3(.29,.28,.234)*bounceLight.x+vec3(.31,.23,.144)*bounceLight.z);
     float skylight=smoothstep(.54,2.42,housePos.y);
     vec3 washTint=mix(vec3(.46,.26,.095),vec3(.135,.26,.434),skylight);
-    float flankGlow=clamp(.5+.29*housePos.x*sign(bounceLight.y),0.,1.);
-    washTint+=bounceLight.x*vec3(.94,.362,.063)*flankGlow;
+    // The projecting ring cuts a narrow contact shadow into the plaster.
+    // Let it fall away faster on the lamp side and broaden under the sill.
+    vec2 offset=housePos.xy-vec2(0.,2.17);
+    float edge=max(0.,length(offset)-1.642);
+    float foot=1.-smoothstep(-1.37,.72,offset.y);
+    float cover=(1.-outer)*(.33*exp(-34.*edge)+.18*foot*exp(-7.*edge));
+    diffuseColor.rgb*=1.-cover;
+    float flankGlow=clamp(.5+.33*housePos.x*bounceLight.y,0.,1.);
+    washTint+=bounceLight.x*vec3(1.27,.428,.062)*flankGlow;
+    // The reveal picks up snow light. In rain the lowered screens take
+    // away light from the flanks, preserving the opening in the centre.
+    float side=smoothstep(.6,1.7,abs(housePos.x))*(1.-outer);
+    float rain=climate.z*side*smoothstep(.68,2.84,housePos.y);
+    diffuseColor.rgb*=1.-vec3(.235,.17,.103)*rain;
+    washTint+=vec3(.133,.26,.411)*climate.w*skylight;
     totalEmissiveRadiance+=diffuseColor.rgb*bounce*washTint;
     float pool=dot(housePos.xy-vec2(-1.12,1.42),housePos.xy-vec2(-1.12,1.42));
     totalEmissiveRadiance+=diffuseColor.rgb*vec3(.63,.266,.082)*lampBounce*(1.-outer)/(1.+pool*3.7);
@@ -113,7 +133,14 @@ ${plane==='inside'?`
   totalEmissiveRadiance+=diffuseColor.rgb*lift*sunlight.z*vec3(.48,.26,.118)/(1.+.27*dot(path,path));
   // Cool, diffuse return on plaster. Keep the moon window legible
   // when the desk lamp goes out without brightening the whole room.
-  totalEmissiveRadiance+=diffuseColor.rgb*light.g*bounceLight.z*vec3(.023,.049,.098);
+  // Cool return from the open bay reaches the lower reveals. Confine
+  // the desk lamp to the nearest side wall, below the horizontal beam.
+  float reveal=light.g*(1.-.67*topShade)/(1.+.16*housePos.z*housePos.z);
+  vec2 lampDelta=housePos.zy-vec2(1.25,1.51);
+  float deskSpill=lampBounce*(1.-smoothstep(-4.2,-2.,housePos.x))/(1.+1.17*dot(lampDelta,lampDelta));
+  totalEmissiveRadiance+=diffuseColor.rgb*(light.g*bounceLight.z*vec3(.023,.049,.098)
+    +reveal*(climate.x+.43*bounceLight.z)*vec3(.12,.198,.29)*(1.+.64*climate.w)
+    +deskSpill*vec3(.138,.057,.016));
   light.b=(1.62*light.b+.56*doorField)*smoothstep(.18,.96,climate.y);
   diffuseColor.rgb*=mix(vec3(.53,.54,.58),vec3(.96,.99,1.),light.g);
   totalEmissiveRadiance+=diffuseColor.rgb*climate.x*
@@ -160,8 +187,10 @@ ${plane==='floor'?`
   // retain their contrast as they reach the carpet border.
   float shelter=(1.-light.g)*(1.-min(1.,shaft*2.));
   float skyReturn=climate.x/(1.+.48*dot(sunPatch,sunPatch));
-  totalEmissiveRadiance+=diffuseColor.rgb*light.g*light.r*bounceLight.z*vec3(.049,.085,.16);
-  totalEmissiveRadiance+=diffuseColor.rgb*(skyReturn*vec3(.087,.123,.175)
+  vec3 pane=windowWash(housePos);
+  totalEmissiveRadiance+=diffuseColor.rgb*light.r*(pane*(.24+.76*light.g)
+    +light.g*bounceLight.z*vec3(.028,.048,.081));
+  totalEmissiveRadiance+=diffuseColor.rgb*(skyReturn*vec3(.045,.073,.097)
     +lampBounce*vec3(.26,.111,.032)/(1.+2.3*distance(housePos.xz,vec2(-1.28,1.25))));
   diffuseColor.rgb*=1.-vec3(.19,.14,.06)*bounceLight.z
     -shelter*(climate.x*vec3(.26,.226,.176)+bounceLight.x*vec3(.09,.136,.17));

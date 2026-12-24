@@ -25,6 +25,8 @@ export async function roomTour({page,baseURL,shot,ready,escape,click,command}){
       const slats=reeds.children[0].geometry;
       // The last drawn reed must be inside the roller, even mid-travel.
       const drop=reeds.position.y-roll.position.y;
+      if(roll.position.y!==env.daylight.blindHeight.value)
+        throw Error('Reed shadow detached from the moving blind');
       const drawn=slats.drawRange.count;
       const length=-slats.attributes.position.getY(slats.index.getX(drawn-1));
       if(!Number.isFinite(length)||Math.abs(length-drop)>.043)
@@ -117,6 +119,12 @@ export async function roomTour({page,baseURL,shot,ready,escape,click,command}){
           const p=guide.position.clone().project(lens);
           if(!(Math.abs(p.x)<.87&&Math.abs(p.y)<.87&&p.z>0&&p.z<1))throw Error('Guide out of frame at '+t);
           if(lens===camera){
+            // During the side sweep the plume used to brush the image
+            // of the rangefinder even though the objects were far apart.
+            if(t>=8.25&&t<=8.56){
+              const dial=camera.position.clone().set(1.159,1.125,1.944).project(camera);
+              if(p.y-dial.y<.136)throw Error('Feather merges with camera dial at '+t);
+            }
             if(priorPoint&&p.distanceTo(priorPoint)>.04)throw Error('Abrupt feather turn at '+t);
             priorPoint=p;
           }

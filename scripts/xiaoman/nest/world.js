@@ -157,6 +157,10 @@ async function start(){
     opts.inspector?.sync();
   }
   update(0,true);
+  // Queue program compilation before the first upload slice. Drivers
+  // with parallel shader compilation can work while we yield to paint
+  // the loader. Both stages must finish before the first warm frame.
+  const programs=renderer.compileAsync(scene,camera);
   // Distribute unique texture uploads over loading frames. Clones share
   // sources and all sampler modes have been set by the room builders.
   let slice=performance.now();
@@ -164,13 +168,13 @@ async function start(){
   pet.model.traverse(o=>{if(o.material?.map)textures.add(o.material.map)});
   const area=t=>t.image.width*t.image.height;
   for(const texture of [...textures].sort((a,b)=>area(b)-area(a))){
-    if(failed)return;
+    if(failed||lost)return;
     renderer.initTexture(texture);
     if(performance.now()-slice>6){await frame();slice=performance.now()}
   }
   textures.clear();
-  await renderer.compileAsync(scene,camera);
-  if(lost||renderer.getContext().isContextLost())return;
+  await programs;
+  if(failed||lost||renderer.getContext().isContextLost())return;
   progress(7);
   // Keep the real camera on its start pose throughout the dissolve.
   const indoor=camera.clone();

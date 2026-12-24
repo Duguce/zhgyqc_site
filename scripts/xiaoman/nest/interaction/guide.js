@@ -15,8 +15,8 @@ const drift=new T.CatmullRomCurve3([
 // over the cup, then bleed horizontal speed above the open journal.
 // Control points use room metres at 0.35 cue-second intervals.
 const glide=new T.CatmullRomCurve3([
-  V(-4.67,1.53,2.67),V(-3.68,1.48,2.57),V(-2.59,1.57,2.31),
-  V(-1.64,1.47,2.36),V(-.78,1.33,2.365),V(-.31,1.209,2.196),
+  V(-4.67,1.53,2.67),V(-3.68,1.48,2.57),V(-2.59,1.617,2.31),
+  V(-1.64,1.608,2.36),V(-.78,1.482,2.365),V(-.31,1.25,2.196),
   V(-.062,1.13,2.137),V(.095,1.143,2.049),V(.226,1.039,1.997),
   V(.211,.976,1.985)
 ],false,'catmullrom',.43);
@@ -41,7 +41,7 @@ export function guide(scene,soft,m,bookmark){
     // precisely the same pose and size, never draw a second copy.
     bookmark.material.visible=t>=9.25;
     feather.visible=seconds>1.45&&t<(bookmark.visible?9.25:10.32);
-    shade.visible=t>8.65&&feather.visible;
+    shade.visible=t>8.43&&feather.visible;
     if(!feather.visible)return;
     const sway=Math.min(1,Math.max(-1,wind));
     const indoor=smooth(t,6.1,6.65);
@@ -78,13 +78,15 @@ export function guide(scene,soft,m,bookmark){
       bookmark.getWorldPosition(landing);
       bookmark.getWorldQuaternion(flat);
       path.lerp(landing,rest);
+      // One soft recoil. The velocity is zero at the bookmark handoff.
+      path.y+=.009*sin(Math.PI*smooth(t,8.92,9.23))**2;
       point.lerp(path,indoor);
       if(shade.visible){
         const height=Math.max(0,point.y-landing.y);
-        shade.position.set(point.x,landing.y-.001,point.z);
+        shade.position.set(point.x+.32*height,landing.y-.001,point.z+.43*height);
         shade.quaternion.copy(flat);
         shade.scale.setScalar(1+height*2.9);
-        shade.material.opacity=.32*fade*(1-smooth(height,.003,.111))*(1-smooth(t,9.1,9.25));
+        shade.material.opacity=.39*fade*(1-smooth(height,.003,.155))*(1-smooth(t,9.13,9.25));
       }
     }
     feather.lookAt(camera.position);

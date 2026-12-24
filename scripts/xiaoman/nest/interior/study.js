@@ -23,8 +23,14 @@ function rangefinder(body,{finishes,vertexShader,fragmentShader,lettering},{elem
     .replace('}else if(finish==10 || finish==11){',`
       vec2 lens=axis/20.+lensAxis.xy*.49;
       color+=glow*.23*exp(-74.*dot(lens+vec2(.39,-.32),lens+vec2(.39,-.32)));
-      color+=windowColor*.093*band(length(lens-vec2(.14,.31))-.45,.039);
-    }else if(finish==10 || finish==11){`);
+      float arc=length(lens-vec2(.14,.31))-.45;
+      color+=windowColor*.093*band(arc,.039+fwidth(arc)*.35)*(.48+.52*day);
+    }else if(finish==10 || finish==11){`)
+    .replace('gl_FragColor=vec4(color*light.x',`
+      float grip=band(p.x+48.,17.)*band(p.y+6.,36.);
+      if(finish==2)color+=grip*(.018+.044*rim+.027*glow);
+      if(finish==0||finish==4)color+=grip*gold*(.048+.11*fresnel);
+      gl_FragColor=vec4(color*light.x`);
   const materials=new Map();
   body.traverse(part=>{
     if(!part.isMesh)return;
@@ -158,12 +164,24 @@ function deskMat(m,soft,pool,onDesk){
         float shade=contactPatch(miniBody,vec2(.171),.051)
           +contactPatch(p-vec2(-.794,.235),vec2(.222,.328),.026)
           +contactPatch(p-vec2(0.,.237),vec2(.477,.342),.036)
+          +contactPatch(mat2(.995,-.1,.1,.995)*(p-vec2(.777,-.31)),vec2(.301,.129),.011)
+          +1.-smoothstep(.148,.179,length(p-vec2(-1.222,.418)))
+          +1.-smoothstep(.181,.218,length(p-vec2(-1.28,-.419)))
           +onDesk*contactPatch(body,vec2(.232,.091),.021);
+        // Recessed saddle stitches, averaged into the seam at a distance.
+        vec2 hem=vec2(1.532,.612)-abs(p);
+        float aa=length(fwidth(p));
+        float thread=1.-smoothstep(.001,.002+aa,abs(min(hem.x,hem.y)));
+        float dash=cos(340.*(hem.x<hem.y?p.y:p.x));
+        totalEmissiveRadiance+=vec3(.19,.109,.044)*thread*(.65+.5*dash*
+          (1.-smoothstep(.003,.011,aa)))*(.29+.71*climate.x)/(1.+130.*aa);
         float poolLight=windowLight(housePos)*max(0.,upNormal.y);
-        totalEmissiveRadiance+=diffuseColor.rgb*.62*sunTint()*poolLight;
+        totalEmissiveRadiance+=diffuseColor.rgb*(.62*sunTint()*poolLight
+          +windowWash(housePos)*max(0.,upNormal.y)*(.69-.38*shade));
         vec3 reflected=reflect(normalize(housePos-cameraPosition),vec3(0.,1.,0.));
         vec2 pane=housePos.xy+reflected.xy*housePos.z/max(.05,-reflected.z)-vec2(0.,2.17);
-        float sky=(1.-smoothstep(.42,1.95,length(pane)))*smoothstep(.1,.52,-reflected.z);
+        float sky=(1.-smoothstep(.42,1.95,length(pane)))*smoothstep(.1,.52,-reflected.z)
+          *(1.-.72*reedShade(pane+vec2(0.,2.17)+reflected.xy*.336/max(.05,-reflected.z),.18));
         vec3 bulb=normalize(vec3(-1.28,1.51,1.251)-housePos);
         totalEmissiveRadiance+=max(0.,upNormal.y)*(vec3(.026,.039,.059)*sky*climate.x
           +vec3(.23,.124,.041)*pool*pow(max(dot(reflected,bulb),0.),14.));`
@@ -203,10 +221,6 @@ export function study(scene,m,soft,qy,glass,mechanics){
   polished(box(desk,m.wood,0,.829,0,3.32,.062,1.449,.014));
   const pool={value:0},onDesk={value:1};
   box(desk,deskMat(m,soft,pool,onDesk),0,.866,0,3.1,.012,1.26,.006);
-  for(const s of [-1,1]){
-    box(desk,m.brass,0,.872,.616*s,3.075,.002,.004);
-    box(desk,m.brass,1.536*s,.872,0,.004,.002,1.232);
-  }
   const prop=(name,x,z,w,d)=>{
     const holder=group(desk,x,.872,z,name);
     contact(holder,soft,0,.0007,0,w,d,.82);
@@ -215,7 +229,10 @@ export function study(scene,m,soft,qy,glass,mechanics){
   // A rounded lip and a narrow dark reveal sit below the leather mat.
   box(desk,m.oak,0,.788,0,3.273,.02,1.402,.006);
   const lamp=prop('lamp',-1.28,-.419,.73,.71);
-  post(lamp,m.brass,0,.022,0,.193,.196,.044,64);
+  // A rolled rim and a recessed shoulder catch the same brass finish
+  // as the turned stem. Keep the base flush with the writing surface.
+  mesh(lamp,new T.LatheGeometry([[0,0],[.194,0],[.196,.006],[.196,.032],
+    [.192,.04],[.182,.044],[0,.044]].map(p=>new T.Vector2(...p)),64),m.brass,0,0,0);
   ring(lamp,m.gold,0,.04,0,.192,.004,true);
   ring(lamp,m.oak,0,.006,0,.196,.004,true);
   post(lamp,m.gold,.134,.059,.012,.026,.028,.031,32);
@@ -231,8 +248,10 @@ export function study(scene,m,soft,qy,glass,mechanics){
       `#include <emissivemap_fragment>
       float thread=texture2D(weave,vMapUv*vec2(3.2,.94)).b-.5;
       float glow=1.-smoothstep(.12,.52,abs(vMapUv.y-.45));
-      diffuseColor.rgb*=1.+.34*thread;
-      totalEmissiveRadiance*=(.71+.39*glow)*(1.+.41*thread);`);
+      float rib=1.-smoothstep(.0,.135,abs(fract(vMapUv.x*12.+.5)-.5));
+      rib*=1.-smoothstep(.3,.92,abs(dot(normal,viewMatrix[1].xyz)));
+      diffuseColor.rgb*=1.+.46*thread-.13*rib;
+      totalEmissiveRadiance*=(.66+.46*glow)*(1.+.5*thread-.26*rib);`);
   };
   post(lamp,silk,0,.696,0,.183,.252,.396,64);
   for(const [y,r] of [[.493,.256],[.516,.251],[.877,.188],[.901,.188]])
@@ -261,10 +280,11 @@ export function study(scene,m,soft,qy,glass,mechanics){
     skin.onBeforeCompile=s=>{
       original.onBeforeCompile(s);
       s.uniforms.lampPool=m.lampBounce;
-      s.fragmentShader='uniform float lampPool;\n'+s.fragmentShader.replace(
+      s.fragmentShader='uniform float lampPool;\n'+s.fragmentShader.replace('.12*dust',
+        '.06+.12*(dust-.5)*(1.-smoothstep(.09,.36,length(fwidth(mill))))').replace(
         '#include <opaque_fragment>',`float fade=1.-smoothstep(1.,6.,length(fwidth(mill)));
         float polish=texture2D(etch,mill.xz*.003+mill.y*.002).b-.5;
-        outgoingLight*=1.+.13*polish*fade;
+        outgoingLight*=1.+.19*polish*fade+.09*smoothstep(20.9,22.5,abs(mill.y));
         outgoingLight+=lampPool*vec3(.092,.048,.016)*smoothstep(-26.,62.,-mill.x);
         #include <opaque_fragment>`);
       s.uniforms.etch={value:m.brass.normalMap};
@@ -339,7 +359,7 @@ export function study(scene,m,soft,qy,glass,mechanics){
       onDesk.value=+camera.visible;
       steep=Math.max(0,steep-dt);
       const bloom=e.paused?0:sin(PI*steep/1.8);
-      infusion(t,bloom,heat);
+      infusion(t,bloom,heat,e.weights);
       light.intensity+=(1.09*e.lamp-light.intensity)*k;
       silk.emissiveIntensity+=(e.lamp*1.02-silk.emissiveIntensity)*k;
       m.lampBounce.value=light.intensity*(.46+.54*m.weather.y);

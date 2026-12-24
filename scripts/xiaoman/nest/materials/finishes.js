@@ -89,6 +89,18 @@ export function finishes(m,maps,daylight,weights){
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(grey),.29);`:''}
         ${timber?woodSurface:''}
         ${timber&&!exposed?`
+          // Interior stiles and the inside of the curved reveal catch
+          // sky along the face turned towards the moon window.
+          vec3 toBay=vec3(-housePos.x,2.17-housePos.y,-housePos.z);
+          float radius2=max(.1,dot(toBay,toBay));
+          float reveal=max(0.,dot(normalize(upNormal),toBay)*inversesqrt(radius2));
+          float indoors=smoothstep(-.12,.16,housePos.z);
+          float skyAccess=indoors*reveal/(1.+.32*radius2);
+          vec3 spill=mix(vec3(.57,.79,1.),vec3(.21,.46,.91),bounceLight.z);
+          spill+=vec3(1.44,.51,.092)*bounceLight.x;
+          totalEmissiveRadiance+=diffuseColor.rgb*skyAccess*spill*
+            (climate.x*(1.+.61*climate.w)+.42*bounceLight.z);
+          diffuseColor.rgb*=1.-indoors*climate.z*vec3(.19,.12,.055);
           // Upward spill on downward-facing timbers, strongest over
           // the rug and at the reveal. Leave the writing surface alone.
           // Wax is slightly burnished on the rounded writing edge.
@@ -202,6 +214,7 @@ export function finishes(m,maps,daylight,weights){
   m.weather=climate.value;
   m.film=film.value;
   m.sunlight=sunlight.value;
+  m.blindHeight=daylight.blindHeight;
   m.opening=opening;
   m.lampBounce=lampBounce;
   m.lime=finish(clay(0xeee9e0,.94),'chalk',.34,.39,'inside');

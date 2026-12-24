@@ -45,7 +45,7 @@ export function waterfall(parent,plate,landscape){
         // Two protruding stones split the sheet. The lanes rejoin below the lip.
         float fork=lane-mix(-.014,.019,lower);
         float fanOut=exp(-abs(fork)*102.-h*19.);
-        vec2 path=vec2(lane+.003*eddy-.012*fanOut*tanh(fork*224.),flight-time);
+        vec2 path=vec2(lane+(.003+.016*h)*eddy-.012*fanOut*tanh(fork*224.),flight-time);
         mask*=1.-fanOut;
         float ribbon=noiseAt(path*vec2(1.45,.095));
         float thread=noiseAt(path*vec2(3.1,.22));
@@ -124,6 +124,11 @@ export function waterfall(parent,plate,landscape){
           vec3 reflection=textureGrad(plate,reflected,dx*2.,dy*2.).rgb;
           float wet=(1.-smoothstep(.08,.18,bank))*(1.-smoothstep(.194,.214,v.y));
           col=mix(col,vec3(.083,.173,.18)+reflection*(.15+.18*ripple),wet);
+          // The second cascade hits a shallow shelf. Let the white water
+          // disperse outwards before it meets the horizontal pool.
+          float wash=length(vec2(bank,3.2*(v.y-.206)))+.024*ripple;
+          float churn=1.-smoothstep(.018,.083+.019*runoff,wash);
+          col=mix(col,vec3(.67,.79,.82),churn*(.45+.54*ripple)*(1.-smoothstep(.206,.214,v.y)));
         }
         vec2 eddy=v-vec2(.5+.023*gust,.426);
         float vapour=layer(eddy*vec2(41.,82.)-vec2(advection*.8,.31*time));
@@ -167,11 +172,23 @@ export function waterfall(parent,plate,landscape){
     fragmentShader:`varying vec2 v;
       uniform sampler2D grain;
       uniform vec3 lowSky;
+      uniform vec4 conditions;
       uniform float time,runoff,shade,haze,frost;
       void main(){
         float n=texture2D(grain,v*.023+vec2(.0,.014*time)).r-.5;
         float r=length(v*vec2(.8,1.))+.18*n;
-        float ripples=sin(17.*r-time*5.7)*(1.-smoothstep(.3,2.9,fwidth(r)*17.));
+        float ripples=.71*sin(17.*r-time*5.7)+.37*sin(10.*r+1.3*v.x-time*4.6);
+        ripples*=1.-smoothstep(.3,2.9,fwidth(r)*17.);
+        // Stagger small rain rings. Above one cell per pixel the surface
+        // reads as a sheen rather than flickering sub-pixel highlights.
+        if(conditions.z>.001){
+          vec2 p=v*1.37;
+          vec2 seed=textureLod(grain,(floor(p)+.5)/256.,0.).rg;
+          float age=fract(time*1.38+seed.r);
+          float ring=abs(length(fract(p)-.5+(seed-.5)*.24)-.37*age);
+          float span=fwidth(p.y);
+          ripples+=conditions.z*(1.-age)*(1.-smoothstep(.04,.51,span))*(1.-smoothstep(.0,.046+span,ring))*3.;
+        }
         float foam=(1.-smoothstep(.3,2.4,r-runoff*.38))*(.73+n*.64);
         float stream=v.x+.53*sin(1.17*v.y+.24*time)+.48*n;
         float flow=texture2D(grain,vec2(stream*.21,v.y*.032+.036*time)).r;

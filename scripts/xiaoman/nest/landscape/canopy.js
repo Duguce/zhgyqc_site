@@ -26,13 +26,13 @@ export function boughs(parent,mat,base,x,y,z,h,yaw,shrub,flip){
     for(let j=0;j<uv.count;j++){
       const a=uv.getX(j)*2-1,b=uv.getY(j);
       const tip=Math.abs(a),r=span*(a+.09*a*a);
-      const across=depth*(a*a*.69+b*(1.28-.57*tip)+.12*sin(a*4.7));
-      const lift=rise*(b*(1.-.25*tip)-.09*a*a+.16*a*seed);
+      const across=depth*(a*a*.69+b*(1.55-.62*tip+.26*a*seed)+.12*sin(a*4.7));
+      const lift=rise*(b*(1.-.32*tip+.13*sin(a*4.7+seed))-.09*a*a+.16*a*seed);
       position.setXYZ(j,fork.x+sign*h*(r*c-across*s),fork.y+h*lift,
         fork.z+h*(r*s+across*c));
       // Take only the upper spray. Feather the cut into the parent limb.
       uv.setXY(j,.182+a*.178,.809+b*.183);
-      light.setXYZW(j,.18+.67*b,Math.min(1,flex+.61*tip+.19*b),Math.min(1,b*4),1);
+      light.setXYZW(j,.14+.54*b+.19*tip+.09*a*seed,Math.min(1,flex+.61*tip+.19*b),Math.min(1,b*4),1);
     }
     g.computeVertexNormals();
     mesh(parent,g,mat,x,y,z).rotation.y=yaw;
@@ -75,21 +75,26 @@ export const canopy=`
     // The cliff plate has scattered ochre shrubs. Separate those from
     // bare warm granite so their yellow leaves also turn green in spring.
     float ochre=smoothstep(.28,.53,min(c.g-c.b,c.r-c.b)/(luma+.03));
+    float red=smoothstep(.046,.18,c.r-1.65*c.g)*deciduous;
+    ochre=max(ochre,red);
     leaf=max(leaf,ochre);
     c=mix(c,luma*vec3(.83,1.12,.39),ochre*(1.-seasons.w));
     float tips=smoothstep(.024,.235,luma);
     float patchiness=smoothstep(.24,.69,stand.x+.16*tips);
     float broadleaf=patchiness*deciduous;
     vec3 bud=vec3(1.28,1.22,.84)*c+vec3(.016,.026,.005)*tips;
+    // Early flowering stands turn to new leaves as the canopy closes.
+    float bloom=max(red,ochre*deciduous*smoothstep(.7,.92,stand.x)*smoothstep(.12,.35,luma));
+    bud=mix(bud,vec3(1.,.59,.56)*(.11+1.49*luma),bloom*growth.x*(1.-growth.y));
     vec3 green=c*vec3(.78,1.06,.92);
-    vec3 maple=mix(vec3(2.28,.98,.20),vec3(2.23,.315,.10),smoothstep(.56,.88,stand.x));
+    vec3 maple=mix(vec3(2.28,.98,.20),vec3(2.23,.315,.10),smoothstep(.61,.95,stand.x+.24*growth.z));
     vec3 amber=mix(c*vec3(1.15,.92,.78),luma*maple,broadleaf);
     vec3 cold=mix(c,vec3(.98,1.,1.06)*luma,.48+.39*broadleaf);
     vec3 foliage=seasons.x*cold+seasons.y*bud+seasons.z*green+seasons.w*amber;
     float fresh=smoothstep(.62,.94,stand.x+.19*tips);
     foliage+=fresh*vec3(.034,.047,.006)*growth.x*tips;
     foliage*=1.+growth.y*vec3(-.05,.065,-.03);
-    foliage=mix(foliage,luma*maple,broadleaf*growth.z*.29);
+    foliage=mix(foliage,luma*maple,broadleaf*growth.z*.29*(1.-seasons.x));
     foliage+=vec3(.21,.31,.36)*growth.w*fresh*smoothstep(.21,.38,luma);
     // A cooler crown above the spray line and warmer young leaves on
     // sheltered slopes. Keep granite and the falls colour-neutral.
@@ -99,7 +104,7 @@ export const canopy=`
     result*=1.-conditions.z*(.19-.085*leaf)*(1.-tips);
     // Only sun-facing branch tips catch the first dusting. Rock stays
     // visible between stands, including at full snowfall.
-    float snow=conditions.w*leaf*smoothstep(.057,.203,luma+.082*(stand.x+stand.y-.81));
+    float snow=conditions.w*leaf*smoothstep(.057,.203,luma+.082*(stand.x+stand.y-.81)-.045*stand.z);
     vec3 ice=vec3(.74,.84,.96)*(.38+.44*tips+.25*stand.y);
     return mix(result,ice,min(.93,snow*(.7+.31*stand.y)));
   }

@@ -9,7 +9,7 @@ import {lighting} from '../../renderer/lighting.js';
 // site portrait and camera inspector independent of the room materials.
 function roomFill(lights){
   const tint={value:new T.Vector4()},target=new T.Vector4();
-  const sky={value:V()},source=V();
+  const sky={value:new T.Vector4()},source=new T.Vector4();
   const ribbons=lights.art.ribbons.map(part=>[part,part.material]);
   for(const [part,mat] of [...lights.meshes,...ribbons]){
     const eye=/^Jade/.test(part.name);
@@ -20,31 +20,43 @@ function roomFill(lights){
       s.uniforms.nestLight=tint;
       s.uniforms.nestSky=sky;
       const paint=eye?`
-        float pane=length((glass-vec2(.23+.09*nestSky.x,-.38+.044*nestSky.y))*vec2(1.,1.44));
-        outgoingLight+=vec3(.41,.58,.72)*nestLight.x*(1.-smoothstep(.052,.098,pane))*irisMask;
-        outgoingLight+=vec3(.34,.17,.047)*nestLight.y*exp(-14.*length(glass+vec2(.47,.18)));
+        // A curved reflection, with the muntin fading first at a distance.
+        vec2 pane=(glass-vec2(.246+.089*nestSky.x,-.38+.044*nestSky.y))*vec2(1.,1.26);
+        pane.x+=pane.y*pane.y;
+        float bar=smoothstep(.012,.022+aa,abs(pane.x+.049));
+        float disc=1.-smoothstep(.12-aa,.12+aa,length(pane));
+        outgoingLight+=mix(vec3(.19,.33,.48),vec3(.56,.75,.91),smoothstep(-.09,.07,-pane.y))
+          *nestLight.x*disc*irisMask*mix(.42,1.,bar);
+        outgoingLight+=vec3(.36,.19,.064)*nestLight.y*exp(-14.*length(glass+vec2(.47,.18)));
       `:`
         vec3 axisN=normalize(normal*mat3(viewMatrix));
         float downLight=max(0.,-axisN.y);
         float edgeLight=1.-abs(dot(normal,normalize(vViewPosition)));
-        float windowRim=edgeLight*edgeLight*smoothstep(-.62,.5,axisN.y-.64*axisN.z);
+        float facing=axisN.y-.76*axisN.z+(.62*nestSky.x-.32)*axisN.x;
+        float windowRim=edgeLight*edgeLight*smoothstep(-.57,.61,facing);
         float warmSide=max(0.,-axisN.x)*nestLight.y;
         outgoingLight*=mix(vec3(1.),vec3(.39,.485,.64)+vec3(.31,.15,.018)*warmSide,nestSky.z);
-        vec3 local=vec3(.124,.16,.21)*windowRim*(nestLight.x+.31*nestSky.z);
+        vec3 local=vec3(.096,.157,.235)*windowRim*(nestLight.x+.31*nestSky.z);
+        local+=nestSky.y*vec3(.17,.112,.05)*windowRim*abs(nestSky.x);
+        local+=vec3(.039,.064,.097)*nestSky.w*nestLight.x*max(.0,.47-axisN.z);
         local+=vec3(.16,.081,.018)*warmSide*edgeLight;
         local+=vec3(.108,.051,.011)*max(0.,-axisN.x)*nestLight.y;
         local+=mix(vec3(.044,.026,.016),vec3(.015,.021,.032),nestLight.z)*downLight;
         outgoingLight+=local*sqrt(max(vec3(0.),diffuseColor.rgb));
-        outgoingLight*=1.-.085*nestLight.w*downLight;
+        outgoingLight*=1.-(.115+.07*nestLight.w)*downLight;
+        // Roll off all channels together so backlit fibres keep their tint.
+        float peak=max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b);
+        float over=max(peak-.62,0.);
+        outgoingLight*=1.-(over-over/(1.+2.94*over))/max(.001,peak);
       `;
-      s.fragmentShader='uniform vec3 nestSky; uniform vec4 nestLight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',
+      s.fragmentShader='uniform vec4 nestSky; uniform vec4 nestLight;\n'+s.fragmentShader.replace('#include <opaque_fragment>',
         '{\n'+paint+'\n}\n#include <opaque_fragment>');
     };
   }
   return (dt,e,z)=>{
     const floor=T.MathUtils.smoothstep(z,1.48,3.35);
     const light=lights.art.roomLight;
-    sky.value.lerp(source.set((e.sun??.5)*2-1,e.direct||0,light.z),1-Math.exp(-dt*4));
+    sky.value.lerp(source.set((e.sun??.5)*2-1,e.direct||0,light.z,+e.snow),1-Math.exp(-dt*4));
     tint.value.lerp(target.set((1-light.z)*(.98-.54*light.w)*(1-.57*floor),
       light.x*(1-.83*floor),floor,e.cold||0),1-Math.exp(-dt*5));
   };
@@ -224,7 +236,7 @@ export function friend(scene,asset,soft){
   }
   const surface=p=>phase==='wander'?carpetHeight(root.position.x+p.x,root.position.z+p.z)-root.position.y:0;
   const gaze={x:0,y:0};
-  let subject,listened=false;
+  let subject,listened=false,draft=0,plume=0;
   function greet(t,eye,feather){
     if(t===null||phase!=='table'){
       if(actor.target===gaze)actor.target=null;
@@ -241,9 +253,11 @@ export function friend(scene,asset,soft){
     gaze.x=follow*T.MathUtils.lerp(-.92+.63*turn+.55*page,Math.tanh(eye.x*.51),visitor);
     gaze.y=follow*T.MathUtils.lerp(.28*turn-.09-.59*page,.12+.11*Math.sin(Math.PI*visitor),visitor);
     if(feather){
-      const tracking=follow*(1-visitor)*(.52+.24*T.MathUtils.smoothstep(t,7.1,8.56));
-      gaze.x=T.MathUtils.lerp(gaze.x,Math.tanh(feather.x*1.34),tracking);
-      gaze.y=T.MathUtils.lerp(gaze.y,Math.tanh((feather.y-1.25)*1.82),tracking);
+      // Anticipate the broad sweep, then settle on the bookmark.
+      const lead=T.MathUtils.smoothstep(t,6.16,7.22)*(1-T.MathUtils.smoothstep(t,7.48,8.36));
+      const tracking=follow*(1-visitor)*(.58+.26*T.MathUtils.smoothstep(t,6.78,7.87));
+      gaze.x=T.MathUtils.lerp(gaze.x,Math.tanh((feather.x+.27*lead)*1.34),tracking);
+      gaze.y=T.MathUtils.lerp(gaze.y,Math.tanh((feather.y-1.25-.045*lead)*1.82),tracking);
     }
     actor.target=gaze;
     if(!listened&&t>=7.31){actor.act('Listen');listened=true}
@@ -270,6 +284,16 @@ export function friend(scene,asset,soft){
       const shot=subject?.tick(dt,e.night,phase==='table');
       if(subject?.done)subject=null;
       try{actor.tick(dt,e,shot)}finally{model.parent=parent}
+      // place() restores the bones each tick. Filter the gust seen in
+      // the leaves outside, with the free end of the tail trailing it.
+      const free=phase==='table'&&!subject&&!e.paused&&actor.mode==='Stand';
+      const wind=free&&e.daylight?e.daylight.flutter.value.x*44:0;
+      draft+=(wind-draft)*(1-Math.exp(-dt*7));
+      plume+=(draft-plume)*(1-Math.exp(-dt*3.8));
+      for(const tip of actor.rig.tips)tip.rotateZ(-.077*draft);
+      for(const tuft of actor.rig.fringe)tuft.rotateZ(-.042*plume);
+      actor.rig.tail[5].rotateY(.083*plume);
+      actor.rig.tail[6].rotateZ(-.12*plume);
       // Rock the lying body over its near foreleg. Apply after the
       // isolated IK solve so the next step keeps its original anchors.
       if(walk?.rock>.0001){
@@ -289,18 +313,22 @@ export function friend(scene,asset,soft){
       if(ground)root.position.y=carpetHeight(x,z);
       const floor=ground?root.position.y:z>2.395?rug.y:table.y;
       const lift=Math.max(0,root.position.y+offset-floor);
-      shade.position.set(actor.loc.x*size,floor+.002-root.position.y,actor.loc.z*size);
-      shade.scale.setScalar(1+lift*.52);
+      const lamp=lights.art.roomLight.x*(1-T.MathUtils.smoothstep(z,1.5,2.6));
+      const direct=(e.direct||0)*(1-T.MathUtils.smoothstep(z,1.51,3.1));
+      shade.position.set(actor.loc.x*size+.053*lamp+(.061-.084*(e.sun??.5))*direct,
+        floor+.002-root.position.y,actor.loc.z*size+.087*direct);
+      shade.scale.set(1+lift*.52+.12*lamp,1+lift*.52+.205*direct,1);
       const fade=offset>0?Math.min(1,Math.abs(z-2.395)/.42):1;
       shade.material.opacity=.79*fade/(1+lift*4);
       for(const [i,leg] of actor.rig.legs.entries()){
         const pad=paws[i];
         pad.position.setFromMatrixPosition(leg.toe.matrixWorld).multiplyScalar(size);
-        const contact=Math.max(0,1-Math.max(0,pad.position.y)/.075);
-        pad.material.opacity=.88*contact*contact;
-        pad.scale.setScalar(1.31-.34*contact);
+        // The neutral toe joint is 18.14 mm above the sole.
+        const contact=1-T.MathUtils.smoothstep(pad.position.y,.0182,.079);
+        pad.material.opacity=.78*contact;
+        pad.scale.setScalar(1.38-.46*contact);
         pad.position.y=.004+surface(pad.position);
-        pad.visible=offset===0;
+        pad.visible=offset===0&&contact>.005;
       }
       tail.position.setFromMatrixPosition(actor.rig.tail[5].matrixWorld).multiplyScalar(size);
       tail.material.opacity=.49*(1-T.MathUtils.smoothstep(tail.position.y,.047,.256));
@@ -312,7 +340,10 @@ export function friend(scene,asset,soft){
       bounce(mixTime,e,ground?3.55:z);
       // Keep shadow and fill directions relative to the rig in the shared scene.
       lights.fill.target=lights.rim.target=lights.key.target;
-      const attenuation=.51-.19*lights.art.roomLight.z;
+      // The portrait fill also reaches the room. Keep it below the
+      // window on wet days and below the paper lamps after sundown.
+      const {z:night,w:cloud}=lights.art.roomLight;
+      const attenuation=.51-.19*night-(1-night)*(.081*cloud+.061*Math.abs(e.light||0));
       for(const light of stage.children)if(light.isLight)light.intensity*=attenuation;
     }
   };

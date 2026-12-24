@@ -67,11 +67,16 @@ export const firedClay=field=>`
     // Rain washes the middle of each run. Shaded lips on the rear
     // slope retain more green, and convex arrises catch a dry glint.
     float shade=.39+.61*smoothstep(3.65,3.85,housePos.z);
-    float tuft=shade*lap*smoothstep(.09,.31,deposit+.47*patina+.064*channel);
+    // Airborne fines linger behind the exposed lip, but rain scours
+    // the centre of each channel. Moss stays in the sheltered joint.
+    float shelteredLap=lap*(.42+.58*channel);
+    float dust=shelteredLap*smoothstep(-.13,.18,deposit+.23*patina)*(1.-film.x);
+    float tuft=shade*(lap+.53*pocket)*smoothstep(.06,.27,deposit+.47*patina+.064*channel);
     float arris=(1.-channel)*(1.-lap)*smoothstep(.07,.19,deposit-patina);
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.046,.062,.023),.56*tuft);
+    diffuseColor.rgb+=vec3(.026,.021,.014)*dust;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.037,.054,.026),.57*tuft);
     diffuseColor.rgb*=1.+.13*arris-.18*film.y*channel;
-    roughnessFactor=mix(roughnessFactor-.067*arris,.89,.55*pocket+.28*tuft);
+    roughnessFactor=mix(roughnessFactor-.067*arris,.89,.4*pocket+.29*tuft+.14*dust);
   `:''}
   ${field?'':rosette}
 `;
@@ -155,9 +160,14 @@ export const limewash=`
   plaster*=1.+.19*stroke+.08*grain-.102*surround-.21*drip;
   plaster*=mix(vec3(1.),vec3(.69,.735,.64),rising);
   plaster*=1.+.061*waterLine-film.y*(.157*rising+.105*drip);
-  float crack=abs(fract(face.x*.84+stroke*.18+soakDepth*.5+face.y*.28)-.5);
-  float mend=smoothstep(.16,.31,soakDepth+.12*wash);
-  plaster*=1.+.06*mend-.28*mend*(1.-smoothstep(.001,.006+fwidth(crack),crack));
+  // A lime repair follows the old damp boundary. Its smoother surface
+  // catches raking light, with a fine raised arris at the trowelled edge.
+  float skim=soakDepth+.24*wash+.08*stroke-.032*damp;
+  float mend=smoothstep(.104,.163,skim);
+  float ridge=1.-smoothstep(.002,.017+fwidth(skim),abs(skim-.132));
+  plaster*=1.+.069*mend-.048*ridge-.12*damp*film.y;
+  pores.xy=mix(pores.xy,vec2(.5),.33*outer*mend);
+  pores.xy+=outer*ridge*.052*vec2(.25,sign(.132-skim));
   plaster*=1.-vec3(.24,.28,.34)*streak-vec3(.26,.19,.25)*damp*runoff;
   plaster=mix(plaster,vec3(.45,.34,.231)*(1.+grain),chips);
   float trail=streak*smoothstep(-.064,.107,seep-.37*stroke+.28*grain);

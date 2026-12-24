@@ -28,7 +28,10 @@ function mist(scene,soft,clock,landscape){
       float drift=layer(place.xz*.17+place.y*.28-vec2(advection,mistTime*.019));
       float curl=texture2D(grain,place.xy*.043+place.z*.012+drift*.058-vec2(advection*.04,mistTime*.001)).g;
       float edge=smoothstep(.18,.74,curl+drift*.43);
-      diffuseColor.a*=.18+.76*edge;
+      // A more broken upper edge leaves the crowns emerging from the
+      // gorge visible. Keep the spray at the falls down in the basin.
+      float lift=smoothstep(-12.,-5.,place.y);
+      diffuseColor.a*=(.18+.76*edge)*(1.-lift*(1.-edge));
       diffuseColor.rgb*=mix(vec3(.72,.83,.96),vec3(1.13,1.09,1.04),edge);
       // The high wisps catch warm light as the valley floor falls into shade.
       float rim=smoothstep(.24,.66,curl)*(1.-edge*.52)*slopeSun.z;

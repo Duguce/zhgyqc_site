@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {doorZ} from '../architecture/grid.js';
 
 // Bark-to-heart variation, end grain, polished arris and occlusion. Keep
 // the four channels in one word per vertex, including after static batching.
@@ -23,6 +24,9 @@ function sawn(g,seed,tone){
   const a=(axis+1)%3,b=(axis+2)%3;
   const section=[w,h,d];
   const size=Math.min(section[a],section[b]);
+  // Reserve the negative end-grain range for the long faces of a post.
+  // The slot is constant over each face, even after merging by material.
+  const post=axis===1&&h>2.6&&size>.08;
   const contact=g.userData.contact||0;
   const wear=radius?Math.min(1,180*radius):0;
   for(let i=0;i<uv.count;i++){
@@ -40,7 +44,7 @@ function sawn(g,seed,tone){
       uv.setXY(i,seed+u/1.85,.61*seed+(v+.83*q)/.96);
     }
     const bevel=1-Math.abs(normal.getComponent(i,face));
-    timber.setXYZW(i,tone,end?1:0,wear*Math.min(1,4*bevel),contact);
+    timber.setXYZW(i,tone,end?1:post?-1:0,wear*Math.min(1,4*bevel),contact);
   }
 }
 
@@ -77,21 +81,36 @@ export const woodSurface=`
   if(woodcut.w<0.){
     // Follow the two sliding leaves, including the last few millimetres
     // of travel. The bright crescent is just below the bronze ring.
-    float handle=abs(housePos.z-2.8)-(.074+.914*opening);
+    float handle=abs(housePos.z-${doorZ})-(.074+.914*opening);
     vec2 delta=vec2(handle,housePos.y-1.045)*vec2(10.,8.);
     float palm=1.-smoothstep(.18,1.08,length(delta)+patina*.41);
-    float path=1.-smoothstep(.22,.87,abs(housePos.z-2.8)+patina*.23);
+    float path=1.-smoothstep(.22,.87,abs(housePos.z-${doorZ})+patina*.23);
     float tread=housePos.y<.1?path:1.-smoothstep(.024,.069,abs(housePos.y-.83));
+    // Two soft rests on the inner sill, worn on the lip facing the room.
+    if(housePos.y>.5&&housePos.y<.7)
+      tread=smoothstep(.24,.41,housePos.z)*(1.-smoothstep(.06,.44,abs(abs(housePos.x)-.47)+.19*patina));
+    tread*=.89+.11*cos(17.*vMapUv.x+4.*patina);
     polish=woodcut.w<-.75?palm:tread*(.43+.57*max(0.,upNormal.y));
     polish*=smoothstep(-.35,.28,patina+.16);
   }
   float rubbed=woodcut.z*clamp(.88+patina*1.18+.12*woodcut.x,.44,1.);
   float pore=max(0.,woodcut.w);
-  float endFace=woodcut.y;
+  float endFace=max(0.,woodcut.y);
   float layer=woodcut.x;
   vec2 cutPos=vMapUv-.5;
   float radius=length(cutPos*vec2(.92,1.04));
   float filterWidth=fwidth(radius);
+  float pitch=fwidth(vMapUv.y);
+  if(woodcut.y<-.5){
+    // A seasoning split follows the grain. Taper both ends and filter it
+    // out before the split falls below a pixel in a distant view.
+    float cut=fract(vMapUv.y*4.7+.024*patina+.27*layer)-.5;
+    float taper=smoothstep(.11,.84,sin(vMapUv.x*(8.+1.3*layer)+layer)+.38*patina);
+    float split=taper*(1.-smoothstep(.002,.011+pitch,abs(cut)))*(1.-smoothstep(.002,.012,pitch));
+    float heel=1.-smoothstep(.21,.54,housePos.y+.28*patina+.048*layer);
+    pore+=.86*split+.46*heel;
+    pores.y-=.046*split*sign(cut);
+  }
   if(endFace>.5){
     float line=radius*850.+patina*2.4+1.1*sin(71.*cutPos.x+49.*cutPos.y);
     float rings=(.67*cos(line)+.33*cos(1.98*line))*(1.-smoothstep(.001,.004,filterWidth));

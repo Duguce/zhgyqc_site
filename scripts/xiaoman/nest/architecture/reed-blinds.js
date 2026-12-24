@@ -56,12 +56,16 @@ export function reedBlinds(scene,trim,m){
   const row=g.index.count/rows;
   let drop;
   return (dt,wind)=>{
-    reed.emissiveIntensity=.22*m.weather.x;
-    const wet=MathUtils.smoothstep(Math.max(m.weather.z,m.weather.w),.39,.97);
-    const goal=.058+wet*(1.53+.31*Math.min(1,Math.abs(wind)));
+    // Unroll farther in driving rain. Leave more sky exposed in snow
+    // and keep surface frost (w <= .32) from lowering the blinds.
+    const rain=MathUtils.smoothstep(m.weather.z,.32,.98);
+    const snow=MathUtils.smoothstep(m.weather.w,.36,.97);
+    reed.emissiveIntensity=m.weather.x*(.22-.09*rain+.06*snow);
+    const goal=.058+Math.max(rain*(1.53+.31*Math.min(1,Math.abs(wind))),.78*snow);
     drop=drop==null?goal:MathUtils.lerp(drop,goal,1-Math.exp(-dt*2.3));
     g.setDrawRange(0,row*Math.ceil(drop/pitch));
     ties.scale.y=drop;
     hem.position.y=head-drop;
+    m.blindHeight.value=hem.position.y;
   };
 }

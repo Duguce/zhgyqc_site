@@ -57,21 +57,24 @@ export function ecology(scene){
     ice+=(frost-ice)*(1-Math.exp(-dt*.88));
     mat.color.setScalar(.12+.88*weather.x);
     e.leaf=null;n=0;
+    const bloom=(e.weights.y||0)*(.27+.71*(e.growth?.[0]||0))*(1-weather.w);
+    const russet=e.weights.w*(e.growth?.[2]||0);
     for(const l of leaves){
       const u=(l.phase+time*l.rate)%1,angle=u*12+l.tint*9;
-      const petals=l.window&&l.tint<.55&&!e.snow;
-      let a=Math.min(1,u*7,(1-u)*6)*(l.needle?.66:e.weights.w+(petals?.56*(e.weights.y||0):0));
+      const petals=!l.needle&&l.tint<(l.window?.55:.36)?bloom:0;
+      let a=Math.min(1,u*7,(1-u)*6)*(l.needle?.66:e.weights.w+petals);
       if(a<.016)continue;
-      const x=l.x+.21*sin(angle)+u*lag*1.18,y=l.y-u*3.3+.06*cos(angle*1.56),z=l.z+.28*cos(angle*.72);
+      const x=l.x+.21*sin(angle)+u*lag*(1.18+.51*petals),y=l.y-u*3.3+.06*cos(angle*1.56),z=l.z+.28*cos(angle*.72);
       // Outside the moon gate the camera passes through the leaf field.
       // Fade near fragments before a single facet can fill the viewport.
       if(eye)a*=T.MathUtils.smoothstep((x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2,1.44,10.24);
       if(a<.016)continue;
       const w=l.needle?.002:.016,dx=w*cos(angle),dz=w*sin(angle),dy=w*.48*sin(1.8*angle);
-      pos.setXYZ(n,x-dx,y-dy,z-dz);pos.setXYZ(n+1,x+.027*sin(angle),y+.016,z-.027*cos(angle));
-      pos.setXYZ(n+2,x+dx,y+dy,z+dz);pos.setXYZ(n+3,x-.027*sin(angle),y-.016,z+.027*cos(angle));
+      const span=.027-.013*petals,tilt=.016-.012*petals;
+      pos.setXYZ(n,x-dx,y-dy,z-dz);pos.setXYZ(n+1,x+span*sin(angle),y+tilt,z-span*cos(angle));
+      pos.setXYZ(n+2,x+dx,y+dy,z+dz);pos.setXYZ(n+3,x-span*sin(angle),y-tilt,z+span*cos(angle));
       pos.setXYZ(n+4,x,y+w*.37,z);
-      tint(l.needle?.27:.76,.074+.17*l.tint,.018+(petals?.29*(e.weights.y||0):0),a);
+      tint(l.needle?.27:.76+.18*petals,.074+(.31-.19*russet)*l.tint+.41*petals,.018+.61*petals,a);
       if(l.window&&a>.6&&Math.abs(x)<1.56&&y>1.25&&y<2.6&&!e.leaf){
         l.sight.set(x,y,z);e.leaf=l.sight;
       }

@@ -55,9 +55,9 @@ export function grove(parent,mat,x,y,z,h,yaw,shrub=false,flip=false,rootScale=1)
     const a=flip?1-u:u;
     const crown=T.MathUtils.smoothstep(v,shrub?.39:.56,shrub?.66:.9);
     const lobe=sin(13*a+3*v+seed)*cos(14*v+seed);
-    const relief=.044*sin(8*u+v*2)*sin(v*8+u)+crown*(.053*lobe+.032*seed);
     const tip=Math.min(1,Math.abs(a-(shrub?.43:.61))*2.1);
-    light.setXYZ(i,.32+.37*crown+.18*lobe,crown*(.31+.68*tip),1);
+    const relief=.044*sin(8*u+v*2)*sin(v*8+u)+crown*((.053+.034*tip)*lobe+.032*seed);
+    light.setXYZ(i,.32+crown*(.28+.17*tip)+.21*lobe,crown*(.31+.68*tip),1);
     const root=1-T.MathUtils.smoothstep(v,0,.29);
     // Fold the base back into the rock while keeping the crown clear.
     // A pine's root fan hugs the rock instead of cutting through the
