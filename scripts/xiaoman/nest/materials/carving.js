@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {box,mesh,surface,PI} from '../core/studio.js';
+import {roomLights} from '../lighting/daylight.js';
 
 // Maximum rise above the stock, in mm. The landscape at the door is
 // deeply cut. Finer planes lead towards the clouds below the scroll.
@@ -23,6 +24,8 @@ function carvingMaterial(m,plate,door){
       float stock=smoothstep(0.,.022,min(cut.x,cut.y));
       transformed+=objectNormal*stock*cut.z*textureLod(displacementMap,vDisplacementMapUv,2.).r;`);
     shader.fragmentShader='varying vec4 carving;\n'+shader.fragmentShader.replace(
+      '#include <lights_fragment_begin>',roomLights
+    ).replace(
       '#include <roughnessmap_fragment>',`
         float edge=min(carving.x,carving.y);
         float fade=smoothstep(.001,.024,edge);
@@ -42,7 +45,12 @@ function carvingMaterial(m,plate,door){
         float crest=fade*detail*clamp(-2.5*well-2.*hollow,0.,1.);
         float polish=fade*smoothstep(.07,.78,h);
         float relief=fade*sqrt(carving.z*250.);
-        float roughnessFactor=clamp(roughness+.071-.14*polish+.13*valley-.09*crest,.31,.84);
+        // Follow the tool slope. Old wax fills the hollows and the
+        // exposed bevel catches a narrow, broken sheen along the grain.
+        vec2 slope=taps.xz-taps.yw;
+        float bevel=detail*relief*smoothstep(.04,.32,length(slope));
+        float wear=bevel*smoothstep(.04,.47,h+.11*crest-.18*valley);
+        float roughnessFactor=clamp(roughness+.071-.14*polish+.13*valley-.09*crest-.068*wear,.31,.84);
         // Dark shellac remains deep in the cuts. On the exposed ridges
         // it is rubbed back to the honey colour of the timber. Compress
         // the coarse bands so they don't obscure fine leaves at a distance.
@@ -55,14 +63,15 @@ function carvingMaterial(m,plate,door){
         diffuseColor.rgb*=mix(.53,1.,smoothstep(0.,.032,rim));
         diffuseColor.rgb*=clamp(.72+relief*(h*1.34-2.1*hollow),.36,2.55);
         diffuseColor.rgb+=vec3(.029,.012,.004)*polish;
-        diffuseColor.rgb*=1.-.39*valley+vec3(.31,.23,.14)*crest;`
+        diffuseColor.rgb*=1.-.39*valley+vec3(.31,.23,.14)*crest;
+        diffuseColor.rgb+=vec3(.009,.004,.001)*wear;`
     ).replace('#include <normal_fragment_maps>',`
         // Differentiate in atlas texels, not screen pixels. Mip filtering
         // softens the cut as it recedes while keeping the underlying grain.
         vec2 grain=texture2D(normalMap,vNormalMapUv).xy*2.-1.;
-        vec2 tool=(taps.xz-taps.yw)*relief*mix(1.25,2.18,detail);
+        vec2 tool=slope*relief*mix(1.25,2.18,detail);
         if(carving.w<0.)tool.x=-tool.x;
-        normal=normalize(tbn*vec3(.39*grain+tool,1.));`);
+        normal=normalize(tbn*vec3((.39+.13*bevel)*grain+tool,1.));`);
   };
   return mat;
 }

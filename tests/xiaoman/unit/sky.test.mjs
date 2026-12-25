@@ -1,13 +1,35 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {noiseField,vapourAt} from '../../../scripts/xiaoman/nest/landscape/vapour.js';
-import {compactShaders,checkViewer} from '../../../scripts/xiaoman/build/shaders.mjs';
+import {compactShaders,checkViewer,checkPasses} from '../../../scripts/xiaoman/build/shaders.mjs';
 
 test('Nest keeps camera readback and rejects references to stripped texture copies',()=>{
   checkViewer('r.readRenderTargetPixelsAsync(); r.readRenderTargetPixels()');
   for(const name of ['copyTextureToTexture','copyFramebufferToTexture']){
     assert.throws(()=>checkViewer('r.'+name+'()'),/Restore Three viewer API/);
   }
+});
+
+test('The room profile keeps the reflection probe and camera rig and guards excluded passes',()=>{
+  checkViewer('this.isInstancedMesh=true; probe.intersectObject(body); body.worldToLocal(point)');
+  checkPasses('renderer.shadowMap.type = T.PCFSoftShadowMap; model.morphTargetInfluences[0]=1');
+  for(const call of ['this.isMeshPhysicalMaterial=true','ray.distanceSqToSegment(a,b)','c.getStyle()'])
+    assert.throws(()=>checkViewer(call),/Restore Three viewer/);
+  for(const pass of ['renderer.toneMapping','T.VSMShadowMap','T.AnimationMixer','material.uniformsGroups'])
+    assert.throws(()=>checkPasses(pass),/Restore Three viewer pass/);
+});
+
+test('The room profile leaves mixed conditions and instanced probe transforms intact',()=>{
+  const glsl=[
+    '#if ( NUM_RECT_AREA_LIGHTS > 0 ) && defined( RE_Direct_RectArea )','unused();','#endif',
+    '#if NUM_SPOT_LIGHT_COORDS > 0','unused();','#endif',
+    '#if defined( USE_BATCHING ) || defined( USE_SKINNING )','animate();','#endif',
+    '#ifdef USE_INSTANCING','vec4 p = instanceMatrix * position;','#endif',
+    '#if NUM_DIR_LIGHT_SHADOWS > 0','shadow();','#endif'
+  ].join('\n');
+  const result=compactShaders('var test = '+JSON.stringify(glsl)+';');
+  assert.doesNotMatch(result,/unused/);
+  for(const word of ['animate','instanceMatrix','shadow'])assert.ok(result.includes(word));
 });
 
 test('Packed cloud noise preserves the waterfall sequence and wraps at the sun ray',()=>{

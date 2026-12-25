@@ -246,11 +246,23 @@ export function ceiling(p,m,carving){
 function boards(p,m){
   const wood=m.finish(m.wood.clone(),'elm',.54,.38,'floor');
   wood.roughness=.68;
+  let exposed;
   for(let i=0;i<40;i++){
     const z=.09375+i*.1875;
     let x=-4.5;
     for(const end of [-3.92+(i*1.17)%2.04,-.86+(i*1.17)%2.04,2.17+(i*1.17)%2.04,4.5]){
-      box(p,wood,(x+end)/2,-.021,z,end-x-.002,.042,.186,.002);
+      const plank=box(p,wood,(x+end)/2,-.021,z,end-x-.002,.042,.186,.002);
+      // The continuous deck starts at -35 mm. Keep every visible
+      // bevel and seam, but omit the lower roundover buried in it.
+      // All planks have identical cross sections and vertex order.
+      if(!exposed){
+        const {position:v}=plank.geometry.attributes;
+        exposed=[];
+        for(let j=0;j<v.count;j+=3){
+          if(Math.max(v.getY(j),v.getY(j+1),v.getY(j+2))>-.014)exposed.push(j,j+1,j+2);
+        }
+      }
+      plank.geometry.setIndex(exposed);
       x=end;
     }
   }

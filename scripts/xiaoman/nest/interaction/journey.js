@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {roomOrbit,turnTo,detailView,wrapAngle} from './room-orbit.js';
 import {guide} from './guide.js';
 import {landing} from '../companion/walks.mjs';
 import {V,PI,sin} from '../core/studio.js';
@@ -39,7 +40,7 @@ const positions={
 // Drag limits in radians. The room can look up at the beams and down at
 // the rug. At the desk the elevation moves the eye around the work surface.
 const limits={
-  room:[1.46,-.82,.54],
+  room:[Infinity,-.82,.54],
   desk:[.88,-.29,.66],
   outside:[1.28,-.31,.4]
 };
@@ -53,6 +54,7 @@ export function journey(camera,scene,soft,m,door,options){
   const reduced=options.reduced;
   let through=false,outbound=false;
   let view='room',elapsed=0,duration=0,startFov=47;
+  const detail=detailView(camera,reduced);
   let yaw=0,pitch=0,pan=0,tilt=0;
   let glance=0,lower=0,manual=false;
   function approach(u,point){
@@ -118,6 +120,11 @@ export function journey(camera,scene,soft,m,door,options){
   }
   const api={
     get view(){return view},get entryTime(){return view==='entry'?elapsed:null},
+    get focused(){return detail.active},
+    focus(point){
+      if(view!=='room'||api.moving)return;
+      manual=true;pan=yaw;tilt=pitch;detail.focus(point);
+    },
     get feather(){return feather.visible?feather.position:null},
     get entryCue(){return view==='entry'?cueAt(elapsed):null},
     get moving(){return elapsed<duration||view==='entry'},
@@ -153,11 +160,14 @@ export function journey(camera,scene,soft,m,door,options){
       // Allow time to lower the gaze without speeding up the usual trip.
       duration=next==='entry'?entryDuration:instant||reduced.matches?0:
         through?2.36:1.23+(view==='room'?.32*ease((direction.y-.42)/.4):0);
+      if(direction.dot(endDirection)<-.5&&duration>0&&next!=='entry')duration=Math.max(duration,2.1);
+      detail.reset();
       elapsed=0;view=next;
       pan=tilt=yaw=pitch=glance=lower=0;manual=false;
     },
     drag(x,y){
       if(api.moving)return;
+      if(detail.active)return detail.drag(x,y);
       const [span,low,high]=limits[view]??[.76,-.31,.4];
       // Let the framing offset decay in place, independently of the orbit.
       manual=true;
@@ -182,15 +192,17 @@ export function journey(camera,scene,soft,m,door,options){
           camera.fov=startFov+(fov-startFov)*k;
           if(through)passage.getPoint(outbound?k:1-k,camera.position);
           else camera.position.lerp(from,1-k);
-          target.lerpVectors(direction,endDirection,k).normalize().add(camera.position);
+          if(direction.dot(endDirection)<-.5)turnTo(target,direction,endDirection,k);
+          else target.lerpVectors(direction,endDirection,k).normalize();
+          target.add(camera.position);
         }else{
           camera.fov=fov;
           const speed=reduced.matches?1:1-Math.exp(-dt*12);
           yaw+=(pan-yaw)*speed;pitch+=(tilt-pitch)*speed;
           if(view==='room'){
-            // Orbit just in front of the desk rather than the window.
-            // This shorter arc stays inside both walls and below the lantern.
-            const radius=3.55;
+            if(Math.abs(yaw)>PI){
+              const next=wrapAngle(yaw);pan+=next-yaw;yaw=next;
+            }
             // Only reframe the untouched, centred room. The landing falls
             // below the normal crop. Keep the camera on its safe arc and
             // let the gaze follow at walking speed, never chase a jump.
@@ -210,11 +222,11 @@ export function journey(camera,scene,soft,m,door,options){
             // below the intervening beam, without moving the orbit back.
             const up=ease((-pitch-.2)/.62);
             const down=Math.atan2(pos[1]-look[1],pos[2]-look[2])+pitch+lower-.215*up;
-            camera.position.x+=radius*sin(yaw);
-            camera.position.z-=radius*(1-Math.cos(yaw));
+            roomOrbit(camera.position,yaw);
             camera.position.y+=pitch*.74+.105*up;
             camera.fov+=3*up;
             target.set(-sin(yaw+glance),-Math.tan(down),-Math.cos(yaw+glance)).add(camera.position);
+            detail.frame(target,dt);
           }else if(view==='outside'||view==='door'){
             target.sub(camera.position).applyEuler(orbit.set(pitch,yaw,0,'YXZ')).add(camera.position);
           }else{
@@ -237,8 +249,13 @@ export function journey(camera,scene,soft,m,door,options){
       orient();
     }
   };
-  const direct=Object.hasOwn(positions,options.direct);
+  const rear=options.direct==='rear';
+  const direct=rear||Object.hasOwn(positions,options.direct);
   if(options.replay||(!direct&&firstVisit()))api.go('entry');
+  else if(rear){
+    api.go('room',true);
+    api.drag(PI,.25);api.update(1,0);
+  }
   else api.go(direct?options.direct:options.desk?'desk':'room',true);
   return api;
 }

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {V,group,box,ring,post,mesh,branch,batch,contact,glow,surface,PI,sin} from '../core/studio.js';
+import {V,group,box,ring,post,mesh,branch,batch,contact,floorShadows,glow,surface,PI,sin} from '../core/studio.js';
 
 import {vapour} from './vapour.js';
 import {dressTimber,polished} from '../materials/timber.js';
@@ -31,17 +31,26 @@ function rangefinder(body,{finishes,vertexShader,fragmentShader,lettering},{elem
       if(finish==2)color+=grip*(.018+.044*rim+.027*glow);
       if(finish==0||finish==4)color+=grip*gold*(.048+.11*fresnel);
       gl_FragColor=vec4(color*light.x`);
-  const materials=new Map();
+  // Only the copy resting on the desk is rigid. All parts of its GLB
+  // share millimetre coordinates. Pass the original optical finish per
+  // face so the dials and glass can share one draw without interpolation.
+  const shell=new T.ShaderMaterial({
+    vertexShader:'attribute float metalId; flat out int finish;\n'+vertexShader
+      .replace('local = position;', 'finish=int(metalId); local = position;')
+      .replace('vec3(0.,0.,1.) * normalMatrix','normalize(vec3(0.,0.,1.) * normalMatrix)'),
+    fragmentShader:shader.replace('uniform int finish;', 'flat in int finish;'),
+    uniforms:shared
+  });
   body.traverse(part=>{
     if(!part.isMesh)return;
     const finish=finishes.indexOf(part.material.name);
-    if(!materials.has(finish))materials.set(finish,new T.ShaderMaterial({
-      vertexShader:vertexShader.replace('vec3(0.,0.,1.) * normalMatrix','normalize(vec3(0.,0.,1.) * normalMatrix)'),
-      fragmentShader:shader,uniforms:{...shared,finish:{value:finish}}
-    }));
+    if(finish<0)throw Error('Unknown camera finish');
+    const ids=new Uint8Array(part.geometry.attributes.position.count).fill(finish);
+    part.geometry.setAttribute('metalId',new T.BufferAttribute(ids,1));
     part.material.dispose();
-    part.material=materials.get(finish);
+    part.material=shell;
   });
+  batch(body.children[0]);
   const skyTarget=new T.Vector4(),keyTarget=V();
   return (e,k)=>{
     sky.lerp(skyTarget.set(e.lamp,e.cold,e.cloud,+!e.night),k);
@@ -50,8 +59,9 @@ function rangefinder(body,{finishes,vertexShader,fragmentShader,lettering},{elem
 }
 
 function shelving(scene,m,soft){
-  cabinet(scene,m,soft);
+  const shelf=cabinet(scene,m,soft);
   const alcove=group(scene,-2.74,0,.52,'decor');
+  const shadows=[[-2.74,.014,.58,2,1.23],[2.63,.014,.58,2.83,1.43]];
   // Thin rails and joined legs leave the floor visible beneath the pine.
   box(alcove,m.wood,0,.85,0,1.44,.08,.63,.016);
   box(alcove,m.oak,0,.794,0,1.37,.04,.57,.009);
@@ -59,7 +69,7 @@ function shelving(scene,m,soft){
     for(const a of [-1,1]){
       box(alcove,m.wood,s*.59,.39,a*.222,.078,.78,.078,.008);
       box(alcove,m.brass,s*.59,.03,a*.222,.08,.06,.08,.005);
-      contact(alcove,soft,s*.59,.005,a*.222,.43,.41);
+      shadows.push([alcove.position.x+s*.59,.005,alcove.position.z+a*.222,.43,.41]);
     }
     box(alcove,m.wood,0,.738,s*.224,1.19,.085,.042,.008);
     box(alcove,m.oak,s*.59,.22,0,.049,.052,.44,.006);
@@ -80,14 +90,13 @@ function shelving(scene,m,soft){
   dressTimber(alcove);
   batch(alcove);
   const scroll=hangingScroll(scene,m);
-  contact(scene,soft,-2.74,.014,.58,2,1.23);
-  contact(scene,soft,2.63,.014,.58,2.83,1.43);
-  for(const x of [1.88,3.38])contact(scene,soft,x,.014,.74,.59,.43);
-  return (t,e)=>{
+  for(const x of [1.88,3.38])shadows.push([x,.014,.74,.59,.43]);
+  floorShadows(scene,soft,shadows);
+  return {shelves:[shelf,alcove],stir(t,e){
     drift.value=e.daylight.flutter.value.x*1.12;
     const angle=.0034*(.21+Math.abs(e.gust))*sin(1.27*t-.38)+.07*drift.value;
     scroll.rotation.x=T.MathUtils.clamp(angle,-.012,.012);
-  };
+  }};
 }
 
 // Shen Zhou, Twelve Views of Tiger Hill, Suzhou, leaf 1 (CMA 1964.371.1).
@@ -206,15 +215,14 @@ function deskMat(m,soft,pool,onDesk){
 }
 
 export function study(scene,m,soft,qy,glass,mechanics){
-  const stir=shelving(scene,m,soft);
+  const {shelves,stir}=shelving(scene,m,soft);
   const desk=group(scene,0,0,1.67,'desk');
-  contact(desk,soft,0,.015,0,5.2,2.98,.49);
+  const shadows=[[0,.015,0,5.2,2.98,.49]];
   for(const s of [-1,1]){
     for(const a of [-1,1]){
       box(desk,m.wood,1.412*s,.395,.551*a,.152,.766,.152,.011);
       box(desk,m.brass,1.412*s,.027,.551*a,.155,.03,.155);
-      contact(desk,soft,1.412*s,.017,.551*a,.61,.52,.74);
-      contact(desk,soft,1.412*s,.016,.551*a,.322,.33,.91);
+      shadows.push([1.412*s,.017,.551*a,.61,.52,.74],[1.412*s,.016,.551*a,.322,.33,.91]);
     }
     box(desk,m.oak,1.412*s,.215,0,.083,.084,1.04,.006);
     // A continuous curved apron flares into each leg. The upper edge
@@ -229,6 +237,7 @@ export function study(scene,m,soft,qy,glass,mechanics){
     apron.computeVertexNormals();
     mesh(desk,apron,m.wood,0,.723,.551*s);
   }
+  floorShadows(desk,soft,shadows);
   polished(box(desk,m.wood,0,.829,0,3.32,.062,1.449,.014));
   const pool={value:0},onDesk={value:1};
   box(desk,deskMat(m,soft,pool,onDesk),0,.866,0,3.1,.012,1.26,.006);
@@ -351,7 +360,7 @@ export function study(scene,m,soft,qy,glass,mechanics){
   let steep=0,heat=1;
   const thread=new T.Color(),wheat=new T.Color(0xffd297),plum=new T.Color(0xe9c0bf);
   const amber=new T.Color(0xffb559),midwinter=new T.Color(0xff9e47);
-  return {mac:chassis,camera,bookmark,table:desk,cupStand,props:[lamp,mac],remember,
+  return {shelves,mac:chassis,camera,bookmark,table:desk,cupStand,props:[lamp,mac],remember,
     tea(){steep=1.8;heat=1},
     cool(age,cold){heat=Math.exp(-age*(.009+.004*cold))},
     sheen(){sweep.value=0},

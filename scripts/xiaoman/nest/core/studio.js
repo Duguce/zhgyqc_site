@@ -157,6 +157,18 @@ export function contact(p,map,x,y,z,w,d,opacity=.67){
   pad.rotation.x=-PI/2;
   return pad;
 }
+// Fixed shadows on one surface share the same tint and depth test. Bake
+// the falloff strength into each quad, leaving moving paw pads independent.
+export function floorShadows(p,map,patches){
+  const parts=patches.map(([x,y,z,w,d,opacity=.67])=>{
+    const g=new T.PlaneGeometry(w,d).rotateX(-PI/2).translate(x,y,z);
+    const rgba=new T.Float32BufferAttribute(new Float32Array(16).fill(1),4);
+    for(let i=0;i<4;i++)rgba.setW(i,opacity);
+    return g.setAttribute('color',rgba);
+  });
+  const mat=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,color:0x160e16,vertexColors:true});
+  return mesh(p,mergeGeometries(parts),mat,0,0,0);
+}
 export function glow(p,map,x,y,z,r,opacity=.38){
   const halo=new T.Sprite(new T.SpriteMaterial({map,opacity,color:0xff9d32,blending:T.AdditiveBlending,depthWrite:false}));
   halo.position.set(x,y,z);halo.scale.setScalar(r);p.add(halo);return halo;

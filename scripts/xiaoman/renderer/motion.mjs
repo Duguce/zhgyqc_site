@@ -17,7 +17,7 @@ function distance(u,n) {
 
 // A path is parameterised by unwrapped stride phase. Varying the clock
 // never changes the coordinates of a supporting foot, even mid-turn.
-export function journey(origin,length,angle,tempo=1) {
+export function journey(origin,length,angle,tempo=1,guide) {
   const {x,z,yaw}=origin;
   const n=Math.max(2,Math.ceil(Math.abs(length)/1.17+Math.abs(angle)/.54)+edge);
   let end=n,brake=null,u=-.29,rate=1,accel=0,diagonal=0;
@@ -29,6 +29,8 @@ export function journey(origin,length,angle,tempo=1) {
       d=brake.d+brake.v*edge*(r-integral(r));
     }
     const s=d/(n-edge),a=yaw+angle*s;
+    // A guided turn and all four paw anchors must sample one curve.
+    if(guide)return guide(s,a);
     const radius=angle?length/angle:0;
     return {x:x+(angle?radius*(cos(yaw)-cos(a)):length*s*sin(yaw)),
       z:z+(angle?radius*(sin(a)-sin(yaw)):length*s*cos(yaw)),yaw:a};

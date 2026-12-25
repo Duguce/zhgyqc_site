@@ -183,8 +183,12 @@ export function foundation(scene,m,landscape){
       const shelter=(1-smooth(depth,0,2.44))*house*(1-smooth(x,4.1,5));
       const shadow=1-.51*seat*(1-smooth(Math.abs(y-foot-.15),.16,.61))*
         (.47+.53*smooth(z,.52,1.08));
-      const value=(1+(tone-1)*Math.min(1,relief))*(.94-.44*shelter)*(1-.97*crack)*shadow;
-      const moss=heel*support*smooth(4*knuckle+crack,-.24,.66);
+      // The north edge of each seat traps damp fines at the stone / rock
+      // seam. Fade with distance from the actual two masonry courses.
+      const toeGap=house>.5?Math.min(Math.abs(z-2.24),Math.abs(z-6.66)):Math.abs(z-4.79);
+      const socket=seat*(1-smooth(toeGap,.34,.93))*(1-smooth(Math.abs(y+.84),.16,.62));
+      const value=(1+(tone-1)*Math.min(1,relief))*(.94-.44*shelter)*(1-.97*crack)*shadow*(1-.61*socket);
+      const moss=(heel*support+.69*socket)*smooth(4*knuckle+crack,-.24,.66);
       colors.push(value*(.97-.21*moss),value,value*(1.03-.21*knuckle-.36*moss));
       if(row>-capRows&&j){
         const i=positions.length/3-1;

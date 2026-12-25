@@ -1,6 +1,8 @@
 // Stops are in room metres. The rug is the only safe place to jump.
 // The two outside lanes keep a tail's length clear of the desk legs.
-export const landing=[-1.723,3.55,0];
+// Lie at a three-quarter angle facing the open side of the rug. This
+// leaves the inside hind foot in position for the first returning step.
+export const landing=[-1.723,3.55,1];
 export const walks={
   rug:{path:[],beats:[['Stretch',2.36],['Lie',5.2],['Curl',9],['Stand',1.6]]},
   pine:{path:[[-2.68,3.17],[-2.73,1.38,Math.PI]],

@@ -2,6 +2,19 @@ import * as T from 'three';
 import {random} from '../core/studio.js';
 import {sunVisibility} from './atmosphere.js';
 
+// The sun and window shaft are the first and second shadow casters, in
+// that order. Outside a directional shadow map Three assumes full sun.
+// For the narrow shaft that creates a hard diagonal across the rear wall.
+// The 1.54 m opening fits inside the central 24% radius of its map.
+// Feather only that light to black in the unused margin. Keep the wide
+// key, room fill, exterior materials and the original texel pitch intact.
+export const roomLights=T.ShaderChunk.lights_fragment_begin.replace(
+  /directionalLightShadow\s*=\s*directionalLightShadows[^;]+;/,`$&
+    #if UNROLLED_LOOP_INDEX == 1
+      directLight.color*=1.-smoothstep(.265,.44,length(vDirectionalShadowCoord[1].xy-.5));
+    #endif
+  `);
+
 // A single depth-tested batch, clipped to the column of air behind the
 // moon window. Sample the existing packed shadow depth once per mote.
 function dust(scene,bind){
@@ -158,6 +171,15 @@ export const aperture=`
   float reedShade(vec2 q,float blur){
     return smoothstep(-blur,blur,abs(q.x)-.88)*smoothstep(-blur,blur,q.y-blindHeight);
   }
+  // A grazing reflection sees the two openwork cheeks through the wax.
+  // Mirror the actual 34 mm uprights and 220 mm pitch. Thin bars wash
+  // out before the wider circular border as the reflected ray spreads.
+  float muntins(vec2 p,float blur){
+    p=abs(p);
+    float post=min(abs(p.x-1.12),min(abs(p.x-1.32),abs(p.x-1.421)));
+    float rail=max(max(1.12-p.x,p.y-.66),abs(mod(p.y+.11,.22)-.11));
+    return (1.-smoothstep(.01,.019+blur,min(post,rail)))*.032/(.032+blur);
+  }
   // A broad lobe of sky light remains on wet days. Project the darker
   // cheeks of the frame with a much softer edge than the direct sun.
   vec3 windowWash(vec3 p){
@@ -165,13 +187,16 @@ export const aperture=`
     vec2 q=p.xy+ray*p.z;
     float dist=length(q-vec2(0.,2.17));
     float wash=1.-smoothstep(.63,2.72,dist);
-    float shade=reedShade(q+.336*ray,.17+.07*p.z);
+    float blur=.17+.07*p.z;
+    float shade=reedShade(q+.336*ray,blur);
+    wash*=1.-muntins(q-vec2(0.,2.17),blur);
     vec3 sky=vec3(.124,.18,.237)+vec3(.13,.156,.172)*climate.w;
     sky=mix(sky,vec3(.045,.086,.167),bounceLight.z);
     return wash*(1.-.68*shade)*sky*(climate.x+.69*bounceLight.z);
   }
   vec3 sunTint(){
-    return mix(vec3(1.,.54,.24),vec3(1.,.92,.78),smoothstep(.39,.84,sunlight.y));
+    vec3 low=vec3(1.,.55,.26)+vec3(0.,.112,.105)*bounceLight.y;
+    return mix(low,vec3(1.,.92,.78),smoothstep(.31,.84,sunlight.y));
   }
   float windowLight(vec3 p){
     vec2 spot=p.xy+vec2(-sunlight.x,sunlight.y)*p.z-vec2(0.,2.17);
@@ -180,10 +205,16 @@ export const aperture=`
     #ifdef USE_SHADOWMAP
       vec3 face=normalize(upNormal);
       vec3 q=(windowProjection*vec4(p+face*.005,1.)).xyz;
-      float blur=.0023+.0029*p.z;
-      // Cast taps along the actual wall or floor, not into the receiver.
-      vec3 a=(abs(face.x)>.5?windowProjection[1]:windowProjection[0]).xyz*blur;
-      vec3 b=(abs(face.z)>.5?windowProjection[1]:windowProjection[2]).xyz*blur/max(.36,sunlight.y);
+      float blur=.0023+.0034*p.z;
+      // Incline the kernel along the receiver. Rotate the four outer
+      // taps off the timber axes so a fine slat cannot cover three at
+      // once. The same five depth samples resolve desk, wall and floor.
+      vec3 dir=vec3(-sunlight.x,sunlight.y,-1.);
+      float tilt=max(.34,abs(dot(face,dir)));
+      vec3 u=(abs(face.x)>.5?windowProjection[1]:windowProjection[0]).xyz*blur;
+      vec3 v=(abs(face.z)>.5?windowProjection[1]:windowProjection[2]).xyz*blur/tilt;
+      vec3 a=.91*u+.42*v;
+      vec3 b=.91*v-.42*u;
       float lit=2.*texture2DCompare(windowDepth,q.xy,q.z-.0003);
       lit+=texture2DCompare(windowDepth,q.xy+a.xy,q.z+a.z-.0003);
       lit+=texture2DCompare(windowDepth,q.xy-a.xy,q.z-a.z-.0003);

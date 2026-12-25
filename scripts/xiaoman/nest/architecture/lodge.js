@@ -4,6 +4,7 @@ import {dressTimber,polished} from '../materials/timber.js';
 import {elevation,spandrel,frieze} from './joinery.js';
 import {carvings} from '../materials/carving.js';
 import {lanterns} from './lanterns.js';
+import {shelter} from './sightlines.js';
 import {roof} from './roof.js';
 import {footing,bridge} from './structure.js';
 import {interior} from '../interior/interior.js';
@@ -153,15 +154,17 @@ export function lodge(scene,m,soft,maps){
   const updateLamps=lanterns(house,m,soft,maps);
   dressTimber(house);
   batch(house);
+  const reveal=shelter(tiles,walk,house,trim);
   house.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true});
   const slide=entrance(scene,m,carving);
-  return {slide,light(camera,warm,t,wind,dt){
+  return {building:house,slide,light(camera,warm,t,wind,dt){
     // The roof skin and bridge are fully occluded behind the ceiling and
     // closed wall. Keep the eave lining visible through the moon window.
     // Render both during the shadow bake, even on a direct room visit.
     const {x,z}=camera.position;
-    const behindWall=!warm&&x>-3.2&&z>.9;
+    const behindWall=!warm&&z>.9&&(x>-3.2||x>-4.25&&!m.opening.value);
     tiles.visible=walk.visible=supports.visible=!behindWall;
+    reveal(camera,warm||behindWall);
     updateLamps(behindWall,t,wind,dt);
     m.doorPaper.emissiveIntensity=.024+.39*m.weather.y;
     m.transom.emissiveIntensity=.012+.19*m.weather.x+.35*m.weather.y;

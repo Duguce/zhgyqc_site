@@ -32,7 +32,7 @@ export function boughs(parent,mat,base,x,y,z,h,yaw,shrub,flip){
         fork.z+h*(r*s+across*c));
       // Take only the upper spray. Feather the cut into the parent limb.
       uv.setXY(j,.182+a*.178,.809+b*.183);
-      light.setXYZW(j,.14+.54*b+.19*tip+.09*a*seed,Math.min(1,flex+.61*tip+.19*b),Math.min(1,b*4),1);
+      light.setXYZW(j,.14+.54*b+.19*tip+.09*a*seed,Math.min(1,flex+.61*tip+.19*b),Math.min(1,b*4,5*(1-tip)),1);
     }
     g.computeVertexNormals();
     mesh(parent,g,mat,x,y,z).rotation.y=yaw;
@@ -128,10 +128,29 @@ function pineFrame(parent,mat,base,x,y,z,h,yaw,flip){
     q.z+=depth*h;
     return q;
   }
+  const spray=[];
   function vertex(q,tone,bend,leaf=false){
     positions.push(q.x,q.y,q.z);
     tex.push(leaf?.14:-1,-tone);flex.push(bend);
     return flex.length-1;
+  }
+  // Fold a small, asymmetrical cap around the living end of the branch.
+  // Its skirt tapers within the atlas, never right at the edge of a quad.
+  // The tips below are still geometry, visible through the gaps and from
+  // above. Vary the azimuth rather than pivoting towards the viewer.
+  function tuft(q,k,r){
+    const c=cos(k),s=sin(k);
+    for(let j=0;j<=3;j++)for(let i=0;i<=6;i++){
+      const u=i/3-1,v=j/3,edge=u*u;
+      const a=r*u*(1+.13*sin(k+u)),b=r*(.32*v+.21*edge-.17);
+      const p=q.clone();
+      p.x+=c*a-s*b;p.z+=c*b+s*a;
+      p.y+=r*(v*(.79-.29*edge)+.079*sin(4*u+k)-.19);
+      const n=vertex(p,0,.043*v,true);
+      tex[n*2]=.179+.17*u;tex[n*2+1]=.81+.177*v;
+      spray.push([n,.21+.56*v+.13*edge,Math.min(1,3*v,4*(1-edge))]);
+      if(i&&j)faces.push(n-8,n-7,n,n-8,n,n-1);
+    }
   }
   function limb(path,radius,tip,n=6){
     if(near&&path.length>2)path=new T.CatmullRomCurve3(path).getPoints((path.length-1)*3);
@@ -183,7 +202,8 @@ function pineFrame(parent,mat,base,x,y,z,h,yaw,flip){
         const root=branch[3+i];
         const tip=root.clone().add(new T.Vector3((flip?1:-1)*.033,.027+.011*sin(i*11),.035*cos(i*2.7)).multiplyScalar(h));
         limb([root,tip],.003,.0006);
-        needles(root,tip,i+x,.017);
+        needles(root,tip,i+x,.017,10);
+        if(i%2)tuft(tip,i*2.37+x,h*(.067+.014*sin(i)));
       }
     }
   }
@@ -200,8 +220,12 @@ function pineFrame(parent,mat,base,x,y,z,h,yaw,flip){
       if(near){
         const fork=b.clone().add(new T.Vector3(.044*out,.044,-.038*sign).multiplyScalar(h));
         limb([b,fork],.004,.001);
-        for(let j=3;j<6;j++)needles(path[j],path[j+1],kink+j,.023,7);
-        needles(b,fork,kink+2,.019);
+        for(let j=3;j<6;j++)needles(path[j],path[j+1],kink+j,.023,5);
+        needles(b,fork,kink+2,.019,9);
+        tuft(c,kink,h*(.058+.011*kink));
+        tuft(path[5],1.67+kink,h*.044);
+        tuft(path[4],.53-kink,h*(.051+.011*kink));
+        if(i>2)tuft(fork,1.15+kink,h*.051);
         continue;
       }
       if(i===2&&sign>0){
@@ -227,5 +251,6 @@ function pineFrame(parent,mat,base,x,y,z,h,yaw,flip){
   g.setIndex(faces);g.computeVertexNormals();
   const light=foliage(g);
   for(let i=0;i<flex.length;i++)light.setXYZ(i,.52,flex[i],1);
+  for(const [i,exposure,alpha] of spray)light.setXYZW(i,exposure,flex[i],alpha,1);
   mesh(parent,g,mat,x,y,z).rotation.y=yaw;
 }

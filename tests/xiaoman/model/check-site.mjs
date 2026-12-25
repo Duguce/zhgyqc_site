@@ -2,6 +2,7 @@
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import './check-trail.mjs';
+import './check-sightlines.mjs';
 import './check-finishes.mjs';
 import {createRequire} from 'node:module';
 import {journey} from '../../../scripts/xiaoman/nest/interaction/journey.js';
@@ -184,6 +185,7 @@ assert.ok(ice>0);
 for(const [goal,jump,height] of [['sleep','down',.012],['table','up',.872]]){
   pet.rest();
   const phases=new Set();
+  const support=new Map();
   for(let i=0;i<1200&&pet.phase!==goal;i++){
     pet.tick(1/60,env);
     phases.add(pet.phase);
@@ -191,9 +193,23 @@ for(const [goal,jump,height] of [['sleep','down',.012],['table','up',.872]]){
       assert.ok(footprints.every(disc=>!disc.visible),'Airborne paw shadow');
     assert.ok(pet.root.position.y>=.012-1e-6);
     for(const leg of pet.actor.rig.legs)assert.ok(leg.toe.matrixWorld.elements.every(Number.isFinite));
+    if(pet.phase==='finish'){
+      // The rig updates in isolation. Restore room metres to catch an
+      // outside paw straying off the mat on the curved return.
+      for(const [j,leg] of pet.actor.rig.legs.entries()){
+        const toe=vec().setFromMatrixPosition(leg.toe.matrixWorld).multiplyScalar(.168).add(pet.root.position);
+        assert.ok(toe.z>1.07&&toe.z<1.5,'Paw outside the landing strip');
+        if(pet.actor.contacts[j]?.arc!==0){support.delete(j);continue}
+        const planted=support.get(j);
+        if(planted)assert.ok(Math.hypot(toe.x-planted.x,toe.z-planted.z)<.0001,'Planted paw drift');
+        support.set(j,toe);
+      }
+    }
+    if(goal==='table')assert.ok(i<12*60,'Rug recall exceeded 12 s');
     frames++;
   }
   assert.ok(phases.has(jump),[...phases].join(','));
+  if(goal==='table')assert.ok(phases.has('finish'));
   assert.equal(pet.phase,goal);
   assert.ok(Math.abs(pet.root.position.y-height)<1e-5);
 }
@@ -220,7 +236,7 @@ const simulate=(seconds,changes={})=>{
   const weather={...sunny,sun:.64,direct:.83,...changes};
   for(let i=0;i<seconds*30;i++)pet.tick(1/30,weather);
 };
-for(let i=0;i<600&&pet.phase!=='table';i++)pet.tick(1/30,sunny);
+for(let i=0;i<12*30&&pet.phase!=='table';i++)pet.tick(1/30,sunny);
 assert.equal(pet.phase,'table');
 simulate(5.6,{term:'xiaoman'});
 assert.equal(pet.actor.mood,'Happy');
@@ -246,7 +262,7 @@ assert.equal(pet.actor.mode,'Curl');
 pet.watch(pointer);
 simulate(1/30,{cold:1,temp:-8,night:true});
 assert.equal(pet.phase,'wake');
-for(let i=0;i<600&&pet.phase!=='table';i++)pet.tick(1/30,{...cold,alive:false,night:true});
+for(let i=0;i<12*15&&pet.phase!=='table';i++)pet.tick(1/15,{...cold,alive:false,night:true});
 assert.equal(pet.phase,'table');
 // Walk the actual rig in room metres. Check every step around the desk,
 // including a manual recall halfway down the longer right-hand lane.

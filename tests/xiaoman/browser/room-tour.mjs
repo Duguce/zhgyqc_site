@@ -212,8 +212,18 @@ export async function roomTour({page,baseURL,shot,ready,escape,click,command}){
         }
       }
     }
-    tour.go('room',true);tour.update(0,0);
+    tour.go('room',true);tour.drag(Math.PI,.25);tour.update(1,0);
+    if(camera.getWorldDirection(camera.position.clone()).z<.95)throw Error('Rear wall unreachable');
   });
+  // The rear elevation has no commands. Inspect it without hijacking a
+  // single click or sending the visitor back to the site on Escape.
+  const {width,height}=page.viewportSize();
+  await page.mouse.dblclick(width*.47,height*.59);
+  await page.waitForFunction(()=>retreat.tour.focused&&retreat.camera.fov<25);
+  await shot('rear-detail');
+  await escape();
+  await page.waitForFunction(()=>!retreat.tour.focused&&retreat.camera.fov>48);
+  await ready('room');
   await command('Look outside');await ready('outside');
   await command('Replay arrival');await page.waitForTimeout(3000);await shot('approach');
   await escape();

@@ -68,14 +68,22 @@ export const paperLight=`
   seam=min(seam,max(abs(q.x-.154),q.y-.155));
   seam=min(seam,max(abs(q.x-.095),q.y-.088));
   seam=min(seam,max(abs(q.y-.095),q.x-.102));
+  // The short return rails terminate at the side uprights. Keep the
+  // adhesive shadows on each moving leaf, including the centre keys.
+  float sideRail=min(abs(q.y-.528),abs(q.y-.105));
+  float keyRail=min(abs(q.y-.463),abs(q.y-.18));
+  seam=min(seam,max(sideRail,.33-q.x));
+  seam=min(seam,max(keyRail,abs(q.x-.281)-.031));
+  seam=min(seam,max(q.y,abs(q.x-.17)-.067));
   float openPaper=smoothstep(.005,.045,seam);
   float along=abs(housePos.z-2.8);
   float reveal=1.-smoothstep(.72,1.01,along);
   float canopy=pineShade(housePos);
-  float fibre=(.70+.30*openPaper)*(1.+.42*patina-.21*pulp);
+  float fibre=(.64+.36*openPaper)*(1.+.42*patina-.21*pulp);
   float skylight=climate.x*reveal*(1.-.73*canopy);
   float warm=max(0.,bounceLight.y);
-  vec3 through=mix(vec3(.20,.225,.24),vec3(.71,.361,.117),warm);
+  vec3 through=mix(vec3(.21,.263,.326),vec3(.71,.361,.117),warm);
+  through+=vec3(.08,.135,.21)*climate.w;
   float upper=smoothstep(1.06,2.81,housePos.y);
   float head=smoothstep(2.34,2.83,housePos.y);
   diffuseColor.rgb*=fibre*(.72+.25*reveal-.39*canopy-.2*head);
@@ -86,6 +94,11 @@ export const paperLight=`
   totalEmissiveRadiance*=fibre*reveal*(1.-.28*smoothstep(.34,.83,q.y))*(1.-.19*bounceLight.x);
   totalEmissiveRadiance+=fibre*through*skylight*(.33+.67*upper);
   totalEmissiveRadiance+=vec3(.86,.36,.096)*fibre*glaze;
+  // The inner sheet faces the cool night sky through the sheltered
+  // gallery. Warm light still spreads inward from the two lanterns.
+  float inner=max(0.,upNormal.x)*bounceLight.z;
+  totalEmissiveRadiance*=1.-inner*vec3(.43,.29,.11)*(1.-glaze);
+  totalEmissiveRadiance+=inner*vec3(.027,.052,.092)*upper*fibre*reveal;
   totalEmissiveRadiance*=1.-.36*head;
 `;
 

@@ -3,6 +3,7 @@ import {routine,habits} from './routine.mjs';
 import * as T from 'three';
 import {V,group,contact} from '../core/studio.js';
 import {resident} from '../../renderer/actor.js';
+import {journey,wrap} from '../../renderer/motion.mjs';
 import {lighting} from '../../renderer/lighting.js';
 
 // Local reflected light on the existing hand-painted surfaces. Keep the
@@ -79,8 +80,16 @@ export function friend(scene,asset,soft){
   const tail=contact(root,soft,0,.003,0,.39,.29,.42);
   const paws=actor.rig.legs.map(()=>contact(root,soft,0,.004,0,.123,.11,.81));
   const shade=contact(root,soft,0,.002,0,.915,.622,.79);
-  const table=V(0,.872,1.21),edge=V(-.392,.872,1.231),rug=V(landing[0],.012,landing[1]);
-  const heading=Math.atan2(rug.x-edge.x,rug.z-edge.z);
+  const table=V(0,.872,1.21),rug=V(landing[0],.012,landing[1]);
+  // Leave the rear margin of the mat clear even for the outside forepaw.
+  // The shorter radius near the end brings the hips square to the book
+  // without stopping to pivot or sliding the feet after the last step.
+  const edge=V(-.28,table.y,1.306);
+  const home=Math.atan2(edge.x-rug.x,edge.z-rug.z);
+  const homeArc=(s,yaw)=>({
+    x:edge.x/size*(1-s)**2*(1+1.42*s),
+    z:(edge.z-table.z-.117*s)/size*(1-s),yaw
+  });
   // Scale the flight to the distance, accounting for the rig's own .77-unit lift.
   const seconds=.76;
   const arc=.5*9.81*seconds**2-4*.77*size;
@@ -134,7 +143,18 @@ export function friend(scene,asset,soft){
     if(plan){
       actor.idle=0;
       const follow=1-Math.exp(-dt*7);
-      if(plan==='birds'&&e.bird!=null)interest.x+=(e.bird*.84-interest.x)*follow;
+      if(plan==='birds'&&e.bird!=null){
+        interest.x+=(e.bird*.84-interest.x)*follow;
+        interest.y+=(.56-.047*e.bird*e.bird+.042*Math.sin(3.14*e.bird)-interest.y)*follow;
+      }
+      if(plan==='reading'){
+        // Follow a short line on the open page, then look back to
+        // the left margin. The lids follow the lowered eyes in actor.
+        const line=(waiting-9)%5.1;
+        const read=T.MathUtils.smoothstep(line,.46,2.82)-T.MathUtils.smoothstep(line,3.44,3.98);
+        interest.x+=(-.21+.39*read-interest.x)*follow;
+        interest.y+=(-.46-.09*read-interest.y)*follow;
+      }
       if(plan==='leaf'&&e.leaf){
         interest.x+=(Math.tanh(e.leaf.x)*.78-interest.x)*follow;
         interest.y+=(Math.tanh(e.leaf.y-1.3)*.72-interest.y)*follow;
@@ -192,11 +212,15 @@ export function friend(scene,asset,soft){
     autoRest=false;waiting=0;release();
     if(phase==='table'){
       // Approach along the back edge and clear the desk in a single bound.
-      actor.move(edge.x/size,(edge.z-table.z)/size,heading);
+      actor.move(edge.x/size,(edge.z-table.z)/size,home-Math.PI);
       begin('approach');
-    }else if(phase==='sleep'){
-      actor.act('Stand');begin('wake');
-    }
+    }else if(phase==='sleep')wake();
+  }
+  function wake(){
+    // move already raises a resting rig before starting its first step.
+    // Avoid restarting the same Stand transition after a fixed delay.
+    actor.speed=1.94;
+    actor.move(0,0,home);begin('wake');
   }
   function travel(dt,e){
     age+=dt;
@@ -207,16 +231,16 @@ export function friend(scene,asset,soft){
         // skeleton update and rendering the contact shadows.
         root.position.copy(table);
         actor.loc.x=edge.x/size;actor.loc.z=(edge.z-table.z)/size;
-        actor.move(0,0,0);begin('finish');
+        actor.route=journey(actor.loc,.31/size,wrap(-actor.loc.yaw),actor.speed,homeArc);
+        begin('finish');
       }else{
-        actor.move(0,0,0);begin('settle');
+        actor.move(0,0,landing[2]);begin('settle');
       }
     }else if(phase==='approach'&&!actor.busy()){
-      edge.copy(root.position).addScaledVector(V(actor.loc.x,0,actor.loc.z),size);
       actor.loc.x=actor.loc.z=0;root.position.copy(edge);
       actor.act('Jump');begin('down');
-    }else if(phase==='wake'&&age>1){
-      actor.move(0,0,Math.atan2(edge.x-rug.x,edge.z-rug.z));begin('turn');
+    }else if(phase==='wake'&&(actor.gait||!actor.busy())){
+      begin('turn');
     }else if(phase==='turn'&&!actor.busy()){
       actor.act('Jump');begin('up');
     }else if(phase==='wander'){
@@ -224,13 +248,31 @@ export function friend(scene,asset,soft){
         const sleep=walk.rest;
         walk=null;actor.speed=1.72;nextWalk=clock+86;
         if(sleep)begin('settle');
-        else begin('wake');
+        else wake();
       }
     }else if(phase==='settle'&&walk&&!actor.busy()){
       actor.speed=1.94;begin('wander');
     }else if(phase==='settle'&&!actor.busy()){
       actor.act(e.cold>.51?'Curl':'Sleep');begin('sleep');
-    }else if(phase==='finish'&&!actor.busy())begin('table');
+    }else if(phase==='finish'&&!actor.busy()){
+      actor.speed=1.72;begin('table');
+    }
+  }
+  const rise={x:.46,y:.31},leap={fold:0};
+  function preparation(dt,e){
+    if(phase==='wake'&&!actor.target)actor.target=rise;
+    else if(phase!=='wake'&&actor.target===rise)actor.target=null;
+    if(phase!=='up'&&phase!=='down')return e;
+    // Predict this tick's jump phase. Tuck the front feet first, then
+    // reach them out before contact. The hind pads follow ~80 ms later.
+    const q=actor.jumpProgress+dt/actor.jumpDuration;
+    const smooth=T.MathUtils.smoothstep;
+    leap.front=.48*smooth(q,.19,.37)*(1-smooth(q,.45,.67));
+    leap.rear=.51*smooth(q,.29,.49)*(1-smooth(q,.6,.78));
+    leap.cushion=.57*smooth(q,.72,.79)*(1-smooth(q,.79,.96));
+    leap.pitch=(phase==='up'?-.075:.062)*leap.front+.12*leap.cushion;
+    leap.spread=.46*leap.rear;
+    return {...e,flight:leap};
   }
   function flight(){
     if(phase==='up'||phase==='down'){
@@ -239,6 +281,9 @@ export function friend(scene,asset,soft){
       root.position.lerpVectors(up?rug:edge,up?edge:rug,u);
       // Ballistic arc clears the tabletop in either direction.
       offset=arc*u*(1-u);
+      // The plume trails the direction change and settles after the paws.
+      const bend=(phase==='up'?-.036:.027)*Math.sin(2*Math.PI*u);
+      for(const joint of actor.rig.tail)joint.rotateX(bend+.026*leap.cushion);
     }
   }
   const surface=p=>phase==='wander'?carpetHeight(root.position.x+p.x,root.position.z+p.z)-root.position.y:0;
@@ -277,7 +322,14 @@ export function friend(scene,asset,soft){
       walk?.recall();
       waiting=0;release();
       if(phase==='sleep'&&action==='Pet')rest();
-      else if(phase==='table')actor.act(action);
+      else if(phase==='table'){
+        // Tea and the lamp sit left of the book at different heights.
+        // A live pointer and the viewfinder always own the gaze first.
+        if(!subject&&!actor.target&&(action==='Sniff'||action==='Listen')){
+          actor.target=pointer={x:-.82,y:action==='Sniff'?-.32:.46};tracking=1.32;
+        }
+        actor.act(action);
+      }
     },
     tick(dt,e,entryTime=null,eye,feather){
       if(walk&&(!e.observe||e.paused||e.holo||e.reading||e.scene!=='Room'||entryTime!==null)&&!walk.rest)walk.recall();
@@ -290,7 +342,7 @@ export function friend(scene,asset,soft){
       model.parent=null;
       const shot=subject?.tick(dt,e.night,phase==='table');
       if(subject?.done)subject=null;
-      try{actor.tick(dt,e,shot)}finally{model.parent=parent}
+      try{actor.tick(dt,preparation(dt,e),shot)}finally{model.parent=parent}
       // place() restores the bones each tick. Filter the gust seen in
       // the leaves outside, with the free end of the tail trailing it.
       const free=phase==='table'&&!subject&&!e.paused&&actor.mode==='Stand';

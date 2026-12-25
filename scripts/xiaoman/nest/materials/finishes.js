@@ -1,6 +1,6 @@
 import {branches,soffit,paperLight} from '../lighting/atmosphere.js';
 import {firedClay,stone,seasonedWood,cliffMap,cliffSurface} from './patina.js';
-import {aperture} from '../lighting/daylight.js';
+import {aperture,roomLights} from '../lighting/daylight.js';
 import {woodSurface} from './timber.js';
 import {deck,dressedSteps,leafFall} from '../lighting/trail-light.js';
 import * as T from 'three';
@@ -38,6 +38,7 @@ export function finishes(m,maps,daylight,weights){
     mat.onBeforeCompile=shader=>{
       const paving=mat===m.paving;
       const cliff=kind==='granite'&&mat.vertexColors;
+      if(!exposed)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',roomLights);
       Object.assign(shader.uniforms,{climate,film,sunlight,bounceLight:daylight.bounce,opening,lampBounce,variation:{value:contrast},baked:{value:maps.irradiance}});
       if(shaded)Object.assign(shader.uniforms,{crown:{value:maps.penjing},flutter:daylight.flutter});
       if(plane==='floor'||plane==='inside'||kind==='nap'){
@@ -118,10 +119,14 @@ export function finishes(m,maps,daylight,weights){
           float skyRim=deskEdge*climate.x*max(0.,upNormal.y);
           totalEmissiveRadiance+=vec3(.032,.041,.055)*skyRim*(.63+.37*patina);
           float underside=max(0.,-upNormal.y)*smoothstep(2.7,3.72,housePos.y);
-          vec2 poolPos=housePos.xz-vec2(.93+2.3*bounceLight.y,2.5);
+          // Follow the sun patch on the actual rug. At a low angle
+          // the reflection moves along, and eventually beyond, the tie.
+          float travel=min(5.48,2.17/max(.35,sunlight.y));
+          vec2 poolPos=housePos.xz-vec2(sunlight.x,1.)*travel;
           float returnLight=underside/(1.+.18*dot(poolPos,poolPos));
           totalEmissiveRadiance+=diffuseColor.rgb*returnLight*
-            (vec3(.28,.17,.09)*climate.x+vec3(.59,.25,.075)*bounceLight.x);
+            (vec3(.34,.199,.09)*sunlight.z+vec3(.59,.25,.075)*bounceLight.x
+             +vec3(.036,.061,.094)*climate.x+vec3(.021,.047,.091)*bounceLight.z);
           // Pores on the unhandled beam faces stay matte. Filter the
           // intermittent plane tracks before the blades are subpixel.
           if(woodcut.y<-.25&&woodcut.y>-.5){
@@ -131,6 +136,13 @@ export function finishes(m,maps,daylight,weights){
             pores.y+=.067*tool;
             roughnessFactor=min(.95,roughnessFactor+.135+.11*tool+dust);
             diffuseColor.rgb*=1.+dust*vec3(.18,.32,.49)-.095*tool;
+            // A soft rebate shadow remains under the ceiling boards,
+            // while the cambered lower bead catches light from the bay.
+            float throat=smoothstep(3.858,3.983,housePos.y);
+            float cheek=1.-abs(upNormal.y);
+            diffuseColor.rgb*=1.-.32*throat*cheek;
+            totalEmissiveRadiance+=diffuseColor.rgb*(1.-throat)*max(0.,-upNormal.z)*
+              (.17+.57*rubbed)*spill*climate.x/(1.+.15*radius2);
           }
           // Light crossing the high paper screen grazes the web and the
           // cut shoulders. Preserve the dark line at the bearing.

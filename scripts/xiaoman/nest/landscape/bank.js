@@ -5,6 +5,38 @@ import {outcrop,grove,understory} from './landforms.js';
 import {lowMist} from './bedrock.js';
 import {group,batch} from '../core/studio.js';
 
+// One index buffer per material: foreground trough, rear slope, then
+// the two returns following the bend. Drop only whole hidden tails.
+// Both materials are unlit and cast no shadows. Recompute the range
+// for each camera, including the viewfinder and its capture target.
+function trimBank(part){
+  const g=part.geometry,p=g.attributes.position,indices=g.index.array;
+  const bands=[[],[],[],[]],bounds=bands.map(()=>new T.Box3());
+  const q=new T.Vector3(),frustum=new T.Frustum(),m=new T.Matrix4();
+  for(let i=0;i<indices.length;i+=3){
+    const a=indices[i],b=indices[i+1],c=indices[i+2];
+    const x=Math.max(p.getX(a),p.getX(b),p.getX(c));
+    const j=Math.min(p.getZ(a),p.getZ(b),p.getZ(c))<.1?0:x<-11?3:x<-6?2:1;
+    bands[j].push(a,b,c);
+    for(let n=i;n<i+3;n++)bounds[j].expandByPoint(q.fromBufferAttribute(p,indices[n]));
+  }
+  let end=0;
+  const ends=bands.map((a,i)=>{
+    bounds[i].expandByScalar(.19); // Wind excursion, including gusts.
+    indices.set(a,end);
+    return end+=a.length;
+  });
+  const door=new T.Box3(new T.Vector3(-4.8,0,1.82),new T.Vector3(-4.3,3,3.78));
+  part.onBeforeRender=(_,scene,camera)=>{
+    frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    q.setFromMatrixPosition(camera.matrixWorld);
+    const inside=Math.abs(q.x)<4.22&&q.z>.2&&q.z<7.4&&q.y>0&&q.y<4;
+    let i=inside&&!frustum.intersectsBox(door)?0:3;
+    while(i>0&&!frustum.intersectsBox(bounds[i]))i--;
+    g.setDrawRange(0,ends[i]);
+  };
+}
+
 export function bank(scene,maps,landscape,anchor){
   const land=group(scene);
   const leaves=map=>new T.MeshBasicMaterial({map,side:T.DoubleSide,alphaTest:.21});
@@ -46,6 +78,13 @@ export function bank(scene,maps,landscape,anchor){
           diffuseColor.a*=mix(coverage,smoothstep(.04,.87,coverage),.42*closePine);
           if(vMapUv.y<0.){
             sampledDiffuseColor.rgb=(vMapUv.x<0.?vec3(1.1,.72,.46):vec3(.46+vMapUv.x,1.,.31-vMapUv.x*.38))*(-vMapUv.y);
+            // Borrow a strip of real bark from the atlas stem. The
+            // irregular channels run up the trunk, never around it.
+            if(vMapUv.x<0.){
+              float flake=sin(19.*(place.x+.71*place.z)+2.6*sin(4.*place.y));
+              vec2 bark=vec2(.292+.006*flake,.592+.032*sin(place.y*4.2));
+              sampledDiffuseColor.rgb*=.53+min(1.55,texture2D(map,bark).g*3.6);
+            }
             diffuseColor.a=1.;
           }
         `:'#include <map_fragment>'}
@@ -68,10 +107,18 @@ export function bank(scene,maps,landscape,anchor){
         ${pine?'':`
           // Damp joints darken below the treeline. Break up the green on
           // outward-facing ledges, keeping holes in the silhouette clear.
-          float bed=layer(place.xy*vec2(2.8,3.4)+.41*place.z+sampledDiffuseColor.rg*3.1);
+          vec2 face=vec2(place.x-.68*place.z,place.y);
+          float bed=layer(face*vec2(2.8,3.4)+sampledDiffuseColor.rg*3.1);
           float fissure=smoothstep(.14,.48,bed)*smoothstep(.24,.87,stand.x);
           gl_FragColor.rgb*=1.-fissure*(.067+.19*conditions.z)*(1.-density);
           gl_FragColor.rgb=mix(gl_FragColor.rgb,gl_FragColor.rgb*vec3(.87,1.014,.85),fissure*(1.-conditions.w)*(1.-density));
+          // A broken mineral grain follows the joints on the near bank.
+          // Filter it away before a line shrinks below one pixel.
+          float detail=(1.-smoothstep(.018,.081,length(fwidth(face))))*(1.-density);
+          float fleck=texture2D(grain,face*vec2(.226,.153)+.012*bed).g-.5;
+          float line=abs(fract(face.x*1.68-.37*face.y+.31*bed+.19*fleck)-.5);
+          float split=(1.-smoothstep(.013,.087,line))*smoothstep(.09,.28,bed);
+          gl_FragColor.rgb*=1.+detail*(.22*fleck-.24*split*(1.-conditions.w));
           float hem=min(vMapUv.x,1.-vMapUv.x);
           gl_FragColor.a*=smoothstep(0.,.004+.16*density,hem);
         `}`);
@@ -131,7 +178,7 @@ export function bank(scene,maps,landscape,anchor){
 
   // Turn the trunk towards the approach so that it stays in view as
   // the eye passes the rock. The roots tuck into the near buttress.
-  grove(land,pines,-6.64,-3.48,.03,4.29,-2.17,false,true,.43);
+  grove(land,pines,-6.64,-3.48,.03,4.29,-1.81,false,true,.43);
   grove(land,pines,-8.93,-2.84,6.48,6.2,-2.36);
   grove(land,pines,-10.62,-1.92,6.12,4.56,-1.39,true);
   grove(land,pines,-12.27,-1.87,5.99,4.82,-1.86,true);
@@ -153,7 +200,10 @@ export function bank(scene,maps,landscape,anchor){
   understory(land,pines,anchor);
   batch(land);
   for(const mat of [granite,pines])mat.transparent=mat.forceSinglePass=true;
-  for(const part of land.children)part.renderOrder=part.material===granite?-2:-1;
+  for(const part of land.children){
+    part.renderOrder=part.material===granite?-2:-1;
+    trimBank(part);
+  }
   return (light,t,e,k)=>{
     if(!e.paused)breeze.value.set(t,breeze.value.y+((e.gust??e.wind)-breeze.value.y)*k);
     granite.color.copy(light).multiplyScalar(.99);

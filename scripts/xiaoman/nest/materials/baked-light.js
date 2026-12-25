@@ -180,6 +180,25 @@ ${kind==='elm'&&plane==='floor'?`
   float wear=smoothstep(.79,.99,upNormal.y)/(1.+.19*path.x*path.x+3.*path.y*path.y);
   roughnessFactor=clamp(roughnessFactor+.114*board-wear*(.16+.14*patina),.39,.86);
   diffuseColor.rgb*=1.+.095*board+.056*wear;
+  // Roll a soft highlight across each arris. Keep the deeper seams
+  // quiet when the interval between boards is less than a few pixels.
+  float rim=abs(fract(housePos.z/.1875)-.5);
+  float bevel=smoothstep(.448,.49,rim)*(1.-smoothstep(.003,.019,fwidth(housePos.z)));
+  diffuseColor.rgb*=1.-.24*bevel;
+  // Reflect the opening on the waxed planks, never on the carpet.
+  // Use the unperturbed plane for a stable footprint. Broken grain and
+  // traffic change the polish without shimmering as the camera passes.
+  vec3 sight=normalize(cameraPosition-housePos);
+  vec2 ray=vec2(-sight.x,sight.y)/max(.07,sight.z);
+  vec2 hit=housePos.xy+ray*housePos.z-vec2(0.,2.17);
+  float blur=.076+.22*roughnessFactor*housePos.z;
+  float disc=1.-smoothstep(1.44-blur,1.46+blur,length(hit));
+  float wax=disc*light.r*smoothstep(.075,.32,sight.z)*max(0.,upNormal.y)
+    *(.78-.52*roughnessFactor+.49*wear+.26*patina)*(1.-.62*bevel);
+  wax*=(1.-muntins(hit,blur))*(1.-.8*reedShade(hit+vec2(0.,2.17)+.336*ray,blur));
+  totalEmissiveRadiance+=wax*(.28+.72*light.g)*(
+    vec3(.036,.052,.071)*climate.x+vec3(.004,.011,.021)*bounceLight.z
+    +vec3(.038,.014,.002)*bounceLight.x);
 `:''}
 ${kind==='nap'&&plane==='floor'?`
   vec2 foot=abs(abs(housePos.xz-vec2(0.,1.67))-vec2(1.412,.551));
@@ -212,7 +231,7 @@ ${plane==='floor'?`
     +lampBounce*vec3(.26,.111,.032)/(1.+2.3*distance(housePos.xz,vec2(-1.28,1.25))));
   diffuseColor.rgb*=1.-vec3(.19,.14,.06)*bounceLight.z
     -shelter*(climate.x*vec3(.26,.226,.176)+bounceLight.x*vec3(.09,.136,.17));
-  totalEmissiveRadiance+=diffuseColor.rgb*glow*vec3(.79,.31,.088);
+  totalEmissiveRadiance+=diffuseColor.rgb*glow*sunTint()*vec3(.79,.57,.34);
   ${paperSpill}
   totalEmissiveRadiance+=diffuseColor.rgb*light.r*
     shaft*sunTint()*(2.08+1.09*bounceLight.x);

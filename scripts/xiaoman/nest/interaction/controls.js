@@ -56,7 +56,8 @@ export function controls(opts,ui){
     tour.go(view);
   }
   function back(){
-    if(tour.view!=='room')go('room');
+    if(tour.focused)focus(null);
+    else if(tour.view!=='room')go('room');
     else if(history.state?.visit?.from&&document.referrer.startsWith(location.origin+'/')&&history.length>1)history.back();
     else location.assign(site);
   }
@@ -132,6 +133,14 @@ export function controls(opts,ui){
     if(tour.view==='outside')return 'return';
     return pick(x,y);
   }
+  // Empty woodwork and non-interactive furnishings may be examined.
+  // Give the window, desk, camera and all their original actions priority.
+  const detail=id=>tour.view==='room'&&(!id||id==='decor');
+  let tap;
+  function focus(point){
+    tap=hover=null;hint('');delete canvas.dataset.target;
+    tour.focus(point);
+  }
   canvas.onpointerdown=e=>{
     if(!e.isPrimary||e.button||tour.moving)return;
     canvas.setPointerCapture(e.pointerId);
@@ -154,7 +163,15 @@ export function controls(opts,ui){
     if(drag?.id!==e.pointerId)return;
     const click=!drag.moved;
     drag=null;
-    if(click)invoke(target(eventPoint(e)));
+    const last=tap;
+    tap=null;
+    if(!click)return;
+    const point=eventPoint(e),id=target(point);
+    if(!detail(id))return invoke(id);
+    if(last&&e.timeStamp-last.timeStamp<350&&
+       Math.hypot(e.clientX-last.clientX,e.clientY-last.clientY)<24){
+      focus(tour.focused?null:point);
+    }else tap=e;
   };
   canvas.onlostpointercapture=canvas.onpointercancel=()=>{drag=null};
   canvas.onpointerleave=()=>{
@@ -171,7 +188,11 @@ export function controls(opts,ui){
     wheel=(gap>200?0:wheel)+e.deltaY*(e.deltaMode?20:1);
     if(Math.abs(wheel)<42)return;
     // Pick at the wheel event itself, even before the next hover frame.
-    if(wheel<0&&target(eventPoint(e))==='window')invoke('window');
+    const point=eventPoint(e),id=target(point);
+    if(tour.focused){
+      if(wheel>0)focus(null);
+    }else if(wheel<0&&id==='window')invoke('window');
+    else if(wheel<0&&detail(id))focus(point);
     else if(tour.view==='room'&&wheel<0)go('desk');
     else if(wheel>0&&tour.view!=='room')back();
     wheel=0;

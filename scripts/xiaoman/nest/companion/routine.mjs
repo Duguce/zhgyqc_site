@@ -5,9 +5,11 @@ export function routine(e,quiet,ready){
   if(e.paused||e.moving||e.scene!=='Room')return;
   if(e.holo)return quiet>1&&ready('screen')?'screen':null;
   if(e.reading)return quiet>9?'reading':null;
+  // The swifts are in the opening for only a few seconds. Look up
+  // promptly after a visitor releases the pointer, while they are there.
+  if(quiet>1.4&&e.observe&&e.bird!=null&&ready('birds'))return 'birds';
   if(quiet<5)return;
   if((e.night||e.cold>.51)&&quiet>75&&ready('rug'))return 'rug';
-  if(e.observe&&e.bird!=null&&ready('birds'))return 'birds';
   if(e.observe&&e.leaf&&ready('leaf'))return 'leaf';
   if(e.term==='xiaoman'&&ready('festival'))return 'festival';
   if(!e.night&&e.sun<.19&&ready('morning'))return 'morning';

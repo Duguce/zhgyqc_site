@@ -6,6 +6,7 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {paints,softMap} from './core/studio.js';
 import {finishes} from './materials/finishes.js';
 import {valley} from './landscape/valley.js';
+import {sightlines} from './architecture/sightlines.js';
 import {lodge} from './architecture/lodge.js';
 import {study} from './interior/study.js';
 import {friend} from './companion/friend.js';
@@ -120,6 +121,7 @@ async function start(){
   reflections();
   const desk=study(scene,m,soft,maps.camera,glass,mechanics);
   const pet=friend(scene,maps.actor,soft);
+  const cull=sightlines(house.building,desk,pet);
   const tour=journey(camera,scene,soft,m,house.slide,{
     env,reduced,pet,bookmark:desk.bookmark,direct:preview&&params.get('view'),desk:location.hash==='#desk',replay:params.has('replay'),
     arrived(){ui.welcome()}
@@ -154,6 +156,7 @@ async function start(){
     env.explore=idle>45||idle>0&&!!env.requestWalk;
     m.resting.value+=(+pet.asleep-m.resting.value)*(1-Math.exp(-dt*3.8));
     pet.tick(dt,env,tour.entryCue,camera.position,tour.feather);ui.tick(dt);
+    cull(camera,m.opening.value,!warm&&!refresh&&tour.view==='entry');
     opts.inspector?.sync();
   }
   update(0,true);

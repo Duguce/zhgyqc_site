@@ -5,12 +5,15 @@ import {sin,cos,mesh,random} from '../core/studio.js';
 // An irregular profile and shallow relief give the forested ledges
 // parallax. Only the two banks at the falls recede past the gorge sides.
 export function outcrop(parent,mat,x,top,z,w,h,yaw,depth,flip=false,crest){
-  const g=new T.PlaneGeometry(w,h,48,32);
+  // Keep all of the vertical samples along the broken silhouette. Small
+  // ledges have shorter spans between faults than the wide mountain plates.
+  const g=new T.PlaneGeometry(w,h,w<13?32:48,32);
   const {position,uv}=g.attributes;
   for(let i=0;i<uv.count;i++){
     const u=uv.getX(i),v=uv.getY(i);
     const fold=.17*sin(14*u+1.2*v+x)+.09*sin(33*u-2*v)+.044*cos(47*u+4*v);
-    const dz=depth*(sin(u*Math.PI)+fold*.35-.3*v);
+    const fault=Math.abs(sin(16*u+1.72*v+x+.21*cos(19*v-4*u)));
+    const dz=depth*(sin(u*Math.PI)+fold*.35-.3*v+.071*fault*(1-T.MathUtils.smoothstep(v,.6,.87)));
     // Continue beneath the cloud deck, even when looking steeply down.
     position.setY(i,position.getY(i)-36*(1-T.MathUtils.smoothstep(v,0,.08)));
     // Break up the edge without stretching the tree line or waterfall.
@@ -47,7 +50,7 @@ export function outcrop(parent,mat,x,top,z,w,h,yaw,depth,flip=false,crest){
 // Roots and hanging ivy are part of each stand. Use the two silhouettes
 // at different scales and angles, keeping the bridge corridor unobstructed.
 export function grove(parent,mat,x,y,z,h,yaw,shrub=false,flip=false,rootScale=1){
-  const g=new T.PlaneGeometry(1,1,22,18);
+  const g=new T.PlaneGeometry(1,1,h<2.5?14:22,18);
   const {position,uv}=g.attributes,light=foliage(g);
   const seed=sin(x*2.13-z*1.87);
   for(let i=0;i<uv.count;i++){
@@ -63,10 +66,22 @@ export function grove(parent,mat,x,y,z,h,yaw,shrub=false,flip=false,rootScale=1)
     // A pine's root fan hugs the rock instead of cutting through the
     // adjacent footpath. Shrubs retain their broad crown at ground level.
     const breadth=shrub?.81:.66*(T.MathUtils.lerp(rootScale,1,T.MathUtils.smoothstep(v,.19,.59)));
-    position.setXYZ(i,(u-.5)*h*breadth,v*h,relief*h-root*Math.min(1.48,h*.31));
+    // Spread the upper sprays across the sight line. A deep fold here
+    // makes the near tree double back on itself on the bridge.
+    const warp=shrub?1:1-.49*crown;
+    position.setXYZ(i,(u-.5)*h*breadth,v*h,warp*relief*h-root*Math.min(1.48,h*.31));
     uv.setY(i,.006+.988*v);
     uv.setX(i,(shrub?.472:.005)+(flip?1-u:u)*(shrub?.522:.427));
   }
+  // Remove empty atlas margins before merging. The short pine only
+  // occupies the lower 3/4; on the tall tree the trunk narrows sharply.
+  const faces=[];
+  for(let j=0;j<g.index.count;j+=3){
+    const i=g.index.getX(j),v=uv.getY(i),u=uv.getX(i);
+    if(shrub?v>.84:v>.4&&v<.66&&u<.069||v>.69&&u>.425)continue;
+    faces.push(i,g.index.getX(j+1),g.index.getX(j+2));
+  }
+  g.setIndex(faces);
   mesh(parent,g,mat,x,y,z).rotation.y=yaw;
   boughs(parent,mat,g,x,y,z,h,yaw,shrub,flip);
 }

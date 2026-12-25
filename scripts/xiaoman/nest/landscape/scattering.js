@@ -20,6 +20,10 @@ export const airPath=`
     tau+=smoothstep(14.,64.,range)*(.049+.086*humidity)*layer;
     tau+=smoothstep(24.,78.,range)*(.084+.12*humidity)*(1.-.62*layer);
     tau+=smoothstep(13.,43.,range)*(.074+.099*layer+.047*vapour(p.y));
+    // A damp belt between shoulders leaves the high pines silhouetted
+    // against the sky while the low, receding feet lose contrast first.
+    float hollow=smoothstep(7.,34.,range)*vapour(p.y)*(1.-smoothstep(-6.,-1.,-p.y)*.22);
+    tau+=hollow*(.084+.09*humidity)*(1.-.47*humidity);
     tau+=spray*(.061+.083*humidity)*layer;
     return vec2(1.-exp(-tau),layer);
   }
