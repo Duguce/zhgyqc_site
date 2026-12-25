@@ -10,6 +10,8 @@ import './check-cabinet.mjs';
 import './check-lanterns.mjs';
 import './check-lotus.mjs';
 import './check-ceiling.mjs';
+import './check-panels.mjs';
+import './check-stationery.mjs';
 import {checkRoomModel} from './check-loader.mjs';
 import {ecology} from '../../../scripts/xiaoman/nest/landscape/ecology.js';
 import {panPitch} from '../../../scripts/xiaoman/nest/materials/patina.js';
@@ -144,6 +146,28 @@ assert.ok(batch.index.getX(count-1)<positions.count && count<=batch.index.count)
 air.night=true;
 gust(0,air,{x:1,z:.9,w:0});
 assert.equal(batch.drawRange.count,count-48);
+// After detachment, different pitches of the roof must not change
+// gravity. Sample mid-flight drops, clear of release and respawn.
+function rainHeights(){
+  const heights=[];
+  for(let i=0;i<batch.drawRange.count/12*5;i+=5){
+    if(Math.abs(Math.abs(positions.getZ(i)-3.75)-4.715)<.001)heights.push(positions.getY(i));
+  }
+  return heights;
+}
+const falls=[rainHeights()];
+for(let i=0;i<2;i++){
+  gust(.04,air,{x:1,z:.9,w:0});
+  falls.push(rainHeights());
+}
+let samples=0;
+falls[0].forEach((y,i)=>{
+  if(y<1.2||y>3.6)return;
+  const acceleration=(falls[2][i]-2*falls[1][i]+y)/.04**2;
+  assert.ok(Math.abs(acceleration+9.81)<.002,'Uneven roof drip acceleration');
+  samples++;
+});
+assert.ok(samples>1);
 Object.assign(air,{weights:{x:1,w:0},temp:-9,cold:1});
 gust(5,air,{x:.3,z:0,w:.93});
 assert.ok(air.gust<0);

@@ -97,11 +97,18 @@ export function ecology(scene){
       }
     }
     for(const p of tips){
-      if(ice>.01)drop(p.x,p.y,p.z,.011+.065*p.length,p.length*Math.sqrt(ice),Math.min(.81,ice*2));
+      const tip=ice>.01?p.length*Math.sqrt(ice):0;
+      if(tip)drop(p.x,p.y,p.z,.011+.065*p.length,tip,Math.min(.81,ice*2));
       if(weather.z<.025)continue;
-      const t=(time*p.rate+p.phase)%1;
-      if(t<.86)drop(p.x+.12*e.gust*t*t,p.y-4.905*t*t,p.z,.008,.016+.085*t,
-        weather.z*.54*Math.min(1,(.86-t)*8));
+      // The pan sets the interval between drops, never their acceleration.
+      // Grow the next bead on the lip (or on the thawing tip) before release.
+      const u=(time*p.rate+p.phase)%1,t=u/p.rate;
+      if(t<1)drop(p.x+.16*lag*t*t,p.y-tip-4.905*t*t,p.z,.008,.021+.086*t,
+        weather.z*.54*Math.min(1,(1-t)*9));
+      else{
+        const bead=T.MathUtils.smoothstep(u,p.rate,1);
+        drop(p.x,p.y-tip,p.z,.008*bead,.021*bead,weather.z*.54*bead);
+      }
     }
     mesh.visible=n>0;geo.setDrawRange(0,n/5*12);
     if(n)pos.needsUpdate=rgba.needsUpdate=true;

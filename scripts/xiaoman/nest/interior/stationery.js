@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {mesh,branch,post,box,PI} from '../core/studio.js';
+import {mesh,branch,box,PI} from '../core/studio.js';
 
 // Rectify the illustrated tablet display onto a flat glass surface. The
 // brass lip, port and speakers remain solid when viewed across the mat.
@@ -47,7 +47,7 @@ function tablet(prop,m){
 // painted foreshortening once, before projecting into the room.
 export function stationery(prop,m){
   const ink=new T.MeshBasicMaterial({map:m.surface,side:T.DoubleSide});
-  const breeze={value:new T.Vector2()};
+  const breeze={value:new T.Vector2()},deskShade={value:new T.Vector4()};
   // The last folios and the exposed page block lift together. Keep the
   // binding's lower edge fixed even under a strong draft.
   const draft='uniform vec2 breeze;\n';
@@ -56,15 +56,17 @@ export function stationery(prop,m){
         smoothstep(.258,.433,position.x)*(1.-smoothstep(-.224,-.037,position.z));`;
   ink.onBeforeCompile=s=>{
     s.uniforms.breeze=breeze;
+    s.uniforms.deskShade=deskShade;
     s.uniforms.warm=m.lampBounce;
-    s.vertexShader=draft+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    s.vertexShader='varying vec2 paperPos;\n'+draft+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       vec2 sheet=uv*vec2(2172.,-724.)+vec2(0.,724.);
       float loose=smoothstep(605.,651.,sheet.y);
       transformed.x+=breeze.x*loose;
       transformed.z+=breeze.x*.37*loose+breeze.y*loose*loose;
-      ${corner}`);
+      ${corner}
+      paperPos=(modelMatrix*vec4(transformed,1.)).xz;`);
     s.uniforms.stock={value:m.doorPaper.normalMap};
-    s.fragmentShader='uniform float warm; uniform sampler2D stock;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    s.fragmentShader='uniform float warm; uniform sampler2D stock; uniform vec4 deskShade; varying vec2 paperPos;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
       vec2 pixel=vMapUv*vec2(2172.,-724.)+vec2(0.,724.);
       float tooth=texture2D(stock,vMapUv*vec2(13.,4.)).b-.5;
       float paper=1.-smoothstep(1470.,1510.,pixel.x);
@@ -83,7 +85,9 @@ export function stationery(prop,m){
       float line=pixel.x-(1514.+(pixel.y-341.)*.236);
       float glint=exp(-.11*pow(abs(line+4.*normalize(cameraPosition).x),2.));
       diffuseColor.rgb+=vec3(.36,.23,.12)*barrel*glint*(.22+warm);
-      diffuseColor.rgb*=1.+warm*vec3(.117,.057,.006)*(1.-smoothstep(873.,1170.,pixel.x));`);
+      diffuseColor.rgb*=1.+warm*vec3(.117,.057,.006)*(1.-smoothstep(873.,1170.,pixel.x));
+      vec2 ds=(paperPos-deskShade.xy)*vec2(1.,.82);
+      diffuseColor.rgb*=1.-deskShade.w*exp(-dot(ds,ds)*deskShade.z);`);
   };
   function cutout(parent,material,outline,cx,cy,sx,sz,relief){
     const shape=new T.Shape(outline.map(([x,y])=>new T.Vector2(x,-y)));
@@ -120,23 +124,36 @@ export function stationery(prop,m){
   const curl=(x,y)=>.006+.003*T.MathUtils.smoothstep(x,1510,1590)*T.MathUtils.smoothstep(y,237,304);
   edge(letter,outline,1418,246,.00198,.00292,0,curl,vellum);
   cutout(letter,ink,outline,1418,246,.00198,.00292,curl);
-  post(letter,m.pad,.0099,.009,.00876,.0653,.0653,.006,48).scale.z=.89;
-  // The raised medallion samples the exact seal beneath it.
-  const seal=Array.from({length:48},(_,i)=>{
-    const a=i*PI/24;
-    return [1423+33*Math.cos(a),249+19*Math.sin(a)];
-  });
-  cutout(letter,ink,seal,1418,246,.00198,.00292,()=>.0124);
+  // Pressed wax bulges around the stamp. Keep the outer wall in the
+  // coloured rim of the same atlas, without dragging paper up the side.
+  const seal=new T.PlaneGeometry(1,1,48,5);
+  const rims=[[1,.0058],[1,.0106],[.92,.0138],[.83,.0143],[.74,.0119],[0,.0124]];
+  for(let i=0;i<seal.attributes.position.count;i++){
+    const a=i%49*PI/24,[r,h]=rims[Math.floor(i/49)];
+    const x=r*Math.cos(a),z=r*Math.sin(a);
+    const w=1+.018*Math.sin(3*a)+.012*Math.cos(7*a);
+    seal.attributes.position.setXYZ(i,.0099+.06534*x*w,h,.00876+.05548*z*w);
+    seal.attributes.uv.setXY(i,(1423+32*x)/2172,1-(249+18*z)/724);
+  }
+  seal.computeVertexNormals();
+  mesh(letter,seal,ink);
 
   const book=prop('journal',0,.237,1.46,.98);
   const sx=.00157,sz=.00258;
-  const pages=[[850,541],[884,321],[890,315],[915,298],[928,292],[976,281],
+  // Corresponding knots on the two edges preserve the gutter all the
+  // way to the reader. A triangulated outline bridges across the spine.
+  const head=[[884,321],[890,315],[915,298],[928,292],[976,281],
     [1017,277],[1063,277],[1108,282],[1136,292],[1154,307],[1170,309],
     [1187,295],[1210,288],[1244,285],[1303,288],[1389,298],[1417,302],
-    [1455,325],[1509,540],[1501,549],[1189,549],[1151,550],[861,550]];
+    [1455,325]];
+  const rows=[head,...[[854,514,1502],[852,530,1506],[850,540,1509],[861,549,1501]]
+    .map(([l,y,r])=>head.map(([x],i)=>[i===0?l:i===head.length-1?r:x,y]))];
+  const sides=rows.slice(1,-1);
+  const pages=[...head,...sides.map(row=>row.at(-1)),...rows.at(-1).slice().reverse(),
+    ...sides.reverse().map(row=>row[0])];
   const height=(x,y)=>{
-    const crease=Math.min(1,Math.abs(x-1168)/70);
-    return .046+.027*crease-.015*Math.abs(x-1168)/330-(y>536?.015:0);
+    const crease=T.MathUtils.smoothstep(Math.abs(x-1168),0,76);
+    return .046+.027*crease-.015*Math.abs(x-1168)/330-.015*T.MathUtils.smoothstep(y,514,549);
   };
   const cover=m.dark.clone();
   cover.color.setHex(0x45281a);cover.side=T.DoubleSide;
@@ -151,10 +168,17 @@ export function stationery(prop,m){
       '#include <begin_vertex>','#include <begin_vertex>\npage=position;'+corner);
     s.fragmentShader='varying vec3 page;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       float h=page.y+.0013*sin(18.*page.x+8.*page.z);
-      diffuseColor.rgb*=1.+.27*cos(h*1310.)*(1.-smoothstep(.001,.004,fwidth(h)));`);
+      diffuseColor.rgb*=1.+(.24*cos(h*1310.)+.09*cos(h*613.))*(1.-smoothstep(.001,.004,fwidth(h)))
+        -.22*(1.-smoothstep(.011,.026,page.y));`);
   };
   edge(book,pages,1178,413,sx,sz,.011,height,binding);
-  cutout(book,ink,pages,1178,413,sx,sz,height);
+  const spread=new T.PlaneGeometry(1,1,head.length-1,rows.length-1);
+  rows.flat().forEach(([x,y],i)=>{
+    spread.attributes.position.setXYZ(i,(x-1178)*sx,height(x,y),(y-413)*sz);
+    spread.attributes.uv.setXY(i,x/2172,1-y/724);
+  });
+  spread.computeVertexNormals();
+  mesh(book,spread,ink);
   // Bend the silk ribbon over the real front edge, leaving its two tips free.
   const ribbon=new T.PlaneGeometry(1,1,2,32);
   const {position,uv}=ribbon.attributes;
@@ -166,7 +190,7 @@ export function stationery(prop,m){
     const bend=PI*.5*Math.min(1,Math.max(0,(y-595)/10));
     const drop=Math.max(0,y-605)*.003;
     const z=Math.min(.474,(y-413)*.002605)+.022*Math.sin(bend)+drop*.035;
-    const lift=.001+.052*(1-T.MathUtils.smoothstep(y,548,567));
+    const lift=.001+(height(x,y)+.001)*(1-T.MathUtils.smoothstep(y,549,567));
     position.setXYZ(i,(x-1178)*sx,lift-.022*(1-Math.cos(bend))-drop,z);
     uv.setXY(i,x/2172,1-y/724);
   }
@@ -184,6 +208,7 @@ export function stationery(prop,m){
     (x,y)=>.035-.022*T.MathUtils.smoothstep(y,523,551));
   const {tab,face,sweep}=tablet(prop,m);
   return {book,tab,sweep,tint(env,k,t){
+    env.deskShade=deskShade.value;
     const wind=env.daylight.flutter.value;
     breeze.value.set(wind.x*.76,Math.max(0,wind.y)*.67*(1+.43*Math.sin(t*3.19)));
     const value=face.color.r;

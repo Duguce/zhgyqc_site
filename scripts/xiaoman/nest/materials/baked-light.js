@@ -112,11 +112,9 @@ ${plane==='window'||plane==='outside'?`
   `:''}
 `:''}
 ${plane==='inside'?`
-  // Contact behind the scroll on the east wall.
-  if(housePos.x>4.) {
-    vec2 mounting=abs(housePos.zy-vec2(${doorZ}+.018,1.777))-vec2(.70,.585);
-    diffuseColor.rgb*=.99-.32*exp(-22.*length(max(mounting,0.)));
-  }
+  // Cord, hanging and roller shadows are in the side elevation bake.
+  // Warm reflected light from the wooden rail fades into the limewash.
+  totalEmissiveRadiance+=diffuseColor.rgb*joint*lift*climate.x*vec3(.17,.076,.021);
   totalEmissiveRadiance+=diffuseColor.rgb*sunTint()*windowLight(housePos)*1.26;
   vec2 doorDelta=housePos.zy-vec2(${doorZ},1.82);
   float doorField=(1.-smoothstep(-4.5,-.5,housePos.x))/(1.+.743*dot(doorDelta,doorDelta));
@@ -172,6 +170,16 @@ ${plane==='ceiling'?`
   totalEmissiveRadiance+=diffuseColor.rgb*light.r*(skyFace*light.g*climate.x*sky+
     amber*vec3(.63,.237,.078));
   light.b*=smoothstep(.22,.98,climate.y);
+`:''}
+${kind==='elm'&&plane==='floor'?`
+  // Light polishing follows the route around the rug from the door.
+  // Keep the plank variation fixed in world space, off the woven fibres.
+  float board=fract(floor(housePos.z/.1875)*.618)-.5;
+  vec2 path=housePos.xz-vec2(-3.22,${doorZ});
+  path.y-=max(0.,path.x)*.43;
+  float wear=smoothstep(.79,.99,upNormal.y)/(1.+.19*path.x*path.x+3.*path.y*path.y);
+  roughnessFactor=clamp(roughnessFactor+.114*board-wear*(.16+.14*patina),.39,.86);
+  diffuseColor.rgb*=1.+.095*board+.056*wear;
 `:''}
 ${kind==='nap'&&plane==='floor'?`
   vec2 foot=abs(abs(housePos.xz-vec2(0.,1.67))-vec2(1.412,.551));

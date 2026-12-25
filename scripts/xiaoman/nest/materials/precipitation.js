@@ -47,7 +47,13 @@ ${plane==='bridge'?`
   snow*=clamp(.79+1.28*drift+.23*patina,.19,1.);
   float cover=smoothstep(5.15,5.89,-housePos.x+.52*patina);
   float broken=smoothstep(.14,.62,track+.19*patina);
-  snow*=cover*(.032+.968*broken);
+  // Water sits in broken patches by the sockets, not on upright rails.
+  float rail=smoothstep(.14,.39,housePos.y);
+  float pool=wet*water*(1.-rail)*smoothstep(.34,.79,.38*edge+.68*contact+.29*(1.-path)+.82*patina);
+  roughnessFactor=mix(roughnessFactor,.17,pool);
+  diffuseColor.rgb+=vec3(.021,.034,.046)*pool*climate.x;
+  // On the handrail the wind scours the crown and leaves a soft lip.
+  snow*=cover*mix(.032+.968*broken,.64+.36*smoothstep(-.14,.13,drift+patina),rail);
   roughnessFactor=mix(roughness,roughnessFactor,cover);
 `:''}
 ${paving?`

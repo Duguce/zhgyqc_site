@@ -9,7 +9,7 @@ import {doorZ} from './grid.js';
 export function entrance(scene,m,carving){
   const frame=group(scene,-4.7,0,doorZ);
   frame.rotation.y=-PI/2;
-  const leaves=[];
+  const leaves=[],pulls=[];
   const paper=m.doorPaper=m.finish(surface(0xf0dfbf,{roughness:.96,emissive:0xffbf73}),
     'washi',.32,.26);
   // Stone threshold under the rail, continuous with the first bridge plank.
@@ -53,6 +53,10 @@ export function entrance(scene,m,carving){
     // Solid edge members surround the recessed paper and carved base.
     const h=2.777,base=.056;
     const y=v=>base+h*(1-v/1536);
+    // Pair the two pulls on one through-pin. Both moving rings share
+    // the brass draw, both fixed roses share the gold fittings draw.
+    const x=-s*.386,pivot=y(963),pull=group(leaf,x,pivot,0);
+    pulls.push(pull);
     for(const a of [-1,1])polished(box(leaf,m.oak,a*.444,base+h/2,0,.032,h,.076,.003),true);
     box(leaf,m.oak,0,(y(955)+base)/2,0,.856,y(955)-base,.058);
     for(const a of [-1,1]){
@@ -98,20 +102,27 @@ export function entrance(scene,m,carving){
       }
       // A dark bronze rose, rubbed rim and freely hanging ring. Keep the
       // innermost pull inside the clearance of the recessed door jamb.
-      const x=-s*.386,pivot=y(963);
-      post(leaf,m.brass,x,pivot,a*.045,.034,.034,.007,32).rotation.x=PI/2;
+      post(leaf,m.gold,x,pivot,a*.045,.034,.034,.007,32).rotation.x=PI/2;
       ring(leaf,m.gold,x,pivot,a*.049,.028,.0016);
       post(leaf,m.gold,x,pivot,a*.052,.009,.012,.014,16).rotation.x=PI/2;
-      ring(leaf,m.brass,x,pivot-.031,a*.054,.031,.0045);
+      ring(pull,m.brass,0,-.031,a*.054,.031,.0045);
     }
     dressTimber(leaf);
     batch(leaf);
   }
   dressTimber(frame);
   batch(frame);
+  let previous=-1;
   return t=>{
+    if(t===previous)return;
     // Smooth the last centimetres, preserving the release and clear times.
-    const distance=.914*t*(1+.36*(1-t)*(2*t-1));
+    const distance=.914*t*(1+.41*(1-t)*(2*t-1));
+    // The loose pull trails acceleration, then overtakes its pivot under
+    // braking. Anchor the excursion to travel so paused frames never drift.
+    const lag=.19*Math.sin(2*PI*t)*4*t*(1-t)*Math.sign(t-previous);
+    pulls[0].rotation.z=lag;
+    pulls[1].rotation.z=-lag;
+    previous=t;
     m.opening.value=distance/.914;
     leaves[0].position.z=doorZ-(.46+distance);
     leaves[1].position.z=doorZ+(.46+distance);

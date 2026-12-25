@@ -1,11 +1,12 @@
 import * as T from 'three';
 import {box,mesh,surface,PI} from '../core/studio.js';
 
-// Heights in millimetres. The first sheet follows the entrance wall and
-// the four seasons, the second contains the plants flanking the moon window
-// and scroll. Each tile is assigned once, independently of the batch order.
-const depths=[2.8,4,4.2,3.5,2.5,2, 2.8,3.5,3,4,2.2,3,3,3.4,2,2.8,
-  1.7,2,2,2.6,1.9,2.4, 1.8,2.2,2.4,1.8,1,1.35,2.5,2.2, 2,1.8];
+// Maximum rise above the stock, in mm. The landscape at the door is
+// deeply cut. Finer planes lead towards the clouds below the scroll.
+const depths=[3.8,4.25,4.1,3.65,2.35,2.05, 2.7,3.15,2.8,3.45,2.15,2.9,3.55,3.35,2.5,3.1,
+  1.85,2.25,2.65,4.35,1.25,3.05, 1.95,2.45,2.55,1.8,1.9,1.65,2.6,2.3, 1.45,1.8];
+// The slender friezes, reveal and sill share motifs, not the panel stock.
+const borderDepths={20:1.9,27:1.35,30:2,31:1.8};
 
 function carvingMaterial(m,plate,door){
   plate.channel=1;
@@ -70,8 +71,8 @@ export function carvings(m,maps){
   const sheets=[maps.valleys,maps.sprigs,maps.portal].map((plate,i)=>carvingMaterial(m,plate,i===2));
   function insert(p,x,y,z,w,h,id,side=1,mirror=false){
     const door=id>=32,cols=door?2:4,tile=id%(cols*cols);
-    const depth=door?8:depths[id];
     const narrow=h<.15;
+    const depth=door?8:narrow?borderDepths[id]:depths[id];
     const geometry=new T.PlaneGeometry(w,h,door?48:narrow?12:20,door?52:narrow?4:12);
     const {uv}=geometry.attributes,plate=uv.clone(),cut=[];
     const start=narrow?x/1.58:id*.381966;
@@ -122,8 +123,7 @@ export function carvings(m,maps){
   // shadow gap without putting another flat surface over the carving.
   function dado(p,x,y,z,width,id){
     const w=width-.028,h=.46;
-    if(id===null)box(p,m.wood,x,y,z-.005,w,h,.01);
-    else insert(p,x,y,z,w,h,id);
+    insert(p,x,y,z,w,h,id);
     for(const sign of [-1,1]){
       box(p,m.oak,x+sign*(width-.016)/2,y,z+.004,.016,.49,.035);
       box(p,m.oak,x,y+sign*.236,z+.004,width-.032,.022,.035);

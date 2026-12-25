@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {noiseField,vapourAt} from '../../../scripts/xiaoman/nest/landscape/vapour.js';
-import {compactShaders} from '../../../scripts/xiaoman/build/shaders.mjs';
+import {compactShaders,checkViewer} from '../../../scripts/xiaoman/build/shaders.mjs';
+
+test('Nest keeps camera readback and rejects references to stripped texture copies',()=>{
+  checkViewer('r.readRenderTargetPixelsAsync(); r.readRenderTargetPixels()');
+  for(const name of ['copyTextureToTexture','copyFramebufferToTexture']){
+    assert.throws(()=>checkViewer('r.'+name+'()'),/Restore Three viewer API/);
+  }
+});
 
 test('Packed cloud noise preserves the waterfall sequence and wraps at the sun ray',()=>{
   let seed=108;

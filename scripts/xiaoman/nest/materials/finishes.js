@@ -138,6 +138,16 @@ export function finishes(m,maps,daylight,weights){
           float high=smoothstep(3.1,3.38,housePos.y);
           float fanSide=max(0.,dot(upNormal,fanRay))*high/(.29+dot(fanRay,fanRay));
           totalEmissiveRadiance+=diffuseColor.rgb*fanSide*(1.-pore)*climate.x*vec3(.53,.65,.84);
+          // A warm strip follows the actual moving feet of the leaves.
+          if(housePos.x< -4.19&&housePos.y<.08){
+            float part=.914*opening;
+            float along=abs(housePos.z-${doorZ});
+            float gap=smoothstep(-.06,.06,along+part)-smoothstep(-.06,.06,along-part);
+            totalEmissiveRadiance+=diffuseColor.rgb*gap*max(0.,upNormal.y)*
+              (climate.x*vec3(.6,.77,.92)+climate.y*vec3(.41,.18,.066));
+          }
+          float sunBleach=skyAccess*max(0.,upNormal.y)*smoothstep(.42,.81,housePos.y);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.6,1.12,.81)*grey,.16*sunBleach);
           diffuseColor.rgb*=1.-high*pore*.25;`:''}
         ${weathered?`
           diffuseColor.rgb*=1.-.42*pineShade(housePos);
@@ -196,8 +206,11 @@ export function finishes(m,maps,daylight,weights){
           // The lower half of each pull is polished by fingers. Age the
           // rose behind it more heavily, even when the doors slide apart.
           vec2 pull=vec2(abs(housePos.z-2.8)-(.074+.914*opening),housePos.y-1.061);
-          float grip=(1.-smoothstep(.033,.044,length(pull)))*
-            (1.-smoothstep(-.01,.024,pull.y))*(1.-smoothstep(.06,.08,abs(housePos.x+4.7)));
+          float relief=abs(housePos.x+4.7);
+          float hinge=(1.-smoothstep(.06,.08,relief))*(1.-smoothstep(.061,.077,length(pull)));
+          float rose=hinge*(1.-smoothstep(.048,.049,relief));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.093,.054,.02),.73*rose);
+          float grip=hinge*smoothstep(.049,.052,relief)*(1.-smoothstep(-.022,.011,pull.y+.018*patina));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.405,.12),grip*.79);
           roughnessFactor=mix(roughnessFactor,.29,grip);
         `:''}

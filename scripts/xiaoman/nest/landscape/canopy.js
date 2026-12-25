@@ -115,11 +115,16 @@ export const canopy=`
 function pineFrame(parent,mat,base,x,y,z,h,yaw,flip){
   const {widthSegments:w,heightSegments:d}=base.parameters;
   const p=base.attributes.position,positions=[],tex=[],faces=[],flex=[];
+  // The eye passes between these two trees on the last turn. Keep the
+  // smaller saplings and the distant silhouette on their original budget.
+  const near=x>-10&&z<7;
   function at(u,v,depth=0){
     const a=(flip?1-u:u)*w,b=(1-v)*d,i=Math.floor(b)*(w+1)+Math.floor(a);
     const point=n=>new T.Vector3().fromBufferAttribute(p,n);
-    const row=n=>point(n).lerp(point(n+1),a%1);
-    const q=row(i).lerp(row(i+w+1),b%1);
+    const upper=a%1+b%1<1;
+    const origin=point(upper?i:i+w+2);
+    const q=origin.clone().addScaledVector(point(i+1).sub(origin),upper?a%1:1-b%1)
+      .addScaledVector(point(i+w+1).sub(origin),upper?b%1:1-a%1);
     q.z+=depth*h;
     return q;
   }
@@ -129,6 +134,7 @@ function pineFrame(parent,mat,base,x,y,z,h,yaw,flip){
     return flex.length-1;
   }
   function limb(path,radius,tip,n=6){
+    if(near&&path.length>2)path=new T.CatmullRomCurve3(path).getPoints((path.length-1)*3);
     let side=new T.Vector3(1,0,0);
     for(let i=0;i<path.length;i++){
       const axis=path[Math.min(i+1,path.length-1)].clone().sub(path[Math.max(i-1,0)]).normalize();
@@ -139,23 +145,65 @@ function pineFrame(parent,mat,base,x,y,z,h,yaw,flip){
       for(let j=0;j<n;j++){
         const a=j*Math.PI*2/n;
         const normal=side.clone().multiplyScalar(cos(a)).addScaledVector(across,sin(a));
-        const tone=(.058+.032*normal.y+.024*normal.z)*(.8+.28*sin(j*17+i*.47));
-        const index=vertex(path[i].clone().addScaledVector(normal,r),tone,0);
+        const bark=sin(j*17+i*.47);
+        const tone=(.058+.032*normal.y+.024*normal.z)*(.8+.28*bark);
+        const index=vertex(path[i].clone().addScaledVector(normal,r*(1+.119*bark)),tone,0);
         const next=k+(j+1)%n;
         if(i)faces.push(index-n,index,next,next,next-n,index-n);
+      }
+    }
+    return path;
+  }
+  // Tufts split along the twig. Each fan has a dark, tightly anchored
+  // heel and a lighter fringe, which yields to the gust before the heel.
+  function needles(a,b,k,radius,n=16){
+    for(let j=0;j<n;j++){
+      const t=j/n,q=a.clone().lerp(b,t),phase=2.4*j+k;
+      const size=h*radius*(.65+.23*sin(j*13.1+k)+.31*t);
+      const foot=vertex(q,.028,0,true);
+      // Separate the points: joining all five edges made a solid fan
+      // against the sky on the approach. Keep four triangles per tuft.
+      for(let l=-1.5;l<2;l++){
+        const angle=phase+.38*l,reach=size*(.9+.21*cos(k+l*7+j));
+        const top=q.clone().addScaledVector(new T.Vector3(cos(angle),.83+.34*sin(l*7+k),sin(angle)),reach);
+        const side=q.clone().lerp(top,.48);
+        side.x-=size*.112*sin(angle);side.z+=size*.112*cos(angle);
+        faces.push(foot,vertex(side,.056,.044,true),vertex(top,.098+.031*cos(phase+l),.092,true));
       }
     }
   }
   const stem=[[.612,.287,-.024],[.657,.386],[.692,.524],[.663,.661],[.571,.795],[.413,.836],[.479,.91]].map(s=>at(...s));
   limb(stem,.027,.003,9);
+  if(near){
+    // Trace both visible sprays from the same crook as the atlas.
+    for(const low of [0,1]){
+      const y=.842-low*.156;
+      const branch=limb([stem[5],at(.32,.844-.065*low,.009),at(.205,y+.024,.014),at(.051,y,.015)],.009,.001);
+      for(let i=0;i<6;i++){
+        const root=branch[3+i];
+        const tip=root.clone().add(new T.Vector3((flip?1:-1)*.033,.027+.011*sin(i*11),.035*cos(i*2.7)).multiplyScalar(h));
+        limb([root,tip],.003,.0006);
+        needles(root,tip,i+x,.017);
+      }
+    }
+  }
   for(const sign of [-1,1]){
-    limb([stem[1],at(.63+sign*.074,.342,.024),at(.613+sign*.162,.322,.017),at(.58+sign*.198,.258,-.023)],.014,.001);
+    const knee=at(.613+sign*.162,.322,.017);
+    limb([stem[1],at(.63+sign*.074,.342,.024),knee,at(.58+sign*.198,.258,-.023)],.014,.001);
+    if(near)limb([knee,at(.6+sign*.16,.276,.024),at(.56+sign*.179,.214,-.033)],.006,.001);
     for(let i=2;i<=4;i++){
       const a=stem[i],out=sign*(flip?-1:1);
       const kink=sin(31*x+17*z+4*i+sign);
       const b=a.clone().add(new T.Vector3(out*(.073+.014*kink),.013+.016*kink,.036).multiplyScalar(h));
       const c=b.clone().add(new T.Vector3(out*.057,.03-.012*kink,(.043+.021*kink)*sign).multiplyScalar(h));
-      limb([a,b,c],.008,.0013);
+      const path=limb([a,b,c],.008,.0013);
+      if(near){
+        const fork=b.clone().add(new T.Vector3(.044*out,.044,-.038*sign).multiplyScalar(h));
+        limb([b,fork],.004,.001);
+        for(let j=3;j<6;j++)needles(path[j],path[j+1],kink+j,.023,7);
+        needles(b,fork,kink+2,.019);
+        continue;
+      }
       if(i===2&&sign>0){
         const snag=c.clone().add(new T.Vector3(.018,-.032,0).multiplyScalar(h));
         limb([b,snag],.003,.0007);

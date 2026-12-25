@@ -53,12 +53,13 @@ function roomFill(lights){
         '{\n'+paint+'\n}\n#include <opaque_fragment>');
     };
   }
-  return (dt,e,z)=>{
+  return (dt,e,z,x)=>{
     const floor=T.MathUtils.smoothstep(z,1.48,3.35);
+    const lamp=Math.min(1.26,1.85/(.24+(x+1.28)**2+(z-1.25)**2));
     const light=lights.art.roomLight;
     sky.value.lerp(source.set((e.sun??.5)*2-1,e.direct||0,light.z,+e.snow),1-Math.exp(-dt*4));
     tint.value.lerp(target.set((1-light.z)*(.98-.54*light.w)*(1-.57*floor),
-      light.x*(1-.83*floor),floor,e.cold||0),1-Math.exp(-dt*5));
+      light.x*(1-.83*floor)*lamp,floor,e.cold||0),1-Math.exp(-dt*5));
   };
 }
 
@@ -132,10 +133,16 @@ export function friend(scene,asset,soft){
     }
     if(plan){
       actor.idle=0;
-      if(plan==='birds'&&e.bird!=null)interest.x=e.bird*.84;
+      const follow=1-Math.exp(-dt*7);
+      if(plan==='birds'&&e.bird!=null)interest.x+=(e.bird*.84-interest.x)*follow;
       if(plan==='leaf'&&e.leaf){
-        interest.x=Math.tanh(e.leaf.x)*.78;
-        interest.y=Math.tanh(e.leaf.y-1.3)*.72;
+        interest.x+=(Math.tanh(e.leaf.x)*.78-interest.x)*follow;
+        interest.y+=(Math.tanh(e.leaf.y-1.3)*.72-interest.y)*follow;
+      }
+      if(plan==='rain'&&step===4){
+        const drop=T.MathUtils.smoothstep(2.7-remaining,.5,2.4);
+        interest.y=.46-.61*drop;
+        interest.x=.82-.15*drop+.09*(e.gust||0)*drop;
       }
       if((plan==='reading'&&!e.reading)||(plan==='screen'&&!e.holo)||
          (e.holo&&plan!=='screen')||(e.reading&&plan!=='reading')){
@@ -320,24 +327,30 @@ export function friend(scene,asset,soft){
       shade.scale.set(1+lift*.52+.12*lamp,1+lift*.52+.205*direct,1);
       const fade=offset>0?Math.min(1,Math.abs(z-2.395)/.42):1;
       shade.material.opacity=.79*fade/(1+lift*4);
+      // Project the same body shadow onto the raised folios above the mat.
+      e.deskShade?.set(root.position.x+shade.position.x,z+.135+direct*.136,
+        23/(1+3*lift),floor===table.y?(.16+.22*direct)*shade.material.opacity:0);
       for(const [i,leg] of actor.rig.legs.entries()){
         const pad=paws[i];
         pad.position.setFromMatrixPosition(leg.toe.matrixWorld).multiplyScalar(size);
         // The neutral toe joint is 18.14 mm above the sole.
-        const contact=1-T.MathUtils.smoothstep(pad.position.y,.0182,.079);
+        const support=surface(pad.position);
+        const contact=1-T.MathUtils.smoothstep(pad.position.y-support,.0182,.079);
         pad.material.opacity=.78*contact;
         pad.scale.setScalar(1.38-.46*contact);
-        pad.position.y=.004+surface(pad.position);
+        pad.position.x+=.005*lamp;
+        pad.position.z+=.008*direct;
+        pad.position.y=.004+support;
         pad.visible=offset===0&&contact>.005;
       }
       tail.position.setFromMatrixPosition(actor.rig.tail[5].matrixWorld).multiplyScalar(size);
-      tail.material.opacity=.49*(1-T.MathUtils.smoothstep(tail.position.y,.047,.256));
+      tail.material.opacity=.49*(1-T.MathUtils.smoothstep(tail.position.y-surface(tail.position),.047,.256));
       tail.visible=offset===0&&tail.material.opacity>.01&&
         (ground||floor===rug.y||root.position.z+tail.position.z>1.044);
       tail.position.y=.003+surface(tail.position);
       const mixTime=actor.time<.05?2:dt;
       lights.illuminate(e,actor,mixTime);
-      bounce(mixTime,e,ground?3.55:z);
+      bounce(mixTime,e,ground?3.55:z,x);
       // Keep shadow and fill directions relative to the rig in the shared scene.
       lights.fill.target=lights.rim.target=lights.key.target;
       // The portrait fill also reaches the room. Keep it below the

@@ -37,13 +37,18 @@ export function bank(scene,maps,landscape,anchor){
           transformed.y+=sway*.009*cos(phase*1.36);
         `:''}`);
       shader.fragmentShader=canopy+clouds+crown+'varying vec2 air;'+shader.fragmentShader.replace(
-        '#include <map_fragment>',`#include <map_fragment>
-        ${pine?`
+        '#include <map_fragment>',`${pine?`
+          // Preserve the near spray without sharpening distant, sub-pixel needles.
+          vec3 sight=place-cameraPosition;
+          float closePine=1.-smoothstep(25.,100.,dot(sight,sight));
+          vec4 sampledDiffuseColor=texture2D(map,vMapUv,-.34*closePine);
+          float coverage=sampledDiffuseColor.a;
+          diffuseColor.a*=mix(coverage,smoothstep(.04,.87,coverage),.42*closePine);
           if(vMapUv.y<0.){
             sampledDiffuseColor.rgb=(vMapUv.x<0.?vec3(1.1,.72,.46):vec3(.46+vMapUv.x,1.,.31-vMapUv.x*.38))*(-vMapUv.y);
             diffuseColor.a=1.;
           }
-        `:''}
+        `:'#include <map_fragment>'}
         diffuseColor.rgb=diffuse*landscape(sampledDiffuseColor.rgb,${pine?'mix(.13,.97,step(.46,vMapUv.x))':'.96-.73*smoothstep(.72,.93,vMapUv.y)'});`);
       // Ease the opacity threshold on minified needles. Reject clear
       // atlas texels before they can mask a more distant branch.

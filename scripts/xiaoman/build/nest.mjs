@@ -1,4 +1,4 @@
-import {viewerCore,viewerRenderer} from './shaders.mjs';
+import {viewerCore,viewerRenderer,checkViewer} from './shaders.mjs';
 import {fileURLToPath} from 'node:url';
 import {readFile} from 'node:fs/promises';
 import {bundle} from './output.mjs';
@@ -12,6 +12,7 @@ const svg=await readFile(new URL('../../../assets/xiaoman/art/xiaoman.svg',impor
 await bundle('models/xiaoman/cascade.js','build/nest.mjs',{
   // Strip authoring comments and indentation in multiline shader strings.
   plugins:[{name:"compact-shaders",setup(build){
+    build.onEnd(result=>{if(!result.errors.length)checkViewer(result.outputFiles[0].text)});
     build.onLoad({filter:/\/three\/build\/three\.core\.js$/},async ({path})=>({
       contents:viewerCore(await readFile(path,'utf8'))
     }));

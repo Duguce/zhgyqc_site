@@ -43,9 +43,10 @@ export function ceramics(cup,m,soft){
   liquid.onBeforeCompile=s=>{
     s.uniforms.tea=tea;
     s.uniforms.sky={value:m.weather};
+    s.uniforms.reed=m.blindHeight;
     s.vertexShader='varying vec2 water;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nwater=position.xz;');
-    s.fragmentShader='uniform vec3 tea; uniform vec4 sky; varying vec2 water;\n'+s.fragmentShader.replace(
+    s.fragmentShader='uniform vec3 tea; uniform vec4 sky; uniform float reed; varying vec2 water;\n'+s.fragmentShader.replace(
       '#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       float r=length(water);
       float wave=(sin(r*124.-tea.x*15.)+.37*sin(r*213.-tea.x*11.))*tea.y*.039;
@@ -53,15 +54,19 @@ export function ceramics(cup,m,soft){
       float edge=smoothstep(.085,.104,r);
       diffuseColor.rgb*=1.-.59*edge;
       vec3 ray=reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
-      vec2 q=vec2(-1.222,-1.078)+2.088*ray.xy/max(.12,-ray.z);
+      vec3 hit=cameraPosition-vViewPosition*mat3(viewMatrix);
+      vec2 slope=ray.xy/max(.12,-ray.z);
+      vec2 q=hit.xy+hit.z*slope-vec2(0.,2.17);
       float windowRef=(1.-smoothstep(1.39,1.56,length(q)))*smoothstep(.1,.26,-ray.z);
+      vec2 screen=q+vec2(0.,2.17)+.336*slope;
+      windowRef*=1.-.72*smoothstep(.81,.95,abs(screen.x))*smoothstep(reed-.08,reed+.08,screen.y);
       totalEmissiveRadiance+=vec3(.14,.205,.27)*sky.x*windowRef
-        +vec3(.44,.245,.109)*tea.z*pow(max(dot(ray,normalize(vec3(-.06,.43,-.84))),0.),48.);
+        +vec3(.44,.245,.109)*tea.z*pow(max(dot(ray,normalize(vec3(-1.28,1.51,1.251)-hit)),0.),48.);
       totalEmissiveRadiance+=vec3(.28,.118,.026)*tea.z*edge*smoothstep(-.04,.04,-water.y);
       totalEmissiveRadiance+=vec3(.31,.17,.065)*(.3*sky.x+tea.z)*
         (1.-smoothstep(0.,.0017+fwidth(r),abs(r-.102)));`);
   };
-  mesh(cup,turn([[.104,.212],[.103,.209],[.101,.2082],[.097,.208],[0,.208]]),liquid);
+  mesh(cup,turn([[.104,.212],[.1038,.2104],[.103,.209],[.101,.2082],[.097,.208],[0,.208]]),liquid);
   const handle=new T.CatmullRomCurve3([V(-.107,.202,0),V(-.161,.201,0),
     V(-.192,.163,0),V(-.191,.099,0),V(-.154,.06,0),V(-.106,.061,0)]);
   mesh(cup,swatch(new T.TubeGeometry(handle,32,.015,12),m.fixtures,47,39,112,95),glaze);

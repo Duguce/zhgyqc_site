@@ -17,10 +17,11 @@ export function turbulence(){
 }
 
 export function waterfall(parent,plate,landscape){
-  const prism={value:0},gust={value:0},runoff={value:0},time={value:0},frost={value:0},shade={value:0},haze={value:0};
+  const {gust,runoff,frost}=landscape;
+  const prism={value:0},time={value:0},shade={value:0},haze={value:0};
   const flow=new T.ShaderMaterial({
     transparent:true,depthWrite:false,
-    uniforms:{...landscape,lowSky:{value:parent.fog.color},prism,gust,runoff,time,frost,shade,haze,plate:{value:plate}},
+    uniforms:{...landscape,lowSky:{value:parent.fog.color},prism,time,shade,haze,plate:{value:plate}},
     vertexShader:stands+airPath+`varying vec2 v; varying vec3 place;
       void main(){place=(modelMatrix*vec4(position,1.)).xyz;stand=woodland(place);air=pathTo(place);v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:canopy+clouds+`varying vec2 air; uniform sampler2D plate; uniform vec3 lowSky; uniform float prism,gust,runoff,time,frost,shade,haze; varying vec2 v;

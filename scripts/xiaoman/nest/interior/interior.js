@@ -30,11 +30,20 @@ function furnishings(m){
   return {inlay,plaster};
 }
 
-function walls(house,m,{inlay,plaster},carving){
+// Walk each wall in construction order. On the left the second bay is
+// occupied by the two sliding leaves. Opposing walls reverse direction.
+// The indices address individual tiles on the valleys and sprigs sheets.
+const entryPanels=[19,12, null,null, 2,3, 0,1]; // pine, birds, bridge, falls, mountain path
+const rearPanels=[7,8, 6,11, 4,5, 13,21, 14,15]; // willow to winter peaks
+const scrollPanels=[22,23, 20,30, 26,27, 28,29]; // orchid, cloud and water, mist, plum
+const windowPanels=[24,17,18, 9,16,10]; // bamboo, lotus and orchid leaves
+
+export function walls(house,m,{inlay,plaster},carving){
   // Local +Z always faces the room. Build each wall in the same frame,
   // then bake the transform into its meshes for the static house batch.
   function elevation(p,grid,entry,rear=false){
     const width=Math.abs(grid.at(-1)-grid[0]);
+    const panels=entry?entryPanels:rear?rearPanels:scrollPanels;
     for(const x of grid){
       if(rear&&(x===grid[0]||x===grid.at(-1)))continue; // Corners share the side posts.
       box(p,m.wood,x,1.99,0,.218,3.98,.24,.009);
@@ -66,13 +75,12 @@ function walls(house,m,{inlay,plaster},carving){
         box(p,m.wood,x,.064,.068,w,.126,.113,.006);
         box(p,m.wood,x,.659,.069,w,.084,.12,.007);
         box(p,m.oak,x,.616,.119,w,.012,.011);
-        // Entry bays run in reverse order with a gap for the sliding doors.
-        const first=entry?[null,4,null,2,0][j]:(rear?6:22)+2*(j-1);
-        // Uncarved returns frame the door and leave the painting a plain
-        // apron. The less visible back wall has a single landscape pair.
-        const feature=entry?j===4:rear?j===3:j===1||j===4;
-        carving.dado(p,x-w/4,.372,.096,w/2,feature?first:null);
-        carving.dado(p,x+w/4,.372,.096,w/2,feature?first+1:null);
+        // The projecting window trim occupies 10 cm beyond the first
+        // post. Centre both panels in the remaining clear opening.
+        const rebate=!rear&&j===1?.10:0;
+        const mid=x+(entry?-1:1)*rebate/2,board=(w-rebate)/2;
+        carving.dado(p,mid-board/2,.372,.096,board,panels[2*j-2]);
+        carving.dado(p,mid+board/2,.372,.096,board,panels[2*j-1]);
         plaster(p,x,1.777,.026,w,2.16);
       }
       for(const side of [-1,1]){
@@ -106,12 +114,16 @@ function walls(house,m,{inlay,plaster},carving){
   const back=group(house,0,0,7.42);
   back.rotation.y=PI;
   elevation(back,Array.from({length:6},(_,i)=>(i-2.5)*span),false,true);
-  // Cut the dado at the projecting sill of the moon window.
+  // The low rails meet the backs of the two returns. The window
+  // stiles bear on the cap instead of cutting through the carvings.
+  for(const y of [.22,.46])box(house,m.wood,0,y,.13,4,.1,.12);
+  const run=2.295,centre=2+run/2;
   for(const s of [-1,1]){
-    box(house,m.oak,s*3.175,.321,.134,2.36,.642,.098);
-    for(let i=0;i<3;i++)carving.dado(house,s*(2.39+.785*i),.34,.186,.783,i===1?(s<0?17:20):null);
-    box(house,m.wood,s*3.175,.626,.158,2.36,.07,.115,.005);
-    box(house,m.oak,s*3.175,.051,.161,2.36,.096,.105);
+    box(house,m.wood,s*2.44,2.315,.12,.16,3.31,.18);
+    box(house,m.oak,s*centre,.321,.134,run,.642,.098);
+    for(let i=0;i<3;i++)carving.dado(house,s*(2+(i+.5)*run/3),.34,.186,run/3,windowPanels[i+(s>0?3:0)]);
+    box(house,m.wood,s*centre,.626,.158,run,.07,.115,.005);
+    box(house,m.oak,s*centre,.051,.161,run,.096,.105);
   }
 }
 

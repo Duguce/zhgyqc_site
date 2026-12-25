@@ -46,12 +46,13 @@ export function lodge(scene,m,soft,maps){
         box(trim,m.wood,s*(1.22-dir*.037),y-dir*.06,0,.093,.017,.041);
       }
     }
-    box(house,m.wood,s*2.44,1.97,.12,.16,4,.18);
     for(const x of valleyPosts){
       box(trim,m.oak,s*x,2,0,.15,4,.24);
       for(const y of [.38,3.34])box(trim,m.wood,s*x,y,0,.17,.048,.26);
     }
-    for(const y of [.22,.46,3.83,4.1])box(trim,m.wood,0,y,.13*s,9.07,.1,.12);
+    // The valley face has uninterrupted rails. The interior returns
+    // stop at the carved panels and are fitted with the dado in walls().
+    for(const y of s<0?[.22,.46,3.83,4.1]:[3.83,4.1])box(trim,m.wood,0,y,.13*s,9.07,.1,.12);
   }
   const lowerBlinds=reedBlinds(scene,trim,m);
   // Deep timber reveal, visible when gliding past the round opening.

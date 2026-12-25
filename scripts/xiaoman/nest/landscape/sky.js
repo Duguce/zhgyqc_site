@@ -152,5 +152,6 @@ export function skyDome(scene,map,landscape,beam){
     const fine=vapourAt(field,4.1*u+.23*drift.x,4.1*v+.23*drift.y)-.5;
     const occlusion=T.MathUtils.smoothstep(body+.29*fine+.49*state.x,.57,.84);
     e.cloudShadow+=(occlusion-e.cloudShadow)*k;
+    return state.y*(1-state.x)*(.5+.5*phase.y);
   }};
 }

@@ -69,31 +69,41 @@ export const paperLight=`
   seam=min(seam,max(abs(q.x-.095),q.y-.088));
   seam=min(seam,max(abs(q.y-.095),q.x-.102));
   float openPaper=smoothstep(.005,.045,seam);
-  float reveal=1.-smoothstep(.72,1.01,abs(housePos.z-2.8));
+  float along=abs(housePos.z-2.8);
+  float reveal=1.-smoothstep(.72,1.01,along);
   float canopy=pineShade(housePos);
-  float fibre=(.70+.30*openPaper)*(1.+.42*patina);
+  float fibre=(.70+.30*openPaper)*(1.+.42*patina-.21*pulp);
   float skylight=climate.x*reveal*(1.-.73*canopy);
   float warm=max(0.,bounceLight.y);
   vec3 through=mix(vec3(.20,.225,.24),vec3(.71,.361,.117),warm);
   float upper=smoothstep(1.06,2.81,housePos.y);
-  diffuseColor.rgb*=fibre*(.78+.19*reveal-.39*canopy);
-  totalEmissiveRadiance*=fibre*(1.-.28*smoothstep(.34,.83,q.y))*(1.-.19*bounceLight.x);
+  float head=smoothstep(2.34,2.83,housePos.y);
+  diffuseColor.rgb*=fibre*(.72+.25*reveal-.39*canopy-.2*head);
+  // The back of the paper loses transmission against the plaster, but
+  // the outward face brightens as it slides behind a porch lantern.
+  vec2 lamp=vec2(along-1.28,housePos.y-2.32);
+  float glaze=climate.y*openPaper/(1.+6.4*dot(lamp,lamp));
+  totalEmissiveRadiance*=fibre*reveal*(1.-.28*smoothstep(.34,.83,q.y))*(1.-.19*bounceLight.x);
   totalEmissiveRadiance+=fibre*through*skylight*(.33+.67*upper);
+  totalEmissiveRadiance+=vec3(.86,.36,.096)*fibre*glaze;
+  totalEmissiveRadiance*=1.-.36*head;
 `;
 
 // A broad source at the paper doors. The lower solid panels block the
 // near strip. The opening slides the paper away from the centre line.
 export const paperSpill=`
   float depth=housePos.x+4.7;
-  float spread=.12+.29*depth;
+  float spread=.069+.29*depth;
   float along=abs(housePos.z-2.8);
   float paper=1.-smoothstep(.8-spread,.91+spread,along);
   paper*=smoothstep(.12,.83,depth)*(1.-smoothstep(.91,3.74,depth));
   float part=.914*opening;
-  float gap=opening*(1.-smoothstep(part-spread,part+spread,along));
+  // Convolve both moving jambs with the same penumbra. At zero
+  // separation the two edges cancel, even on the centre line.
+  float gap=smoothstep(-spread,spread,along+part)-smoothstep(-spread,spread,along-part);
   vec3 tone=mix(vec3(.31,.30,.265),vec3(.79,.37,.116),max(0.,bounceLight.y));
-  totalEmissiveRadiance+=diffuseColor.rgb*light.r*climate.x*paper*
-    (tone*(1.-gap)+gap*vec3(.72,.84,1.));
+  totalEmissiveRadiance+=diffuseColor.rgb*light.r*paper*
+    (tone*climate.x*(1.-gap)+gap*(vec3(.72,.84,1.)*climate.x+vec3(.058,.104,.19)*climate.y));
 `;
 
 // Fold the two pairs of silk lanterns about the centre of each facade.

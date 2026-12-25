@@ -33,14 +33,29 @@ function noise(x,y,n,m=n){
 // RG = tangent normal XY. B = correlated pore, albedo and roughness variation.
 const finishes={
   lime:(x,y,a,b,c,d)=>.39*a+.24*b+.12*c+.1*d+.14*noise(x,y,15,65)+.22*min(0,d+.24),
-  chalk:(x,y,a,b,c,d)=>.25*a+.16*b+.07*c+.075*d+.1*noise(x,y+.02*b,9,53),
+  chalk:(x,y,a,b,c,d)=>{
+    // A thin chalk repair softens the old dragged marks. Vary the pitch
+    // of the finishing pass and leave a shallow lip at its feather edge.
+    const patch=noise(x+.014*b,y+.037*a,7,5)+.34*a;
+    const fill=smooth((patch-.088)*9);
+    const blade=noise(x,y+.024*a+.012*b,9,53);
+    const ridge=exp(-48*abs(blade-.16))*smooth(4*b+.3);
+    return .25*a+.16*b+.058*fill+(.07*c+.075*d+.1*blade+.083*ridge)*(1-.39*fill);
+  },
   elm:(x,y,a,b,c,d)=>{
     const v=y+.021*a+.005*b;
     return .18*a+.09*d+.23*noise(x,v,9,164)+.33*noise(x,v,3,44)+.38*min(0,noise(x,v,22,297)+.2);
   },
   fired:(x,y,a,b,c,d)=>.26*a+.29*b+.16*c+.12*d+.35*min(0,d+.3),
   granite:(x,y,a,b,c,d)=>.45*a+.29*b+.24*c+.16*d-.35*exp(-40*abs(noise(x+.04*b,y,7))),
-  washi:(x,y,a,b,c,d)=>.13*a+.095*b+.15*d+.19*noise(x,y,8,203)+.08*noise(x,y,131,7),
+  washi:(x,y,a,b,c,d)=>{
+    // Short strands caught in a long laid fibre. The denser knots are
+    // darker in transmission and break up the even loom direction.
+    const strand=noise(x,y+.008*b,11,203);
+    const cross=noise(x+.006*c,y,131,7);
+    const knot=smooth((strand+.32*cross-.21)*6);
+    return .154*a+.098*b+.15*d+.19*strand+.088*cross-.12*knot;
+  },
   bronze:(x,y,a,b,c,d)=>.33*b+.17*c+.09*d+.16*noise(x,y,8,208),
   nap:(x,y,a,b,c,d)=>.28*c+.32*d+.09*sin(x*2*Math.PI*97)*cos(y*2*Math.PI*71)
 };
@@ -122,7 +137,26 @@ function field(bay,u,v){
     const contact=rear?1:1-.55*shade(seat,.033)-.14*shade(seat,.11);
     const cutoff=1-.7*smooth((dy-.11)*9)*shade(dx-.055,.108);
     const paper=glow(dx,1.17*max(dy-.084,0),.225);
-    return [f*corner*bounce*shoulder*rail*contact,sky*corner,rear?0:
+    // Project the hanging (0.68 scale) beside its own rails. The west
+    // elevation uses the same atlas but has a door opening in this bay.
+    // The upper cord disappears into the lintel before the transom.
+    let screen=1;
+    if(!rear&&abs(z-doorZ)<.846&&y<2.84){
+      const rise=y-(2.952-1.694*.68);
+      const drop=smooth((.585-rise)/1.17);
+      const dz=abs(z-doorZ-.024-.017*drop);
+      const hem=hypot(max(0,dz-.7),max(0,abs(rise+.018)-.585));
+      const pole=hypot(max(0,dz-.744),rise+.61);
+      const cord=abs(dz-.68*.897+.228*(rise-.594));
+      const thread=shade(cord,.014)*smooth((rise-.59)*34);
+      const mask=.33*shade(hem,.019+.032*drop)+.21*shade(pole,.029)+.19*thread;
+      screen-=mask*smooth((.846-abs(z-doorZ))/.072)*smooth((2.84-y)/.055);
+    }
+    // Broken tide just above the rail, with the strongest staining at
+    // the edges of each timber bay where the surface dries last.
+    const stain=shade(y-.718-.07*noise(u,v,16,7)-.026*noise(u,v,89,12),.091);
+    const dry=1-stain*(.053+.115*shade(d-.12,.21));
+    return [f*corner*bounce*shoulder*rail*contact*screen*dry,sky*corner*screen,rear?0:
       contact*cutoff*(.88*paper+.2*glow(dx,dy,.67))];
   }
   if(bay===5||bay===6){

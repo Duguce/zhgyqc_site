@@ -35,6 +35,13 @@ export function compactShaders(source){
 
 // Scope this specialization to the pinned, read-only non-XR Nest viewer.
 // The model authoring tools and the standalone companion keep stock Three.
+// Neither the room nor its camera copies between GPU textures. The camera
+// reads pixels directly, including asynchronous capture on WebGL2.
+const copyMethods=['copyTextureToTexture','copyFramebufferToTexture'];
+export function checkViewer(output){
+  for(const name of copyMethods)if(output.includes(name))throw Error('Restore Three viewer API: '+name);
+}
+
 export function viewerCore(source){
   if(!source.includes("REVISION = '180'"))throw Error('Recheck Nest optimizations for the installed Three revision');
   // r180 puts each class method and its closing brace at one tab.
@@ -46,7 +53,8 @@ export function viewerRenderer(source){
   if(!source.includes(manager))throw Error('Review Three WebGLRenderer adapter');
   // Renderer and PMREM still query the disabled XR state during regular
   // canvas draws. Leave the scene's own animation loop untouched.
-  const canvas=source.replace(manager,`{
+  const canvas=source.replace(/^\t\tthis\.(\w+) = function [^\n]*\{\n[\s\S]*?^\t\t\};/gm,
+    (method,name)=>copyMethods.includes(name)?'':method).replace(manager,`{
     enabled:false, isPresenting:false, getEnvironmentBlendMode(){return undefined},
     addEventListener(){}, removeEventListener(){}, setAnimationLoop(){}, dispose(){}
   }`);

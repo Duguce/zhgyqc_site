@@ -111,9 +111,10 @@ function hangingScroll(scene,m){
       vec2 imageUv=xy/(2.*printSize)+.5;
       vec3 painting=texture2D(map,imageUv).rgb;
       float tooth=texture2D(weave,vMapUv*vec2(3.,2.)).b-.5;
+      painting*=1.+.09*tooth;
       float rim=max(edge.x,edge.y);
       float width=max(fwidth(rim),.0006);
-      vec3 silk=vec3(.103,.125,.101)*(1.+.63*tooth);
+      vec3 silk=vec3(.103,.125,.101)*(1.+.75*tooth);
       float piping=1.-smoothstep(.002,.002+width,abs(rim-.048));
       silk=mix(silk,vec3(.45,.277,.102),piping);
       vec3 lining=mix(vec3(.68,.557,.377)*(1.+.13*tooth),silk,smoothstep(.031,.031+width,rim));
@@ -124,7 +125,7 @@ function hangingScroll(scene,m){
   const pos=sheet.attributes.position;
   for(let i=0;i<pos.count;i++){
     const h=pos.getY(i);
-    pos.setZ(i,.009*sin(h*PI/.86)+.016*Math.exp((Math.abs(h)-.86)*32));
+    pos.setZ(i,.008*sin(h*PI/.86)+(.017-.006*h)*Math.exp((Math.abs(h)-.86)*36));
   }
   sheet.computeVertexNormals();
   mesh(mount,sheet,wash);
@@ -159,18 +160,28 @@ function deskMat(m,soft,pool,onDesk){
     `+
       shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
         vec2 p=housePos.xz-vec2(0.,1.67);
-        vec2 body=mat2(.978,.208,-.208,.978)*(p-vec2(1.159,.274));
-        vec2 miniBody=mat2(.9945,.105,-.105,.9945)*(p+vec2(.802,.367));
-        float shade=contactPatch(miniBody,vec2(.171),.051)
+        // Invert each prop's yaw in the XZ plane. The mini rests on its
+        // round foot while the lens overhangs the camera's bottom plate.
+        vec2 body=mat2(.978,-.208,.208,.978)*(p-vec2(1.159,.274));
+        vec2 miniBody=mat2(.9945,-.105,.105,.9945)*(p+vec2(.802,.367));
+        float mount=contactPatch(body,vec2(.216,.062),.032);
+        float lens=contactPatch(body-vec2(.036,.109),vec2(.081,.056),.035);
+        float shade=.61*contactPatch(miniBody,vec2(.171),.051)
+          +.59*(1.-smoothstep(.148,.167,length(miniBody)))
           +contactPatch(p-vec2(-.794,.235),vec2(.222,.328),.026)
           +contactPatch(p-vec2(0.,.237),vec2(.477,.342),.036)
           +contactPatch(mat2(.995,-.1,.1,.995)*(p-vec2(.777,-.31)),vec2(.301,.129),.011)
           +1.-smoothstep(.148,.179,length(p-vec2(-1.222,.418)))
           +1.-smoothstep(.181,.218,length(p-vec2(-1.28,-.419)))
-          +onDesk*contactPatch(body,vec2(.232,.091),.021);
+          +onDesk*max(mount,.78*lens);
         // Recessed saddle stitches, averaged into the seam at a distance.
         vec2 hem=vec2(1.532,.612)-abs(p);
         float aa=length(fwidth(p));
+        // The compressed strip just outside a footprint catches warmer
+        // light than the nap. The burnished palm rest stays by the pen.
+        float palm=1.-smoothstep(.04,.23,length((p-vec2(.74,.48))*vec2(.68,1.)));
+        float buff=palm+.82*shade*(1.-min(1.,shade));
+        diffuseColor.rgb*=1.+vec3(.12,.052,.026)*buff;
         float thread=1.-smoothstep(.001,.002+aa,abs(min(hem.x,hem.y)));
         float dash=cos(340.*(hem.x<hem.y?p.y:p.x));
         totalEmissiveRadiance+=vec3(.19,.109,.044)*thread*(.65+.5*dash*
@@ -184,7 +195,7 @@ function deskMat(m,soft,pool,onDesk){
           *(1.-.72*reedShade(pane+vec2(0.,2.17)+reflected.xy*.336/max(.05,-reflected.z),.18));
         vec3 bulb=normalize(vec3(-1.28,1.51,1.251)-housePos);
         totalEmissiveRadiance+=max(0.,upNormal.y)*(vec3(.026,.039,.059)*sky*climate.x
-          +vec3(.23,.124,.041)*pool*pow(max(dot(reflected,bulb),0.),14.));`
+          +vec3(.23,.124,.041)*pool*pow(max(dot(reflected,bulb),0.),14.))*(1.+.4*buff);`
       ).replace('#include <colorspace_fragment>',`#include <colorspace_fragment>
         vec2 lampUV=(housePos.xz-vec2(-1.12,1.51))/vec2(1.47,1.01)+.5;
         float glow=texture2D(falloff,lampUV).a*max(0.,upNormal.y);
@@ -318,7 +329,7 @@ export function study(scene,m,soft,qy,glass,mechanics){
     bookmark.visible=!!reading;
     bookmark.position.x=.178+.138*(reading?.progress||0);
     bookmark.rotation.y=.033;
-    bookmark.position.y=.073-.033*(bookmark.position.x-.11);
+    bookmark.position.y=.074-.029*(bookmark.position.x-.11);
     if(snapshot?.src===last)return;
     last=snapshot?.src;
     photo.visible=false;
