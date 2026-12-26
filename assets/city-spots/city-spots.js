@@ -1,20 +1,23 @@
-import { state, ui, cityCatalog } from "./state.js";
+import { createMap } from "./map-style.js";
+import { state, ui, cityCatalog, syncRouteActions } from "./state.js";
 import { applyCityInputs, setStatus, syncStats, renderPinnedPlaces } from "./view.js";
-import { positionPendingPanel, addPinFromMapPoint } from "./places.js";
+import { bindPanel } from "./panel.js";
+import { resetSearch, positionPendingPanel, addPinFromMapPoint } from "./places.js";
 import { bindEvents } from "./events.js";
 import { loadMap } from "./services.js";
 
 function bootstrapMap() {
   ui.retry.hidden = true;
-  var controls = [ui.cityInput, ui.keywordInput, ui.applyCityButton, ui.searchButton,
-    ui.clearPinsButton, ui.optimizeRouteButton, ui.exportRouteImageButton];
+  state.ready = false;
+  syncRouteActions();
+  var controls = [ui.cityInput, ui.keywordInput, ui.applyCityButton, ui.searchButton];
   controls.forEach(function (control) { control.disabled = true; });
   setStatus("正在加载地图服务…");
 
   loadMap()
-    .then(function (AMapRef) {
+    .then(async function (AMapRef) {
       if (!state.map) {
-        state.map = new AMapRef.Map("city-spots-map", {
+        state.map = await createMap(AMapRef, {
           zoom: 11,
           center: cityCatalog.beijing.center,
           viewMode: "2D"
@@ -54,18 +57,22 @@ function bootstrapMap() {
       state.map.on("mapmove", positionPendingPanel);
       state.map.on("zoomchange", positionPendingPanel);
 
+      state.ready = true;
       renderPinnedPlaces();
       syncStats();
       applyCityInputs(state.currentCity);
       controls.forEach(function (control) { control.disabled = false; });
-      setStatus("地图已就绪，点击地图选择地点。");
+      setStatus("");
     })
     .catch(function () {
       ui.retry.hidden = false;
-      setStatus("地图加载失败，请检查网络后重试。");
+      setStatus(["localhost", "127.0.0.1"].includes(location.hostname)
+        ? "地图未加载，请检查本地密钥和域名授权。"
+        : "地图未加载，请检查网络后重试。");
     });
 }
 
+bindPanel(resetSearch, positionPendingPanel);
 bindEvents();
 renderPinnedPlaces();
 ui.retry.addEventListener("click", bootstrapMap);

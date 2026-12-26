@@ -1,21 +1,50 @@
 import { state, ui } from "./state.js";
 import { syncStats, renderPinnedPlaces, setStatus, escapeHtml, renderSearchResults } from "./view.js";
-import { clearRouteDisplay } from "./directions.js";
+import { markerContent } from "./map-style.js";
+import { clearRouteDisplay, optimizeRoute } from "./directions.js";
 
 var infoWindow = null;
 var pendingSelection = null;
 var pendingMarker = null;
-var searchVersion = 0;
+let searchTimer;
+const searching = "正在搜索地点…";
 
-export function clearAllPins() {
-  state.markers.forEach(function (marker) {
-    marker.setMap(null);
-  });
+let cleared = null;
+let undoTimer;
+
+function dismissUndo() {
+  clearTimeout(undoTimer);
+  cleared = null;
+  ui.undoNotice.hidden = true;
+}
+
+export function clearAllPins(allowUndo = false) {
+  dismissUndo();
+  if (allowUndo && state.pinnedPlaces.length) {
+    cleared = { places: state.pinnedPlaces, active: state.isRouteActive };
+    ui.undoNotice.hidden = false;
+    undoTimer = setTimeout(dismissUndo, 8000);
+  }
+  clearRouteDisplay();
+  infoWindow?.close();
+  state.markers.forEach(marker => marker.setMap(null));
   state.markers = [];
   state.pinnedPlaces = [];
-  clearRouteDisplay();
   renderPinnedPlaces();
   syncStats();
+}
+
+export function undoClear() {
+  if (!cleared || state.switchingCity) return;
+  const { places, active } = cleared;
+  dismissUndo();
+  state.pinnedPlaces = places;
+  state.markers = places.map(place => place.marker);
+  state.markers.forEach(marker => marker.setMap(state.map));
+  renderPinnedPlaces();
+  syncStats();
+  if (active) optimizeRoute();
+  else setStatus("已恢复 " + places.length + " 个地点。");
 }
 
 export function clearPendingSelection() {
@@ -113,20 +142,6 @@ export function confirmPendingSelection() {
   clearPendingSelection();
 }
 
-function makeMarkerPin() {
-  return "<div style='" +
-    "width:24px;height:24px;" +
-    "display:flex;align-items:center;justify-content:center;" +
-    "background:linear-gradient(135deg,#0b91d8,#0978c0);" +
-    "border-radius:999px 999px 999px 4px;" +
-    "transform:rotate(-45deg);" +
-    "box-shadow:0 4px 16px rgba(11,145,216,0.4), 0 1px 3px rgba(0,0,0,0.15);" +
-    "border:2.5px solid #fff;" +
-    "'>" +
-    "<span style='transform:rotate(45deg);width:7px;height:7px;border-radius:999px;background:#fff;opacity:0.9;'></span>" +
-  "</div>";
-}
-
 function addPin(name, address, lng, lat) {
   if (!state.map) {
     return;
@@ -145,10 +160,11 @@ function addPin(name, address, lng, lat) {
     title: name,
     map: state.map,
     zIndex: 120,
-    offset: new AMap.Pixel(-12, -12),
-    content: makeMarkerPin()
+    offset: new AMap.Pixel(-14, -14),
+    content: markerContent(state.pinnedPlaces.length + 1)
   });
 
+  dismissUndo();
   state.markers.push(marker);
   state.pinnedPlaces.push({
     name: name || "未命名地点",
@@ -212,19 +228,8 @@ export function addPinFromMapPoint(lnglat) {
     position: [lng, lat],
     map: state.map,
     zIndex: 250,
-    offset: new AMap.Pixel(-12, -12),
-    content: "<div style='" +
-      "width:24px;height:24px;" +
-      "display:flex;align-items:center;justify-content:center;" +
-      "background:linear-gradient(135deg,#e8950a,#d87a06);" +
-      "border-radius:999px 999px 999px 4px;" +
-      "transform:rotate(-45deg);" +
-      "box-shadow:0 4px 16px rgba(232,149,10,0.45), 0 1px 3px rgba(0,0,0,0.15);" +
-      "border:2.5px solid #fff;" +
-      "animation:cs-pulse 0.9s ease-in-out infinite;" +
-      "'>" +
-      "<span style='transform:rotate(45deg);width:7px;height:7px;border-radius:999px;background:#fff;opacity:0.9;'></span>" +
-    "</div>",
+    offset: new AMap.Pixel(-14, -14),
+    content: markerContent(),
     title: "待确认点位"
   });
 
@@ -238,7 +243,7 @@ export function addPinFromMapPoint(lnglat) {
     lat: lat
   };
   showPendingSelection();
-  setStatus("已选中点位，请点击 √ 确认或 × 取消。");
+  setStatus("已选中地点，请确认是否添加。");
 
   if (state.geocoder && typeof state.geocoder.getAddress === "function") {
     state.geocoder.getAddress([lng, lat], function (status, result) {
@@ -266,41 +271,62 @@ export function addPinFromMapPoint(lnglat) {
 }
 
 export function resetSearch() {
-  searchVersion++;
+  if (searchTimer != null) {
+    clearTimeout(searchTimer);
+    searchTimer = null;
+    ui.searchButton.removeAttribute("aria-busy");
+    if (ui.status.textContent === searching) setStatus("");
+  }
   state.results = [];
   ui.resultsList.replaceChildren();
 }
 
 export function searchPlaces() {
-  if (!state.map || !state.placeSearch) {
-    setStatus("地图尚未就绪。");
-    return;
-  }
-
+  if (!state.ready || state.switchingCity) return;
   resetSearch();
-  var version = searchVersion;
-  var keyword = (ui.keywordInput.value || "").trim();
+  const keyword = ui.keywordInput.value.trim();
   if (!keyword) {
     setStatus("请先输入关键词。");
     return;
   }
 
-  var city = state.currentCity;
-  setStatus("正在“" + city.label + "”搜索“" + keyword + "”...");
-  state.placeSearch.setCity(city.searchCity);
-  state.placeSearch.search(keyword, function (status, result) {
-    if (version !== searchVersion) return;
-    if (status !== "complete" || !result || !result.poiList || !Array.isArray(result.poiList.pois)) {
-      renderSearchResults([]);
-      setStatus("未找到相关地点。");
+  const city = state.currentCity;
+  const timer = setTimeout(() => finish("timeout"), 12000);
+  searchTimer = timer;
+  ui.searchButton.setAttribute("aria-busy", "true");
+  setStatus(searching);
+
+  function finish(status, result) {
+    if (timer !== searchTimer) return;
+    clearTimeout(timer);
+    searchTimer = null;
+    ui.searchButton.removeAttribute("aria-busy");
+    if (status === "error" && [result, result?.info, result?.infocode].some(
+      code => code === "INVALID_USER_DOMAIN" || String(code) === "10006"
+    )) {
+      setStatus("当前域名未获地图服务授权。");
       return;
     }
-
-    state.results = result.poiList.pois.filter(function (poi) {
-      return poi && poi.location && Number.isFinite(Number(poi.location.lng)) && Number.isFinite(Number(poi.location.lat));
-    });
+    if (status === "timeout" || status === "error") {
+      setStatus(status === "timeout" ? "地点搜索超时，请重试。" : "地点搜索失败，请重试。");
+      return;
+    }
+    const pois = result?.poiList?.pois;
+    state.results = status === "complete" && Array.isArray(pois) ? pois.filter(poi => {
+      const location = poi?.location;
+      return location?.lng != null && location.lat != null &&
+        Math.abs(location.lng) <= 180 && Math.abs(location.lat) <= 90;
+    }) : [];
 
     renderSearchResults(state.results);
-    setStatus("在" + city.label + "找到 " + state.results.length + " 个地点。");
-  });
+    setStatus(state.results.length ? "在" + city.label + "找到 " + state.results.length + " 个地点。" :
+      "未找到相关地点。");
+  }
+
+  try {
+    state.placeSearch.setCity(city.searchCity);
+    state.placeSearch.search(keyword, finish);
+  } catch {
+    finish("error");
+  }
 }

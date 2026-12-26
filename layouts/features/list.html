@@ -2,18 +2,27 @@
 <main class="content features-index">
   <header class="page-heading">
     <h1>{{ .Title }}</h1>
-    <p>Personal tools and experiments.</p>
   </header>
   {{ with .Content }}{{ . }}{{ end }}
   <ul class="feature-directory" role="list">
     {{ range .RegularPages }}
     <li>
-      <a href="{{ .RelPermalink }}">
-        {{ if eq .Layout "city-spots" }}
-        <img src="{{ "media/city-spots-icon.png" | relURL }}" alt="" width="52" height="52">
+      {{ $preview := printf "site/feature-previews/%s.html" .Layout }}
+      {{ $hasPreview := templates.Exists (printf "partials/%s" $preview) }}
+      <a class="feature-entry{{ if $hasPreview }} feature-entry--illustrated{{ end }}" href="{{ .RelPermalink }}">
+        {{ if $hasPreview }}
+        <div class="feature-entry__preview" aria-hidden="true">{{ partial $preview . }}</div>
         {{ end }}
-        <div><h2>{{ .Title }}</h2><p>{{ .Description }}</p></div>
-        <span aria-hidden="true">→</span>
+        <div class="feature-entry__copy">
+          <h2>{{ .Title }}</h2>
+          {{ with .Description }}<p>{{ . }}</p>{{ end }}
+          <span class="feature-entry__action">
+            {{ .Params.action | default "Explore" }}
+            <svg viewBox="0 0 28 16" width="28" height="16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+              <path d="M0 8h26m-7-7 7 7-7 7"/>
+            </svg>
+          </span>
+        </div>
       </a>
     </li>
     {{ end }}

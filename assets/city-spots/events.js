@@ -2,10 +2,20 @@ import { state, ui } from "./state.js";
 import { setStatus, syncStats, renderPinnedPlaces } from "./view.js";
 import { exportRoutePoster } from "./poster.js";
 import { moveToCustomCity } from "./cities.js";
-import { clearAllPins, clearPendingSelection, positionPendingPanel, confirmPendingSelection, addPinFromPoi, searchPlaces } from "./places.js";
+import { clearAllPins, undoClear, clearPendingSelection, positionPendingPanel, confirmPendingSelection, addPinFromPoi, searchPlaces } from "./places.js";
 import { clearRouteDisplay, queryAllSegments, querySingleSegment, optimizeRoute } from "./directions.js";
 
 var dragFromIndex = -1;
+
+function movePin(from, to) {
+  if (from === to || !state.pinnedPlaces[from] || !state.pinnedPlaces[to]) return;
+  const [moved] = state.pinnedPlaces.splice(from, 1);
+  state.pinnedPlaces.splice(to, 0, moved);
+  state.markers = state.pinnedPlaces.map(place => place.marker);
+  if (state.isRouteActive) clearRouteDisplay();
+  renderPinnedPlaces();
+  setStatus(moved.name + "已移至第 " + (to + 1) + " 站。");
+}
 
 export function bindEvents() {
   ui.applyCityButton.addEventListener("click", function () {
@@ -65,6 +75,15 @@ export function bindEvents() {
     }
 
     var action = button.dataset.action;
+    if (action === "up" || action === "down") {
+      const target = action === "up" ? index - 1 : index + 1;
+      movePin(index, target);
+      const row = ui.pinnedList.querySelector('[data-pin-item-index="' + target + '"]');
+      const next = row?.querySelector('[data-action="' + action + '"]:enabled') ||
+        row?.querySelector('[data-action="up"]:enabled, [data-action="down"]:enabled');
+      next?.focus();
+      return;
+    }
     if (action === "delete") {
       var selected = state.pinnedPlaces[index];
       if (selected && selected.marker) {
@@ -114,16 +133,7 @@ export function bindEvents() {
       return;
     }
 
-    var moved = state.pinnedPlaces.splice(dragFromIndex, 1)[0];
-    state.pinnedPlaces.splice(toIndex, 0, moved);
-    state.markers = state.pinnedPlaces.map(function (place) { return place.marker; });
-
-    if (state.isRouteActive) {
-      clearRouteDisplay();
-    }
-
-    renderPinnedPlaces();
-    setStatus("地点顺序已更新，可点击“生成路线”按该顺序规划。");
+    movePin(dragFromIndex, toIndex);
     dragFromIndex = -1;
   });
 
@@ -137,9 +147,10 @@ export function bindEvents() {
   });
 
   ui.clearPinsButton.addEventListener("click", function () {
-    clearAllPins();
+    clearAllPins(true);
     setStatus("已清空所有地点。");
   });
+  ui.undoClearButton.addEventListener("click", undoClear);
 
   ui.optimizeRouteButton.addEventListener("click", function () {
     optimizeRoute();
@@ -177,10 +188,6 @@ export function bindEvents() {
     if (sid < 0 || sid >= state.pinnedPlaces.length - 1) { return; }
 
     state.pinnedPlaces[sid].segmentMode = mode;
-    state.pinnedPlaces[sid].segment = null;
-    state.pinnedPlaces[sid].segmentTraffic = null;
-    state.pinnedPlaces[sid].segmentTrafficLoading = true;
-    renderPinnedPlaces();
     querySingleSegment(sid);
   });
 

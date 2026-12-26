@@ -35,7 +35,3 @@ export function loadMap() {
   const src = 'https://webapi.amap.com/maps?v=2.0&key=' + encodeURIComponent(config.key) + '&plugin=' + plugins;
   return loadScript(src, () => window.AMap?.Map && window.AMap.Geocoder && window.AMap.PlaceSearch && window.AMap);
 }
-
-export function loadHtml2Canvas() {
-  return loadScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js', () => window.html2canvas);
-}

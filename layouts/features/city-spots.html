@@ -6,13 +6,16 @@
     <title>{{ .Title }}</title>
     {{ partial "site/theme-bootstrap.html" . }}
     <meta name="description" content="{{ with .Params.description }}{{ . }}{{ else }}{{ .Summary }}{{ end }}">
-    <!-- Load configuration: prefer local config for development, fallback to production config -->
-    {{ if eq hugo.Environment "development" }}
-    <script src="{{ "config/config.local.js" | relURL }}" onerror="this.onerror=null; this.src='{{ "config/config.js" | relURL }}'"></script>
+    {{/* Production credentials are restricted to the public domain. */}}
+    {{ if or hugo.IsServer (eq hugo.Environment "development") }}
+      {{ if fileExists "static/config/config.local.js" }}
+        <script src="{{ "config/config.local.js" | relURL }}"></script>
+      {{ end }}
     {{ else }}
-    <script src="{{ "config/config.js" | relURL }}"></script>
+      <script src="{{ "config/config.js" | relURL }}"></script>
     {{ end }}
     {{ partial "stylesheet.html" "css/core/tokens.css" }}
+    {{ partial "stylesheet.html" "css/city-map-art.css" }}
     {{ partial "stylesheet.html" (dict "source" "city-spots/styles/*.css" "target" "css/city-spots.css") }}
     {{ partial "stylesheet.html" "css/core/theme.css" }}
     {{ partial "script.html" "js/core/theme.js" }}
@@ -20,95 +23,92 @@
     {{- partial "xiaoman/door.html" . -}}
   </head>
   <body>
-    <main class="city-spots-page" aria-label="City Spots">
-      <section class="city-spots-shell">
-        <div class="city-spots-map-shell">
-          <div class="city-spots-map" id="city-spots-map"></div>
-          <div class="city-spots-map-overlay">
-            <a href="{{ .Parent.RelPermalink }}" lang="en">← Features</a>
-            <h1 lang="en">{{ .Title }}</h1>
-          </div>
-          <div class="city-spots-pending is-hidden" id="pending-point-panel" aria-live="polite">
-            <div class="city-spots-pending__meta">
-              <strong id="pending-point-name">待确认点位</strong>
-              <span id="pending-point-address">请确认是否添加该位置。</span>
-            </div>
-            <div class="city-spots-pending__actions">
-              <button class="city-spots-confirm-btn city-spots-confirm-btn--ok" id="confirm-point" type="button" aria-label="确认添加点位">√</button>
-              <button class="city-spots-confirm-btn city-spots-confirm-btn--cancel" id="cancel-point" type="button" aria-label="取消添加点位">×</button>
-            </div>
-          </div>
-          <div class="city-spots-status">
-            <span id="map-status" role="status"></span>
+    <header class="app-header">
+      <a href="{{ .Parent.RelPermalink }}" lang="en">
+        <svg aria-hidden="true" viewBox="0 0 24 16" width="24" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M23 8H2m7-7L2 8l7 7"/></svg>
+        Features
+      </a>
+      <h1 lang="en">{{ .Title }}</h1>
+      {{ partial "site/theme-control.html" . }}
+    </header>
+    <main class="city-spots-shell" data-sheet="half">
+      <section class="city-spots-map-shell" aria-label="城市地图">
+        <div id="city-spots-map"></div>
+        <div class="map-cover">
+          <div class="map-art" aria-hidden="true">{{ partial "site/feature-previews/city-spots.html" . }}</div>
+          <div class="map-message">
+            <span id="map-message" role="status">正在加载地图…</span>
             <button id="retry-map" type="button" hidden>重试</button>
             <noscript>请启用 JavaScript 以使用地图。</noscript>
           </div>
         </div>
-
-        <aside class="city-spots-panel" aria-label="路线规划">
-          <div class="city-spots-panel__top">
-            {{ partial "site/theme-control.html" . }}
-            <h2>路线规划</h2>
-            <p>搜索地点或在地图上选点，按添加顺序生成路线。</p>
+        <div class="zoom" aria-label="地图缩放" role="group">
+          <button id="zoom-in" aria-label="放大地图" title="放大地图" data-icon="plus"></button>
+          <button id="zoom-out" aria-label="缩小地图" title="缩小地图" data-icon="minus"></button>
+        </div>
+        <div class="city-spots-pending is-hidden" id="pending-point-panel" aria-live="polite">
+          <div class="place-meta">
+            <strong id="pending-point-name"></strong>
+            <span id="pending-point-address"></span>
           </div>
-
-          <div class="city-spots-panel__stats">
-            <div class="city-spots-stat">
-              <span>当前城市</span>
-              <strong id="stat-city">北京</strong>
-            </div>
-            <div class="city-spots-stat">
-              <span>已添加地点</span>
-              <strong id="stat-pins">0</strong>
-            </div>
-          </div>
-
-          <div class="city-spots-section city-spots-stack">
-            <div class="city-spots-section__title">
-              <strong>城市选择</strong>
-              <span class="city-spots-help">切换后会清空已添加点</span>
-            </div>
-            <div class="city-spots-inline">
-              <input class="city-spots-input city-spots-input--static" id="city-input" aria-label="城市名称" type="text" placeholder="输入城市，如西安" />
-              <button class="city-spots-btn" id="apply-city" type="button">切换城市</button>
-            </div>
-          </div>
-
-          <div class="city-spots-section city-spots-stack">
-            <div class="city-spots-section__title">
-              <strong>地点检索</strong>
-              <span class="city-spots-help">仅检索当前城市</span>
-            </div>
-            <div class="city-spots-inline">
-              <input class="city-spots-input" id="poi-keyword" aria-label="搜索地点" type="text" placeholder="博物馆、咖啡馆…" />
-              <button class="city-spots-btn city-spots-btn--primary" id="search-poi" type="button">搜索</button>
-            </div>
-            <ul class="city-spots-list" id="search-results"></ul>
-          </div>
-
-          <div class="city-spots-section city-spots-stack">
-            <div class="city-spots-section__title">
-              <strong>已添加地点</strong>
-              <div class="city-spots-actions">
-                <button class="city-spots-btn city-spots-btn--ghost" id="clear-pins" type="button">清空</button>
-                <button class="city-spots-btn city-spots-btn--ghost" id="optimize-route" type="button">生成路线</button>
-                <button class="city-spots-btn city-spots-btn--ghost" id="export-route-image" type="button">导出路线</button>
-              </div>
-            </div>
-            <div class="city-spots-route-bar">
-              <div class="city-spots-route-info is-hidden" id="route-info"></div>
-            </div>
-            <div class="city-spots-strategy city-spots-strategy--mode is-hidden" id="route-mode">
-              <span class="city-spots-strategy__label">默认交通</span>
-              <label class="city-spots-strategy__radio"><input type="radio" name="route-mode" value="driving" checked> 驾车</label>
-              <label class="city-spots-strategy__radio"><input type="radio" name="route-mode" value="walking"> 步行</label>
-              <label class="city-spots-strategy__radio"><input type="radio" name="route-mode" value="riding"> 骑行</label>
-            </div>
-            <ul class="city-spots-list" id="pinned-places"></ul>
-          </div>
-          <div class="city-spots-export-poster" id="route-poster" aria-hidden="true"></div>
-        </aside>
+          <button id="confirm-point" aria-label="确认添加点位" data-icon="check"></button>
+          <button id="cancel-point" aria-label="取消添加点位" data-icon="close"></button>
+        </div>
       </section>
+
+      <aside class="city-spots-panel" aria-label="路线规划">
+        <button id="sheet-handle" aria-controls="itinerary" aria-expanded="true" aria-label="展开路线面板"></button>
+        <div class="lookup">
+          <div class="search-row">
+            <button id="choose-city" aria-expanded="false" aria-controls="city-picker" disabled>
+              <span id="stat-city">北京</span><span data-icon="down"></span>
+            </button>
+            <input id="poi-keyword" aria-label="搜索地点" placeholder="搜索地点或景点" type="search" enterkeyhint="search" autocomplete="off" disabled>
+            <button id="search-poi" data-icon="search" aria-label="搜索地点" title="搜索地点" disabled></button>
+          </div>
+          <div id="city-picker" hidden>
+            <div class="city-row">
+              <input id="city-input" aria-label="城市名称" placeholder="输入城市名称" type="text" autocomplete="off" enterkeyhint="go" disabled>
+              <button id="apply-city" disabled>切换城市</button>
+            </div>
+            <div id="quick-cities" role="group" aria-label="常用城市"></div>
+            <small>切换城市会清空当前路线</small>
+          </div>
+          <div class="feedback">
+            <span id="map-status" role="status"></span>
+            <span id="undo-notice" hidden><button id="undo-clear">撤销</button></span>
+          </div>
+        </div>
+        <div id="itinerary">
+          <div class="panel-scroll">
+            <section class="results" aria-label="搜索结果">
+              <div class="section-title">
+                <h2>搜索结果</h2>
+                <button id="close-results" data-icon="close" aria-label="关闭搜索结果"></button>
+              </div>
+              <ul id="search-results"></ul>
+            </section>
+            <div class="section-title">
+              <h2>我的路线</h2>
+              <span><span id="stat-pins">0</span> 个地点</span>
+            </div>
+            <fieldset id="route-mode" class="is-hidden">
+              <legend class="visually-hidden">统一设置所有路段的交通方式</legend>
+              {{ range slice (slice "driving" "驾车") (slice "walking" "步行") (slice "riding" "骑行") }}
+                <label><input type="radio" name="route-mode" value="{{ index . 0 }}" {{ if eq (index . 0) "driving" }}checked{{ end }}>
+                  <span data-icon="{{ index . 0 }}"></span>{{ index . 1 }}</label>
+              {{ end }}
+            </fieldset>
+            <ol id="pinned-places"></ol>
+          </div>
+          <div class="route-actions">
+            <div id="route-info" class="is-hidden"></div>
+            <button id="optimize-route" class="primary" disabled><span data-icon="route"></span><span id="plan-label">生成路线</span></button>
+            <button id="export-route-image" disabled><span data-icon="export"></span>导出路线</button>
+            <button id="clear-pins" disabled>清空</button>
+          </div>
+        </div>
+      </aside>
     </main>
 
     {{ $map := resources.Get "city-spots/city-spots.js" | js.Build (dict "targetPath" "js/city-spots.js" "minify" true "target" "es2020") | fingerprint }}

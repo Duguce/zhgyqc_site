@@ -1,7 +1,12 @@
 {{ if eq .Type "stats" }}
   {{ partial "site/feature-asset.html" "stats/stats.css" }}
 {{ else if eq .Type "features" }}
-  {{ if .IsPage }}{{ partial "stylesheet.html" "css/feature.css" }}{{ else }}{{ partial "stylesheet.html" "css/features-index.css" }}{{ end }}
+  {{ if .IsPage }}
+    {{ partial "stylesheet.html" "css/feature.css" }}
+  {{ else }}
+    {{ partial "stylesheet.html" "css/features-index.css" }}
+    {{ partial "stylesheet.html" "css/city-map-art.css" }}
+  {{ end }}
 {{ end }}
 {{ if eq .Type "stats" }}
 <meta name="stats-provider-site" content="{{ .Site.Params.analytics.site }}">

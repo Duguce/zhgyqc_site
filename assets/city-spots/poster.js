@@ -1,109 +1,245 @@
-import { state, ui } from "./state.js";
-import { escapeHtml, setStatus } from "./view.js";
+import { state, ui, canExportRoute, syncRouteActions } from "./state.js";
+import { setStatus } from "./view.js";
 import { formatDuration, routeSummary } from "./route.mjs";
-import { loadHtml2Canvas } from "./services.js";
+import { modes, paths } from "./icons.js";
 
-function buildPosterHtml() {
-  var city = escapeHtml(state.currentCity.label);
-  var summary = routeSummary(state.pinnedPlaces);
-  var now = new Date();
-  var dateText = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
-  var kmText = summary.totalKm > 0 ? summary.totalKm.toFixed(1) + " km" : "--";
-  var timeText = formatDuration(summary.seconds);
+// Printable paper stays light regardless of the active map theme.
+const paper = "#faf9f4", ink = "#243343", muted = "#596871", seal = "#a44e38";
+const serif = 'Georgia, "Songti SC", STSong, SimSun, serif';
+const sans = 'system-ui, "PingFang SC", "Microsoft YaHei", sans-serif';
+const nameFont = "600 26px " + sans;
+const addressFont = "19px " + sans;
 
-  var placesHtml = state.pinnedPlaces.map(function (place, idx) {
-    var name = escapeHtml(place.name || "未命名地点");
-    var address = escapeHtml(place.address || (place.lng.toFixed(6) + ", " + place.lat.toFixed(6)));
-    return "<li>" +
-      "<span class='city-spots-export-idx'>" + (idx + 1) + "</span>" +
-      "<div>" +
-        "<p class='city-spots-export-name'>" + name + "</p>" +
-        "<p class='city-spots-export-address'>" + address + "</p>" +
-      "</div>" +
-    "</li>";
-  }).join("");
-
-  var segHtml = [];
-  for (var i = 0; i < state.pinnedPlaces.length - 1; i++) {
-    var from = escapeHtml(state.pinnedPlaces[i].name || ("地点" + (i + 1)));
-    var to = escapeHtml(state.pinnedPlaces[i + 1].name || ("地点" + (i + 2)));
-    var rawTraffic = state.pinnedPlaces[i].segmentTraffic || "";
-    var traffic = rawTraffic.replace(/🚗|🚶|🚴/g, "").replace(/\s+/g, " ").trim();
-    if (!traffic) { traffic = "数据待补充"; }
-    segHtml.push("<li>" +
-      "<p class='city-spots-export-seg-title'>第" + (i + 1) + "段 · " + from + " 至 " + to + "</p>" +
-      "<p class='city-spots-export-seg-meta'>通行信息：" + escapeHtml(traffic) + "</p>" +
-    "</li>");
-  }
-
-  return "<div class='city-spots-export-head'>" +
-      "<div>" +
-        "<h3 class='city-spots-export-title'>出行路线方案</h3>" +
-        "<p class='city-spots-export-subtitle'>" + city + " · 按当前路线顺序生成</p>" +
-      "</div>" +
-      "<span class='city-spots-export-badge'>ROUTE BRIEF</span>" +
-    "</div>" +
-    "<div class='city-spots-export-summary'>" +
-      "<div class='city-spots-export-metric'><label>" + summary.distanceLabel + "</label><strong>" + kmText + "</strong></div>" +
-      "<div class='city-spots-export-metric'><label>预计总耗时</label><strong>" + timeText + "</strong></div>" +
-      "<div class='city-spots-export-metric'><label>停靠点数量</label><strong>" + state.pinnedPlaces.length + " 个</strong></div>" +
-    "</div>" +
-    "<div class='city-spots-export-panel'>" +
-      "<h4>站点顺序（含起终点）</h4>" +
-      "<ul class='city-spots-export-places'>" + placesHtml + "</ul>" +
-    "</div>" +
-    "<div class='city-spots-export-panel'>" +
-      "<h4>分段通行摘要</h4>" +
-      "<ul class='city-spots-export-segments'>" + segHtml.join("") + "</ul>" +
-    "</div>" +
-    "<div class='city-spots-export-foot'>" +
-      "<span>生成日期：" + dateText + "</span>" +
-      "<span>数据来源：高德路线服务（实时计算）</span>" +
-    "</div>";
+function text(ctx, str, x, y, font, color = ink, align = "left", width = 630) {
+  ctx.font = font;
+  ctx.textAlign = align;
+  ctx.fillStyle = color;
+  ctx.fillText(str, x, y, width);
 }
 
-export function exportRoutePoster() {
-  if (!state.isRouteActive || state.pinnedPlaces.length < 2) {
-    setStatus("请先生成路线，再导出路线。");
-    return;
-  }
+function stroke(ctx, path, color, width = 1) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke(path);
+}
 
-  if (state.pinnedPlaces.some(place => place.segmentTrafficLoading)) {
-    setStatus("正在计算路段信息，请稍后再导出。");
-    return;
+function badge(ctx, index, last, x, y, radius) {
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = paper;
+  ctx.stroke();
+  ctx.fillStyle = last ? seal : ink;
+  ctx.fill();
+  text(ctx, index + 1, x, y + radius * 0.34, "600 " + radius + "px " + sans, paper, "center", 1.55 * radius);
+}
+
+function drawMap(ctx, places, height) {
+  ctx.save();
+  ctx.translate(40, 146);
+  const width = 640;
+  ctx.fillStyle = "#e8efed";
+  ctx.fillRect(0, 0, width, height);
+  const grid = new Path2D();
+  for (let x = 20; x < width; x += 40) { grid.moveTo(x, 0); grid.lineTo(x, height); }
+  for (let y = 27; y < height; y += 40) { grid.moveTo(0, y); grid.lineTo(width, y); }
+  stroke(ctx, grid, "#d6e0df");
+
+  text(ctx, "路线示意", 17, 30, "17px " + sans, muted);
+  text(ctx, "N", width - 28, 29, "bold 16px " + serif, muted, "center");
+  ctx.fillStyle = muted;
+  ctx.fill(new Path2D("M612 35 L620 61 L612 55 L604 61 Z"));
+
+  // Local equirectangular projection. Include detours beyond the stop bounds.
+  const pins = places.map(p => [p.lng, p.lat]);
+  const lines = places.slice(0, -1).map((p, i) =>
+    p.hasPath ? p.segment.path : [pins[i], pins[i + 1]]);
+  let left = Infinity, right = -Infinity, top = -Infinity, bottom = Infinity;
+  for (const line of [pins, ...lines]) {
+    for (const [lng, lat] of line) {
+      left = Math.min(lng, left);
+      right = Math.max(lng, right);
+      top = Math.max(lat, top);
+      bottom = Math.min(lat, bottom);
+    }
   }
-  const poster = buildPosterHtml();
-  ui.exportRouteImageButton.disabled = true;
+  const lonScale = Math.cos((top + bottom) * Math.PI / 360);
+  const scale = Math.min((width - 116) / ((right - left) * lonScale), (height - 98) / (top - bottom), 1e8);
+  const project = ([lng, lat]) => [
+    width / 2 + (lng - (left + right) / 2) * scale * lonScale,
+    height / 2 + 8 - (lat - (top + bottom) / 2) * scale
+  ];
+  lines.forEach((line, i) => {
+    const route = new Path2D();
+    route.moveTo(...project(line[0]));
+    for (let j = 1; j < line.length; j++) route.lineTo(...project(line[j]));
+    stroke(ctx, route, paper, 9);
+    if (!places[i].hasPath) ctx.setLineDash([7, 9]);
+    stroke(ctx, route, modes[places[i].mode].color, 4.5);
+    ctx.setLineDash([]);
+  });
+
+  // Keep the actual pin position visible when nearby stops need offset labels.
+  const labels = [];
+  pins.map(project).forEach(([x, y], i) => {
+    let cx = x, cy = y;
+    for (let n = 0; labels.some(([a, b]) => Math.hypot(a - cx, b - cy) < 36); n++) {
+      if (n > 60) {
+        ctx.fillStyle = ink;
+        ctx.fillRect(x - 3, y - 3, 6, 6);
+        return;
+      }
+      const offset = 36 + 36 * Math.floor(n / 12);
+      const angle = n * Math.PI / 6;
+      cx = Math.min(width - 24, Math.max(24, x + offset * Math.cos(angle)));
+      cy = Math.min(height - 24, Math.max(72, y + offset * Math.sin(angle)));
+    }
+    if (cx !== x || cy !== y) {
+      const leader = new Path2D();
+      leader.moveTo(x, y);
+      leader.lineTo(cx, cy);
+      stroke(ctx, leader, muted, 1.5);
+    }
+    labels.push([cx, cy, i]);
+  });
+  // Draw leaders first so they never cross other stop numbers.
+  for (const [x, y, i] of labels) badge(ctx, i, i === places.length - 1, x, y, 15);
+  ctx.restore();
+}
+
+function wrap(ctx, value, font) {
+  ctx.font = font;
+  const lines = [];
+  let line = "";
+  for (const ch of String(value)) {
+    if (ctx.measureText(line + ch).width > 560) {
+      lines.push(line);
+      line = "";
+    }
+    line += ch;
+  }
+  lines.push(line);
+  return lines;
+}
+
+function distance(meters) {
+  return meters < 1000 ? Math.round(meters) + " 米" : (meters / 1000).toFixed(1) + " km";
+}
+
+function renderPoster(city, places, date, time) {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  const mapHeight = 294 + Math.min(320, Math.max(0, places.length - 6) * 20);
+  const mapBottom = 146 + mapHeight;
+  let y = mapBottom + 128;
+  const rows = places.map(p => {
+    const names = wrap(ctx, p.name || "未命名地点", nameFont);
+    const address = wrap(ctx, p.address || p.lng.toFixed(5) + ", " + p.lat.toFixed(5), addressFont);
+    const row = { names, address, y };
+    y += names.length * 36 + address.length * 29 + 70;
+    return row;
+  });
+  const height = y + 28;
+  // Bound both canvas area and long edge on mobile. Never crop the final stops.
+  const scale = Math.min(2, 8192 / height, Math.sqrt(12000000 / (720 * height)));
+  if (scale < 0.75) return null;
+  canvas.width = Math.ceil(720 * scale);
+  canvas.height = Math.ceil(height * scale);
+  ctx.scale(scale, scale);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.fillStyle = paper;
+  ctx.fillRect(0, 0, 721, height + 1);
+
+  text(ctx, "C I T Y   S P O T S", 42, 48, "600 16px " + sans, muted);
+  text(ctx, city, 38, 116, "bold 56px " + serif, ink, "left", 358);
+  const stamp = Math.min(358, ctx.measureText(city).width) + 55;
+  ctx.fillStyle = seal;
+  ctx.fillRect(stamp, 69, 25, 49);
+  text(ctx, "行", stamp + 12, 89, "bold 19px " + serif, paper, "center");
+  text(ctx, "记", stamp + 12, 111, "bold 19px " + serif, paper, "center");
+  text(ctx, date, 680, 88, "28px " + serif, ink, "right");
+  text(ctx, time + " 生成", 680, 117, "18px " + sans, muted, "right");
+  drawMap(ctx, places, mapHeight);
+
+  const summary = routeSummary(places);
+  const summaryY = mapBottom + 55;
+  const summaryFont = "600 24px " + sans;
+  text(ctx, places.length + " 站", 42, summaryY, summaryFont);
+  text(ctx, "全程 " + distance(summary.totalKm * 1000), 330, summaryY, summaryFont, ink, "center", 245);
+  text(ctx, summary.seconds ? "约 " + formatDuration(summary.seconds) : "用时待定", 678, summaryY, summaryFont, ink, "right", 212);
+  stroke(ctx, new Path2D("M40 " + (mapBottom + 85) + "H680"), "#c0cbc9");
+
+  rows.forEach(({ names, address, y }, i) => {
+    const last = i === places.length - 1;
+    const place = places[i];
+    const baseline = y - 8;
+    badge(ctx, i, last, 62, baseline, 19);
+    for (const line of names) { text(ctx, line, 108, y, nameFont); y += 36; }
+    for (const line of address) { text(ctx, line, 108, y - 3, addressFont, muted); y += 29; }
+    if (last) return;
+    const { color, label } = modes[place.mode];
+    const segment = place.segment;
+    const rail = new Path2D();
+    rail.moveTo(62, baseline + 29);
+    rail.lineTo(62, rows[i + 1].y - 37);
+    stroke(ctx, rail, color, 2);
+    ctx.save();
+    ctx.translate(108, y - 3);
+    stroke(ctx, new Path2D(paths[place.mode]), color, 1.7);
+    ctx.restore();
+    const details = [label, distance(segment.meters), formatDuration(segment.seconds)];
+    if (!place.hasPath) details.push("图中以直线示意");
+    text(ctx, details.join("  ·  "), 144, y + 16, "500 19px " + sans, color, "left", 532);
+  });
+
+  stroke(ctx, new Path2D("M40 " + (height - 77) + "H680"), "#c0cbc9");
+  text(ctx, "路线数据来自高德地图", 40, height - 35, "17px " + sans, muted);
+  text(ctx, "zhgyqc.site", 680, height - 35, "italic 22px " + serif, muted, "right");
+  return canvas;
+}
+
+export async function exportRoutePoster() {
+  if (!canExportRoute()) return;
+  const city = state.currentCity.label;
+  const now = new Date();
+  const pad = n => String(n).padStart(2, "0");
+  const date = [now.getFullYear(), pad(now.getMonth() + 1), pad(now.getDate())];
+  const time = [pad(now.getHours()), pad(now.getMinutes())];
+  state.exporting = true;
+  syncRouteActions();
   ui.exportRouteImageButton.classList.add("is-loading");
-  setStatus("正在生成路线图片...");
-
-  loadHtml2Canvas()
-    .then(function (html2canvasRef) {
-      ui.routePoster.innerHTML = poster;
-      return html2canvasRef(ui.routePoster, {
-        backgroundColor: null,
-        useCORS: true,
-        scale: 2
-      });
-    })
-    .then(function (canvas) {
-      var city = state.currentCity.label;
-      var now = new Date();
-      var stamp = now.getFullYear() + String(now.getMonth() + 1).padStart(2, "0") + String(now.getDate()).padStart(2, "0") + "-" + String(now.getHours()).padStart(2, "0") + String(now.getMinutes()).padStart(2, "0");
-      var fileName = "路线清单-" + city + "-" + stamp + ".png";
-      var link = document.createElement("a");
-      link.download = fileName;
-      link.href = canvas.toDataURL("image/png");
-      document.body.appendChild(link);
+  const progress = "正在生成路线图片…";
+  setStatus(progress);
+  // The user may already be editing a new route when PNG encoding finishes.
+  function finish(message) {
+    if (ui.status.textContent === progress) setStatus(message);
+  }
+  try {
+    const places = state.pinnedPlaces.map(p => ({
+      ...p, mode: p.segmentMode || state.transportMode, hasPath: p.segment?.path?.length >= 2
+    }));
+    const canvas = renderPoster(city, places, date.join(" / "), time.join(":"));
+    if (!canvas) return finish("行程过长，请分段导出。");
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+    canvas.width = 0;
+    if (!blob) return finish("图片生成失败，请稍后重试。");
+    const link = document.createElement("a");
+    link.download = "路线清单-" + city + "-" + date.join("") + "-" + time.join("") + ".png";
+    link.href = URL.createObjectURL(blob);
+    document.body.appendChild(link);
+    try {
       link.click();
-      document.body.removeChild(link);
-      setStatus("路径图片已导出，可在手机查看。");
-    })
-    .catch(function (err) {
-      setStatus(err && err.message ? err.message : "导出路线失败，请重试。");
-    })
-    .finally(function () {
-      ui.exportRouteImageButton.disabled = false;
-      ui.exportRouteImageButton.classList.remove("is-loading");
-    });
+    } finally {
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    }
+    finish("已导出" + city + "路线图片。");
+  } catch {
+    finish("导出失败，请稍后重试或缩短行程。");
+  } finally {
+    ui.exportRouteImageButton.classList.remove("is-loading");
+    state.exporting = false;
+    syncRouteActions();
+  }
 }

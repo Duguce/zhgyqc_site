@@ -1,21 +1,31 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
-// Exercise the shipped map bundle without a network request or API credentials.
+// Test the real UI and PNG encoder without API credentials or external requests.
 export async function checkCitySpots(page, site) {
   await page.route('**/config/config*.js', route => route.fulfill({
     contentType: 'text/javascript', body: 'window.AMAP_CONFIG = {key:"offline"};'
   }));
   await page.addInitScript(() => {
-    class Layer { on() {} setLabel() {} setMap() {} }
+    class Layer {
+      constructor(options) { this.options = options; }
+      getContent() { return this.options.content; }
+      on() {}
+      setMap() {}
+    }
     class Directions {
       search(from, to, done) {
-        done('complete', {routes: [{distance: 1500, time: 300, path: [from, to]}]});
+        const result = {routes: [{distance: 1500, time: 300, path: [from, to]}]};
+        if (window.failRoutes) return done('error', {});
+        if (window.delayRoutes) window.finishRoute = () => done('complete', result);
+        else done('complete', result);
       }
     }
     window.AMap = {
       Map: class {
-        off() {} on() {} setBounds() {} setCenter() {} setZoom() {}
-        setCity(name, done) { done(); }
+        on(type, listener) { if (type === 'complete') queueMicrotask(listener); }
+        off() {} setBounds() {} setCenter() {} setZoom() {}
+        setMapStyle(style) { window.tileStyle = style; }
       },
       Geocoder: class {}, Bounds: class {}, Pixel: class {}, Marker: Layer, Polyline: Layer,
       PlaceSearch: class {
@@ -27,29 +37,71 @@ export async function checkCitySpots(page, site) {
       },
       DrivingPolicy: {LEAST_TIME: 0}, Driving: Directions, Walking: Directions, Riding: Directions
     };
-    window.html2canvas = async el => {
-      window.posterText = el.textContent;
-      return document.createElement('canvas');
-    };
-    HTMLAnchorElement.prototype.click = function () { window.posterFile = this.download; };
   });
   await page.setViewportSize({width: 1280, height: 840});
-  await page.goto(site + '/features/city-spots/');
+  await page.goto(site + '/features/');
+  await page.locator('.feature-entry[href$="/city-spots/"]').click();
+  await page.waitForSelector('.map-ready');
+  assert.ok(await page.isDisabled('#optimize-route'));
+  assert.ok(await page.isDisabled('#export-route-image'));
   await page.fill('#poi-keyword', '公园');
   await page.click('#search-poi');
   for (const i of [0, 1]) await page.click('[data-result-index="' + i + '"]');
-  assert.equal(await page.innerText('#stat-pins'), '2');
+  const count = () => page.innerText('#stat-pins');
+  const changeCity = async name => {
+    await page.click('#choose-city');
+    await page.fill('#city-input', name);
+    await page.click('#apply-city');
+  };
+  await changeCity('北京市');
+  assert.equal(await count(), '2');
+  await page.check('#route-mode input[value="riding"]');
+  await page.evaluate(() => { window.failRoutes = true; });
+  await page.click('#optimize-route');
+  assert.match(await page.innerText('#route-info'), /未能生成/);
+  assert.ok(await page.isDisabled('#export-route-image'));
+  await page.evaluate(() => { window.failRoutes = false; });
   await page.click('#optimize-route');
   await page.waitForFunction(() => document.querySelector('#route-info').textContent.includes('1.5'));
+  assert.ok(await page.isVisible('.city-spots-seg-btn.sel[data-mode="riding"]'));
   await page.click('[data-sid="0"][data-mode="walking"]');
-  await page.waitForSelector('.city-spots-seg-btn.sel[data-mode="walking"]');
-  await page.click('#export-route-image');
-  await page.waitForFunction(() => !!window.posterFile);
-  assert.match(await page.evaluate(() => window.posterText), /公园1.*公园2/s);
-  assert.match(await page.evaluate(() => window.posterFile), /^路线清单-北京-.*\.png$/);
-  await page.fill('#city-input', '上海');
-  await page.click('#apply-city');
+  await page.waitForSelector('.city-spots-seg-btn.sel[data-mode="walking"][aria-pressed="true"]');
+  assert.ok(await page.isChecked('#route-mode input[value="walking"]'));
+  await page.check('#route-mode input[value="riding"]');
+  assert.ok(await page.isVisible('.city-spots-seg-btn.sel[data-mode="riding"]'));
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export-route-image')]);
+  assert.match(download.suggestedFilename(), /^路线清单-北京-.*\.png$/);
+  const png = await readFile(await download.path());
+  assert.equal(png.subarray(1, 4).toString(), 'PNG');
+  assert.ok(png.readUInt32BE(16) >= 720 && png.readUInt32BE(20) > 720);
+
+  await page.click('#clear-pins');
+  assert.equal(await count(), '0');
+  await page.click('#undo-clear');
+  assert.equal(await count(), '2');
+  assert.ok(await page.isEnabled('#export-route-image'));
+  await page.evaluate(() => { window.delayRoutes = true; });
+  await page.click('#optimize-route');
+  assert.ok(await page.isDisabled('#export-route-image'));
+  await page.setViewportSize({width: 390, height: 844});
+  await page.click('#sheet-handle');
+  await page.click('[data-pin-index="0"][data-action="down"]');
+  await page.evaluate(() => window.finishRoute());
+  assert.match(await page.locator('#pinned-places li').first().innerText(), /公园2/);
+  assert.ok(await page.isHidden('#route-info'));
+  assert.ok(await page.isDisabled('#export-route-image'));
+  await page.click('#sheet-handle');
+  assert.equal(await page.getAttribute('.city-spots-shell', 'data-sheet'), 'closed');
+  assert.ok(await page.isHidden('#itinerary'));
+  await page.click('#sheet-handle');
+  assert.equal(await page.getAttribute('.city-spots-shell', 'data-sheet'), 'half');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  page.once('dialog', dialog => dialog.dismiss());
+  await changeCity('上海');
+  assert.equal(await count(), '2');
+  page.once('dialog', dialog => dialog.accept());
+  await changeCity('上海');
   assert.equal(await page.innerText('#stat-city'), '上海');
-  assert.equal(await page.innerText('#stat-pins'), '0');
-  assert.ok(await page.locator('#route-info').isHidden());
+  assert.equal(await count(), '0');
+  assert.ok(await page.isHidden('#route-info'));
 }

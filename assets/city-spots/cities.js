@@ -1,154 +1,113 @@
-import { state, ui, cityCatalog } from "./state.js";
-import { applyCityInputs, setStatus, syncStats } from "./view.js";
+import { state, ui, cityCatalog, syncRouteActions } from "./state.js";
+import { applyCityInputs, setStatus } from "./view.js";
 import { resetSearch, clearAllPins, clearPendingSelection } from "./places.js";
 
-var citySwitchToken = 0;
-
-function cloneCityFromCatalog(key) {
-  var city = cityCatalog[key] || cityCatalog.beijing;
-  return {
-    key: key,
-    label: city.label,
-    searchCity: city.searchCity,
-    center: city.center
-  };
+function setCitySwitching(busy) {
+  state.switchingCity = busy;
+  ui.cityInput.disabled = busy;
+  ui.applyCityButton.disabled = busy;
+  ui.searchButton.disabled = busy;
+  ui.keywordInput.disabled = busy;
+  ui.applyCityButton.classList.toggle("is-loading", busy);
+  ui.applyCityButton.setAttribute("aria-busy", String(busy));
+  syncRouteActions();
 }
 
-function findCatalogKeyByLabel(label) {
-  var cityName = (label || "").trim();
-  return Object.keys(cityCatalog).find(function (key) {
-    return cityCatalog[key].label === cityName;
-  }) || null;
+function normalizeCity(name) {
+  return name.trim().replace(/市$/, "").trim();
 }
 
-function setCitySwitching(isBusy, cityName) {
-  ui.cityInput.disabled = isBusy;
-  ui.applyCityButton.disabled = isBusy;
-  ui.searchButton.disabled = isBusy;
-  ui.keywordInput.disabled = isBusy;
+function locateCity(name) {
+  const key = Object.keys(cityCatalog).find(key => cityCatalog[key].label === name);
+  if (key) return Promise.resolve({ key, ...cityCatalog[key] });
 
-  if (isBusy) {
-    resetSearch();
-    ui.applyCityButton.classList.add("is-loading");
-    ui.applyCityButton.textContent = "切换中...";
-    setStatus("正在切换到" + cityName + "...");
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("城市定位超时，请重试。")), 12000);
+    try {
+      state.geocoder.getLocation(name, (status, result) => {
+        clearTimeout(timer);
+        const entry = status === "complete" && result?.geocodes?.[0];
+        const lng = Number(entry?.location?.lng);
+        const lat = Number(entry?.location?.lat);
+        if (entry?.location?.lng == null || entry?.location?.lat == null ||
+            !(Math.abs(lng) <= 180 && Math.abs(lat) <= 90)) {
+          reject(new Error("未能识别该城市，请检查输入。"));
+          return;
+        }
+        const municipality = entry.level === "省" && /市$/.test(entry.province);
+        if (entry.level && !municipality && !/市|区县|县|自治州|地区|盟/.test(entry.level)) {
+          reject(new Error("请填写城市名称，景点或车站请用地点搜索。"));
+          return;
+        }
+        const city = typeof entry.city === "string" && normalizeCity(entry.city);
+        const label = city || name;
+        resolve({ key: null, label, searchCity: label, center: [lng, lat] });
+      });
+    } catch {
+      clearTimeout(timer);
+      reject(new Error("城市定位暂不可用，请稍后再试。"));
+    }
+  });
+}
+
+function focusCity(city) {
+  // The location is already resolved. A second asynchronous map.setCity()
+  // could pan back to an older city after the next switch.
+  if (state.map.setZoomAndCenter) {
+    state.map.setZoomAndCenter(11, city.center);
   } else {
-    ui.applyCityButton.classList.remove("is-loading");
-    ui.applyCityButton.textContent = "切换城市";
+    state.map.setCenter(city.center);
+    state.map.setZoom(11);
   }
 }
 
-function moveToCity(cityKey) {
-  var nextCity = cloneCityFromCatalog(cityKey in cityCatalog ? cityKey : "beijing");
-  var localSwitchToken = citySwitchToken + 1;
-  citySwitchToken = localSwitchToken;
-  state.currentCity = nextCity;
-
-  clearPendingSelection();
-  applyCityInputs(nextCity);
-  setCitySwitching(true, nextCity.label);
-
-  var finished = false;
-  function finalizeSwitch() {
-    if (finished || localSwitchToken !== citySwitchToken || !state.map) {
-      return;
-    }
-
-    finished = true;
-    if (typeof state.map.setZoomAndCenter === "function") {
-      state.map.setZoomAndCenter(11, nextCity.center);
-    } else {
-      state.map.setCenter(nextCity.center);
-      state.map.setZoom(11);
-    }
-
-    if (state.placeSearch) {
-      state.placeSearch.setCity(nextCity.searchCity);
-    }
-
-    clearAllPins();
-    syncStats();
-    setCitySwitching(false);
-    setStatus("已切换到" + nextCity.label + "，已清空当前点位。");
-  }
-
-  if (!state.map) {
-    syncStats();
-    setCitySwitching(false);
-    return;
-  }
-
-  if (typeof state.map.setCity === "function" && state.map.setCity.length >= 2) {
-    state.map.setCity(nextCity.searchCity, finalizeSwitch);
-    setTimeout(finalizeSwitch, 420);
-  } else {
-    state.map.setCity(nextCity.searchCity);
-    requestAnimationFrame(finalizeSwitch);
-  }
-}
-
-export function moveToCustomCity(cityName) {
-  var name = (cityName || "").trim();
+export async function moveToCustomCity(cityName) {
+  if (!state.ready || state.switchingCity) return;
+  const name = normalizeCity(cityName);
+  const current = state.currentCity;
   if (!name) {
     setStatus("请输入城市名称。");
     return;
   }
-
-  var matchedKey = findCatalogKeyByLabel(name);
-  if (matchedKey) {
-    moveToCity(matchedKey);
+  if (name === current.label) {
+    applyCityInputs(current);
+    setStatus("已在" + current.label + "。");
     return;
   }
 
-  if (!state.geocoder || typeof state.geocoder.getLocation !== "function") {
-    setStatus("地图服务尚未就绪，请稍后再试。");
-    return;
-  }
-
-  clearPendingSelection();
-  setCitySwitching(true, name);
-
-  state.geocoder.getLocation(name, function (status, result) {
-    if (status !== "complete" || !result || !result.geocodes || !result.geocodes.length) {
-      setCitySwitching(false);
-      setStatus("未能识别该城市，请检查输入。");
+  setCitySwitching(true);
+  setStatus("正在定位城市…");
+  try {
+    const next = await locateCity(name);
+    if (next.label === current.label) {
+      setStatus("已在" + current.label + "。");
+      return;
+    }
+    const count = state.pinnedPlaces.length;
+    if (count && !window.confirm("切换到" + next.label + "将清空在" + current.label +
+      "添加的 " + count + " 个地点。确认切换吗？")) {
+      setStatus("已保留" + current.label + "的地点。");
       return;
     }
 
-    var location = result.geocodes[0].location;
-    var lng = Number(location && location.lng);
-    var lat = Number(location && location.lat);
-    if (!Number.isFinite(lng) || !Number.isFinite(lat)) {
-      setCitySwitching(false);
-      setStatus("城市定位结果无效，请重试。");
+    try {
+      focusCity(next);
+      state.placeSearch.setCity(next.searchCity);
+    } catch {
+      setStatus("城市切换失败，请重试。");
       return;
     }
 
-    state.currentCity = {
-      key: null,
-      label: name,
-      searchCity: name,
-      center: [lng, lat]
-    };
-
-    if (state.map) {
-      state.map.setCity(name);
-      if (typeof state.map.setZoomAndCenter === "function") {
-        state.map.setZoomAndCenter(11, [lng, lat]);
-      } else {
-        state.map.setCenter([lng, lat]);
-        state.map.setZoom(11);
-      }
-    }
-
-    if (state.placeSearch) {
-      state.placeSearch.setCity(name);
-    }
-
+    state.currentCity = next;
+    clearPendingSelection();
+    resetSearch();
+    ui.keywordInput.value = "";
     clearAllPins();
-    syncStats();
-    applyCityInputs(state.currentCity);
+    setStatus("已切换到" + next.label + "。");
+  } catch (error) {
+    setStatus(error.message);
+  } finally {
     setCitySwitching(false);
-    setStatus("已切换到" + name + "，已清空当前点位。");
-  });
+    applyCityInputs(state.currentCity);
+  }
 }

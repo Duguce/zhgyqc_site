@@ -1,0 +1,72 @@
+{{/* A schematic walk through the Palace Museum, Jingshan and Beihai. */}}
+<svg class="feature-city-plan" viewBox="0 0 500 350" width="500" height="350" xmlns="http://www.w3.org/2000/svg" focusable="false">
+  <defs>
+    <pattern id="fp-hutong" width="105" height="65" patternUnits="userSpaceOnUse">
+      <rect width="105" height="65" fill="var(--land)"/>
+      <path fill="var(--block)" d="M3 3h32v8H3zM40 3h41v8H40zM4 16h26v10H4zM35 15h42v7H35zM5 31h49v6H5zM61 30h21v10H61zM86 3h16v35H86zM3 44h60v7H3zM68 44h33v8H68zM20 55h82v7H20z"/>
+      <path stroke="var(--street)" stroke-width="2" fill="none" d="M0 1h105M1 0v65M0 42h105M0 13h84v29M32 13v15h52M16 42v23"/>
+    </pattern>
+    <pattern id="fp-grove" width="32" height="20" patternUnits="userSpaceOnUse">
+      <rect width="32" height="20" fill="var(--garden)"/>
+      <g fill="var(--trees)" opacity=".52">
+        <circle cx="8" cy="5" r="4"/><circle cx="13" cy="7" r="3"/>
+        <circle cx="24" cy="14" r="4"/><circle cx="30" cy="12" r="2"/>
+      </g>
+    </pattern>
+    <pattern id="fp-court" width="45" height="35" patternUnits="userSpaceOnUse">
+      <rect width="45" height="35" fill="var(--land)"/>
+      <path fill="var(--walls)" d="M2 1h41v6H2zM4 9h5v14H4zM36 9h5v14h-5zM10 25h25v6H10z"/>
+    </pattern>
+    <path id="fp-route" pathLength="1" d="M343 298h38q10 0 10-10v-60q0-9-9-9h-30q-9 0-9-9v-36q0-12-12-12h-81q-14 0-14 14v21q0 10-10 10h-32q-9 0-14-6l-23-26q-5-6-13-6h-38"/>
+    <g id="fp-pavilion" stroke="var(--outline)" stroke-linejoin="round" stroke-width="1.4">
+      <path fill="#ac6046" d="M-26 0v-18h52V0Z"/>
+      <path stroke="#efdbb4" d="M-18 0v-15m9 15v-15M0 0v-15M9 0v-15M18 0v-15"/>
+      <path fill="var(--roof)" d="M-19-31q-5 10-19 7 4 6 11 7h54q7-1 11-7-14 3-19-7Z"/>
+      <path fill="#efdbb4" d="M-21-25v-11h42v11Z"/>
+      <path fill="var(--roof)" d="M-12-46q-7 11-22 7 3 7 12 8h44q9-1 12-8-15 4-22-7Z"/>
+      <path fill="none" d="M-15-48q0 3 4 3h22q4 0 4-3M-18-35h36M-23-21h46"/>
+      <path fill="#faf4e5" d="M-30 0h60l5 5h-70Z"/>
+    </g>
+  </defs>
+
+  <g transform="rotate(-6 250 175)">
+    <rect x="-30" y="-40" width="560" height="440" fill="url(#fp-hutong)"/>
+    <path stroke="var(--street)" stroke-width="7" fill="none" d="M-30 45h560M-30 219h560M-30 283h560M30-40v113l-9 17v300M218-40v430M468-40v430M-30 99h247M345-40V45"/>
+    <path fill="var(--garden)" d="M-14-30H70L57 32H-5ZM198 52h-98l-43 17-24 74 17 67 54 5 97-6ZM231 54h224v149H243l-12-14Z"/>
+    <path fill="url(#fp-grove)" d="M250 62h87v34l-39-6-48 40ZM362 61h85v91l-39-28-46-22ZM249 177h192v18H249ZM75 57h118v40L65 150ZM56 239h54v38H56Z"/>
+    <path fill="var(--water)" stroke="var(--garden)" stroke-width="5" d="M123-28C98-7 98 42 79 58S35 110 44 154s29 35 28 73-56 21-56 155h115c37-51-49-86-45-143 2-36 41-25 70-58 37-44-12-47-8-96 4-36 21-20 25-63l4-50Z"/>
+    <path fill="none" stroke="var(--street)" stroke-width="5" d="M20 218h183M30 16h188M223 136h-30l-15 33H92M284 132q5-49 53-49t70 49M343 50v152M236 167q69-62 152-27t70-4"/>
+    <path fill="none" stroke="var(--street)" stroke-width="1.4" opacity=".52" stroke-linecap="round" d="M120 2h12m4 0h6m-22 25h30m-36 6h11m-4 14h7m-28 12h34m-26 8h12m-39 134h25m-22-6h10m-30 86h17m-15 6h24m-42 22h12m-16 5h8m27 4h16m-54 18h20m8 4h20"/>
+    <path fill="url(#fp-grove)" stroke="var(--garden)" stroke-width="3" d="M90 95q32-14 43 14l8 46q4 30-30 30t-35-25l-3-32q0-24 17-33Z"/>
+    <path fill="none" stroke="var(--trees)" stroke-width="1.4" d="M260 145q23-47 80-46t87 56M274 147q19-33 62-34t76 43M282 153q44-49 116 4"/>
+    <path fill="url(#fp-court)" stroke="var(--water)" stroke-width="11" d="M238 242h212v150H238Z"/>
+    <path fill="var(--land)" stroke="var(--walls)" stroke-width="4" d="M300 239h85v151h-85Z"/>
+    <path fill="none" stroke="var(--street)" stroke-width="9" d="M343 390V205M220 319h73M390 319h100M212 207h17q7 0 7-7v-24q0-14 14-14h116"/>
+    <path fill="var(--walls)" d="M310 313h66v9h-66zM307 335h23v30h-23zM355 335h23v30h-23z"/>
+    <g class="feature-city-plan__journey" stroke-linejoin="round" stroke-linecap="round" fill="none">
+      <use href="#fp-route" stroke="var(--site-surface)" stroke-width="9"/>
+      <use href="#fp-route" stroke="var(--route)" stroke-width="5"/>
+      <use href="#fp-route" class="feature-city-plan__trace" stroke="var(--site-surface)" opacity="0" stroke-width="2" stroke-dasharray=".16 1"/>
+    </g>
+    <use href="#fp-pavilion" transform="translate(343 272) rotate(6)"/>
+    <g transform="translate(343 135) rotate(6)" stroke="var(--outline)" stroke-width="1.4" stroke-linejoin="round">
+      <path fill="#efd3a2" d="M-18 0v-23h36V0ZM-11 0v-23M-5 0v-23M5 0v-23M11 0v-23"/>
+      <path fill="var(--roof)" d="M0-33q-10 17-26 13l6 6h40l6-6Q10-16 0-33ZM0-44q-11 15-23 13l6 6h34l6-6Q11-29 0-44Z"/>
+      <path fill="#faf4e5" d="M-22 0h44l4 4h-52Z"/>
+      <circle cy="-45" r="2.5" fill="var(--roof)"/>
+    </g>
+    <g transform="translate(106 146) rotate(6)" fill="#fffbee" stroke="var(--outline)" stroke-width="1.5" stroke-linejoin="round">
+      <path d="M-21 0v-5h6v-6h5v-4q-16-18 5-22l3-17h4l3 17q21 4 5 22v4h5v6h6v5Z"/>
+      <path d="M-15-5h30m-24-7H9M-7-37H7m-13-8H6m-10-5h8M0-54v-6"/>
+      <path fill="var(--roof)" d="M-8-55q8-8 16 0Z"/>
+    </g>
+    <g class="feature-city-plan__journey" fill="var(--route)" stroke="var(--site-surface)" stroke-width="3">
+      <circle cx="343" cy="298" r="16"/><circle cx="343" cy="162" r="16"/><circle cx="106" cy="169" r="16"/>
+    </g>
+    <g class="feature-city-plan__journey" text-anchor="middle" fill="var(--site-surface)" font-family="var(--site-font-ui)" font-size="17" font-weight="600">
+      <text transform="translate(343 298) rotate(6)" y="6">1</text>
+      <text transform="translate(343 162) rotate(6)" y="6">2</text>
+      <text transform="translate(106 169) rotate(6)" y="6">3</text>
+    </g>
+  </g>
+</svg>

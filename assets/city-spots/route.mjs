@@ -1,9 +1,10 @@
 // Map results may use LngLat objects, coordinate pairs or strings.
 function point(value) {
-  if (!value || (Array.isArray(value) && (value.length < 2 || value[0] === '' || value[1] === ''))) return null;
+  if (!value || typeof value !== 'object') return null;
+  if (Array.isArray(value) && (value[0] == null || value[1] == null || value[0] === '' || value[1] === '')) return null;
   const lng = Number(value.getLng?.() ?? value.lng ?? value[0]);
   const lat = Number(value.getLat?.() ?? value.lat ?? value[1]);
-  return Number.isFinite(lng) && Number.isFinite(lat) ? [lng, lat] : null;
+  return Math.abs(lng) <= 180 && Math.abs(lat) <= 90 ? [lng, lat] : null;
 }
 
 function pathPoints(path) {
@@ -25,12 +26,35 @@ function segmentPoints(segment) {
   return path.length >= 2 ? path : pathPoints(segment.paths);
 }
 
-export function routePoints(route) {
+export function routePoints(route, includeEndpoints = true) {
   const rides = (route.rides || []).filter(Boolean).flatMap(segmentPoints);
   if (rides.length >= 2) return rides;
   const path = segmentPoints(route);
   if (path.length >= 2) return path;
-  return [point(route.origin), point(route.destination)].filter(Boolean);
+  return includeEndpoints ? [point(route.origin), point(route.destination)].filter(Boolean) : [];
+}
+
+// Keep the provider path distinct from a straight line between endpoints.
+// An itinerary may have a valid distance but no drawable geometry.
+export function readSegment(result) {
+  const route = result?.routes?.[0] || result?.route || result?.data?.routes?.[0] ||
+    result?.paths?.[0] || result;
+  if (!route) return null;
+  const ride = route.rides?.[0] || result.rides?.[0];
+  const meters = Number(route.distance || result.distance || ride?.distance);
+  const seconds = Number(route.time || result.time || ride?.time);
+  if (!Number.isFinite(meters) || meters <= 0) return null;
+  let path = routePoints(route, false);
+  if (!path.length && result !== route) path = routePoints(result, false);
+  return { meters, seconds: Number.isFinite(seconds) && seconds > 0 ? seconds : 0, path };
+}
+
+export function routeProgress(places) {
+  const legs = places.slice(0, -1);
+  const loading = legs.filter(place => place.segmentTrafficLoading).length;
+  const failed = legs.filter(place => !place.segmentTrafficLoading && !place.segment).length;
+  const complete = legs.length > 0 && !loading && !failed;
+  return { loading, failed, complete };
 }
 
 export function formatDuration(seconds) {

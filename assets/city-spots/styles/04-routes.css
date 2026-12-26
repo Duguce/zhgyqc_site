@@ -1,130 +1,33 @@
-/* ── Route Display ── */
-.city-spots-route-bar { display: flex; align-items: center; gap: 0.45rem; margin-top: 0.25rem; }
-
-.city-spots-route-info {
-  flex: 1; min-width: 0;
-  padding: 0.42rem 0.6rem;
-  border-radius: var(--radius-md);
-  background: linear-gradient(135deg, rgba(10,138,235,0.05), rgba(232,149,10,0.04));
-  font-size: 0.73rem; color: var(--muted);
-  line-height: 1.4;
-  border: 1px solid rgba(10,138,235,0.08);
+#route-mode {
+  display: flex; min-width: 0; padding: 3px; margin: 4px 0 12px; border: 0;
+  border-radius: var(--site-radius); background: var(--site-surface-soft);
 }
-.city-spots-route-info strong { color: var(--accent-deep); font-weight: 750; }
-.city-spots-route-info.is-hidden { display: none; }
-
-/* ── Route Strategy Selector ── */
-.city-spots-strategy {
-  display: flex; align-items: center; gap: 0.6rem;
-  padding: 0.4rem 0.55rem;
-  border-radius: var(--radius-md);
-  background: rgba(11,18,33,0.02);
-  border: 1px solid var(--border);
+#route-mode label {
+  position: relative; cursor: pointer; flex: 1; color: var(--site-muted);
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 36px; border-radius: 6px; font-size: 14px;
 }
-.city-spots-strategy.is-hidden { display: none; }
-.city-spots-strategy__label {
-  font-size: 0.72rem; font-weight: 700; color: var(--muted);
-  letter-spacing: 0.02em; white-space: nowrap;
+#route-mode input { position: absolute; width: 100%; height: 100%; opacity: 0; cursor: pointer; margin: 0; }
+#route-mode label:has(:checked) { color: var(--site-ink); background: var(--paper); box-shadow: 0 1px 3px var(--site-shadow); }
+#pinned-places li[draggable] { position: relative; padding-block: 13px; cursor: grab; }
+#pinned-places li:not(:last-child)::before {
+  content: ""; position: absolute; top: 42px; bottom: -16px; left: 13px;
+  width: 2px; background: var(--site-border);
 }
-.city-spots-strategy__radio {
-  display: inline-flex; align-items: center; gap: 0.25rem;
-  font-size: 0.75rem; font-weight: 600; color: var(--ink);
-  cursor: pointer; white-space: nowrap;
+.station { display: flex; gap: 12px; align-items: flex-start; }
+.stop-number { margin-top: 2px; }
+.station .place-meta { flex: 1; }
+.station-controls, .travel-options { display: flex; flex-shrink: 0; }
+.station-controls button { width: 31px; color: var(--site-muted); }
+.station-controls button:disabled { opacity: .25; }
+.station-controls [data-action="delete"]:hover { color: var(--vermilion); }
+.leg {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 4px; margin: 10px 0 0 40px; font-size: 13px; color: var(--site-muted);
 }
-.city-spots-strategy__radio input[type="radio"] {
-  accent-color: var(--accent); margin: 0;
-}
-.city-spots-strategy--mode {
-  margin-top: 0.3rem;
-}
-
-/* ── Per-segment traffic info ── */
-.city-spots-item__traffic {
-  margin-top: 0.32rem; padding-top: 0.32rem;
-  border-top: 1px dashed var(--border);
-  font-size: 0.72rem; color: var(--muted);
-  display: flex; align-items: center; gap: 0.35rem;
-}
-.city-spots-item__traffic strong {
-  color: var(--accent-deep); font-weight: 700;
-}
-.city-spots-seg-mode {
-  display: inline-flex; align-items: center; gap: 0.2rem;
-  margin-left: auto; flex-shrink: 0;
-}
-.city-spots-seg-btn {
-  width: 1.55rem; height: 1.55rem;
-  display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: #fff;
-  font-size: 0.6rem; line-height: 1;
-  cursor: pointer;
-  padding: 0;
-  opacity: 0.45;
-  transition: opacity 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
-}
-.city-spots-seg-btn:hover { opacity: 0.85; border-color: var(--accent-border); }
-.city-spots-seg-btn.sel {
-  opacity: 1;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px rgba(10,138,235,0.18);
-}
-
-.city-spots-item--routed {
-  border-left: 3px solid var(--accent);
-}
-
-.city-spots-seq-badge {
-  flex-shrink: 0;
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 1.55rem; height: 1.55rem;
-  border-radius: 999px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-deep));
-  color: #fff;
-  font-size: 0.68rem; font-weight: 750; letter-spacing: -0.02em;
-  box-shadow: 0 3px 10px rgba(10,138,235,0.3);
-}
-.city-spots-seq-badge--start {
-  background: linear-gradient(135deg, var(--success), var(--success-deep));
-  box-shadow: 0 3px 10px rgba(15,169,104,0.3);
-}
-.city-spots-seq-badge--end {
-  background: linear-gradient(135deg, var(--warning), var(--warning-deep));
-  box-shadow: 0 3px 10px rgba(232,149,10,0.3);
-}
-
-/* ── Endpoint Row ── */
-.city-spots-endpoint-row {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-bottom: 0.4rem;
-}
-.city-spots-endpoint__label {
-  display: flex; align-items: center; gap: 0.3rem;
-  font-size: 0.7rem; font-weight: 700; color: var(--muted);
-  margin-bottom: 0.22rem; letter-spacing: 0.02em;
-}
-.city-spots-endpoint__dot {
-  width: 7px; height: 7px; border-radius: 999px; flex-shrink: 0;
-}
-.city-spots-endpoint__dot--start {
-  background: linear-gradient(135deg, var(--success), var(--success-deep));
-  box-shadow: 0 2px 5px rgba(15,169,104,0.35);
-}
-.city-spots-endpoint__dot--end {
-  background: linear-gradient(135deg, var(--warning), var(--warning-deep));
-  box-shadow: 0 2px 5px rgba(232,149,10,0.35);
-}
-
-/* ── Animations ── */
-@keyframes cs-fade-up {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-@keyframes cs-rise-in {
-  from { opacity: 0; transform: translateY(8px) scale(0.99); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-@keyframes cs-pulse {
-  0%, 100% { box-shadow: 0 4px 16px rgba(232,149,10,0.45), 0 1px 3px rgba(0,0,0,0.15); }
-  50%      { box-shadow: 0 4px 28px rgba(232,149,10,0.65), 0 1px 3px rgba(0,0,0,0.2); }
-}
+.leg .warning { color: var(--vermilion); }
+.travel-options { gap: 2px; }
+.city-spots-seg-btn { width: 34px; min-height: 34px; }
+.city-spots-seg-btn.sel { color: var(--site-accent); background: var(--site-accent-wash); box-shadow: inset 0 0 0 1px; }
+.is-dragging { opacity: .45; }
+.is-drop-target { box-shadow: inset 0 2px var(--site-accent); }
