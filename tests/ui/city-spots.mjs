@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-async function checkPhoneHeader(page, header) {
-  for (const width of [390, 320]) {
+async function checkHeader(page, header) {
+  for (const width of [1280, 390, 320]) {
     await page.setViewportSize({width, height: 844});
     await page.evaluate(() => document.fonts.ready);
-    assert.equal(await header.locator('a[href$="/features/"]').count(), 0);
     assert.ok(await header.locator('[data-theme-toggle]').isVisible());
     const fits = await header.evaluate(nav => {
       const boxes = [...nav.querySelectorAll('a, h1, [data-theme-toggle]')]
@@ -15,6 +14,12 @@ async function checkPhoneHeader(page, header) {
         boxes.every((b, i) => b.left >= 0 && b.right <= innerWidth && (!i || boxes[i - 1].right <= b.left + 1));
     });
     assert.ok(fits, 'Header must fit on one line at ' + width + 'px on ' + page.url());
+    const title = header.locator('h1');
+    if (await title.count()) {
+      const box = await title.boundingBox();
+      assert.ok(Math.abs(box.x + box.width / 2 - width / 2) < 1, 'Center City Spots in the viewport at ' + width);
+      assert.equal(await title.evaluate(el => getComputedStyle(el).fontStyle), 'italic');
+    }
   }
 }
 
@@ -68,21 +73,17 @@ export async function checkCitySpots(page, site) {
   const scope = () => page.getAttribute('meta[name="site-weather"]', 'data-scope');
   assert.equal(await scope(), 'list');
   assert.deepEqual(await page.locator('.nav-links a').allTextContents(), ['Home', 'Moments', 'Blog']);
-  await checkPhoneHeader(page, page.locator('.header .nav'));
+  await checkHeader(page, page.locator('.header .nav'));
   await page.click('[data-theme-toggle]');
   const theme = await page.getAttribute('html', 'data-theme');
   await page.locator('.feature-entry[href$="/city-spots/"]').click();
   await page.waitForSelector('.map-ready');
-  const header = page.locator('.app-header .nav');
-  assert.equal(await scope(), 'ambient');
-  assert.equal(await header.locator('.nav-logo').evaluate(a => a.href), site + '/');
+  const header = page.locator('.app-header');
+  assert.equal(await header.locator('.nav-logo, .nav-links').count(), 0);
+  assert.equal(await header.getByRole('link', {name: 'Features'}).evaluate(a => a.href), site + '/features/');
   assert.equal(await header.locator('h1').innerText(), 'City Spots');
-  await checkPhoneHeader(page, header);
+  await checkHeader(page, header);
   await page.setViewportSize({width: 1280, height: 840});
-  assert.doesNotMatch(await header.innerText(), /Features|\//);
-  for (const name of ['Home', 'Moments', 'Blog']) {
-    assert.ok(await header.getByRole('link', {name, exact: true}).isVisible());
-  }
   assert.equal(await page.getAttribute('html', 'data-theme'), theme);
   const tiles = await page.evaluate(() => window.tileStyle);
   await header.locator('[data-theme-toggle]').click();

@@ -5,12 +5,11 @@ action: "Open map"
 type: "features"
 layout: "city-spots"
 contentLanguage: zh-CN
-showNavTitle: true
-ambientWeather: true
 slug: "city-spots"
 url: "/features/city-spots/"
 style: "spotlight"
 subtitle: "City route planner"
+accent: "#0ea5e9"
 tags:
   - map
   - amap

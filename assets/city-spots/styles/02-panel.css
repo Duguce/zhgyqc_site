@@ -1,20 +1,13 @@
 .city-spots-panel {
   min-height: 0; min-width: 0; display: flex; flex-direction: column;
   background: var(--paper); border-left: 1px solid var(--site-border);
-  background: color-mix(in srgb, var(--paper) 78%, transparent);
 }
-.city-spots-panel .weather-credit {
-  display: block; margin-top: 1.25rem; text-align: center;
-  font-family: var(--site-font-ui);
-}
-.weather-credit a { color: inherit; text-underline-offset: .2em; }
-.weather-credit a:hover { color: var(--site-accent-hover); }
 #sheet-handle { display: none; }
 .lookup { padding: var(--pad) var(--pad) 0; }
 .search-row, .city-row {
   display: flex; align-items: center; gap: 4px;
   border-radius: var(--site-radius); border: 1px solid var(--site-border);
-  padding: 2px 4px; background: var(--paper);
+  padding: 2px 4px; background: var(--site-bg);
 }
 .search-row:focus-within, .city-row:focus-within { border-color: var(--site-accent); }
 .lookup input {

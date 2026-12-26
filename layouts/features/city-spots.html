@@ -14,18 +14,22 @@
     {{ else }}
       <script src="{{ "config/config.js" | relURL }}"></script>
     {{ end }}
-    {{ partialCached "site/styles.html" . }}
-    {{ if partial "site/weather-scope.html" . }}{{ partial "site/weather.html" . }}{{ end }}
+    {{ partial "stylesheet.html" "css/core/tokens.css" }}
     {{ partial "stylesheet.html" "css/city-map-art.css" }}
     {{ partial "stylesheet.html" (dict "source" "city-spots/styles/*.css" "target" "css/city-spots.css") }}
+    {{ partial "stylesheet.html" "css/core/theme.css" }}
     {{ partial "script.html" "js/core/theme.js" }}
     <link rel="icon" type="image/png" href="{{ "media/city-spots-icon.png" | relURL }}">
     {{- partial "xiaoman/door.html" . -}}
   </head>
   <body>
     <header class="app-header">
-      <a class="skip-link" href="#planner">跳至路线规划</a>
-      {{ partial "nav.html" . }}
+      <a href="{{ .Parent.RelPermalink }}" lang="en">
+        <svg aria-hidden="true" viewBox="0 0 24 16" width="24" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M23 8H2m7-7L2 8l7 7"/></svg>
+        Features
+      </a>
+      <h1 lang="en">{{ .Title }}</h1>
+      {{ partial "site/theme-control.html" . }}
     </header>
     <main class="city-spots-shell" data-sheet="half">
       <section class="city-spots-map-shell" aria-label="城市地图">
@@ -52,7 +56,7 @@
         </div>
       </section>
 
-      <aside class="city-spots-panel" id="planner" tabindex="-1" aria-label="路线规划">
+      <aside class="city-spots-panel" aria-label="路线规划">
         <button id="sheet-handle" aria-controls="itinerary" aria-expanded="true" aria-label="展开路线面板"></button>
         <div class="lookup">
           <div class="search-row">
@@ -96,7 +100,6 @@
               {{ end }}
             </fieldset>
             <ol id="pinned-places"></ol>
-            {{ partial "site/weather-credit.html" . }}
           </div>
           <div class="route-actions">
             <div id="route-info" class="is-hidden"></div>
