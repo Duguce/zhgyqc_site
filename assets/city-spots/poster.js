@@ -1,6 +1,6 @@
 import { state, ui, canExportRoute, syncRouteActions } from "./state.js";
 import { setStatus } from "./view.js";
-import { formatDuration, routeSummary } from "./route.mjs";
+import { formatDuration, routeBounds, routeSummary } from "./route.mjs";
 import { modes, paths } from "./icons.js";
 
 // Printable paper stays light regardless of the active map theme.
@@ -54,15 +54,7 @@ function drawMap(ctx, places, height) {
   const pins = places.map(p => [p.lng, p.lat]);
   const lines = places.slice(0, -1).map((p, i) =>
     p.hasPath ? p.segment.path : [pins[i], pins[i + 1]]);
-  let left = Infinity, right = -Infinity, top = -Infinity, bottom = Infinity;
-  for (const line of [pins, ...lines]) {
-    for (const [lng, lat] of line) {
-      left = Math.min(lng, left);
-      right = Math.max(lng, right);
-      top = Math.max(lat, top);
-      bottom = Math.min(lat, bottom);
-    }
-  }
+  const { west: left, east: right, north: top, south: bottom } = routeBounds(places);
   const lonScale = Math.cos((top + bottom) * Math.PI / 360);
   const scale = Math.min((width - 116) / ((right - left) * lonScale), (height - 98) / (top - bottom), 1e8);
   const project = ([lng, lat]) => [

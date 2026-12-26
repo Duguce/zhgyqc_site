@@ -42,7 +42,17 @@
   #pinned-places li[draggable] { padding-block: 9px; }
 }
 @media (max-width: 760px) and (max-height: 680px) {
-  .city-spots-shell[data-sheet="half"] { --sheet: min(322px, 70%); }
+  .city-spots-shell[data-sheet="half"] { --sheet: min(322px, 62%); }
+}
+/* A bottom sheet leaves less than a usable map on short landscape phones. */
+@media (min-width: 560px) and (max-width: 760px) and (max-height: 570px) {
+  .city-spots-shell {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-rows: minmax(0, 1fr);
+    transition: none;
+  }
+  #sheet-handle { display: none; }
+  .city-spots-panel { border-top: 0; border-left: 1px solid var(--site-border); box-shadow: none; }
 }
 @media (max-height: 570px) {
   :root { --header-height: 44px; }

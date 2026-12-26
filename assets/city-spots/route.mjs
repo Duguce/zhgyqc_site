@@ -57,6 +57,24 @@ export function routeProgress(places) {
   return { loading, failed, complete };
 }
 
+// A road can loop far outside the stops, and snapped paths can miss the pins.
+// Scan the normalized coordinates without copying or spreading long paths.
+export function routeBounds(places) {
+  if (!places.length) return null;
+  let west = Infinity, east = -Infinity, south = Infinity, north = -Infinity;
+  function include(lng, lat) {
+    west = Math.min(west, lng);
+    east = Math.max(east, lng);
+    south = Math.min(south, lat);
+    north = Math.max(north, lat);
+  }
+  for (const place of places) {
+    include(place.lng, place.lat);
+    for (const [lng, lat] of place.segment?.path ?? []) include(lng, lat);
+  }
+  return { west, east, south, north };
+}
+
 export function formatDuration(seconds) {
   if (!seconds) return '暂无数据';
   const minutes = Math.max(1, Math.round(seconds / 60));

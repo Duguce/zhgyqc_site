@@ -1,12 +1,43 @@
 import { ui, state, cityCatalog } from "./state.js";
 import { icon } from "./icons.js";
+import { routeBounds } from "./route.mjs";
 
 const shell = document.querySelector(".city-spots-shell");
+const map = document.getElementById("city-spots-map");
+const zoom = document.querySelector(".zoom");
 const handle = document.getElementById("sheet-handle");
 const picker = document.getElementById("city-picker");
 const choose = ui.chooseCityButton;
-const narrow = matchMedia("(max-width: 760px)");
+// Keep short landscape phones in the side-by-side layout.
+const narrow = matchMedia("(max-width: 559px), (max-width: 760px) and (min-height: 571px)");
 const sheetSizes = ["closed", "half", "full"];
+let fitTimer;
+
+export function revealRouteMap() {
+  if (narrow.matches && shell.dataset.sheet === "full") setSheet("half");
+}
+
+// Coalesce the last route response and the resize events from a moving sheet.
+// Read the current route only after layout settles, never a stale request's bounds.
+export function scheduleRouteFit() {
+  clearTimeout(fitTimer);
+  if (!state.isRouteActive) return;
+  fitTimer = setTimeout(() => {
+    const places = state.pinnedPlaces;
+    if (!state.isRouteActive || places.length < 2 || places.some(p => p.segmentTrafficLoading)) return;
+    if (narrow.matches && shell.dataset.sheet === "full") return;
+    const width = map.clientWidth, height = map.clientHeight;
+    if (!width || !height) return;
+    const { west, south, east, north } = routeBounds(places);
+    const bounds = new AMap.Bounds([west, south], [east, north]);
+    // Reserve space for the numbered pins, map attribution and zoom controls.
+    const gap = Math.min(56, Math.max(24, Math.round(Math.min(width, height) * .1)));
+    const bottom = Math.min(Math.max(42, gap), Math.floor(height * .3));
+    const right = Math.min(width - zoom.offsetLeft + 18, Math.floor(width * .25));
+    state.map.setBounds(bounds, matchMedia("(prefers-reduced-motion: reduce)").matches,
+      [gap, bottom, gap, Math.max(gap, right)]);
+  }, 100);
+}
 
 function setSheet(size) {
   shell.dataset.sheet = size;
@@ -102,7 +133,6 @@ export function bindPanel(resetSearch, positionPendingPanel) {
   ui.optimizeRouteButton.addEventListener("click", () => {
     resetSearch();
     showCityPicker(false);
-    if (narrow.matches) setSheet("half");
     document.querySelector(".panel-scroll").scrollTop = 0;
   });
   document.addEventListener("keydown", event => {
@@ -112,13 +142,13 @@ export function bindPanel(resetSearch, positionPendingPanel) {
     else if (ui.resultsList.childElementCount) resetSearch();
     else if (narrow.matches) setSheet(shell.dataset.sheet === "full" ? "half" : "closed");
   });
-  const map = document.getElementById("city-spots-map");
   map.addEventListener("pointerdown", () => {
     showCityPicker(false);
-    if (narrow.matches && shell.dataset.sheet === "full") setSheet("half");
+    revealRouteMap();
   });
   new ResizeObserver(() => {
     state.map?.resize?.();
     positionPendingPanel();
+    scheduleRouteFit();
   }).observe(map);
 }

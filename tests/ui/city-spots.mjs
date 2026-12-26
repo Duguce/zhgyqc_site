@@ -13,21 +13,27 @@ export async function checkCitySpots(page, site) {
       on() {}
       setMap() {}
     }
-    class Directions {
+    // Deliberately leave the rectangle between the two stops in different directions.
+    const directions = detour => class {
       search(from, to, done) {
-        const result = {routes: [{distance: 1500, time: 300, path: [from, to]}]};
+        const result = {routes: [{distance: 1500, time: 300, path: [from, detour, to]}]};
         if (window.failRoutes) return done('error', {});
         if (window.delayRoutes) window.finishRoute = () => done('complete', result);
         else done('complete', result);
       }
-    }
+    };
+    window.routeFits = [];
     window.AMap = {
       Map: class {
         on(type, listener) { if (type === 'complete') queueMicrotask(listener); }
-        off() {} setBounds() {} setCenter() {} setZoom() {}
+        off() {} setCenter() {} setZoom() {}
+        setBounds({corners}) {
+          window.routeFits.push({corners, height: document.getElementById('city-spots-map').clientHeight});
+        }
         setMapStyle(style) { window.tileStyle = style; }
       },
-      Geocoder: class {}, Bounds: class {}, Pixel: class {}, Marker: Layer, Polyline: Layer,
+      Bounds: class { constructor(sw, ne) { this.corners = [sw, ne]; } },
+      Geocoder: class {}, Pixel: class {}, Marker: Layer, Polyline: Layer,
       PlaceSearch: class {
         setCity() {}
         search(name, done) {
@@ -35,7 +41,8 @@ export async function checkCitySpots(page, site) {
           done('complete', {poiList: {pois}});
         }
       },
-      DrivingPolicy: {LEAST_TIME: 0}, Driving: Directions, Walking: Directions, Riding: Directions
+      DrivingPolicy: {LEAST_TIME: 0},
+      Driving: directions([4, 29]), Walking: directions([1.5, 31]), Riding: directions([0.5, 32])
     };
   });
   await page.setViewportSize({width: 1280, height: 840});
@@ -48,6 +55,11 @@ export async function checkCitySpots(page, site) {
   await page.click('#search-poi');
   for (const i of [0, 1]) await page.click('[data-result-index="' + i + '"]');
   const count = () => page.innerText('#stat-pins');
+  const expectFit = async corners => {
+    await page.waitForFunction(expected =>
+      JSON.stringify(window.routeFits.at(-1)?.corners) === JSON.stringify(expected), corners);
+    return page.evaluate(() => window.routeFits.at(-1));
+  };
   const changeCity = async name => {
     await page.click('#choose-city');
     await page.fill('#city-input', name);
@@ -64,11 +76,14 @@ export async function checkCitySpots(page, site) {
   await page.click('#optimize-route');
   await page.waitForFunction(() => document.querySelector('#route-info').textContent.includes('1.5'));
   assert.ok(await page.isVisible('.city-spots-seg-btn.sel[data-mode="riding"]'));
+  await expectFit([[0.5, 30], [2, 32]]);
   await page.click('[data-sid="0"][data-mode="walking"]');
   await page.waitForSelector('.city-spots-seg-btn.sel[data-mode="walking"][aria-pressed="true"]');
   assert.ok(await page.isChecked('#route-mode input[value="walking"]'));
+  await expectFit([[1, 30], [2, 31]]);
   await page.check('#route-mode input[value="riding"]');
   assert.ok(await page.isVisible('.city-spots-seg-btn.sel[data-mode="riding"]'));
+  await expectFit([[0.5, 30], [2, 32]]);
   const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export-route-image')]);
   assert.match(download.suggestedFilename(), /^路线清单-北京-.*\.png$/);
   const png = await readFile(await download.path());
@@ -80,13 +95,24 @@ export async function checkCitySpots(page, site) {
   await page.click('#undo-clear');
   assert.equal(await count(), '2');
   assert.ok(await page.isEnabled('#export-route-image'));
+  await page.setViewportSize({width: 390, height: 844});
+  await page.click('#sheet-handle');
+  await page.check('#route-mode input[value="driving"]');
+  const fit = await expectFit([[1, 29], [4, 30]]);
+  assert.equal(await page.getAttribute('.city-spots-shell', 'data-sheet'), 'half');
+  assert.ok(fit.height > 350, 'fit after the mobile sheet restores the map viewport');
+  await page.setViewportSize({width: 667, height: 375});
+  await page.waitForFunction(() => window.routeFits.at(-1)?.height === document.getElementById('city-spots-map').clientHeight);
+  assert.ok(await page.isHidden('#sheet-handle'));
+  assert.ok(await page.evaluate(() => window.routeFits.at(-1).height > innerHeight * .75));
+  await page.setViewportSize({width: 390, height: 844});
+  await page.waitForFunction(() => window.routeFits.at(-1)?.height > 350);
   await page.evaluate(() => { window.delayRoutes = true; });
   await page.click('#optimize-route');
   assert.ok(await page.isDisabled('#export-route-image'));
-  await page.setViewportSize({width: 390, height: 844});
   await page.click('#sheet-handle');
   await page.click('[data-pin-index="0"][data-action="down"]');
-  await page.evaluate(() => window.finishRoute());
+  await page.evaluate(() => { window.routeFits.length = 0; window.finishRoute(); });
   assert.match(await page.locator('#pinned-places li').first().innerText(), /公园2/);
   assert.ok(await page.isHidden('#route-info'));
   assert.ok(await page.isDisabled('#export-route-image'));
@@ -95,6 +121,7 @@ export async function checkCitySpots(page, site) {
   assert.ok(await page.isHidden('#itinerary'));
   await page.click('#sheet-handle');
   assert.equal(await page.getAttribute('.city-spots-shell', 'data-sheet'), 'half');
+  assert.equal(await page.evaluate(() => window.routeFits.length), 0, 'ignore stale routes after reordering');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   page.once('dialog', dialog => dialog.dismiss());
   await changeCity('上海');

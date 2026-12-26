@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDuration, readSegment, routePoints, routeProgress, routeSummary } from '../../assets/city-spots/route.mjs';
+import { formatDuration, readSegment, routeBounds, routePoints, routeProgress, routeSummary } from '../../assets/city-spots/route.mjs';
+
+test('route bounds include every detour, unsnapped pins and legs without geometry', () => {
+  const places = [
+    {lng: 113, lat: 35, segment: {path: [[114, 35], [116, 33], [117, 34]]}},
+    {lng: 117, lat: 34, segment: {path: [[117, 34], [120, 36], [118, 35]]}},
+    {lng: 118, lat: 35, segment: {path: []}},
+    {lng: 119, lat: 37}
+  ];
+  assert.deepEqual(routeBounds(places), {west: 113, south: 33, east: 120, north: 37});
+  places[1].segment = null;
+  assert.deepEqual(routeBounds(places), {west: 113, south: 33, east: 119, north: 37});
+  assert.equal(routeBounds([]), null);
+});
 
 test('sum raw values before formatting hours and distances', () => {
   const summary = routeSummary([

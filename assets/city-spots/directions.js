@@ -1,6 +1,7 @@
 import { state, ui, syncRouteActions } from "./state.js";
 import { formatDuration, readSegment, routeProgress, routeSummary } from "./route.mjs";
 import { drawPath, removePath } from "./map-style.js";
+import { revealRouteMap, scheduleRouteFit } from "./panel.js";
 import { modes } from "./icons.js";
 import { renderPinnedPlaces, setStatus } from "./view.js";
 
@@ -37,33 +38,16 @@ export function clearRouteDisplay() {
   syncRouteActions();
 }
 
-function fitRoute() {
-  if (!state.isRouteActive) return;
-  const map = document.getElementById("city-spots-map");
-  const padding = Math.min(56, Math.floor(Math.min(map.clientWidth, map.clientHeight) * .15));
-  const lngs = state.pinnedPlaces.map(place => place.lng);
-  const lats = state.pinnedPlaces.map(place => place.lat);
-  const bounds = new AMap.Bounds(
-    [Math.min(...lngs), Math.min(...lats)],
-    [Math.max(...lngs), Math.max(...lats)]
-  );
-  state.map.setBounds(bounds, false, [padding, padding, padding, padding]);
-}
-
 export function optimizeRoute() {
   if (!state.ready || state.switchingCity || state.pinnedPlaces.length < 2) return;
   state.isRouteActive = true;
-  // On mobile the sheet first moves from full to half height. Fit to the final map.
-  const sheet = document.querySelector(".city-spots-shell").getAnimations()
-    .find(animation => animation.transitionProperty === "grid-template-rows");
-  if (sheet) sheet.finished.then(fitRoute, fitRoute);
-  else fitRoute();
   ui.routeInfo.classList.remove("is-hidden");
   queryAllSegments();
 }
 
 export function queryAllSegments() {
   if (!state.isRouteActive || state.pinnedPlaces.length < 2) return;
+  revealRouteMap();
   stopQueries();
   state.pinnedPlaces.slice(0, -1).forEach((place, index) => {
     resetSegment(place, true);
@@ -75,6 +59,7 @@ export function queryAllSegments() {
 
 export function querySingleSegment(index) {
   if (!state.isRouteActive || index < 0 || index >= state.pinnedPlaces.length - 1) return;
+  revealRouteMap();
   clearLines(index);
   resetSegment(state.pinnedPlaces[index], true);
 
@@ -152,6 +137,8 @@ function showProgress() {
     setStatus("正在计算各段路线…");
     return;
   }
+  // Fit once per finished batch, including partial results and single-leg changes.
+  scheduleRouteFit();
   if (failed) {
     const message = failed === count ? "未能生成路线" : failed + " 段路线不可用";
     ui.routeInfo.textContent = message;
