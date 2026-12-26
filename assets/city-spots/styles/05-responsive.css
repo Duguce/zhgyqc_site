@@ -1,8 +1,9 @@
 @media (max-width: 760px) {
   :root { --header-height: 54px; --pad: 16px; }
-  .app-header h1 { font-size: 24px; }
-  .app-header a { font-size: 14px; gap: 5px; }
-  .app-header a svg { width: 18px; }
+  .app-header .nav { gap: 10px; }
+  .app-header .nav-links { display: none; }
+  .app-header .nav-logo img { max-height: 28px; }
+  .app-header h1 { font-size: 1.25rem; }
   .city-spots-shell {
     --sheet: 46%;
     grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) var(--sheet);

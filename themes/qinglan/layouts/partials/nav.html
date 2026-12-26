@@ -6,6 +6,9 @@
          height="{{ .Site.Params.logo.height | default 34 }}"
          alt="{{ .Site.Title }}">
       </a>
+      {{ if .Params.showNavTitle }}
+        <h1 lang="en">{{ .Title }}</h1>
+      {{ end }}
 
       <div class="nav-actions">
          <ul class="nav-links" lang="en">

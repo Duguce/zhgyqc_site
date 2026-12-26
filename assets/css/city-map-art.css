@@ -1,26 +1,25 @@
 /* Keep the city plan self-contained. Night mode follows the site switch. */
 .feature-city-plan {
-  --land: #eee9dd;
-  --block: #e3ddce;
-  --street: #fffdf7;
-  --garden: #cbdac1;
-  --trees: #97b298;
-  --water: #a7cdd7;
-  --walls: #d2b597;
-  --route: #345a78;
-  --roof: #c59151;
-  --outline: #6d553c;
+  --land: #eeede6;
+  --block: #e1e1d9;
+  --street: #fcfbf5;
+  --garden: #d0ddcd;
+  --trees: #91aa9a;
+  --water: #aecbd4;
+  --walls: #d2bdab;
+  --route: var(--site-accent-hover);
+  --roof: #c19865;
+  --outline: #6c5744;
 }
 
 :root[data-theme="dark"] .feature-city-plan {
-  --land: #303b43;
-  --block: #27323a;
-  --street: #48545c;
-  --garden: #324e48;
-  --trees: #45675b;
-  --water: #285064;
-  --walls: #65564e;
-  --route: #b6def2;
-  --roof: #cba36e;
+  --land: #2b3841;
+  --block: #25313a;
+  --street: #424f58;
+  --garden: #344b47;
+  --trees: #506f63;
+  --water: #325366;
+  --walls: #63584e;
+  --roof: var(--site-gold);
   --outline: #413a34;
 }

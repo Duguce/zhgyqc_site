@@ -5,7 +5,7 @@
     {{- $scope = "home" -}}
   {{- else if eq .Kind "404" -}}
     {{- $scope = "error" -}}
-  {{- else if in (slice "blogs" "moments") .Type -}}
+  {{- else if or (in (slice "blogs" "moments") .Type) (and .IsSection .Params.landscapeWeather) -}}
     {{- $scope = cond .IsPage "article" "list" -}}
   {{- else if or (eq .Type "photos") .Params.ambientWeather -}}
     {{- $scope = "ambient" -}}

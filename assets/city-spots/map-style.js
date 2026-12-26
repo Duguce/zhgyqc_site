@@ -2,7 +2,7 @@ import { modes } from "./icons.js";
 import { state } from "./state.js";
 
 const dark = () => document.documentElement.dataset.theme === "dark";
-const mapStyle = () => dark() ? "amap://styles/darkblue" : "amap://styles/whitesmoke";
+const mapStyle = () => dark() ? "amap://styles/dark" : "amap://styles/whitesmoke";
 const paths = new Map();
 const stroke = mode => modes[mode][dark() ? "dark" : "color"];
 

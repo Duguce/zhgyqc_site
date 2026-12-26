@@ -1,5 +1,5 @@
 <header class="header">
-  {{ if or .IsHome (in (slice "moments" "blogs") .Type) }}
+  {{ if or .IsHome .IsSection (in (slice "moments" "blogs") .Type) }}
     <a class="skip-link" href="#top">{{ if (partial "site/language.html" .).isChinese }}跳至正文{{ else }}Skip to content{{ end }}</a>
   {{ end }}
   {{ partial "nav.html" . }}
