@@ -8,20 +8,24 @@
     {{ range .RegularPages }}
     <li>
       {{ $preview := printf "site/feature-previews/%s.html" .Layout }}
+      {{ $meta := printf "site/feature-previews/%s-meta.html" .Layout }}
       {{ $hasPreview := templates.Exists (printf "partials/%s" $preview) }}
       <a class="feature-entry{{ if $hasPreview }} feature-entry--illustrated{{ end }}" href="{{ .RelPermalink }}">
         {{ if $hasPreview }}
-        <div class="feature-entry__preview" aria-hidden="true">{{ partial $preview . }}</div>
+        <div class="feature-entry__preview" aria-hidden="true">{{ partial $preview $ }}</div>
         {{ end }}
         <div class="feature-entry__copy">
           <h2>{{ .Title }}</h2>
-          {{ with .Description }}<p>{{ . }}</p>{{ end }}
-          <span class="feature-entry__action">
-            {{ .Params.action | default "Explore" }}
-            <svg viewBox="0 0 28 16" width="28" height="16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-              <path d="M0 8h26m-7-7 7 7-7 7"/>
-            </svg>
-          </span>
+          {{ with or .Params.cardSummary .Description }}<p>{{ . }}</p>{{ end }}
+          <div class="feature-entry__footer">
+            {{ if templates.Exists (printf "partials/%s" $meta) }}{{ partial $meta . }}{{ end }}
+            <span class="feature-entry__action">
+              {{ .Params.action | default "Explore" }}
+              <svg viewBox="0 0 28 16" width="28" height="16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                <path d="M0 8h26m-7-7 7 7-7 7"/>
+              </svg>
+            </span>
+          </div>
         </div>
       </a>
     </li>

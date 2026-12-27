@@ -1,6 +1,7 @@
 ---
 title: "City Spots"
 description: "Plan a day in the city on foot, by bike or by car. Save your itinerary as an image."
+cardSummary: "Plan a multi-stop route and save your itinerary as a PNG."
 action: "Open map"
 type: "features"
 layout: "city-spots"

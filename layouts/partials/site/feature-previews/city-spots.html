@@ -30,7 +30,16 @@
   </defs>
 
   <g transform="rotate(-6 250 175)">
+    {{- if .IsSection }}
+    {{/* Extend the streets past the viewBox for the wide mobile card. */}}
+    <rect x="-360" y="-100" width="1220" height="550" fill="url(#fp-hutong)"/>
+    <path fill="var(--garden)" d="M-246 54h124v154h-124zM586 105h143v107H586z"/>
+    <path fill="url(#fp-grove)" d="M-237 63h106v52h-106zM-237 123h48v76h-48zM595 114h125v89H595z"/>
+    <path stroke="var(--street)" stroke-width="4" fill="none" d="M-186 219v-99h75M654 219v-66q0-9 9-9h76"/>
+    <path stroke="var(--street)" stroke-width="7" fill="none" d="M-360 45h330M-360 219h330M-360 283h330M-111-50v450M-256-50v450M530 45h330M530 219h330M530 283h330M577-40v460M739-40v460M468 96h392"/>
+    {{ else }}
     <rect x="-30" y="-40" width="560" height="440" fill="url(#fp-hutong)"/>
+    {{- end }}
     <path stroke="var(--street)" stroke-width="7" fill="none" d="M-30 45h560M-30 219h560M-30 283h560M30-40v113l-9 17v300M218-40v430M468-40v430M-30 99h247M345-40V45"/>
     <path fill="var(--garden)" d="M-14-30H70L57 32H-5ZM198 52h-98l-43 17-24 74 17 67 54 5 97-6ZM231 54h224v149H243l-12-14Z"/>
     <path fill="url(#fp-grove)" d="M250 62h87v34l-39-6-48 40ZM362 61h85v91l-39-28-46-22ZM249 177h192v18H249ZM75 57h118v40L65 150ZM56 239h54v38H56Z"/>
