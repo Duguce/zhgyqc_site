@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import re
 import sys
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 import xml.etree.ElementTree as ET
 
 from scripts.stats.snapshot import MAX_BYTES, SnapshotError, validate_snapshot
@@ -15,6 +15,31 @@ from .site_checks import inspect_site, local_checker
 from .subset_fonts import FONTS, characters
 
 PROJECT = Path(__file__).resolve().parents[2]
+
+
+def check_share(doc, relative, base_url, check_url, errors):
+    """Check links as a crawler sees them, without downloading or rendering anything."""
+    metadata = {}
+    for tag in doc.attrs("meta"):
+        key = tag.get("property") or tag.get("name") or ""
+        if key.startswith(("og:", "twitter:")) or key == "description":
+            if key in metadata:
+                errors.add(f"{relative}: duplicate {key}")
+            metadata[key] = tag.get("content", "")
+    image = metadata.get("og:image", "")
+    if not image.startswith(base_url + "share/") or not image.endswith(".jpg"):
+        errors.add(f"{relative}: missing or non-local share cover")
+    else:
+        check_url(image, base_url, relative)
+    if unquote(metadata.get("og:url", "")) != unquote(base_url) + relative[:-len("index.html")]:
+        errors.add(f"{relative}: wrong share URL")
+    for field in ("title", "description", "image", "image:alt"):
+        value = metadata.get("og:" + field)
+        if not value or value != metadata.get("twitter:" + field):
+            errors.add(f"{relative}: missing or inconsistent share {field}")
+    if metadata.get("twitter:card") != "summary_large_image" or (
+            metadata.get("og:image:width"), metadata.get("og:image:height")) != ("1200", "630"):
+        errors.add(f"{relative}: incorrect share card format")
 
 
 def main():
@@ -34,6 +59,10 @@ def main():
     documents = inspect_site(root, base_url, errors, frameless=("features/city-spots/index.html", "nest/index.html", "nest/cascade/index.html"))
 
     for relative, doc in documents.items():
+        if not args.starter and relative.endswith("index.html") and (
+                relative in ("index.html", "nest/index.html", "stats/index.html", "photos/index.html")
+                or relative.startswith(("blogs/", "moments/", "features/"))):
+            check_share(doc, relative, base_url, check_url, errors)
         if relative in ("index.html", "features/city-spots/index.html") or relative.startswith(("blogs/", "moments/")):
             expected_language = "zh-CN" if relative.startswith(("blogs/", "features/")) else "en"
             if not doc.attrs("html") or doc.attrs("html")[0].get("lang") != expected_language:

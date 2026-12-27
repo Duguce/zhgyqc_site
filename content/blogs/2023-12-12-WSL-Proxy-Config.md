@@ -19,7 +19,7 @@ tags:
 
 首先需要在Windows中的软件配置代理设置。
 
-![软件配置代理设置](https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/snipaste_20231212_223235.jpg)
+![软件配置代理设置](images/posts/wsl-proxy-settings.jpg)
 
 然后在WSL下通过`vim ~/.bashrc`命令进入 `.bashrc` 文件将启用和禁用代理的过程封装为两个短命令的代码放入其中并保存。
 
@@ -41,4 +41,4 @@ usetp() {
 
 再修改保存后，执行`source .bashrc`使其生效后即可使用，具体使用方式见下图
 
-![使用方式](https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/snipaste_20231212_223615.jpg)
+![在 WSL 终端中使用代理](images/posts/wsl-proxy-usage.jpg)

@@ -55,7 +55,6 @@ export const state = {
     searchCity: cityCatalog.beijing.searchCity,
     center: cityCatalog.beijing.center
   },
-  markers: [],
   pinnedPlaces: [],
   results: [],
   isRouteActive: false,

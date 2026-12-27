@@ -14,7 +14,7 @@ tags:
 
 ---
 
-{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/stu_of_aliyun_01.png" width="800">}}
+{{<figure src="images/posts/aliyun-student-offer.png" alt="阿里云学生云服务器免费领取活动" width="800">}}
 
 # 领取步骤
 
@@ -28,7 +28,7 @@ tags:
 
 完成以上操作步骤后，就可以领取7个月免费云服务器ECS资源啦。
 
-{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/stu_of_aliyun _02.png" width="500">}}
+{{<figure src="images/posts/aliyun-student-ecs.png" alt="领取后的云服务器 ECS 实例" width="500">}}
 
 # 参考资料
 

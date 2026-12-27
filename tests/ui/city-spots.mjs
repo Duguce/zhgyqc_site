@@ -47,7 +47,10 @@ export async function checkCitySpots(page, site) {
     window.routeFits = [];
     window.AMap = {
       Map: class {
-        constructor(id, options) { window.tileStyle = options.mapStyle; }
+        constructor(id, options) {
+          window.tileStyle = options.mapStyle;
+          window.initialCenter = options.center;
+        }
         on(type, listener) { if (type === 'complete') queueMicrotask(listener); }
         off() {} setCenter() {} setZoom() {}
         setBounds({corners}) {
@@ -60,7 +63,7 @@ export async function checkCitySpots(page, site) {
       PlaceSearch: class {
         setCity() {}
         search(name, done) {
-          const pois = [1, 2].map(lng => ({name: name + lng, location: {lng, lat: 30}}));
+          const pois = [1, 2, 3].map(lng => ({name: name + lng, location: {lng, lat: 30}}));
           done('complete', {poiList: {pois}});
         }
       },
@@ -95,6 +98,10 @@ export async function checkCitySpots(page, site) {
   await page.click('#search-poi');
   for (const i of [0, 1]) await page.click('[data-result-index="' + i + '"]');
   const count = () => page.innerText('#stat-pins');
+  const reload = async () => {
+    await page.reload();
+    await page.waitForSelector('.map-ready');
+  };
   const expectFit = async corners => {
     await page.waitForFunction(expected =>
       JSON.stringify(window.routeFits.at(-1)?.corners) === JSON.stringify(expected), corners);
@@ -108,6 +115,11 @@ export async function checkCitySpots(page, site) {
   await changeCity('北京市');
   assert.equal(await count(), '2');
   await page.check('#route-mode input[value="riding"]');
+  await reload();
+  assert.equal(await count(), '2');
+  assert.ok(await page.isHidden('#route-info'));
+  assert.ok(await page.isChecked('#route-mode input[value="riding"]'));
+  await expectFit([[1, 30], [2, 30]]);
   await page.evaluate(() => { window.failRoutes = true; });
   await page.click('#optimize-route');
   assert.match(await page.innerText('#route-info'), /未能生成/);
@@ -135,6 +147,9 @@ export async function checkCitySpots(page, site) {
   await page.click('#undo-clear');
   assert.equal(await count(), '2');
   assert.ok(await page.isEnabled('#export-route-image'));
+  await reload();
+  assert.ok(await page.isEnabled('#export-route-image'));
+  await expectFit([[0.5, 30], [2, 32]]);
   await page.setViewportSize({width: 390, height: 844});
   await page.click('#sheet-handle');
   await page.check('#route-mode input[value="driving"]');
@@ -163,6 +178,9 @@ export async function checkCitySpots(page, site) {
   assert.equal(await page.getAttribute('.city-spots-shell', 'data-sheet'), 'half');
   assert.equal(await page.evaluate(() => window.routeFits.length), 0, 'ignore stale routes after reordering');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await reload();
+  assert.match(await page.locator('#pinned-places li').first().innerText(), /公园2/);
+  assert.ok(await page.isHidden('#route-info'));
   page.once('dialog', dialog => dialog.dismiss());
   await changeCity('上海');
   assert.equal(await count(), '2');
@@ -171,4 +189,34 @@ export async function checkCitySpots(page, site) {
   assert.equal(await page.innerText('#stat-city'), '上海');
   assert.equal(await count(), '0');
   assert.ok(await page.isHidden('#route-info'));
+
+  // Start a new route in a different city. Refresh during a mode change:
+  // all legs must be freshly queried before exporting or fitting the detours.
+  await page.fill('#poi-keyword', '美术馆');
+  await page.click('#search-poi');
+  for (const i of [0, 1, 2]) await page.click('[data-result-index="' + i + '"]');
+  await page.check('#route-mode input[value="driving"]');
+  await page.click('#optimize-route');
+  await page.waitForSelector('#export-route-image:enabled');
+  await page.evaluate(() => { window.delayRoutes = true; });
+  await page.click('[data-sid="0"][data-mode="walking"]');
+  await reload();
+  assert.equal(await page.innerText('#stat-city'), '上海');
+  assert.equal(await count(), '3');
+  assert.equal(await page.locator('#search-results li').count(), 0);
+  assert.ok(await page.isVisible('[data-sid="0"][data-mode="walking"].sel'));
+  assert.ok(await page.isVisible('[data-sid="1"][data-mode="driving"].sel'));
+  const restored = await expectFit([[1, 29], [4, 31]]);
+  assert.ok(restored.height > 350);
+  assert.ok(await page.isEnabled('#export-route-image'));
+  await page.click('[data-pin-index="0"][data-action="delete"]');
+  await page.click('[data-pin-index="0"][data-action="delete"]');
+  await reload();
+  assert.equal(await count(), '1');
+  assert.deepEqual(await page.evaluate(() => window.initialCenter), [3, 30]);
+  assert.ok(await page.isDisabled('#optimize-route'));
+  await page.click('#clear-pins');
+  await reload();
+  assert.equal(await count(), '0');
+  assert.ok(await page.isHidden('#undo-notice'));
 }

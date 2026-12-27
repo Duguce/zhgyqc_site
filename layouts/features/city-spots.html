@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ .Title }}</title>
     {{ partial "site/theme-bootstrap.html" . }}
-    <meta name="description" content="{{ with .Params.description }}{{ . }}{{ else }}{{ .Summary }}{{ end }}">
+    {{ partial "share/page.html" . }}
     {{/* Production credentials are restricted to the public domain. */}}
     {{ if or hugo.IsServer (eq hugo.Environment "development") }}
       {{ if fileExists "static/config/config.local.js" }}

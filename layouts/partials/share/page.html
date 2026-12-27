@@ -1,0 +1,54 @@
+{{- $kind := cond .IsHome "home" .Type -}}
+{{- $article := and .IsPage (in (slice "blogs" "moments") $kind) -}}
+{{- $url := .Permalink -}}
+{{- if and .IsSection (in (slice "blogs" "moments") $kind) -}}
+  {{- $url = (partial "article/pager.html" .).URL | absURL -}}
+{{- end -}}
+{{- $title := .Title | plainify | htmlUnescape -}}
+{{- $byline := site.Title -}}
+{{- $caption := "zhgyqc.site" -}}
+{{- $description := .Description -}}
+{{- $alt := $title -}}
+{{- $photos := slice -}}
+{{- $fallback := "Qingchen Yu" -}}
+{{- if .IsHome -}}
+  {{- $byline = $caption -}}
+  {{- $caption = .Params.profile.role -}}
+  {{- $description = printf "%s · %s. %s" $title $caption .Params.profile.intro -}}
+  {{- $alt = printf "%s · %s. The Great Wall at sunrise." $title $caption -}}
+{{- else if eq $kind "blogs" -}}
+  {{- $fallback = "中文博客" -}}
+  {{- if $article -}}
+    {{- $caption = .Date.Format "2006.01.02" -}}
+    {{- $description = or $description .Params.summary .Summary -}}
+  {{- else -}}
+    {{- $description = $description | default "记录阅读、技术与生活中的思考。" -}}
+  {{- end -}}
+{{- else if eq $kind "moments" -}}
+  {{- $fallback = "Moments" -}}
+  {{- if $article -}}
+    {{- $caption = .Date.Format "2 January 2006" -}}
+    {{- $description = or $description .Params.summary .Params.cover_alt .Summary -}}
+    {{- $alt = .Params.cover_alt | default $title -}}
+    {{- with .Params.cover }}{{ $photos = slice (partial "media/image.html" (dict "page" $ "src" .)) }}{{ end -}}
+  {{- else -}}
+    {{- $description = $description | default "Short notes from daily life and travel." -}}
+    {{- range first 2 (where .RegularPages.ByDate.Reverse "Params.cover" "!=" nil) -}}
+      {{- $photos = $photos | append (partial "media/image.html" (dict "page" . "src" .Params.cover)) -}}
+    {{- end -}}
+  {{- end -}}
+{{- else if eq $kind "photos" -}}
+  {{- $description = $description | default "Selected photographs and travel series by Qingchen Yu." -}}
+  {{- range first 3 (partial "media/wall-photos.html" .) -}}
+    {{- $photos = $photos | append .resource -}}
+  {{- end -}}
+{{- else if eq $kind "features" -}}
+  {{- $caption = .Params.subtitle | default $caption -}}
+  {{- $alt = "An illustrated route through Beijing’s Palace Museum, Jingshan and Beihai." -}}
+{{- end -}}
+{{- $description = or $description site.Params.description | plainify | htmlUnescape | replaceRE `\s+` " " | replaceRE `^ | $` "" | truncate 150 -}}
+{{- $id := $kind -}}
+{{- if .IsPage }}{{ $id = printf "%s-%s" $kind .File.UniqueID }}{{ end -}}
+{{- partial "share/meta.html" (dict "kind" $kind "id" $id "focus" .Params.share_focus
+    "url" $url "title" $title "description" $description "alt" $alt "photos" $photos
+    "article" $article "byline" $byline "caption" $caption "fallback" $fallback) -}}

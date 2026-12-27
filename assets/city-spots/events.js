@@ -1,9 +1,10 @@
 import { state, ui } from "./state.js";
-import { setStatus, syncStats, renderPinnedPlaces } from "./view.js";
+import { setStatus } from "./view.js";
 import { exportRoutePoster } from "./poster.js";
 import { moveToCustomCity } from "./cities.js";
-import { clearAllPins, undoClear, clearPendingSelection, positionPendingPanel, confirmPendingSelection, addPinFromPoi, searchPlaces } from "./places.js";
-import { clearRouteDisplay, queryAllSegments, querySingleSegment, optimizeRoute } from "./directions.js";
+import { commitPlaces, clearAllPins, undoClear, clearPendingSelection, positionPendingPanel, confirmPendingSelection, addPinFromPoi, searchPlaces } from "./places.js";
+import { queryAllSegments, querySingleSegment, optimizeRoute } from "./directions.js";
+import { saveDraft } from "./itinerary.js";
 
 var dragFromIndex = -1;
 
@@ -11,9 +12,7 @@ function movePin(from, to) {
   if (from === to || !state.pinnedPlaces[from] || !state.pinnedPlaces[to]) return;
   const [moved] = state.pinnedPlaces.splice(from, 1);
   state.pinnedPlaces.splice(to, 0, moved);
-  state.markers = state.pinnedPlaces.map(place => place.marker);
-  if (state.isRouteActive) clearRouteDisplay();
-  renderPinnedPlaces();
+  commitPlaces();
   setStatus(moved.name + "已移至第 " + (to + 1) + " 站。");
 }
 
@@ -90,12 +89,7 @@ export function bindEvents() {
         selected.marker.setMap(null);
       }
       state.pinnedPlaces.splice(index, 1);
-      state.markers = state.pinnedPlaces.map(function (place) {
-        return place.marker;
-      });
-      if (state.isRouteActive) { clearRouteDisplay(); }
-      renderPinnedPlaces();
-      syncStats();
+      commitPlaces();
       setStatus("已删除该地点。");
     }
   });
@@ -154,6 +148,7 @@ export function bindEvents() {
 
   ui.optimizeRouteButton.addEventListener("click", function () {
     optimizeRoute();
+    saveDraft(state);
   });
 
   ui.exportRouteImageButton.addEventListener("click", function () {
@@ -171,6 +166,7 @@ export function bindEvents() {
       for (var i = 0; i < state.pinnedPlaces.length - 1; i++) {
         state.pinnedPlaces[i].segmentMode = null;
       }
+      saveDraft(state);
       if (state.isRouteActive) {
         queryAllSegments();
       }
@@ -188,6 +184,7 @@ export function bindEvents() {
     if (sid < 0 || sid >= state.pinnedPlaces.length - 1) { return; }
 
     state.pinnedPlaces[sid].segmentMode = mode;
+    saveDraft(state);
     querySingleSegment(sid);
   });
 

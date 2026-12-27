@@ -2,6 +2,8 @@ import { state, ui } from "./state.js";
 import { syncStats, renderPinnedPlaces, setStatus, escapeHtml, renderSearchResults } from "./view.js";
 import { markerContent } from "./map-style.js";
 import { clearRouteDisplay, optimizeRoute } from "./directions.js";
+import { saveDraft } from "./itinerary.js";
+import { fitPlaces } from "./panel.js";
 
 var infoWindow = null;
 var pendingSelection = null;
@@ -18,6 +20,13 @@ function dismissUndo() {
   ui.undoNotice.hidden = true;
 }
 
+export function commitPlaces() {
+  if (state.isRouteActive) clearRouteDisplay();
+  saveDraft(state);
+  renderPinnedPlaces();
+  syncStats();
+}
+
 export function clearAllPins(allowUndo = false) {
   dismissUndo();
   if (allowUndo && state.pinnedPlaces.length) {
@@ -25,26 +34,41 @@ export function clearAllPins(allowUndo = false) {
     ui.undoNotice.hidden = false;
     undoTimer = setTimeout(dismissUndo, 8000);
   }
-  clearRouteDisplay();
   infoWindow?.close();
-  state.markers.forEach(marker => marker.setMap(null));
-  state.markers = [];
+  state.pinnedPlaces.forEach(place => place.marker.setMap(null));
   state.pinnedPlaces = [];
-  renderPinnedPlaces();
-  syncStats();
+  commitPlaces();
 }
 
 export function undoClear() {
   if (!cleared || state.switchingCity) return;
   const { places, active } = cleared;
   dismissUndo();
+  places.forEach(place => place.marker.setMap(state.map));
+  resumePlaces(places, active);
+  saveDraft(state);
+}
+
+export function restoreDraft({ places, transportMode, isRouteActive }) {
+  state.transportMode = transportMode;
+  places.forEach(attachMarker);
+  resumePlaces(places, isRouteActive);
+  // Show all the stops while fresh directions are loading. The final fit also
+  // accounts for detours. A single stop is already centered at map creation.
+  if (places.length > 1) fitPlaces(true);
+  if (places.some(place => place.segmentTrafficLoading)) {
+    setStatus("已恢复 " + places.length + " 个地点，正在更新路线…");
+  }
+}
+
+function resumePlaces(places, active) {
   state.pinnedPlaces = places;
-  state.markers = places.map(place => place.marker);
-  state.markers.forEach(marker => marker.setMap(state.map));
-  renderPinnedPlaces();
   syncStats();
   if (active) optimizeRoute();
-  else setStatus("已恢复 " + places.length + " 个地点。");
+  else {
+    renderPinnedPlaces();
+    setStatus("已恢复 " + places.length + " 个地点。");
+  }
 }
 
 export function clearPendingSelection() {
@@ -155,24 +179,27 @@ function addPin(name, address, lng, lat) {
     return;
   }
 
-  var marker = new AMap.Marker({
+  const place = { name: name || "未命名地点", address: address || "", lng, lat };
+  attachMarker(place, state.pinnedPlaces.length);
+  dismissUndo();
+  state.pinnedPlaces.push(place);
+  state.map.setCenter([lng, lat]);
+  state.map.setZoom(13);
+  commitPlaces();
+  setStatus("已添加地点：" + place.name);
+}
+
+function attachMarker(place, index) {
+  const { name, address, lng, lat } = place;
+  const marker = new AMap.Marker({
     position: [lng, lat],
     title: name,
     map: state.map,
     zIndex: 120,
     offset: new AMap.Pixel(-14, -14),
-    content: markerContent(state.pinnedPlaces.length + 1)
+    content: markerContent(index + 1)
   });
-
-  dismissUndo();
-  state.markers.push(marker);
-  state.pinnedPlaces.push({
-    name: name || "未命名地点",
-    address: address || "",
-    lng: lng,
-    lat: lat,
-    marker: marker
-  });
+  place.marker = marker;
 
   marker.on("click", function () {
     var content = "<div style='font-size:13px;line-height:1.5;'>" +
@@ -185,16 +212,6 @@ function addPin(name, address, lng, lat) {
     infoWindow.setContent(content);
     infoWindow.open(state.map, marker.getPosition());
   });
-
-  state.map.setCenter([lng, lat]);
-  state.map.setZoom(13);
-  if (state.isRouteActive) {
-    // New pin invalidates previous segment data; clear route
-    clearRouteDisplay();
-  }
-  renderPinnedPlaces();
-  syncStats();
-  setStatus("已添加地点：" + (name || "未命名地点"));
 }
 
 export function addPinFromPoi(poi) {

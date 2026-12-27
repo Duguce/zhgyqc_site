@@ -1,5 +1,17 @@
 {{- /* Retain the linked figure markup used in older posts. */ -}}
 {{- $src := .Get "src" -}}
+{{- $width := .Get "width" -}}
+{{- $height := .Get "height" -}}
+{{- if hasPrefix $src "images/posts/" -}}
+  {{- $image := partial "media/image.html" (dict "page" .Page "src" $src) -}}
+  {{- $src = $image.RelPermalink -}}
+  {{- if and (not (.Get "thumb")) (ne $image.MediaType.SubType "svg") -}}
+    {{- $width = $width | default $image.Width -}}
+    {{- if findRE "^[0-9]+$" (string $width) -}}
+      {{- $height = math.Round (div (mul (float $width) $image.Height) $image.Width) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 {{- $alt := or (.Get "alt") (.Get "caption") (.Get "title") -}}
 {{- if not $alt -}}
   {{- $label := cond (partial "site/language.html" .Page).isChinese "查看图片" "View image" -}}
@@ -7,7 +19,8 @@
 {{- end -}}
 <figure{{ with .Get "class" }} class="{{ . }}"{{ end }} itemprop="associatedMedia" itemscope itemtype="http://schema.org/ImageObject">
   <a href="{{ .Get "link" | default $src }}"{{ with .Get "size" }} data-size="{{ . }}"{{ end }} itemprop="contentUrl">
-    <img itemprop="thumbnail" src="{{ .Get "thumb" | default $src }}" alt="{{ $alt | plainify }}"{{ with .Get "width" }} width="{{ . }}"{{ end }}>
+    <img itemprop="thumbnail" src="{{ .Get "thumb" | default $src }}" alt="{{ $alt | plainify }}"
+         {{ with $width }}width="{{ . }}"{{ end }}{{ with $height }} height="{{ . }}"{{ end }} loading="lazy" decoding="async">
   </a>
   {{ if or (.Get "title") (.Get "caption") (.Get "attr") }}
     <figcaption>

@@ -1,0 +1,45 @@
+{{/* Fit the actual glyphs to the printed area. Keep Latin words and closing punctuation together. */}}
+{{- $metrics := (resources.Get "share/metrics.json").Content | transform.Unmarshal -}}
+{{- $words := slice -}}
+{{- $missing := false -}}
+{{- $total := 0 -}}
+{{- $longest := 0 -}}
+{{- range findRE `[（《“‘(]?(?:[a-zA-Z0-9_./+&'-]+|.)[，。！？：、）》”’):,!?]*` (replace .title "’" "'") -}}
+  {{- $width := 0 -}}
+  {{- range split . "" -}}
+    {{- $advance := index $metrics.widths . -}}
+    {{- if and (not $advance) (not (in $metrics.full .)) }}{{ $missing = true }}{{ end -}}
+    {{- $width = add $width ($advance | default 1000) -}}
+  {{- end -}}
+  {{- $total = add $total $width -}}
+  {{- $longest = math.Max $longest $width -}}
+  {{- $words = $words | append (dict "text" . "width" $width) -}}
+{{- end -}}
+{{- $result := dict "lines" (slice .fallback) "size" 68 -}}
+{{- if not $missing -}}
+  {{- range .sizes -}}
+    {{- $lines := slice -}}
+    {{- $line := "" -}}
+    {{- $width := 0 -}}
+    {{- $limit := div (mul $.width 1000) . -}}
+    {{- if or (gt $longest $limit) (gt $total (mul $limit $.maxLines)) }}{{ continue }}{{ end -}}
+    {{/* Prefer a single, slightly smaller line to leaving a few Chinese characters orphaned. */}}
+    {{- if and $.singleMin (gt $total $limit) (le (mul $total $.singleMin) (mul $.width 1000)) }}{{ continue }}{{ end -}}
+    {{- range $words -}}
+      {{- if gt (add $width .width) $limit -}}
+        {{- $lines = $lines | append (trim $line " ") -}}
+        {{- $line = "" -}}
+        {{- $width = 0 -}}
+      {{- end -}}
+      {{- if and (not $line) (eq .text " ") }}{{ continue }}{{ end -}}
+      {{- $line = print $line .text -}}
+      {{- $width = add $width .width -}}
+    {{- end -}}
+    {{- $lines = $lines | append $line -}}
+    {{- if le (len $lines) $.maxLines -}}
+      {{- $result = dict "lines" $lines "size" . -}}
+      {{- break -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $result -}}

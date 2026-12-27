@@ -19,6 +19,7 @@ wall_photos:
     alt: The Xi’an Bell Tower lit at night
     focus: "50% 47%"
 cover: "images/big-wild-goose-pagoda.jpg"
+share_focus: Top
 cover_alt: "The Big Wild Goose Pagoda"
 cover_caption: "The Big Wild Goose Pagoda | 大雁塔"
 ---

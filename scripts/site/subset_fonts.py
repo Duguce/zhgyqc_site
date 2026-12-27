@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 from html.parser import HTMLParser
+import json
 from pathlib import Path
 import re
 
@@ -70,6 +71,32 @@ def characters(site):
     }
 
 
+def share_font(source, characters):
+    """Hugo's image renderer needs a static TrueType face, never served as a web font."""
+    from fontTools import subset
+    from fontTools.ttLib import TTFont
+    from fontTools.varLib.instancer import instantiateVariableFont
+
+    # Include common characters for future posts even before refreshing the web subsets.
+    common = bytes(b for row in range(0xb0, 0xd8) for col in range(0xa1, 0xff)
+                   for b in (row, col)).decode("gb2312", errors="ignore")
+    font = TTFont(source, recalcTimestamp=False)
+    options = subset.Options()
+    options.hinting = False
+    options.layout_features = []
+    selection = subset.Subsetter(options)
+    selection.populate(text=common + characters + "·–—‘’“”…", unicodes=range(32, 127))
+    selection.subset(font)
+    instantiateVariableFont(font, {"wght": 550}, inplace=True)
+    output = ROOT / "assets/share"
+    font.save(output / "NotoSerifSC.ttf")
+    # Advance widths let templates break mixed English/Chinese lines before rendering.
+    widths = {chr(cp): font["hmtx"][glyph][0] for cp, glyph in font.getBestCmap().items()}
+    metrics = {"full": "".join(c for c, w in widths.items() if w == 1000),
+               "widths": {c: w for c, w in widths.items() if w != 1000}}
+    (output / "metrics.json").write_text(json.dumps(metrics, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def main():
     # Normal site builds and verification only need the standard library.
     from fontTools import subset
@@ -102,6 +129,7 @@ def main():
         (FONTS / f"{group}.txt").write_text(ranges + "\n", encoding="utf-8")
     # Include characters intentionally handled by the system font (e.g. emoji).
     (FONTS / "characters.txt").write_text("".join(sorted(set.union(*groups.values()))) + "\n", encoding="utf-8")
+    share_font(args.sources / "NotoSerifSC.ttf", (FONTS / "characters.txt").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

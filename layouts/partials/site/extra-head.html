@@ -1,3 +1,4 @@
+{{ if or .IsHome .IsSection .IsPage }}{{ partial "share/page.html" . }}{{ end }}
 {{ if eq .Type "stats" }}
   {{ partial "site/feature-asset.html" "stats/stats.css" }}
 {{ else if eq .Type "features" }}

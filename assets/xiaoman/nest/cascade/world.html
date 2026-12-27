@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#38201c">
 <title>Xiaoman’s Nest</title>
+{{ partial "share/meta.html" (dict "kind" "nest" "id" "nest" "url" ("nest/" | absURL) "title" "Xiaoman’s Nest" "byline" site.Title "caption" "A cliffside study" "fallback" "Nest" "description" "Follow Xiaoman into a mountain study above the clouds and explore the desk by the waterfall." "alt" "A cliffside study and Xiaoman at the desk by a round window.") }}
 <link rel="icon" href="data:,">
 {{ .theme | safeHTML }}
 {{ if .weather.enabled }}<meta name="site-weather"{{ if .preview }} data-preview{{ end }} content="{{ .source }}" data-refresh="{{ .weather.refreshMinutes }}">{{ end }}

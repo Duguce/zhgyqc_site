@@ -121,4 +121,31 @@ export async function checkInteractions(page, site) {
   await page.waitForFunction(() => document.querySelectorAll('.scholar-toc a')[1].ariaCurrent === 'location');
   assert.equal(new URL(page.url()).hash, hash);
   assert.equal(await page.locator('.landscape, .weather-layer canvas').count(), 0);
+  const figures = page.locator('.scholar-body__content figure a img');
+  assert.equal(await figures.count(), 3);
+  assert.ok(await figures.evaluateAll(images => images.every(img =>
+    img.src === img.parentElement.href && new URL(img.src).origin === location.origin &&
+    img.hasAttribute('width') && img.hasAttribute('height'))));
+
+  // A failed inline screenshot must recover without losing its zoom control.
+  await page.route('**/images/posts/decision-tree-mail.png', rejectPhoto, { times: 2 });
+  await page.goto(site + '/blogs/2023-07-22-decision-tree/');
+  const screenshot = page.locator('.scholar-body__content img').first();
+  await screenshot.evaluate(img => { img.loading = 'eager'; });
+  const error = page.locator('.scholar-image-error');
+  await error.waitFor();
+  assert.ok((await error.textContent()).includes(await screenshot.getAttribute('alt')));
+  const placeholder = await error.boundingBox();
+  // The second retry must still request the same URL, including on WebKit.
+  const reload = error.locator('button:not([aria-disabled])');
+  await reload.press('Enter');
+  await reload.press('Enter');
+  await error.waitFor({ state: 'detached' });
+  await screenshot.evaluate(img => img.decode());
+  assert.ok(Math.abs((await screenshot.boundingBox()).height - placeholder.height) < 2);
+  assert.ok(await page.locator('.scholar-image-trigger:focus').count());
+  await page.keyboard.press('Enter');
+  await page.locator('.scholar-lightbox[open] img').evaluate(img => img.decode());
+  await page.keyboard.press('Escape');
+  await page.locator('.scholar-lightbox[open]').waitFor({ state: 'detached' });
 }

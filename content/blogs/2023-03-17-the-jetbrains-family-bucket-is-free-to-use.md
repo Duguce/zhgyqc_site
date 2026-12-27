@@ -19,7 +19,7 @@ tags:
 
 Jetbrains的教育优惠地址是 https://www.jetbrains.com/shop/eform/students
 
-{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/snipaste_20230317_140229.jpg" width="500">}}
+{{<figure src="images/posts/jetbrains-student.jpg" alt="JetBrains 学生许可证申请页面" width="500">}}
 
 如果你是一名在校大学生或者高中生，并且正在学习计算机相关专业，那么你可以通过Jetbrains的学生许可证程序免费使用Jetbrains全家桶。这个程序非常简单，只需要提供你的学校邮箱地址或者学生证明即可。你可以在Jetbrains官网的学生许可证页面提交申请，审核通过后，你就可以免费使用Jetbrains全家桶一年。
 
@@ -33,7 +33,7 @@ Jetbrains的教育优惠地址是 https://www.jetbrains.com/shop/eform/students
 
 Jetbrains的开源开发许可地址是 https://www.jetbrains.com/zh-cn/community/opensource/#support
 
-{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/snipaste_20230317_140300.jpg" width="500">}}
+{{<figure src="images/posts/jetbrains-open-source.jpg" alt="JetBrains 开源项目许可证申请页面" width="500">}}
 
 如果你是一名开源开发者，并且正在为开源项目做贡献，那么你可以通过Jetbrains的开源项目许可证程序免费使用Jetbrains全家桶。这个程序也非常简单，只需要提供你参与的开源项目的链接即可。Jetbrains会审核你的项目，并且决定是否为你提供免费的许可证。通过开源项目许可证程序获得的许可证也是完全正式的，你可以使用它来进行任何的商业或者非商业项目开发。
 

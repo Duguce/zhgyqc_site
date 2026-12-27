@@ -1,0 +1,8 @@
+{{- $src := .Destination -}}
+{{- $image := false -}}
+{{- if hasPrefix $src "images/posts/" -}}
+  {{- $image = partial "media/image.html" (dict "page" .Page "src" $src) -}}
+  {{- $src = $image.RelPermalink -}}
+  {{- if eq $image.MediaType.SubType "svg" }}{{ $image = false }}{{ end -}}
+{{- end -}}
+<img src="{{ $src }}" alt="{{ .Text | plainify }}"{{ with .Title }} title="{{ . }}"{{ end }}{{ with $image }} width="{{ .Width }}" height="{{ .Height }}"{{ end }} loading="lazy" decoding="async">

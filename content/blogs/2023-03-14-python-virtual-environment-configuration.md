@@ -26,7 +26,7 @@ pip install virtualenvwrapper-win # 安装虚拟环境扩展包
 
 按照上述步骤安装之后，可以通过`pip list|grep vir`命令检查是否安装成功，若显示已下内容即可：
 
-{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/snipaste_20230314_201854.jpg" width="500">}}
+{{<figure src="images/posts/virtualenv-windows.jpg" alt="Windows 下已安装的虚拟环境工具" width="500">}}
 
 **Ubuntu下安装**
 
@@ -49,7 +49,7 @@ source /usr/local/bin/virtualenvwrapper.sh
 
 按照上述步骤安装之后，可以通过`pip list|grep vir`命令检查是否安装成功，若显示已下内容即可：
 
-{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/snipaste_20230314_201649.jpg" width="500">}}
+{{<figure src="images/posts/virtualenv-ubuntu.jpg" alt="Ubuntu 下已安装的虚拟环境工具" width="500">}}
 
 # 使用虚拟环境
 
@@ -75,12 +75,12 @@ pip install - r requirement.txt
 
 - 点击下图中的小齿轮
 
-{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/snipaste_20230314_205047.jpg" width="600">}}
+{{<figure src="images/posts/pycharm-interpreter-settings.jpg" alt="PyCharm 项目的 Python 解释器设置" width="600">}}
 
 - 点击添加
 
-{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/snipaste_20230314_205112.jpg" width="300">}}
+{{<figure src="images/posts/pycharm-add-interpreter.jpg" alt="添加 Python 解释器的选项" width="300">}}
 
 - 进行配置
 
-{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/snipaste_20230314_205300.jpg" width="600">}}
+{{<figure src="images/posts/pycharm-virtualenv.jpg" alt="在 PyCharm 中配置虚拟环境" width="600">}}

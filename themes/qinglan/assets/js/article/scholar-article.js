@@ -225,6 +225,60 @@
     });
   }
 
+  // Retain both legacy full-image links and inline lightbox triggers on retry.
+  if (article.dataset.variant === 'blogs') {
+    article.querySelectorAll('.scholar-body__content img[src]').forEach(img => {
+      const target = img.closest('a, .scholar-image-trigger') || img;
+      let notice;
+      function failed() {
+        if (notice) return;
+        notice = document.createElement('span');
+        notice.className = 'scholar-image-error';
+        // Keep the reading position stable while a missing screenshot recovers.
+        const width = Number(img.getAttribute('width'));
+        const height = Number(img.getAttribute('height'));
+        if (width > 0 && height > 0) {
+          notice.style.maxWidth = width + 'px';
+          notice.style.aspectRatio = width + ' / ' + height;
+        }
+        const status = document.createElement('span');
+        status.setAttribute('role', 'status');
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.textContent = zh ? '重新加载' : 'Retry';
+        function ready() {
+          status.textContent = [img.alt, zh ? '图片暂时无法显示' : 'Image unavailable'].filter(Boolean).join(' · ');
+          retry.removeAttribute('aria-disabled');
+        }
+        ready();
+        retry.addEventListener('click', () => {
+          if (retry.hasAttribute('aria-disabled')) return;
+          retry.setAttribute('aria-disabled', 'true');
+          status.textContent = zh ? '正在加载图片…' : 'Loading image…';
+          // Hidden lazy images would otherwise wait indefinitely for visibility.
+          img.loading = 'eager';
+          // WebKit skips repeated assignments of the same failed source.
+          const src = img.getAttribute('src');
+          img.removeAttribute('src');
+          img.setAttribute('src', src);
+        });
+        notice.append(status, retry);
+        target.hidden = true;
+        target.after(notice);
+        img.addEventListener('error', ready);
+        img.addEventListener('load', () => {
+          img.removeEventListener('error', ready);
+          target.hidden = false;
+          if (document.activeElement === retry) target.focus({ preventScroll: true });
+          notice.remove();
+          notice = null;
+        }, { once: true });
+      }
+      img.addEventListener('error', failed);
+      if (img.complete && !img.naturalWidth) failed();
+    });
+  }
+
   /* ── Heading anchor links ── */
   const headings = document.querySelectorAll('.scholar-body__content h2[id], .scholar-body__content h3[id]');
   headings.forEach(h => {

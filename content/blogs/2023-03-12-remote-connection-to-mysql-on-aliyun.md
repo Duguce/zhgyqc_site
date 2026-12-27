@@ -39,7 +39,7 @@ sudo apt install mysql-server
 
 - 然后输入`mysql -u root -p`回车，输入密码，能正常进入以下界面就是安装成功了
 
-{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/2023-03-12_155044.png" width="500">}}
+{{<figure src="images/posts/mysql-login.png" alt="成功进入 MySQL 命令行" width="500">}}
 
 - 下面是几个针对服务器端MySQL的常用操作
   - 启动服务 `sudo service mysql start`
@@ -69,11 +69,11 @@ sudo service mysql restart
 
 - Pycharm远程连接
 
-{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/2023-03-12_162728.png" width="500">}}
+{{<figure src="images/posts/mysql-pycharm.png" alt="PyCharm 的 MySQL 远程连接设置" width="500">}}
 
 - Navicat远程连接
 
-{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/2023-03-12_163014.png" width="500">}}
+{{<figure src="images/posts/mysql-navicat.png" alt="Navicat 的 MySQL 远程连接设置" width="500">}}
 
 # 常见问题
 
@@ -91,7 +91,7 @@ ERROR 1698 (28000): Access denied for user 'root'@'localhost'
 
 - 输入以下指令：`sudo cat /etc/mysql/debian.cnf`
 
-{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/2023-03-12_160547.png" width="500">}}
+{{<figure src="images/posts/mysql-debian-config.svg" alt="Debian 维护账户配置中的密码字段（密码已省略）" width="500" height="208">}}
 
 - 输入以下指令：`mysql -u debian-sys-maint`，并使用该用户名和密码进入MySQL 
 
@@ -156,7 +156,7 @@ Navicat报错
 
 首先，进入阿里云服务器管理控制台，点击进入安全组规则，添加以下规则：
 
-{{<figure src="https://zhgyqc.oss-cn-hangzhou.aliyuncs.com/2023-03-12_163838.png" width="800">}}
+{{<figure src="images/posts/mysql-security-group.png" alt="阿里云控制台中的 MySQL 安全组规则" width="800">}}
 
 也可以通过命令行设置防护墙开放3306端口
 

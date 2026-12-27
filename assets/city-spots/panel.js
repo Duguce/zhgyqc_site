@@ -26,17 +26,21 @@ export function scheduleRouteFit() {
     const places = state.pinnedPlaces;
     if (!state.isRouteActive || places.length < 2 || places.some(p => p.segmentTrafficLoading)) return;
     if (narrow.matches && shell.dataset.sheet === "full") return;
-    const width = map.clientWidth, height = map.clientHeight;
-    if (!width || !height) return;
-    const { west, south, east, north } = routeBounds(places);
-    const bounds = new AMap.Bounds([west, south], [east, north]);
-    // Reserve space for the numbered pins, map attribution and zoom controls.
-    const gap = Math.min(56, Math.max(24, Math.round(Math.min(width, height) * .1)));
-    const bottom = Math.min(Math.max(42, gap), Math.floor(height * .3));
-    const right = Math.min(width - zoom.offsetLeft + 18, Math.floor(width * .25));
-    state.map.setBounds(bounds, matchMedia("(prefers-reduced-motion: reduce)").matches,
-      [gap, bottom, gap, Math.max(gap, right)]);
+    fitPlaces();
   }, 100);
+}
+
+export function fitPlaces(immediately = false) {
+  const width = map.clientWidth, height = map.clientHeight;
+  if (!width || !height) return;
+  const { west, south, east, north } = routeBounds(state.pinnedPlaces);
+  const bounds = new AMap.Bounds([west, south], [east, north]);
+  // Reserve space for the numbered pins, map attribution and zoom controls.
+  const gap = Math.min(56, Math.max(24, Math.round(Math.min(width, height) * .1)));
+  const bottom = Math.min(Math.max(42, gap), Math.floor(height * .3));
+  const right = Math.min(width - zoom.offsetLeft + 18, Math.floor(width * .25));
+  state.map.setBounds(bounds, immediately || matchMedia("(prefers-reduced-motion: reduce)").matches,
+    [gap, bottom, gap, Math.max(gap, right)]);
 }
 
 function setSheet(size) {

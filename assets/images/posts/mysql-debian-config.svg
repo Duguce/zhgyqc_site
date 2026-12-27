@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1424" height="593" viewBox="0 0 1424 593">
+  <title>Debian 维护账户配置示例（密码已隐藏）</title>
+  <rect width="1424" height="593" fill="#000"/>
+  <text x="12" y="52" font-family="Menlo, Consolas, monospace" font-size="47" fill="#eee" xml:space="preserve">[client]
+    <tspan x="12" dy="58">host     = localhost</tspan>
+    <tspan x="12" dy="58">user     = debian-sys-maint</tspan>
+    <tspan x="12" dy="58">password = ****************</tspan>
+    <tspan x="12" dy="58">socket   = /var/run/mysqld/mysqld.sock</tspan>
+    <tspan x="12" dy="58">[mysql_upgrade]</tspan>
+    <tspan x="12" dy="58">host     = localhost</tspan>
+    <tspan x="12" dy="58">user     = debian-sys-maint</tspan>
+    <tspan x="12" dy="58">password = ****************</tspan>
+    <tspan x="12" dy="58">socket   = /var/run/mysqld/mysqld.sock</tspan>
+  </text>
+  <rect x="310" y="471" width="478" height="56" fill="none" stroke="#f33" stroke-width="6"/>
+  <path d="M1050 382 818 478" stroke="#f33" stroke-width="8" stroke-linecap="round"/>
+  <path d="M796 487 834 451 817 478 848 487Z" fill="#f33"/>
+</svg>

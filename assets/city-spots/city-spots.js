@@ -1,8 +1,9 @@
 import { createMap } from "./map-style.js";
-import { state, ui, cityCatalog, syncRouteActions } from "./state.js";
+import { state, ui, syncRouteActions } from "./state.js";
 import { applyCityInputs, setStatus, syncStats, renderPinnedPlaces } from "./view.js";
 import { bindPanel } from "./panel.js";
-import { resetSearch, positionPendingPanel, addPinFromMapPoint } from "./places.js";
+import { resetSearch, positionPendingPanel, addPinFromMapPoint, restoreDraft } from "./places.js";
+import { loadDraft } from "./itinerary.js";
 import { bindEvents } from "./events.js";
 import { loadMap } from "./services.js";
 
@@ -16,10 +17,13 @@ function bootstrapMap() {
 
   loadMap()
     .then(async function (AMapRef) {
+      const draft = loadDraft();
+      if (draft) state.currentCity = draft.city;
       if (!state.map) {
+        const single = draft?.places.length === 1 && draft.places[0];
         state.map = await createMap(AMapRef, {
-          zoom: 11,
-          center: cityCatalog.beijing.center,
+          zoom: single ? 13 : 11,
+          center: single ? [single.lng, single.lat] : state.currentCity.center,
           viewMode: "2D"
         });
       }
@@ -58,11 +62,11 @@ function bootstrapMap() {
       state.map.on("zoomchange", positionPendingPanel);
 
       state.ready = true;
-      renderPinnedPlaces();
-      syncStats();
       applyCityInputs(state.currentCity);
-      controls.forEach(function (control) { control.disabled = false; });
       setStatus("");
+      if (draft) restoreDraft(draft);
+      else syncStats();
+      controls.forEach(function (control) { control.disabled = false; });
     })
     .catch(function () {
       ui.retry.hidden = false;
