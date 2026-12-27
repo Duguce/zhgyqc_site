@@ -9,7 +9,7 @@
   {{- end -}}
 {{- end -}}
 {{- $features := slice "education" "publications" "awards" "services" "moments" "blog" "photowall" -}}
-{{- range $group, $keys := dict "features" $features "appearance" (slice "landscape") "weather" (slice "enabled") "analytics" (slice "enabled") "giscus" (slice "enabled") -}}
+{{- range $group, $keys := dict "features" $features "appearance" (slice "landscape") "weather" (slice "enabled") "analytics" (slice "enabled") "giscus" (slice "enabled" "native") -}}
   {{- $options := index $params $group -}}
   {{- range $key := $keys -}}
     {{- if and $options (isset $options $key) (ne (printf "%T" (index $options $key)) "bool") -}}

@@ -1,7 +1,14 @@
 {{ $giscus := .Site.Params.giscus }}
 {{ if and (ne $giscus.enabled false) $giscus.repo $giscus.repoId $giscus.category $giscus.categoryId }}
 {{ $zh := (partial "site/language.html" .).isChinese }}
-<details class="scholar-comments">
+{{ $path := strings.TrimPrefix .Site.Home.RelPermalink .RelPermalink }}
+{{ $native := and $giscus.native (eq $giscus.mapping "pathname") }}
+<details class="scholar-comments"
+  {{ if and $native (eq .Site.Home.RelPermalink "/") }}
+    {{ $script := resources.Get "js/article/discussion.js" | js.Build (dict "format" "esm" "targetPath" "js/article/discussion-built.js" "target" "es2020" "minify" true) | fingerprint }}
+    {{ $style := resources.Get "css/discussion.css" | minify | fingerprint }}
+    data-discussion="{{ $script.RelPermalink }}" data-stylesheet="{{ $style.RelPermalink }}" data-path="{{ $path }}"
+  {{ end }}>
   <summary class="scholar-comments__title">{{ if $zh }}评论区{{ else }}Discussion{{ end }}</summary>
   <div class="scholar-comments__status" role="status">
     <span data-loading-message hidden>{{ if $zh }}正在加载评论…{{ else }}Loading comments…{{ end }}</span>
@@ -16,7 +23,11 @@
     data-repo-id="{{ $giscus.repoId }}"
     data-category="{{ $giscus.category }}"
     data-category-id="{{ $giscus.categoryId }}"
+    {{ if and $native (ne .Site.Home.RelPermalink "/") }}
+    data-mapping="specific" data-term="{{ $path }}"
+    {{ else }}
     data-mapping="{{ default "pathname" $giscus.mapping }}"
+    {{ end }}
     data-strict="{{ default "0" $giscus.strict }}"
     data-reactions-enabled="{{ default "1" $giscus.reactionsEnabled }}"
     data-emit-metadata="{{ default "0" $giscus.emitMetadata }}"

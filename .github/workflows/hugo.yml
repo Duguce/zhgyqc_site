@@ -44,7 +44,13 @@ jobs:
           fetch-depth: 0
           # Queued refreshes must not republish an older source revision.
           ref: master
-      - name: Test statistics, weather and map routes
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install comment API dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Test site and comment API
         run: make test
       - name: Install Hugo CLI
         run: |

@@ -1,0 +1,5 @@
+# Vercel comments API. Hugo and the static site build need no Python packages.
+cryptography>=46.0.6,<52
+PyJWT[crypto]>=2.12,<3
+PyYAML>=6.0.3,<7
+tomli>=2.0,<3; python_version < "3.11"

@@ -11,6 +11,7 @@ import { join, resolve, sep } from 'node:path';
 import { checkArticleViewer } from './article-viewer.mjs';
 import { checkReadingPosition } from './reading-position.mjs';
 import { checkServices } from './services.mjs';
+import { checkComments } from './comments.mjs';
 import { checkMath } from './math.mjs';
 import { checkCitySpots } from './city-spots.mjs';
 import { profile } from './profile.mjs';
@@ -33,6 +34,9 @@ let forecast;
 
 async function localResponse(route) {
   const url = new URL(route.request().url());
+  if (url.pathname === '/api/comments') {
+    return route.fulfill({ status: 503, json: { error: 'disabled' } });
+  }
   if (url.pathname === '/api/weather') {
     return forecast ? route.fulfill({ json: forecast }) : route.fulfill({ status: 503, body: '{}' });
   }
@@ -322,6 +326,7 @@ async function run() {
   await article.close();
   await checkArticleViewer(browser, site, localResponse);
   await checkServices(browser, site, localResponse);
+  await checkComments(browser, site, localResponse);
   if (engine === 'chromium') await checkTouchGallery(browser, localResponse, site);
   if (engine === 'chromium') await checkWeatherRecovery();
   if (engine === 'webkit' || engine === 'chromium') await checkPhone();

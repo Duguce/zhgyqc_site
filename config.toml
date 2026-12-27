@@ -77,6 +77,8 @@ posts = "/posts/:filename/"
       timezone = "Asia/Shanghai"
 
     [params.giscus]
+      # Same Discussions threads. Static hosts and unconfigured deployments use Giscus.
+      native = true
       repo = "Duguce/zhgyqc_site"
       repoId = "R_kgDOIr7f-Q"
       category = "General"

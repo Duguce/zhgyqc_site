@@ -4,7 +4,11 @@
   "outputDirectory": "public",
   "functions": {
     "api/weather.py": {
-      "excludeFiles": "{.audit,assets,content,data,layouts,public,resources,starter,static,tests,themes}/**"
+      "excludeFiles": "{.audit,assets,content,data,layouts,public,resources,server,starter,static,tests,themes}/**"
+    },
+    "api/comments.py": {
+      "includeFiles": "{config.toml,server/comments/*.py,content/blogs/*.md,content/moments/*/index.md}",
+      "excludeFiles": "{.audit,assets,content/photos,content/moments/*/images,data,layouts,public,resources,starter,static,tests,themes}/**"
     }
   },
   "rewrites": [

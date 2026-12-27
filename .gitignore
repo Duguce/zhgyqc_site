@@ -44,6 +44,7 @@ static/config/config.local.js
 .env.*
 !.env.example
 !.env.*.example
+*.private-key.pem
 
 # Local editor, agent, and hosting settings
 /.codex/
