@@ -11,6 +11,7 @@ from urllib.parse import unquote, urlsplit
 import xml.etree.ElementTree as ET
 
 from scripts.stats.snapshot import MAX_BYTES, SnapshotError, validate_snapshot
+from .check_feeds import check_feeds
 from .site_checks import inspect_site, local_checker
 from .subset_fonts import FONTS, characters
 
@@ -84,6 +85,7 @@ def main():
     ]
     if not args.starter:
         required_pages.extend(["stats/index.html", "features/index.html", "features/city-spots/index.html"])
+        feed_count = check_feeds(root, base_url, documents, check_url, errors)
     for required in required_pages:
         if required not in documents:
             errors.add("Missing critical page: " + required)
@@ -148,6 +150,8 @@ def main():
     if additional:
         print("New characters may use system fallback fonts. Refresh with scripts/site/subset_fonts.py:",
               "".join(sorted(additional)), file=sys.stderr)
+    if not args.starter:
+        print(f"Verified {feed_count} RSS feeds including legacy subscriptions.")
     print("Verified {} HTML pages and {} legacy media URLs: links, resources, sitemap, structure, anchors, language and pagination.".format(len(documents), len(legacy_sources)))
     return 0
 

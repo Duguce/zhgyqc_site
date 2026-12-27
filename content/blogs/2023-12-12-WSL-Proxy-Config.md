@@ -15,7 +15,7 @@ tags:
 
 在使用代理的环境中，灵活切换是否使用代理是一个常见的需求。
 
-本文介绍了如何通过修改 `.bashrc` 文件实现这一目标。配置过程中主要参考了[WSL2 的开发环境配置](https://zhuanlan.zhihu.com/p/619775346)和[在 WSL2 中使用 Clash for Windows 代理连接](https://eastmonster.github.io/2022/10/05/clash-config-in-wsl/)。
+本文介绍了如何通过修改 `.bashrc` 文件实现这一目标。配置过程中主要参考了[WSL2 的开发环境配置](https://zhuanlan.zhihu.com/p/619775346)和[在 WSL2 中使用 Clash for Windows 代理连接](https://blog.east.monster/2022/10/05/clash-config-in-wsl/)。
 
 首先需要在Windows中的软件配置代理设置。
 

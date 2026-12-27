@@ -30,6 +30,13 @@
         {{ $body.html }}
         <p class="scholar-lastupdate">
           {{ $language.labels.modified }} {{ (partial "article/lastmod.html" .).Format "2006-01-02" }}
+          {{- with .Params.verified_on }}
+            {{- $date := (time.AsTime .).Format "2006-01-02" -}}
+            {{- if or (lt $date ($.Date.Format "2006-01-02")) (gt $date (now.Format "2006-01-02")) -}}
+              {{- errorf "%s: verified_on must be between publication and today" $.Path -}}
+            {{- end }}
+            <span>{{ $language.labels.verified }} <time datetime="{{ $date }}">{{ $date }}</time></span>
+          {{- end }}
         </p>
         {{ with .GetTerms "tags" }}
         <div class="scholar-tags">

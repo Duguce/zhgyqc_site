@@ -64,6 +64,18 @@ Group tests by feature and add `__init__.py` to new Python test directories.
 </details>
 
 <details>
+<summary><strong>Article verification and subscriptions</strong></summary>
+
+After testing a tutorial end to end, add `verified_on: "YYYY-MM-DD"` to its front matter.
+Leave it out for edits and link checks. The verification date is independent of the last edit.
+
+- `make verify` checks RSS dates, entries and legacy subscription addresses offline.
+- `make check-content` checks links and images in published articles and papers. It also runs [weekly](.github/workflows/content.yml), independently of deployment.
+- Review access restrictions and timeouts manually. Missing local files and confirmed HTTP 404 or 410 responses fail the link check.
+
+</details>
+
+<details>
 <summary><strong>Browser and accessibility checks</strong></summary>
 
 Install `playwright@1.62.1` and `axe-core@4.10.3` in a separate directory.

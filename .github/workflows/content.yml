@@ -1,0 +1,25 @@
+name: Content links
+
+on:
+  schedule:
+    - cron: "17 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Hugo Extended
+        run: |
+          version="$(cat .hugo-version)"
+          curl -fsSL "https://github.com/gohugoio/hugo/releases/download/v${version}/hugo_extended_${version}_linux-amd64.tar.gz" |
+            tar -xz -C "$RUNNER_TEMP" hugo
+      - name: Check articles, images and publications
+        run: make check-content HUGO="$RUNNER_TEMP/hugo"

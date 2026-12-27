@@ -1,1 +1,42 @@
-{{ template "_internal/_default/rss.xml" . }}
+{{- $pages := .RegularPages -}}
+{{- if .IsHome -}}
+  {{- $pages = where site.RegularPages "Section" "in" (slice "blogs" "moments") -}}
+{{- else if eq .Kind "taxonomy" -}}
+  {{- $pages = .Pages -}}
+{{- end -}}
+{{- $items := slice -}}
+{{- range $page := $pages -}}
+  {{- /* Tag and category directories keep their existing term URLs. Their
+         dates reflect the newest published entry, even in draft previews. */ -}}
+  {{- $sources := slice $page -}}
+  {{- if eq $page.Kind "term" }}{{ $sources = $page.RegularPages.ByPublishDate.Reverse }}{{ end -}}
+  {{- range $sources -}}
+    {{- if or .Draft .Params.hideFeed .PublishDate.IsZero (gt .PublishDate now) -}}{{ continue }}{{- end -}}
+    {{- if and (not .ExpiryDate.IsZero) (le .ExpiryDate now) -}}{{ continue }}{{- end -}}
+    {{- $items = $items | append (dict "page" $page "published" .PublishDate) -}}
+    {{- break -}}
+  {{- end -}}
+{{- end -}}
+{{- $items = sort $items "published" "desc" -}}
+{{- $dateFormat := "Mon, 02 Jan 2006 15:04:05 -0700" -}}
+{{- printf "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>" | safeHTML }}
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>{{ if not .IsHome }}{{ .Title }} on {{ end }}{{ site.Title }}</title>
+    <link>{{ .Permalink }}</link>
+    <description>Recent content {{ if not .IsHome }}in {{ .Title }} {{ end }}on {{ site.Title }}</description>
+    <generator>Hugo</generator>
+    <language>{{ (partial "site/language.html" .).code }}</language>
+    {{ range first 1 $items }}<lastBuildDate>{{ .published.Format $dateFormat }}</lastBuildDate>{{ end }}
+    {{ with .OutputFormats.Get "RSS" }}<atom:link href="{{ .Permalink }}" rel="self" type="application/rss+xml"/>{{ end }}
+    {{ range $items }}
+    <item>
+      <title>{{ .page.Title }}</title>
+      <link>{{ .page.Permalink }}</link>
+      <pubDate>{{ .published.Format $dateFormat }}</pubDate>
+      <guid>{{ .page.Permalink }}</guid>
+      <description>{{ .page.Summary | plainify }}</description>
+    </item>
+    {{ end }}
+  </channel>
+</rss>

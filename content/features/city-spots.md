@@ -1,5 +1,6 @@
 ---
 title: "City Spots"
+date: 2026-04-25T17:21:17+08:00
 description: "Plan a day in the city on foot, by bike or by car. Save your itinerary as an image."
 cardSummary: "Plan a multi-stop route and save your itinerary as a PNG."
 action: "Open map"

@@ -21,7 +21,7 @@ DRAFT_FLAGS = --buildDrafts --buildFuture --buildExpired
 endif
 
 .PHONY: build-xiaoman check-xiaoman-assets studio test-xiaoman verify-xiaoman browser-xiaoman compare-xiaoman test-nest
-.PHONY: check-publish clean-audit check-budget audit-assets help check doctor demo init template verify-template release-check build verify test ui ui-update serve preview clean publish deploy
+.PHONY: check-publish clean-audit check-budget check-content audit-assets help check doctor demo init template verify-template release-check build verify test ui ui-update serve preview clean publish deploy
 
 help:
 	@echo "Available targets:"
@@ -32,6 +32,7 @@ help:
 	@echo "  make check    Check the Hugo Extended version against .hugo-version."
 	@echo "  make build    Render the production site into $(BUILD_DIR)."
 	@echo "  make verify   Build and check local links, resources, and critical pages."
+	@echo "  make check-content  Build and check article images, links and paper resources online."
 	@echo "  make audit-assets  Check generated assets and report media candidates."
 	@echo "  make test     Run all Python and JavaScript unit tests."
 	@echo "  make studio   Preview Xiaoman at http://127.0.0.1:$(PORT)/xiaoman-studio/"
@@ -78,6 +79,9 @@ audit-assets:
 verify: build audit-assets
 	"$(PYTHON)" -m scripts.site.check_site "$(BUILD_DIR)" $(VERIFY_URL_FLAG)
 	@$(MAKE) check-budget
+
+check-content: build
+	"$(PYTHON)" -m scripts.site.check_content_links "$(BUILD_DIR)" $(VERIFY_URL_FLAG) $(CONTENT_FLAGS)
 
 test:
 	"$(PYTHON)" -m unittest discover -s tests -p 'test_*.py'
