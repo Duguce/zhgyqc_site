@@ -27,6 +27,13 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+## MathJax
+
+The [MathJax 3.2.2 npm package](https://www.npmjs.com/package/mathjax/v/3.2.2)
+provides the unmodified `es5/tex-mml-chtml.js` renderer
+([Apache 2.0](assets/mathjax/3.2.2/LICENSE.txt)) and TeX WOFF fonts
+([SIL Open Font License](assets/mathjax/3.2.2/FONT-LICENSE.txt)).
+
 ## Typefaces and icons
 
 The bundled fonts and icon glyphs retain their original SIL Open Font

@@ -8,6 +8,10 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
+import { checkArticleViewer } from './article-viewer.mjs';
+import { checkReadingPosition } from './reading-position.mjs';
+import { checkServices } from './services.mjs';
+import { checkMath } from './math.mjs';
 import { checkCitySpots } from './city-spots.mjs';
 import { profile } from './profile.mjs';
 import { checkInteractions, checkLongLabels, checkPublications, palette } from './content.mjs';
@@ -309,6 +313,15 @@ async function run() {
   await checkGallery(page, site);
   await checkCitySpots(page, site);
   await page.close();
+
+  const article = await browser.newPage({ reducedMotion: 'reduce' });
+  article.on('pageerror', error => errors.push(error.message));
+  await article.route('**/*', localResponse);
+  await checkMath(article, site);
+  await checkReadingPosition(article, site);
+  await article.close();
+  await checkArticleViewer(browser, site, localResponse);
+  await checkServices(browser, site, localResponse);
   if (engine === 'chromium') await checkTouchGallery(browser, localResponse, site);
   if (engine === 'chromium') await checkWeatherRecovery();
   if (engine === 'webkit' || engine === 'chromium') await checkPhone();

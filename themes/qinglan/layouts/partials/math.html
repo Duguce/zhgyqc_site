@@ -1,3 +1,5 @@
+{{- $version := "3.2.2" -}}
+{{- $root := printf "mathjax/%s" $version -}}
 <script>
   window.MathJax = {
     tex: {
@@ -10,7 +12,14 @@
       skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
       ignoreHtmlClass: 'scholar-body__toc'
     },
+    {{- if .Site.Params.MathJaxCDN }}
     chtml: { scale: 0.96 },
+    {{- else }}
+    {{- /* Only optional extensions outside the combined renderer (such as a
+           user-requested switch to SVG) need the upstream module path. */}}
+    loader: { paths: { mathjax: {{ printf "https://cdnjs.cloudflare.com/ajax/libs/%s/es5" $root }} } },
+    chtml: { scale: 0.96, fontURL: {{ printf "%s/output/chtml/fonts/woff-v2" $root | relURL }} },
+    {{- end }}
     startup: {
       pageReady: function () {
         return MathJax.startup.defaultPageReady().then(function () {
@@ -22,6 +31,12 @@
     }
   };
 </script>
-{{ $mathCDN := default "https://cdnjs.cloudflare.com/ajax/libs" .Site.Params.MathJaxCDN }}
-{{ $mathVersion := default "3.2.2" .Site.Params.MathJaxVersion }}
-<script id="MathJax-script" async src="{{ printf "%s/mathjax/%s/es5/tex-mml-chtml.js" $mathCDN $mathVersion }}"></script>
+{{- with .Site.Params.MathJaxCDN }}
+  {{- /* Keep explicit overrides for sites using their own MathJax installation. */ -}}
+  <script id="MathJax-script" defer src="{{ printf "%s/mathjax/%s/es5/tex-mml-chtml.js" . ($.Site.Params.MathJaxVersion | default $version) }}"></script>
+{{- else }}
+  {{- /* Publish fonts and notices only for builds containing equations. */ -}}
+  {{- range resources.Match (printf "%s/**.{woff,txt}" $root) }}{{ .Publish }}{{ end -}}
+  {{- $script := resources.Get (printf "%s/tex-mml-chtml.js" $root) | fingerprint -}}
+  <script id="MathJax-script" defer src="{{ $script.RelPermalink }}" integrity="{{ $script.Data.Integrity }}" crossorigin="anonymous"></script>
+{{- end }}

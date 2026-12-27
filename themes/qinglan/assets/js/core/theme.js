@@ -4,22 +4,9 @@
   var root = document.documentElement;
   var media = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
   var switchFrame;
-  var comments = document.getElementById('giscus-comments');
 
   function preference() {
     return root.dataset.themePreference || 'system';
-  }
-
-  function syncGiscus() {
-    if (!comments) return;
-    var theme = root.dataset.theme;
-    var script = document.querySelector('script[src="https://giscus.app/client.js"]');
-    if (script) script.dataset.theme = theme;
-    document.querySelectorAll('iframe.giscus-frame').forEach(function (frame) {
-      if (frame.contentWindow) {
-        frame.contentWindow.postMessage({ giscus: { setConfig: { theme: theme } } }, 'https://giscus.app');
-      }
-    });
   }
 
   function apply(value, save) {
@@ -50,7 +37,6 @@
         localStorage.setItem('site-theme', chosen);
       } catch (_) {}
     }
-    syncGiscus();
   }
 
   document.querySelectorAll('[data-theme-toggle]').forEach(function (button) {
@@ -78,9 +64,5 @@
     };
     if (media.addEventListener) media.addEventListener('change', onSystemChange);
     else if (media.addListener) media.addListener(onSystemChange);
-  }
-
-  if (comments && window.MutationObserver) {
-    new MutationObserver(syncGiscus).observe(comments, { childList: true, subtree: true });
   }
 }());

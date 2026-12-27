@@ -155,129 +155,60 @@
     window.addEventListener('resize', syncScroll, { passive: true });
   });
 
-  /* Native modal dialog handles focus containment and Escape. */
-  const zoomables = Array.from(article.querySelectorAll('.scholar-body__content img'))
-    .filter(img => !img.closest('a, button'));
-  if (zoomables.length && typeof HTMLDialogElement !== 'undefined') {
-    const dialog = document.createElement('dialog');
-    dialog.className = 'scholar-lightbox';
-    dialog.setAttribute('aria-label', zh ? '图片预览' : 'Image preview');
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.className = 'scholar-lightbox__close';
-    close.setAttribute('aria-label', zh ? '关闭图片' : 'Close image');
-    close.textContent = '×';
-    const full = document.createElement('img');
-    const caption = document.createElement('p');
-    caption.className = 'scholar-lightbox__caption';
-    caption.id = 'image-preview-caption';
-    dialog.append(close, full, caption);
-    document.body.appendChild(dialog);
-    let trigger = null;
-    let previousOverflow = '';
-    zoomables.forEach(img => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'scholar-image-trigger';
-      button.setAttribute('aria-haspopup', 'dialog');
-      button.setAttribute('aria-label', (zh ? '放大图片：' : 'Enlarge image: ') + (img.alt || (zh ? '文章配图' : 'Article image')));
-      const figureCaption = img.closest('figure')?.querySelector('figcaption');
-      const sibling = img.nextElementSibling;
-      const captionText = figureCaption?.textContent.trim() ||
-        (sibling && /^(P|EM|FIGCAPTION)$/.test(sibling.tagName) ? sibling.textContent.trim() : img.alt);
-      // Preserve legacy authored widths when adding the button wrapper.
-      const width = img.getAttribute('width');
-      if (width?.endsWith('%')) {
-        button.style.width = width;
-        img.removeAttribute('width');
-      }
-      img.parentNode.insertBefore(button, img);
-      button.appendChild(img);
-      button.addEventListener('click', () => {
-        trigger = button;
-        full.src = img.dataset.fullSrc || img.currentSrc || img.src;
-        full.alt = img.alt || '';
-        caption.textContent = captionText || '';
-        caption.hidden = !captionText;
-        if (captionText) dialog.setAttribute('aria-describedby', caption.id);
-        else dialog.removeAttribute('aria-describedby');
-        previousOverflow = document.documentElement.style.overflow;
-        document.documentElement.style.overflow = 'hidden';
-        dialog.showModal();
-        close.focus();
-      });
-    });
-    close.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('keydown', event => {
-      // There is one control in the preview; keep Tab and Shift+Tab on it.
-      if (event.key === 'Tab') {
-        event.preventDefault();
-        close.focus();
-      }
-    });
-    dialog.addEventListener('click', event => {
-      if (event.target === dialog) dialog.close();
-    });
-    dialog.addEventListener('close', () => {
-      document.documentElement.style.overflow = previousOverflow;
-      trigger?.focus({ preventScroll: true });
-      full.removeAttribute('src');
-    });
-  }
-
   // Retain both legacy full-image links and inline lightbox triggers on retry.
-  if (article.dataset.variant === 'blogs') {
-    article.querySelectorAll('.scholar-body__content img[src]').forEach(img => {
-      const target = img.closest('a, .scholar-image-trigger') || img;
-      let notice;
-      function failed() {
-        if (notice) return;
-        notice = document.createElement('span');
-        notice.className = 'scholar-image-error';
-        // Keep the reading position stable while a missing screenshot recovers.
-        const width = Number(img.getAttribute('width'));
-        const height = Number(img.getAttribute('height'));
-        if (width > 0 && height > 0) {
-          notice.style.maxWidth = width + 'px';
-          notice.style.aspectRatio = width + ' / ' + height;
-        }
-        const status = document.createElement('span');
-        status.setAttribute('role', 'status');
-        const retry = document.createElement('button');
-        retry.type = 'button';
-        retry.textContent = zh ? '重新加载' : 'Retry';
-        function ready() {
-          status.textContent = [img.alt, zh ? '图片暂时无法显示' : 'Image unavailable'].filter(Boolean).join(' · ');
-          retry.removeAttribute('aria-disabled');
-        }
-        ready();
-        retry.addEventListener('click', () => {
-          if (retry.hasAttribute('aria-disabled')) return;
-          retry.setAttribute('aria-disabled', 'true');
-          status.textContent = zh ? '正在加载图片…' : 'Loading image…';
-          // Hidden lazy images would otherwise wait indefinitely for visibility.
-          img.loading = 'eager';
-          // WebKit skips repeated assignments of the same failed source.
-          const src = img.getAttribute('src');
-          img.removeAttribute('src');
-          img.setAttribute('src', src);
-        });
-        notice.append(status, retry);
-        target.hidden = true;
-        target.after(notice);
-        img.addEventListener('error', ready);
-        img.addEventListener('load', () => {
-          img.removeEventListener('error', ready);
-          target.hidden = false;
-          if (document.activeElement === retry) target.focus({ preventScroll: true });
-          notice.remove();
-          notice = null;
-        }, { once: true });
+  article.querySelectorAll('.scholar-body__content img[src]').forEach(img => {
+    const target = img.closest('a, .scholar-image-trigger') || img;
+    let notice;
+    function failed() {
+      if (notice) return;
+      notice = document.createElement('span');
+      notice.className = 'scholar-image-error';
+      // Keep the reading position stable while a missing screenshot recovers.
+      const width = Number(img.getAttribute('width'));
+      const height = Number(img.getAttribute('height'));
+      if (width > 0 && height > 0) {
+        notice.style.maxWidth = width + 'px';
+        notice.style.aspectRatio = width + ' / ' + height;
       }
-      img.addEventListener('error', failed);
-      if (img.complete && !img.naturalWidth) failed();
-    });
-  }
+      const status = document.createElement('span');
+      status.setAttribute('role', 'status');
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.textContent = zh ? '重新加载' : 'Retry';
+      function ready() {
+        status.textContent = [img.alt, zh ? '图片暂时无法显示' : 'Image unavailable'].filter(Boolean).join(' · ');
+        retry.removeAttribute('aria-disabled');
+      }
+      ready();
+      retry.addEventListener('click', () => {
+        if (retry.hasAttribute('aria-disabled')) return;
+        retry.setAttribute('aria-disabled', 'true');
+        status.textContent = zh ? '正在加载图片…' : 'Loading image…';
+        // Hidden lazy images would otherwise wait indefinitely for visibility.
+        img.loading = 'eager';
+        // WebKit skips repeated assignments of the same failed source.
+        const src = img.getAttribute('src');
+        const candidates = img.getAttribute('srcset');
+        img.removeAttribute('srcset');
+        img.removeAttribute('src');
+        if (candidates) img.setAttribute('srcset', candidates);
+        img.setAttribute('src', src);
+      });
+      notice.append(status, retry);
+      target.hidden = true;
+      target.after(notice);
+      img.addEventListener('error', ready);
+      img.addEventListener('load', () => {
+        img.removeEventListener('error', ready);
+        target.hidden = false;
+        if (document.activeElement === retry) target.focus({ preventScroll: true });
+        notice.remove();
+        notice = null;
+      }, { once: true });
+    }
+    img.addEventListener('error', failed);
+    if (img.complete && !img.naturalWidth) failed();
+  });
 
   /* ── Heading anchor links ── */
   const headings = document.querySelectorAll('.scholar-body__content h2[id], .scholar-body__content h3[id]');

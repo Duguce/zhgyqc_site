@@ -86,6 +86,23 @@
   letter-spacing: 0;
 }
 .scholar-comments[open] .scholar-comments__title::after { content: "−"; }
+.scholar-comments__status {
+  color: var(--sa-muted);
+  font-family: var(--site-font-ui);
+  font-size: 0.85rem;
+}
+.scholar-comments__status button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.4rem;
+  background: none;
+  border: 0;
+  color: var(--sa-accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
 .scholar-comments #giscus-comments {
   margin-top: 0.8rem;
   max-width: 100%;

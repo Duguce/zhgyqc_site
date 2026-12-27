@@ -25,6 +25,7 @@ STARTER_FILES = (
 THEME_TYPES = {
     "assets/css": {".css"}, "assets/fonts": {".woff2", ".txt"},
     "assets/js": {".js", ".mjs"}, "data": {".yaml"}, "layouts": {".html", ".xml"},
+    "assets/mathjax": {".js", ".woff", ".txt"},
     "static/fonts": {".txt"}, "static/media": {".svg"},
 }
 

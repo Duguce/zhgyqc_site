@@ -1,9 +1,17 @@
 {{ $giscus := .Site.Params.giscus }}
 {{ if and (ne $giscus.enabled false) $giscus.repo $giscus.repoId $giscus.category $giscus.categoryId }}
+{{ $zh := (partial "site/language.html" .).isChinese }}
 <details class="scholar-comments">
-  <summary class="scholar-comments__title">{{ if (partial "site/language.html" .).isChinese }}评论区{{ else }}Discussion{{ end }}</summary>
-  <div id="giscus-comments"></div>
-  <script src="https://giscus.app/client.js"
+  <summary class="scholar-comments__title">{{ if $zh }}评论区{{ else }}Discussion{{ end }}</summary>
+  <div class="scholar-comments__status" role="status">
+    <span data-loading-message hidden>{{ if $zh }}正在加载评论…{{ else }}Loading comments…{{ end }}</span>
+    <span data-error-message hidden>
+      {{ if $zh }}暂时无法加载评论。{{ else }}Comments are unavailable.{{ end }}
+      <button type="button">{{ if $zh }}重试{{ else }}Retry{{ end }}</button>
+    </span>
+    <noscript>{{ if $zh }}请启用 JavaScript 查看评论。{{ else }}Enable JavaScript to read comments.{{ end }}</noscript>
+  </div>
+  <div class="giscus" id="giscus-comments"
     data-repo="{{ $giscus.repo }}"
     data-repo-id="{{ $giscus.repoId }}"
     data-category="{{ $giscus.category }}"
@@ -13,11 +21,7 @@
     data-reactions-enabled="{{ default "1" $giscus.reactionsEnabled }}"
     data-emit-metadata="{{ default "0" $giscus.emitMetadata }}"
     data-input-position="{{ default "bottom" $giscus.inputPosition }}"
-    data-theme="preferred_color_scheme"
-    data-lang="{{ if (partial "site/language.html" .).isChinese }}zh-CN{{ else }}{{ default "en" $giscus.lang }}{{ end }}"
-    data-loading="{{ default "lazy" $giscus.loading }}"
-    crossorigin="anonymous"
-    async>
-  </script>
+    data-lang="{{ if $zh }}zh-CN{{ else }}{{ default "en" $giscus.lang }}{{ end }}"
+    data-loading="{{ default "lazy" $giscus.loading }}"></div>
 </details>
 {{ end }}

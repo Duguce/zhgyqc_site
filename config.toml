@@ -39,8 +39,6 @@ posts = "/posts/:filename/"
 [params]
     description = "Personal website of Qingchen Yu"
     showAuthorNote = true
-    MathJaxCDN = "https://cdnjs.cloudflare.com/ajax/libs"
-    MathJaxVersion = "3.2.2"
     favicon = "/media/logo.png"
     copyright = "&copy;"
     contentLicense = "https://creativecommons.org/licenses/by-sa/4.0/"
