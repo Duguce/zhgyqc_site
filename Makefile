@@ -20,7 +20,7 @@ ifeq ($(DRAFTS),true)
 DRAFT_FLAGS = --buildDrafts --buildFuture --buildExpired
 endif
 
-.PHONY: build-xiaoman check-xiaoman-assets studio test-xiaoman verify-xiaoman browser-xiaoman compare-xiaoman test-nest
+.PHONY: build-xiaoman check-xiaoman-assets studio test-xiaoman verify-xiaoman browser-xiaoman compare-xiaoman test-nest index-comments
 .PHONY: check-publish clean-audit check-budget check-content audit-assets help check doctor demo init template verify-template release-check build verify test ui ui-update serve preview clean publish deploy
 
 help:
@@ -31,6 +31,7 @@ help:
 	@echo "  make doctor   Diagnose this site in a temporary build."
 	@echo "  make check    Check the Hugo Extended version against .hugo-version."
 	@echo "  make build    Render the production site into $(BUILD_DIR)."
+	@echo "  make index-comments  Refresh the optional GitHub discussion index."
 	@echo "  make verify   Build and check local links, resources, and critical pages."
 	@echo "  make check-content  Build and check article images, links and paper resources online."
 	@echo "  make audit-assets  Check generated assets and report media candidates."
@@ -60,6 +61,13 @@ check:
 doctor:
 	"$(PYTHON)" scripts/site/doctor.py --hugo "$(HUGO)" --frameless features/city-spots/index.html --frameless nest/index.html
 
+index-comments:
+	"$(NODE)" scripts/site/comments-index.mjs
+
+# Offline builds, forks and PRs never require credentials or contact GitHub.
+ifeq ($(VERCEL_ENV),production)
+build: index-comments
+endif
 build: check
 	"$(HUGO)" --gc --minify --cleanDestinationDir --printPathWarnings --panicOnWarning \
 		--environment "$(ENV)" --destination "$(BUILD_DIR)" $(BASE_URL_FLAG)

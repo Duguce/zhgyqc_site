@@ -3,11 +3,23 @@
 {{ $zh := (partial "site/language.html" .).isChinese }}
 {{ $path := strings.TrimPrefix .Site.Home.RelPermalink .RelPermalink }}
 {{ $native := and $giscus.native (eq $giscus.mapping "pathname") }}
+{{ $discussions := printf "https://github.com/%s/discussions" $giscus.repo }}
+{{ $fallback := printf "%s?%s" $discussions (querify "discussions_q" (printf "in:title \"%s\"" $path)) }}
+{{ if and $native (fileExists "server/comments/index.json") }}
+  {{ with index (readFile "server/comments/index.json" | transform.Unmarshal) $path }}
+    {{ with .number }}{{ $fallback = printf "%s/%v" $discussions . }}{{ end }}
+  {{ end }}
+{{ end }}
 <details class="scholar-comments"
   {{ if and $native (eq .Site.Home.RelPermalink "/") }}
     {{ $script := resources.Get "js/article/discussion.js" | js.Build (dict "format" "esm" "targetPath" "js/article/discussion-built.js" "target" "es2020" "minify" true) | fingerprint }}
-    {{ $style := resources.Get "css/discussion.css" | minify | fingerprint }}
+    {{ $style := slice (resources.Get "css/discussion.css") (resources.Get "css/comment-markdown.css") | resources.Concat "css/discussion-all.css" | minify | fingerprint }}
+    {{ $viewer := resources.Get "js/article/image-viewer.js" | js.Build (dict "targetPath" "js/article/comment-viewer.js" "target" "es2020" "minify" true) | fingerprint }}
+    {{ $math := resources.Get "mathjax/3.2.2/tex-mml-chtml.js" | fingerprint }}
+    {{ range resources.Match "mathjax/3.2.2/**.{woff,txt}" }}{{ .Publish }}{{ end }}
+    {{ range resources.Match "js/article/vendor/highlight-*/*.{js,txt}" }}{{ .Publish }}{{ end }}
     data-discussion="{{ $script.RelPermalink }}" data-stylesheet="{{ $style.RelPermalink }}" data-path="{{ $path }}"
+    data-comment-math="{{ $math.RelPermalink }}" data-comment-viewer="{{ $viewer.RelPermalink }}"
   {{ end }}>
   <summary class="scholar-comments__title">{{ if $zh }}评论区{{ else }}Discussion{{ end }}</summary>
   <div class="scholar-comments__status" role="status">
@@ -15,8 +27,9 @@
     <span data-error-message hidden>
       {{ if $zh }}暂时无法加载评论。{{ else }}Comments are unavailable.{{ end }}
       <button type="button">{{ if $zh }}重试{{ else }}Retry{{ end }}</button>
+      <a href="{{ $fallback }}" target="_blank" rel="noopener noreferrer">{{ if $zh }}在 GitHub 查看讨论{{ else }}View discussion on GitHub{{ end }} ↗</a>
     </span>
-    <noscript>{{ if $zh }}请启用 JavaScript 查看评论。{{ else }}Enable JavaScript to read comments.{{ end }}</noscript>
+    <noscript><a href="{{ $fallback }}">{{ if $zh }}在 GitHub 查看讨论{{ else }}View discussion on GitHub{{ end }} ↗</a></noscript>
   </div>
   <div class="giscus" id="giscus-comments"
     data-repo="{{ $giscus.repo }}"

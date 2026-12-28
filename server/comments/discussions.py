@@ -1,22 +1,20 @@
-"""Read Giscus threads and write as the signed-in GitHub user."""
+"""Read Giscus discussions. Readers always act with their own GitHub permissions."""
 
 from collections import OrderedDict
+from concurrent.futures import Future
+from functools import lru_cache
 from http.client import HTTPException
 import json
+from pathlib import Path
+import re
 from threading import Lock
 from time import monotonic
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from . import limits, queries
 from .auth import site_config
-
-
-class DiscussionError(Exception):
-    """A public error code. Never forward upstream GraphQL messages or tokens."""
-
-    def __init__(self, status, code):
-        super().__init__(code)
-        self.status, self.code = status, code
+from .limits import DiscussionError
 
 
 def _graphql(token, query, *, as_user=False, **variables):
@@ -24,17 +22,21 @@ def _graphql(token, query, *, as_user=False, **variables):
                       data=json.dumps({"query": query, "variables": variables}).encode(),
                       headers={"Content-Type": "application/json", "User-Agent": "Qinglan-Comments"})
     request.add_unredirected_header("Authorization", f"Bearer {token}")
-    try:
-        with urlopen(request, timeout=5) as response:
-            result = json.load(response)
-    except HTTPError as error:
-        if error.code == 401 and as_user:
-            raise DiscussionError(401, "unauthorized") from None
-        if error.code == 429 or (error.headers or {}).get("X-RateLimit-Remaining") == "0":
-            raise DiscussionError(429, "limit") from None
-        raise DiscussionError(502, "unavailable") from None
-    except (OSError, HTTPException, ValueError):
-        raise DiscussionError(502, "unavailable") from None
+    # Never retry mutations, including when the response gets lost.
+    for attempt in range(2):
+        try:
+            with urlopen(request, timeout=5) as response:
+                result = json.load(response)
+            break
+        except HTTPError as error:
+            if error.code == 401 and as_user:
+                raise DiscussionError(401, "unauthorized") from None
+            if error.code == 429 or (error.headers or {}).get("X-RateLimit-Remaining") == "0":
+                raise DiscussionError(429, "limit") from None
+            if attempt or error.code not in (502, 503, 504) or "mutation " in query:
+                raise DiscussionError(502, "unavailable") from None
+        except (OSError, HTTPException, ValueError):
+            raise DiscussionError(502, "unavailable") from None
 
     if not isinstance(result, dict):
         raise DiscussionError(502, "unavailable")
@@ -47,94 +49,96 @@ def _graphql(token, query, *, as_user=False, **variables):
                 raise DiscussionError(429, "limit")
             if error.get("type") == "FORBIDDEN" and as_user:
                 raise DiscussionError(403, "forbidden")
+            if error.get("type") == "NOT_FOUND" and error.get("path") == ["node"]:
+                raise DiscussionError(404, "not-found")
         raise DiscussionError(502, "unavailable")
     return result["data"]
 
 
-_TOPICS = """
-query Topics($repo: ID!, $category: ID!, $cursor: String, $signedIn: Boolean!) {
-  viewer @include(if: $signedIn) { login avatar: avatarUrl(size: 80) }
-  node(id: $repo) {
-    ... on Repository {
-      isPrivate
-      discussions(first: 100, after: $cursor, categoryId: $category,
-                  orderBy: {field: CREATED_AT, direction: ASC}) {
-        pageInfo { hasNextPage endCursor }
-        nodes { id title url locked viewerCanReact }
-      }
-    }
-  }
-}
-"""
+def _config():
+    return site_config()["params"]["giscus"]
 
 
-def _topic(path, token, signed_in):
-    # Giscus maps pathname to the title, excluding the initial slash. Search is
-    # fuzzy and eventually consistent, so compare exact titles in this category.
-    config = site_config()["params"]["giscus"]
-    cursor = None
-    for _ in range(5):
-        data = _graphql(token, _TOPICS, as_user=signed_in, signedIn=signed_in,
+@lru_cache(maxsize=1)
+def _index():
+    """Only speed up a lookup. A live query must validate every hint."""
+    try:
+        value = json.loads(Path(__file__).with_name("index.json").read_text(encoding="utf-8"))
+        return value if isinstance(value, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _viewer(data, signed_in):
+    if not signed_in:
+        return None
+    viewer = data.get("viewer")
+    if not viewer or not viewer.get("login"):
+        raise DiscussionError(401, "unauthorized")
+    return viewer
+
+
+def _owner(viewer):
+    return bool(viewer and viewer["login"].casefold() == _config()["repo"].split("/")[0].casefold())
+
+
+def topic_pages(token, signed_in=False, *, timeout=7):
+    """Walk exact category results. Incomplete scans can never create topics."""
+    config = _config()
+    cursor, seen = None, set()
+    deadline = monotonic() + timeout
+    while True:
+        data = _graphql(token, queries.TOPICS, as_user=signed_in, signedIn=signed_in,
                         repo=config["repoId"], category=config["categoryId"], cursor=cursor)
         repo = data["node"]
         if not repo or repo["isPrivate"]:
             raise DiscussionError(502, "unavailable")
-        viewer = data.get("viewer") if signed_in else None
-        if signed_in and not viewer:
-            raise DiscussionError(401, "unauthorized")
         topics = repo["discussions"]
-        for topic in topics["nodes"]:
-            if topic["title"] == path:
-                return viewer, topic
+        yield _viewer(data, signed_in), topics["nodes"]
         if not topics["pageInfo"]["hasNextPage"]:
-            return viewer, None
+            return
         cursor = topics["pageInfo"]["endCursor"]
-    # An incomplete listing is not evidence that a new topic is needed.
-    raise DiscussionError(502, "unavailable")
+        if not cursor or cursor in seen or monotonic() > deadline:
+            raise DiscussionError(502, "unavailable")
+        seen.add(cursor)
 
 
-_POST = """
-fragment Reactions on Reactable {
-  reactionGroups { content viewerHasReacted reactors(first: 1) { totalCount } }
-}
-fragment Post on DiscussionComment {
-  id body url createdAt updatedAt lastEditedAt isMinimized deletedAt
-  author { login avatar: avatarUrl(size: 80) }
-  viewerCanUpdate viewerDidAuthor
-  ...Reactions
-}
-"""
-_COMMENTS = _POST + """
-query Comments($id: ID!, $cursor: String) {
-  node(id: $id) {
-    ... on Discussion {
-      ...Reactions
-      comments(first: 25, after: $cursor) {
-        pageInfo { hasNextPage endCursor }
-        nodes {
-          ...Post
-          replies(first: 8) {
-            pageInfo { hasNextPage endCursor }
-            nodes { ...Post }
-          }
-        }
-      }
-    }
-  }
-}
-"""
-_REPLIES = _POST + """
-query Replies($id: ID!, $cursor: String) {
-  node(id: $id) {
-    ... on DiscussionComment {
-      replies(first: 50, after: $cursor) {
-        pageInfo { hasNextPage endCursor }
-        nodes { ...Post }
-      }
-    }
-  }
-}
-"""
+def _matches(node, path):
+    return bool(node and node.get("title") == path and
+                node["repository"]["id"] == _config()["repoId"] and not node["repository"]["isPrivate"]
+                and node["category"]["id"] == _config()["categoryId"])
+
+
+def _topic(path, token, signed_in, *, page=None, scan=False):
+    """A valid index hit loads data and permissions in one GraphQL request."""
+    def fetch(identifier):
+        query, args = (queries.TOPIC, {}) if page is None else page
+        data = _graphql(token, query, as_user=signed_in, signedIn=signed_in, id=identifier, **args)
+        return _viewer(data, signed_in), data["node"]
+
+    hint = None if scan else _index().get(path)
+    identifier = hint.get("id") if isinstance(hint, dict) else None
+    if isinstance(identifier, str) and identifier:
+        try:
+            viewer, node = fetch(identifier)
+            if _matches(node, path):
+                return viewer, node
+        except DiscussionError as error:
+            if error.status != 404:
+                raise
+
+    # Full title equality matches the existing pathname convention, even
+    # immediately after creation when GitHub's fuzzy search is not up to date.
+    for viewer, topics in topic_pages(token, signed_in):
+        for topic in topics:
+            if topic["title"] != path:
+                continue
+            if page is not None:
+                viewer, topic = fetch(topic["id"])
+                if not _matches(topic, path):
+                    raise DiscussionError(404, "not-found")
+            return viewer, topic
+    return viewer, None
 
 
 def _reactions(node, signed_in):
@@ -145,169 +149,293 @@ def _reactions(node, signed_in):
     ]
 
 
-def _post(node, signed_in):
+def _cursor(page, newest=False):
+    info = page["pageInfo"]
+    if newest:
+        return info["startCursor"] if info["hasPreviousPage"] else None
+    return info["endCursor"] if info["hasNextPage"] else None
+
+
+def _visible(node, admin):
+    # Only the moderator receives a placeholder to undo a hide. The original
+    # body and reactions stay off the wire even for that moderator.
+    return not node["deletedAt"] and (not node["isMinimized"] or
+                                     (admin and node["viewerCanUnminimize"]))
+
+
+def _post(node, viewer, admin):
     author = node["author"] or {"login": "ghost", "avatar": ""}
-    return {
-        **{key: node[key] for key in ("id", "body", "url", "createdAt", "updatedAt", "lastEditedAt")},
+    hidden = node["isMinimized"]
+    signed_in = bool(viewer)
+    post = {
+        **{key: node[key] for key in ("id", "url", "createdAt", "updatedAt", "lastEditedAt")},
+        "body": "" if hidden else node["body"], "hidden": hidden,
         "login": author["login"], "avatar": author["avatar"],
-        "canEdit": signed_in and node["viewerDidAuthor"] and node["viewerCanUpdate"],
-        "reactions": _reactions(node, signed_in),
+        "canEdit": signed_in and not hidden and node["viewerDidAuthor"] and node["viewerCanUpdate"],
+        "canDelete": signed_in and (admin or node["viewerDidAuthor"]) and node["viewerCanDelete"],
+        "canHide": admin and node["viewerCanUnminimize" if hidden else "viewerCanMinimize"],
+        "reactions": [] if hidden else _reactions(node, signed_in),
+        "parentId": (node.get("replyTo") or {}).get("id"),
         "replies": [],
+    }
+    if "replies" in node:
+        page = node["replies"]
+        post["replyCount"] = page["totalCount"]
+        post["replyCursor"] = _cursor(page)
+        post["replies"] = [_post(r, viewer, admin) for r in page["nodes"] if _visible(r, admin)]
+    return post
+
+
+def _discussion(topic, viewer, admin):
+    return {
+        **{key: topic[key] for key in ("id", "url", "locked")},
+        "canLock": admin and topic["viewerCanUpdate"],
+        "reactions": _reactions(topic, bool(viewer)),
     }
 
 
-def _thread(topic, token, signed_in):
-    # Bound work for deeply active threads. The frontend links to the full
-    # discussion on GitHub whenever a page or response limit was reached.
-    pages_left, bytes_left = 5, 2_000_000
-    truncated = False
-    discussion = {key: topic[key] for key in ("id", "url", "locked")}
+def _target(token, query, identifier, topic, *, signed_in, **kwargs):
+    node = _graphql(token, query, as_user=signed_in, id=identifier, **kwargs)["node"]
+    if (not node or (node.get("discussion") or {}).get("id") != topic["id"] or node["deletedAt"]):
+        raise DiscussionError(404, "not-found")
+    return node
 
-    def collect(node_id, query, field, page=None):
-        nonlocal pages_left, bytes_left, truncated
-        result, cursor = [], None
-        while True:
-            if page is None:
-                if not pages_left:
-                    truncated = True
-                    return result
-                pages_left -= 1
-                node = _graphql(token, query, as_user=signed_in, id=node_id, cursor=cursor)["node"]
-                if not node:
-                    raise DiscussionError(404, "not-found")
-                if field == "comments":
-                    discussion["reactions"] = _reactions(node, signed_in)
-                page = node[field]
-            for item in page["nodes"]:
-                if item["isMinimized"] or item["deletedAt"]:
-                    continue
-                post = _post(item, signed_in)
-                bytes_left -= len(json.dumps(post))
-                if bytes_left < 0:
-                    truncated = True
-                    return result
-                if field == "comments":
-                    post["replies"] = collect(item["id"], _REPLIES, "replies", item["replies"])
-                result.append(post)
-            if not page["pageInfo"]["hasNextPage"]:
-                return result
-            cursor, page = page["pageInfo"]["endCursor"], None
 
-    comments = collect(topic["id"], _COMMENTS, "comments")
-    return discussion, comments, truncated
+def _load(path, token, signed_in, newest, cursor, parent, focus):
+    if parent or focus:
+        viewer, topic = _topic(path, token, signed_in)
+        if not topic:
+            raise DiscussionError(404, "not-found")
+        admin = _owner(viewer)
+        if parent:
+            root = _target(token, queries.REPLIES, parent, topic, signed_in=signed_in, cursor=cursor)
+            if root["replyTo"] or not _visible(root, admin):
+                raise DiscussionError(404, "not-found")
+            replies = root["replies"]
+            return {"viewer": viewer, "totalCount": replies["totalCount"], "nextCursor": _cursor(replies),
+                    "replies": [_post(r, viewer, admin) for r in replies["nodes"] if _visible(r, admin)]}
+
+        target = _target(token, queries.FOCUS, focus, topic, signed_in=signed_in)
+        root = target.get("root") or target
+        if not _visible(root, admin) or not _visible(target, admin):
+            raise DiscussionError(404, "not-found")
+        post = _post(root, viewer, admin)
+        if root is not target and not any(r["id"] == target["id"] for r in post["replies"]):
+            post["replies"].append(_post(target, viewer, admin))
+        return {"viewer": viewer, "comments": [post]}
+
+    page = (queries.comments(newest), {"cursor": cursor})
+    viewer, topic = _topic(path, token, signed_in, page=page)
+    result = {"viewer": viewer, "discussion": None, "comments": [], "totalCount": 0,
+              "nextCursor": None, "truncated": False}
+    if not topic:
+        return result
+    admin = _owner(viewer)
+    comments = topic["comments"]
+    result.update(discussion=_discussion(topic, viewer, admin), totalCount=comments["totalCount"],
+                  nextCursor=_cursor(comments, newest))
+    remaining = 2_000_000
+    for item in (reversed(comments["nodes"]) if newest else comments["nodes"]):
+        if not _visible(item, admin):
+            continue
+        post = _post(item, viewer, admin)
+        remaining -= len(json.dumps(post))
+        if remaining < 0:
+            result.update(truncated=True, nextCursor=None)
+            break
+        result["comments"].append(post)
+    return result
 
 
 _public = OrderedDict()
+_loading = {}
 _cache_lock = Lock()
 _create_lock = Lock()
 
 
-def read(path, installation_token, user_token=None):
-    """Cache only the anonymous projection. User permissions are never shared."""
-    if not user_token:
+def _invalidate(path):
+    with _cache_lock:
+        for newest in (False, True):
+            _public.pop((path, newest), None)
+            # A pre-write request cannot repopulate the cache after a mutation.
+            _loading.pop((path, newest), None)
+
+
+def _valid_id(value):
+    return isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9_+/=:-]{1,200}", value)
+
+
+def read(path, installation_token, user_token=None, *, sort="oldest", cursor=None, parent=None, focus=None):
+    """Only anonymous first pages are cached or shared among concurrent requests."""
+    if (sort not in ("oldest", "newest") or (cursor is not None and
+            not re.fullmatch(r"[a-zA-Z0-9_+/=:-]{1,512}", cursor)) or
+            any(value is not None and not _valid_id(value) for value in (parent, focus)) or
+            (focus and (parent or cursor))):
+        raise DiscussionError(400, "invalid")
+    newest = sort == "newest"
+    if user_token or cursor or parent or focus:
+        return _load(path, user_token or installation_token, bool(user_token), newest, cursor, parent, focus)
+
+    key = (path, newest)
+    with _cache_lock:
+        cached = _public.get(key)
+        if cached and cached[0] > monotonic():
+            return cached[1]
+        pending = _loading.get(key)
+        if not pending:
+            request = _loading[key] = Future()
+    if pending:
+        return pending.result()
+    try:
+        result = _load(path, installation_token, False, newest, None, None, None)
         with _cache_lock:
-            cached = _public.get(path)
-            if cached and cached[0] > monotonic():
-                return cached[1]
-
-    token = user_token or installation_token
-    viewer, topic = _topic(path, token, bool(user_token))
-    discussion, comments, truncated = _thread(topic, token, bool(user_token)) if topic else (None, [], False)
-    result = {"viewer": viewer, "comments": comments, "truncated": truncated,
-              "discussion": discussion}
-    if not user_token:
+            if _loading.get(key) is request:
+                _public[key] = (monotonic() + 30, result)
+                if len(_public) > 16:
+                    _public.popitem(last=False)
+        request.set_result(result)
+        return result
+    except Exception as exc:
+        request.set_exception(exc)
+        raise
+    finally:
         with _cache_lock:
-            _public[path] = (monotonic() + 30, result)
-            if len(_public) > 16:
-                _public.popitem(last=False)
-    return result
+            if _loading.get(key) is request:
+                del _loading[key]
 
 
-_TARGET = """
-query Target($id: ID!) {
-  node(id: $id) {
-    ... on DiscussionComment {
-      discussion { id }
-      replyTo { id }
-      deletedAt isMinimized viewerDidAuthor viewerCanUpdate viewerCanReact
-    }
-  }
-}
-"""
 _REACTIONS = ("THUMBS_UP", "THUMBS_DOWN", "LAUGH", "HOORAY", "CONFUSED", "HEART", "ROCKET", "EYES")
+_REASONS = ("OFF_TOPIC", "SPAM", "OUTDATED", "RESOLVED", "LOW_QUALITY", "DUPLICATE", "ABUSE")
 
 
-def _mutate(token, operation, field, **values):
-    # Only fixed operation and field names are interpolated. All user input is
-    # sent as typed GraphQL variables.
+def _mutate(token, operation, selection, **values):
+    # Only fixed operation and selection strings are interpolated.
     input_type = operation[:1].upper() + operation[1:] + "Input!"
-    query = f"mutation ($input: {input_type}) {{ {operation}(input: $input) {{ {field} {{ id }} }} }}"
+    query = f"mutation ($input: {input_type}) {{ {operation}(input: $input) {{ {selection} }} }}"
     result = _graphql(token, query, as_user=operation != "createDiscussion", input=values)
-    if not result.get(operation) or not result[operation].get(field):
+    if not result.get(operation):
         raise DiscussionError(502, "unavailable")
-    return result[operation][field]
+    return result[operation]
 
 
 def _create_if_missing(path, installation_token):
-    # Recheck as the installation to avoid duplicates when visibility differs
-    # between users or two readers start the same thread concurrently.
     with _create_lock:
-        _, topic = _topic(path, installation_token, False)
+        _, topic = _topic(path, installation_token, False, scan=True)
         if topic:
             return topic
         site = site_config()
-        config = site["params"]["giscus"]
-        created = _mutate(installation_token, "createDiscussion", "discussion",
+        config = _config()
+        created = _mutate(installation_token, "createDiscussion", "discussion { id }",
                           repositoryId=config["repoId"], categoryId=config["categoryId"],
-                          title=path, body=site["baseURL"].rstrip("/") + "/" + path)
-        # Other serverless instances don't share this lock. Prefer the first
-        # exact match if another worker has also created a thread.
-        _, first = _topic(path, installation_token, False)
+                          title=path, body=site["baseURL"].rstrip("/") + "/" + path)["discussion"]
+        # Other instances don't share this lock. Prefer the first exact match.
+        _, first = _topic(path, installation_token, False, scan=True)
         return first or {"id": created["id"], "locked": False}
 
 
-def write(path, payload, installation_token, user_token):
-    """Create a thread only for a valid top-level comment. Never post as the app."""
-    if not user_token:
-        raise DiscussionError(401, "unauthorized")
+def _check_payload(payload):
     action, body, target = payload.get("action"), payload.get("body"), payload.get("id")
-    if action not in ("comment", "reply", "edit", "react"):
+    if action not in ("comment", "reply", "edit", "react", "delete", "hide", "restore", "lock", "unlock"):
         raise DiscussionError(400, "invalid")
-    if action != "comment" and (not isinstance(target, str) or not 1 <= len(target) <= 200):
+    if action != "comment" and not _valid_id(target):
         raise DiscussionError(400, "invalid")
     if action == "react":
         if payload.get("reaction") not in _REACTIONS or not isinstance(payload.get("active"), bool):
             raise DiscussionError(400, "invalid")
-    elif not isinstance(body, str) or not body.strip() or len(body) > 10000:
+    elif action in ("comment", "reply", "edit"):
+        if (not isinstance(body, str) or not body.strip() or len(body) > 10000 or
+                re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff]", body)):
+            raise DiscussionError(400, "invalid")
+    elif action == "hide" and payload.get("classifier", "OFF_TOPIC") not in _REASONS:
         raise DiscussionError(400, "invalid")
+    return action, body, target
 
-    _, topic = _topic(path, user_token, True)
+
+def _require(allowed):
+    if not allowed:
+        raise DiscussionError(403, "forbidden")
+
+
+def _write(path, payload, installation_token, token):
+    action, body, target = _check_payload(payload)
+    viewer, topic = _topic(path, token, True)
+    admin = _owner(viewer)
+    login = viewer["login"].casefold()
+    bucket = {"reply": "comment", "comment": "comment", "edit": "edit", "react": "react"}
+    limits.check(bucket.get(action, "moderate"), login)
     if not topic and action == "comment":
         topic = _create_if_missing(path, installation_token)
     if not topic:
         raise DiscussionError(404, "not-found")
+
+    if action in ("lock", "unlock"):
+        _require(target == topic["id"] and admin and topic["viewerCanUpdate"])
+        locked = action == "lock"
+        if locked != topic["locked"]:
+            record = "lockedRecord" if locked else "unlockedRecord"
+            result = _mutate(token, action + "Lockable", record + " { locked }", lockableId=target)
+            if not result.get(record) or result[record]["locked"] != locked:
+                raise DiscussionError(502, "unavailable")
+        return {}
     if topic["locked"]:
         raise DiscussionError(403, "locked")
-    if action == "react" and target == topic["id"]:
-        node = topic
-    elif action != "comment":
-        node = _graphql(user_token, _TARGET, as_user=True, id=target)["node"]
-        if (not node or (node.get("discussion") or {}).get("id") != topic["id"]
-                or node["isMinimized"] or node["deletedAt"]):
+
+    node = topic
+    if action != "comment" and not (action == "react" and target == topic["id"]):
+        node = _target(token, queries.TARGET, target, topic, signed_in=True)
+        parent = node["replyTo"] or {}
+        if ((node["isMinimized"] and action != "restore") or parent.get("isMinimized") or
+                parent.get("deletedAt")):
             raise DiscussionError(404, "not-found")
-    if action == "edit":
-        if not node["viewerDidAuthor"] or not node["viewerCanUpdate"]:
-            raise DiscussionError(403, "forbidden")
-        _mutate(user_token, "updateDiscussionComment", "comment", commentId=target, body=body)
-    elif action == "react":
-        if not node["viewerCanReact"]:
-            raise DiscussionError(403, "forbidden")
+
+    if action == "delete":
+        _require((admin or node["viewerDidAuthor"]) and node["viewerCanDelete"])
+        if node["replies"]["totalCount"]:
+            raise DiscussionError(409, "has-replies")
+        # The deleted comment itself can be null in the response.
+        _mutate(token, "deleteDiscussionComment", "clientMutationId", id=target)
+        return {}
+    if action == "react":
+        _require(node["viewerCanReact"])
         operation = "addReaction" if payload["active"] else "removeReaction"
-        _mutate(user_token, operation, "subject", subjectId=target, content=payload["reaction"])
+        result = _mutate(token, operation, "subject { " + queries.REACTIONS + " }",
+                         subjectId=target, content=payload["reaction"])
+        return {"reactions": _reactions(result["subject"], True)}
+
+    # Return just the changed comment so the client can patch its current page.
+    selection = "comment { " + queries.POST + " }"
+    if action in ("hide", "restore"):
+        hiding = action == "hide"
+        _require(admin and node["isMinimized"] != hiding and
+                 node["viewerCanMinimize" if hiding else "viewerCanUnminimize"])
+        args = {"subjectId": target}
+        if hiding:
+            args["classifier"] = payload.get("classifier", "OFF_TOPIC")
+        field = "minimizedComment" if hiding else "unminimizedComment"
+        op = "minimizeComment" if hiding else "unminimizeComment"
+        result = _mutate(token, op, field + " { ... on DiscussionComment { " + queries.POST + " } }", **args)
+        changed = result.get(field)
+    elif action == "edit":
+        _require(node["viewerDidAuthor"] and node["viewerCanUpdate"])
+        changed = _mutate(token, "updateDiscussionComment", selection, commentId=target, body=body)["comment"]
     else:
         values = {"discussionId": topic["id"], "body": body}
         if action == "reply":
-            values["replyToId"] = node["replyTo"]["id"] if node["replyTo"] else target
-        _mutate(user_token, "addDiscussionComment", "comment", **values)
-    with _cache_lock:
-        _public.pop(path, None)
+            values["replyToId"] = (node["replyTo"] or {}).get("id", target)
+        limits.reserve_post(login, path, values.get("replyToId"), body)
+        changed = _mutate(token, "addDiscussionComment", selection, **values)["comment"]
+    return {"comment": _post(changed, viewer, admin)} if changed else {}
+
+
+def write(path, payload, installation_token, user_token):
+    """Only the installation can create missing threads. Never post as the app."""
+    if not user_token:
+        raise DiscussionError(401, "unauthorized")
+    try:
+        result = _write(path, payload, installation_token, user_token)
+    except DiscussionError as error:
+        if error.status >= 500:
+            _invalidate(path)
+        raise
+    _invalidate(path)
+    return result

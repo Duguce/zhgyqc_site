@@ -43,6 +43,14 @@ export async function checkServices(browser, site, localResponse) {
     await summary.press('Enter');
     await retry.waitFor();
     assert.equal(await retry.textContent(), '重试');
+    const direct = page.locator('[data-error-message] a');
+    await direct.waitFor();
+    const discussion = new URL(await direct.getAttribute('href'));
+    assert.equal(discussion.origin, 'https://github.com');
+    assert.ok(discussion.pathname.startsWith('/Duguce/zhgyqc_site/discussions'));
+    if (!/\/discussions\/\d+$/.test(discussion.pathname)) {
+      assert.ok(discussion.searchParams.get('discussions_q')?.includes('blogs/2023-03-18-steps-to-run-a-django-blog-project-in-aliyun/'));
+    }
     assert.ok(await retry.evaluate(el => el.closest('details').scrollWidth <= el.closest('details').clientWidth));
     await retry.click();
     await frame.getByText('Unavailable').waitFor();
@@ -68,6 +76,7 @@ export async function checkServices(browser, site, localResponse) {
     assert.equal(frames, 2);
     assert.equal(await page.locator('script[data-mapping="pathname"][data-lang="zh-CN"]').count(), 1);
     assert.ok(await retry.isHidden());
+    assert.ok(await direct.isHidden());
 
     // A return link opens comments directly. Counting must still honor opt-out.
     const previous = trackers;

@@ -38,3 +38,15 @@ provides the unmodified `es5/tex-mml-chtml.js` renderer
 
 The bundled fonts and icon glyphs retain their original SIL Open Font
 Licenses. See [font credits and licenses](static/fonts/README.txt).
+
+## Article discussions
+
+The comment parser uses the browser ESM build of
+[markdown-it 15.2.2](https://www.npmjs.com/package/markdown-it/v/15.2.2).
+Its source map reference is omitted. The [local module](assets/js/article/vendor/markdown-it-15.2.2.mjs)
+contains the MIT and BSD notices for the parser and bundled dependencies.
+
+Syntax highlighting uses the ES modules from
+[@highlightjs/cdn-assets 11.13.0](https://www.npmjs.com/package/@highlightjs/cdn-assets/v/11.13.0).
+The core and the individual grammars are distributed under the
+[BSD 3-Clause license](assets/js/article/vendor/highlight-11.13.0/core.js).

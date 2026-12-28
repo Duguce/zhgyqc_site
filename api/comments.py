@@ -4,12 +4,14 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler
+from ipaddress import ip_address
 import json
+import os
 import re
 from secrets import compare_digest
 from urllib.parse import parse_qs, urlsplit
 
-from server.comments import auth, discussions
+from server.comments import auth, discussions, limits
 
 
 def _timestamp(value):
@@ -52,9 +54,21 @@ def _cookie(name, value="", ttl=0):
 
 
 class handler(BaseHTTPRequestHandler):
-    def log_request(self, *args):
-        # The request line on OAuth return contains a single-use code.
+    def log_message(self, *args):
+        # The request line, including on malformed requests, may contain
+        # single-use credentials. Do not log URLs, headers or user input.
         pass
+
+    def client_ip(self):
+        address = self.client_address[0]
+        if os.environ.get("VERCEL") == "1":
+            # Only trust the platform's client IP header behind its proxy.
+            value = self.headers.get("X-Vercel-Forwarded-For", address)
+            try:
+                return str(ip_address(value.split(",")[0].strip()))
+            except ValueError:
+                pass
+        return address
 
     def reply(self, status, data=None, *, redirect=None, cookies=()):
         body = json.dumps(data).encode() if data is not None else b""
@@ -63,6 +77,9 @@ class handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "private, no-store")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+        if status == 429:
+            self.send_header("Retry-After", "60")
         self.send_header("Content-Length", str(len(body)))
         if redirect:
             self.send_header("Location", redirect)
@@ -94,19 +111,27 @@ class handler(BaseHTTPRequestHandler):
             if path not in article_paths():
                 return self.reply(404, {"error": "not-found"})
             if params.get("action") == "login":
+                limits.check("login", self.client_ip())
                 redirect, ticket = self.app.start(path)
                 return self.reply(303, redirect=redirect, cookies=[_cookie(auth.LOGIN, ticket, auth.LOGIN_TTL)])
+            if params.keys() - {"path", "sort", "cursor", "parent", "focus"}:
+                return self.reply(400, {"error": "invalid"})
+            params.pop("path")
+            limits.check("read", self.client_ip())
             token = self.app.unseal(auth.SESSION, self.cookies).get("token")
             installation = self.app.installation_token()
             try:
-                result = discussions.read(path, installation, token)
+                result = discussions.read(path, installation, token, **params)
             except discussions.DiscussionError as exc:
                 if exc.status != 401 or not token:
                     raise
                 # A revoked user token still allows an anonymous view.
-                result = discussions.read(path, installation)
+                result = discussions.read(path, installation, **params)
                 return self.reply(200, result, cookies=[_cookie(auth.SESSION)])
-            return self.reply(200, result)
+            # A tampered or expired local session should not keep travelling
+            # with every page request after we successfully load as a guest.
+            expired = auth.SESSION in self.cookies and not token
+            return self.reply(200, result, cookies=[_cookie(auth.SESSION)] if expired else ())
         except discussions.DiscussionError as exc:
             cookies = [_cookie(auth.SESSION)] if exc.status == 401 else []
             return self.reply(exc.status, {"error": exc.code}, cookies=cookies)
@@ -158,6 +183,6 @@ class handler(BaseHTTPRequestHandler):
             return self.reply(404, {"error": "not-found"})
         token = self.app.unseal(auth.SESSION, self.cookies).get("token")
         if not token:
-            return self.reply(401, {"error": "unauthorized"})
-        discussions.write(path, payload, self.app.installation_token(), token)
-        return self.reply(200, {"ok": True})
+            return self.reply(401, {"error": "unauthorized"}, cookies=[_cookie(auth.SESSION)])
+        result = discussions.write(path, payload, self.app.installation_token(), token)
+        return self.reply(200, {"ok": True, **result})

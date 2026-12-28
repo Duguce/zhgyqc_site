@@ -70,6 +70,7 @@ function installViewer(article) {
     const image = new Image();
     image.draggable = false;
     image.alt = active.source.alt;
+    if (active.source.closest('.qc')) image.referrerPolicy = 'no-referrer';
     image.src = src;
     return image;
   }
@@ -130,7 +131,8 @@ function installViewer(article) {
     };
     original.href = source.dataset.fullSrc || src;
     const sibling = trigger.nextElementSibling;
-    const text = source.closest('figure')?.querySelector('figcaption')?.textContent.trim() ||
+    const text = trigger.hasAttribute('data-qc-image') ? source.alt :
+      source.closest('figure')?.querySelector('figcaption')?.textContent.trim() ||
       (sibling?.matches('p, em, figcaption') && sibling.textContent.trim()) || source.alt;
     caption.textContent = text;
     caption.hidden = !text;
@@ -147,7 +149,14 @@ function installViewer(article) {
     upgrade();
   }
 
+  article.addEventListener('qinglan:preview', event => {
+    const trigger = event.target.closest('.qc a[data-qc-image]');
+    const image = trigger?.querySelector('img');
+    if (image?.naturalWidth) open(image, trigger);
+  });
+
   for (const img of article.querySelectorAll('.scholar-body__content img')) {
+    if (img.closest('.scholar-comments')) continue;
     const link = img.closest('a');
     // Keep links to other destinations, downloads and modified clicks native.
     if (img.closest('button') || (link && (link.href !== img.src || link.hasAttribute('download')))) continue;

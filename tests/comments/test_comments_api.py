@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 from urllib.parse import urlencode
 
 from api import comments
-from server.comments import auth, discussions
+from server.comments import auth, discussions, limits
 
 try:
     import yaml
@@ -24,6 +24,7 @@ SITE = "https://" + HOST
 
 class ApplicationTests(unittest.TestCase):
     def setUp(self):
+        limits._windows.clear()
         self.app = Mock(host=HOST, origin=SITE)
         self.app.installation_token.return_value = "installation"
         self.app.unseal.return_value = {}
@@ -102,6 +103,16 @@ class ApplicationTests(unittest.TestCase):
         self.assertIn("Max-Age=0", response.getheader("Set-Cookie"))
         read.assert_called_with(PATH, "installation")
 
+    def test_invalid_local_session_is_cleared_on_read_and_write(self):
+        cookies = {"Cookie": auth.SESSION + "=expired"}
+        with patch.object(discussions, "read", return_value={"viewer": None}):
+            response = self.request(params={"path": PATH}, headers=cookies)
+        self.assertEqual(response.status, 200)
+        self.assertIn(auth.SESSION + "=; Max-Age=0", response.getheader("Set-Cookie"))
+        response = self.request(payload={"path": PATH, "action": "comment", "body": "content"}, headers=cookies)
+        self.assertEqual(response.status, 401)
+        self.assertIn(auth.SESSION + "=; Max-Age=0", response.getheader("Set-Cookie"))
+
     def test_reject_unsafe_writes_and_bad_requests(self):
         payload = {"action": "comment", "path": PATH, "body": "draft"}
         for headers, status in [({"Origin": "https://evil.example.org"}, 403), ({"Origin": None}, 403),
@@ -116,12 +127,34 @@ class ApplicationTests(unittest.TestCase):
     def test_session_identity_and_logout(self):
         self.app.unseal.return_value = {"token": "reader"}
         data = {"path": PATH, "action": "comment", "body": "draft"}
-        with patch.object(discussions, "write") as write:
+        with patch.object(discussions, "write", return_value={"comment": {"id": "new"}}) as write:
             response = self.request(payload=data)
         write.assert_called_once_with(PATH, data, "installation", "reader")
-        self.assertEqual(json.load(response), {"ok": True})
+        self.assertEqual(json.load(response), {"ok": True, "comment": {"id": "new"}})
         response = self.request(payload={"action": "logout"})
         self.assertIn(auth.SESSION + "=; Max-Age=0", response.getheader("Set-Cookie"))
+
+
+    def test_untrusted_forwarded_header_does_not_bypass_login_limit(self):
+        self.app.start.return_value = ("https://github.com/login/oauth/authorize", "encrypted")
+        with patch.dict(comments.os.environ, {"VERCEL": "0"}):
+            for i in range(11):
+                result = self.request(params={"path": PATH, "action": "login"},
+                                      headers={"X-Vercel-Forwarded-For": f"10.0.0.{i}"})
+            self.assertEqual(result.status, 429)
+            self.assertEqual(result.getheader("Retry-After"), "60")
+        with patch.dict(comments.os.environ, {"VERCEL": "1"}):
+            result = self.request(params={"path": PATH, "action": "login"},
+                                  headers={"X-Vercel-Forwarded-For": "10.0.0.1"})
+            self.assertEqual(result.status, 303)
+
+    def test_page_args_are_forwarded_only_from_allowlist(self):
+        with patch.object(discussions, "read", return_value={"comments": []}) as read:
+            self.assertEqual(self.request(params={"path": PATH, "user_token": "fake"}).status, 400)
+            read.assert_not_called()
+            result = self.request(params={"path": PATH, "cursor": "abc", "sort": "newest"})
+            self.assertEqual(result.status, 200)
+            read.assert_called_once_with(PATH, "installation", None, cursor="abc", sort="newest")
 
 
 @unittest.skipUnless(yaml, "Install requirements.txt for article metadata tests")

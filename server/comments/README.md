@@ -22,9 +22,29 @@
 python3 -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
 ```
 
+## 评论的显示和管理
+
+- 展开评论才加载脚本、样式和讨论。预览和发表使用相同的 Markdown 规则，支持标题、列表、任务、表格、引用、提及、代码和部分 TeX 公式。原始 HTML 按文字显示，超过解析限制的内容保留原文。
+- GitHub 附件按需显示，其他站点的 HTTPS 图片由读者选择是否加载。代码高亮语言包和公式渲染器复用本站资源。评论中的公式不能定义宏或加载额外插件。
+- 读者可编辑自己的评论，删除前需要确认。已有回复的评论在本站禁止删除。仓库所有者可以按 GitHub 授权隐藏和恢复评论、锁定和解锁讨论。管理操作会同步到 GitHub，锁定后本站只允许阅读和解锁。
+
+## 索引与请求限制
+
+Vercel 生产构建通过 `make build` 调用 `make index-comments`。脚本使用只读安装令牌，生成忽略提交的 `server/comments/index.json`。仅记录文章路径、讨论编号和节点 ID。普通本地构建无需凭据。索引缺失或记录失效时，服务端会分页查找同名讨论，查询不完整时不会创建新讨论。
+
+首屏最多 20 条主评论，每条先展示 3 条回复。可改变顺序、继续加载或用 `#comment-<ID>` 直达回复。仅匿名首屏合并相同请求，缓存 30 秒。写入后清除当前实例中该文的缓存。授权内容独立读取，API 响应禁止共享缓存。
+
+| 每分钟限制 | 计数方式 | 次数 |
+| :---: | :---: | :---: |
+| 读取 / 发起登录 | IP | 60 / 10 |
+| 发表与回复合计 / 编辑 | GitHub 账号 | 5 / 10 |
+| 表情 / 管理操作 | GitHub 账号 | 30 / 10 |
+
+限流、缓存和 60 秒内的重复发言检测作用于单个服务实例。跨实例防刷可在 Vercel 防火墙单独为 `/api/comments` 配置 IP 限流，避免拦截 GitHub 登录回调。写入超时时请先刷新确认结果，客户端不会自动重发。
+
 ## 验证和回退
 
 - 在正式域名打开[读书清单](https://zhgyqc.site/blogs/2026-06-28-my-reading-list-2024-2025/#giscus-comments)，核对[讨论 #7](https://github.com/Duguce/zhgyqc_site/discussions/7)。可在输入草稿后登录，确认返回原文且草稿仍在。登录不会自动发言。
-- [用户授权](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app)最长保持 8 小时，退出会清除本站会话。草稿仅保留在当前标签页。匿名读取缓存最长 30 秒，登录后独立读取。
-- 如需停用，在 `config.toml` 的 `[params.giscus]` 下将 `native` 设为 `false` 并重新部署。静态子路径、缺少配置或首次加载失败时使用原有 Giscus。保留原有 Giscus App 的仓库授权。
+- [用户授权](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app)最长保持 8 小时，退出会清除本站会话。草稿仅保留在当前标签页。
+- 如需停用，在 `config.toml` 的 `[params.giscus]` 下将 `native` 设为 `false` 并重新部署。静态子路径、缺少配置或首次加载失败时使用原有 Giscus。请保留 Giscus App 的仓库授权。如果 Giscus 也无法加载，读者可直接前往 GitHub 查看讨论。
 - 在已安装依赖的环境运行 `make test`。浏览器回归使用 `tests/ui/check.mjs`，所有评论请求均由本地测试拦截。

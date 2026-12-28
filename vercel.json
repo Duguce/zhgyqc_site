@@ -7,7 +7,7 @@
       "excludeFiles": "{.audit,assets,content,data,layouts,public,resources,server,starter,static,tests,themes}/**"
     },
     "api/comments.py": {
-      "includeFiles": "{config.toml,server/comments/*.py,content/blogs/*.md,content/moments/*/index.md}",
+      "includeFiles": "{config.toml,server/comments/*.py,server/comments/index.json,content/blogs/*.md,content/moments/*/index.md}",
       "excludeFiles": "{.audit,assets,content/photos,content/moments/*/images,data,layouts,public,resources,starter,static,tests,themes}/**"
     }
   },

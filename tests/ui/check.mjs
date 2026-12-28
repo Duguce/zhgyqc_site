@@ -12,6 +12,7 @@ import { checkArticleViewer } from './article-viewer.mjs';
 import { checkReadingPosition } from './reading-position.mjs';
 import { checkServices } from './services.mjs';
 import { checkComments } from './comments.mjs';
+import { checkRichComments } from './comment-rich.mjs';
 import { checkMath } from './math.mjs';
 import { checkCitySpots } from './city-spots.mjs';
 import { profile } from './profile.mjs';
@@ -327,6 +328,7 @@ async function run() {
   await checkArticleViewer(browser, site, localResponse);
   await checkServices(browser, site, localResponse);
   await checkComments(browser, site, localResponse);
+  await checkRichComments(browser, site, localResponse);
   if (engine === 'chromium') await checkTouchGallery(browser, localResponse, site);
   if (engine === 'chromium') await checkWeatherRecovery();
   if (engine === 'webkit' || engine === 'chromium') await checkPhone();

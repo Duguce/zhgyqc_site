@@ -50,6 +50,8 @@ static/config/config.local.js
 /.codex/
 /.agents/
 /.vercel/
+/server/comments/index.json
+/server/comments/index.json.tmp
 /.netlify/
 
 # Local dependency and tool caches

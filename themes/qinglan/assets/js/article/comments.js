@@ -9,7 +9,8 @@
   const frame = () => mount.querySelector('iframe.giscus-frame');
   const theme = () => document.documentElement.dataset.theme || 'preferred_color_scheme';
   const legacyLogin = new URLSearchParams(location.search).has('giscus');
-  const returning = location.hash === '#giscus-comments' || legacyLogin;
+  const isCommentLink = () => /^#comment-[a-zA-Z0-9_+/=:-]{1,200}$/.test(location.hash);
+  const returning = location.hash === '#giscus-comments' || legacyLogin || isCommentLink();
   const alignment = new AbortController();
   let client, timer, state, started = false;
 
@@ -17,8 +18,8 @@
   // login return is loading. Stop following it on the first user gesture.
   function position() {
     if (!returning || !panel.open || alignment.signal.aborted) return;
-    const draft = panel.querySelector('form.is-open');
-    (draft || panel).scrollIntoView({ block: draft ? 'center' : 'start', behavior: 'instant' });
+    const target = panel.querySelector('.qc-target') || panel.querySelector('form.is-open');
+    (target || panel).scrollIntoView({ block: target ? 'center' : 'start', behavior: 'instant' });
   }
 
   function syncTheme() {
@@ -72,6 +73,25 @@
     position();
   }
 
+  // Reuse the article lightbox. Text-only articles don't load the viewer until
+  // a reader chooses a comment image. Leave the regular link usable on failure.
+  function enableImages() {
+    if (!panel.dataset.commentViewer || !window.HTMLDialogElement?.prototype.showModal) return;
+    panel.addEventListener('click', async event => {
+      const link = event.target.closest('.qc a[data-qc-image]');
+      if (!link || event.button || event.defaultPrevented || event.metaKey || event.ctrlKey ||
+          event.shiftKey || event.altKey || !link.querySelector('img')?.naturalWidth) return;
+      event.preventDefault();
+      try {
+        if (!document.querySelector('.scholar-lightbox')) await import(panel.dataset.commentViewer);
+        if (link.isConnected) link.dispatchEvent(new CustomEvent('qinglan:preview', { bubbles: true }));
+      } catch {
+        link.removeAttribute('data-qc-image');
+        link.focus();
+      }
+    });
+  }
+
   // Keep the extra bundle, stylesheet and API off the critical reading path.
   // Only fall back before mounting. Never replay an uncertain write in Giscus.
   async function start() {
@@ -85,16 +105,31 @@
       style.onerror = reject;
       document.head.append(style);
     });
+    const controller = new AbortController();
     const timeout = new Promise((_, reject) => { timer = setTimeout(reject, 10500); });
     try {
-      const [init] = await Promise.race([Promise.all([
-        import(panel.dataset.discussion).then(mod => mod.prepare(panel)), ready
+      // Fetch the thread while the browser downloads the Markdown parser.
+      // A slow module must not delay the first trip to GitHub.
+      const query = new URLSearchParams({ path: panel.dataset.path });
+      const first = fetch('/api/comments?' + query, {
+        signal: controller.signal, cache: 'no-store', mode: 'same-origin', redirect: 'error'
+      }).then(response => {
+        if (!response.ok) throw new Error('Discussion unavailable');
+        return response.json();
+      });
+      const [mod, data] = await Promise.race([Promise.all([
+        import(panel.dataset.discussion), first, ready
       ]), timeout]);
       clearTimeout(timer);
-      init();
+      if (!Array.isArray(data?.comments)) throw new Error('Invalid discussion');
+      mod.mount(panel, data);
+      enableImages();
       loading.hidden = true;
       position();
     } catch {
+      clearTimeout(timer);
+      controller.abort();
+      panel.querySelector('.qc')?.remove();
       style.remove();
       useGiscus();
     }
@@ -116,6 +151,9 @@
     load();
   });
   panel.addEventListener('toggle', toggle);
+  window.addEventListener('hashchange', () => {
+    if (location.hash === '#giscus-comments' || isCommentLink()) panel.open = true;
+  });
   // The empty mount has no layout box for native fragment scrolling. Bring
   // the discussion into view so its lazy iframe can load on sign-in return.
   if (returning) {
