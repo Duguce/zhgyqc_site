@@ -147,7 +147,7 @@ function actions({ t, root, send, inform, signedIn, locked }, item, open, articl
       field.setAttribute('aria-label', copy);
       const content = article.querySelector('.qc-content');
       content.querySelector('.qc-copy-link')?.remove();
-      content.prepend(field);
+      content.querySelector('.qc-meta').after(field);
       field.onblur = () => field.remove();
       field.focus();
       field.select();

@@ -194,10 +194,71 @@ export async function checkComments(browser, site, localResponse) {
     await panel.locator('#comment-child.qc-target').waitFor();
     assert.equal(await panel.locator('textarea').count(), 0);
     await checkPagingAndControls(page, blog, sample, url);
+    await checkCommentHeadings(page, blog, sample, url);
     assert.deepEqual(errors, []);
   } finally {
     await page.close();
   }
+}
+
+async function checkCommentHeadings(page, blog, sample, url) {
+  const avatar = 'https://avatars.githubusercontent.com/u/1';
+  const parent = { ...sample('reader', 'Reader', '主评论'), avatar };
+  parent.replies.push(sample('author', 'Duguce', '作者回复'),
+    { ...sample('long', 'W'.repeat(39), '长用户名'), lastEditedAt: '2026-06-30T00:00:00Z' });
+  await page.route(avatar, route => route.fulfill({ contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><circle cx="24" cy="24" r="20"/></svg>' }));
+  await page.route('**/api/comments*', route => route.fulfill({ json: {
+    viewer: null, discussion: { id: 'topic', url, reactions: [], locked: false },
+    comments: [parent, sample('owner', 'Duguce', '作者主评论')]
+  } }));
+  await page.goto(blog + '?fixture=headings#giscus-comments');
+  await page.locator('#comment-reader .qc-avatar img').first().scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => document.querySelector('#comment-reader .qc-avatar img')?.naturalWidth > 0);
+  const panel = page.locator('.scholar-comments');
+  const long = panel.locator('#comment-long');
+  const labels = [long.locator('strong').first(), long.locator('time').first(), long.getByText('已编辑', { exact: true })];
+  for (const width of [320, 390, 600, 601, 1440]) {
+    await page.setViewportSize({ width, height: 760 });
+    await page.evaluate(async () => { await document.fonts.ready; });
+    for (const id of ['reader', 'author', 'owner']) {
+      const centers = await panel.locator('#comment-' + id).evaluate(row => {
+        const parts = ['.qc-avatar', '.qc-meta strong', '.qc-meta time', '.qc-meta .qc-trigger'];
+        if (row.id !== 'comment-reader') parts.push('.qc-owner');
+        return parts.map(selector => {
+          const rect = row.querySelector(selector).getBoundingClientRect();
+          return rect.top + rect.height / 2;
+        });
+      });
+      assert.ok(Math.max(...centers) - Math.min(...centers) <= .5, width + 'px ' + id + ' centers ' + centers);
+    }
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+      document.documentElement.scrollWidth <= innerWidth + 1), width + 'px discussion overflow');
+    const menu = await long.locator('.qc-trigger').first().boundingBox();
+    if (width <= 600) assert.ok(menu.width >= 44 && menu.height >= 44, 'mobile menu hit area');
+    const firstLineOffset = await long.evaluate(row => {
+      const avatar = row.querySelector('.qc-avatar').getBoundingClientRect();
+      const name = row.querySelector('.qc-meta strong');
+      const style = getComputedStyle(name);
+      return name.getBoundingClientRect().top + parseFloat(style.paddingTop) + parseFloat(style.lineHeight) / 2
+        - (avatar.top + avatar.height / 2);
+    });
+    assert.ok(Math.abs(firstLineOffset) <= .5, width + 'px wrapped name offset ' + firstLineOffset);
+    for (const label of labels) {
+      const box = await label.boundingBox();
+      assert.ok(box.x + box.width <= menu.x + .5 || box.y >= menu.y + menu.height - .5,
+        width + 'px long name or metadata overlaps the menu');
+    }
+  }
+  // The manual copy field must not push the byline away from its avatar.
+  await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error('Denied'); }; });
+  const reply = panel.locator('#comment-author');
+  await reply.locator('.qc-trigger').click();
+  await reply.getByRole('button', { name: '复制评论链接' }).click();
+  const field = reply.locator('.qc-copy-link');
+  assert.equal(await field.inputValue(), blog + '#comment-author');
+  const name = await reply.locator('.qc-meta strong').boundingBox();
+  assert.ok((await field.boundingBox()).y >= name.y + name.height - .5);
 }
 
 // The focused reply appears both in the deep-link response and the next

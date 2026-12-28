@@ -5,6 +5,7 @@
   margin-top: .85rem;
   overflow-wrap: anywhere;
   --qc-warning: #a3342b;
+  --qc-byline-height: 2.25rem;
 }
 [data-theme="dark"] .qc { --qc-warning: #ffaca1; }
 .qc [hidden] { display: none !important; }
@@ -35,29 +36,39 @@
 .qc .qc-count { font-weight: 500; color: var(--sa-ink-soft); text-decoration: none; }
 .qc .qc-top select { margin-left: auto; }
 .qc .qc-top select option { background: var(--site-surface); }
+/* Keep the avatar in the first line's track, even when the text wraps.
+   Only the content spans both the byline and the body of the comment. */
 .qc .qc-comment, .qc .qc-reply {
   display: grid;
   align-items: start;
   grid-template-columns: 2.15rem minmax(0, 1fr);
+  grid-template-rows: var(--qc-byline-height) auto;
   column-gap: .83rem;
+}
+.qc .qc-content {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  min-width: 0;
 }
 .qc .qc-comment {
   padding: 1.15rem 0 .9rem;
   border-top: 1px solid var(--sa-border-soft);
 }
 .qc .qc-reply {
+  --qc-reply-gap: .85rem;
   grid-column: 2;
   grid-template-columns: 1.65rem minmax(0, 1fr);
   position: relative;
-  margin-top: .85rem;
+  margin-top: var(--qc-reply-gap);
 }
 .qc .qc-reply::before {
   content: "";
   position: absolute;
   left: var(--qc-branch, -1.9rem);
-  top: -.85rem;
+  top: calc(-1 * var(--qc-reply-gap));
   width: 1.1rem;
-  height: 1.68rem;
+  box-sizing: border-box;
+  height: calc(var(--qc-reply-gap) + var(--qc-byline-height) / 2 + .5px);
   border: solid var(--sa-border);
   border-width: 0 0 1px 1px;
   border-bottom-left-radius: var(--sa-radius);
@@ -74,8 +85,11 @@
 }
 .qc .qc-avatar {
   display: grid;
+  grid-area: 1 / 1;
+  align-self: center;
   place-items: center;
   position: relative;
+  width: 100%;
   aspect-ratio: 1;
   box-shadow: inset 0 0 0 1px var(--sa-border-soft);
   border-radius: 50%;
@@ -91,8 +105,21 @@
   width: 100%;
   object-fit: cover;
 }
-.qc .qc-meta { min-height: 1.65rem; gap: .25rem .65rem; font-size: .76rem; }
-.qc .qc-meta strong { font-size: .925rem; color: var(--sa-ink); font-weight: 600; }
+.qc .qc-meta {
+  --qc-meta-gap: .65rem;
+  position: relative;
+  min-height: var(--qc-byline-height);
+  padding-inline-end: calc(var(--qc-byline-height) + var(--qc-meta-gap));
+  gap: .25rem var(--qc-meta-gap);
+  font-size: .76rem;
+}
+.qc .qc-meta strong {
+  min-width: 0;
+  font-size: .925rem;
+  color: var(--sa-ink);
+  font-weight: 600;
+  padding-block: max(0px, (var(--qc-byline-height) - 1lh) / 2);
+}
 .qc .qc-owner {
   font-size: .7rem;
   color: var(--sa-accent);
@@ -100,11 +127,11 @@
   padding: .08rem .4rem;
   font-weight: 500;
   border-radius: var(--sa-radius-sm);
+  white-space: nowrap;
 }
 .qc .qc-meta a { color: inherit; text-decoration: none; }
 .qc :is(.qc-meta a, .qc-count):hover { text-decoration: underline; }
-.qc .qc-content, .qc .qc-meta strong { min-width: 0; }
-.qc .qc-meta time { white-space: nowrap; }
+.qc .qc-meta time { display: block; white-space: nowrap; }
 .qc .qc-target > .qc-content {
   border-radius: var(--sa-radius);
   background: var(--site-accent-wash);
@@ -118,6 +145,16 @@
 
 /* Keep less common actions next to their comment without crowding the text. */
 .qc .qc-options { position: relative; margin-left: auto; }
+.qc .qc-meta .qc-options {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: flex;
+}
+.qc .qc-meta .qc-trigger {
+  min-width: var(--qc-byline-height);
+  min-height: var(--qc-byline-height);
+}
 .qc .qc-top select + .qc-options { margin-left: 0; }
 .qc .qc-trigger { min-width: 2.25rem; border-radius: var(--sa-radius-sm); }
 .qc .qc-menu {
@@ -280,11 +317,12 @@
 .qc .qc-notice button { color: var(--sa-accent); margin-left: .55rem; text-decoration: underline; }
 .qc .qc-notice:focus { outline: none; }
 @media (max-width: 600px), (pointer: coarse) {
+  .qc { --qc-byline-height: max(44px, 2.25rem); }
   .qc :is(button, select) { min-height: 44px; }
   .qc :is(.qc-tools, .qc-reactions) button, .qc .qc-trigger { min-width: 44px; }
   .qc .qc-menu :is(a, button), .qc .qc-toolbar button { min-height: 44px; }
   .qc :is(.qc-tools, .qc-top, .qc-reactions) { gap: 0 .25rem; }
-  .qc .qc-meta { gap: .15rem .5rem; }
+  .qc .qc-meta { --qc-meta-gap: .5rem; row-gap: .15rem; }
   .qc .qc-comment { grid-template-columns: 1.8rem minmax(0, 1fr); gap: 0 .65rem; }
   .qc .qc-reply { grid-template-columns: 1.5rem minmax(0, 1fr); gap: 0 .55rem; }
   .qc .qc-reply { --qc-branch: -1.55rem; }
@@ -323,7 +361,7 @@
   .qc .qc-content:not(:hover, :focus-within) :is(.qc-trigger, .qc-more)[aria-expanded="false"] { opacity: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .qc .qc-arrived > .qc-content { animation: qc-enter .24s ease-out; }
+  .qc .qc-arrived > :is(.qc-avatar, .qc-content) { animation: qc-enter .24s ease-out; }
   @keyframes qc-enter {
     from { opacity: .5; transform: translateY(3px); }
     to { opacity: 1; transform: translateY(0); }
