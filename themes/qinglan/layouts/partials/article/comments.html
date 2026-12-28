@@ -13,12 +13,15 @@
 <details class="scholar-comments"
   {{ if and $native (eq .Site.Home.RelPermalink "/") }}
     {{ $script := resources.Get "js/article/discussion.js" | js.Build (dict "format" "esm" "targetPath" "js/article/discussion-built.js" "target" "es2020" "minify" true) | fingerprint }}
-    {{ $style := slice (resources.Get "css/discussion.css") (resources.Get "css/comment-markdown.css") | resources.Concat "css/discussion-all.css" | minify | fingerprint }}
+    {{ $style := slice (resources.Get "css/discussion.css") (resources.Get "css/discussion-editor.css") (resources.Get "css/comment-markdown.css") | resources.Concat "css/discussion-all.css" | minify | fingerprint }}
+    {{ $parser := resources.Get "js/article/vendor/markdown-it-15.2.2.mjs" | js.Build (dict "format" "esm" "targetPath" "js/article/comment-parser.js" "target" "es2020" "minify" true) | fingerprint }}
+    {{ $quote := resources.Get "js/article/article-quote.js" | js.Build (dict "format" "esm" "targetPath" "js/article/article-quote.js" "target" "es2020" "minify" true) | fingerprint }}
     {{ $viewer := resources.Get "js/article/image-viewer.js" | js.Build (dict "targetPath" "js/article/comment-viewer.js" "target" "es2020" "minify" true) | fingerprint }}
     {{ $math := resources.Get "mathjax/3.2.2/tex-mml-chtml.js" | fingerprint }}
     {{ range resources.Match "mathjax/3.2.2/**.{woff,txt}" }}{{ .Publish }}{{ end }}
     {{ range resources.Match "js/article/vendor/highlight-*/*.{js,txt}" }}{{ .Publish }}{{ end }}
     data-discussion="{{ $script.RelPermalink }}" data-stylesheet="{{ $style.RelPermalink }}" data-path="{{ $path }}"
+    data-comment-parser="{{ $parser.RelPermalink }}" data-comment-quote="{{ $quote.RelPermalink }}"
     data-comment-math="{{ $math.RelPermalink }}" data-comment-viewer="{{ $viewer.RelPermalink }}"
   {{ end }}>
   <summary class="scholar-comments__title">{{ if $zh }}评论区{{ else }}Discussion{{ end }}</summary>

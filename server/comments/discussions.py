@@ -3,10 +3,12 @@
 from collections import OrderedDict
 from concurrent.futures import Future
 from functools import lru_cache
+from hashlib import sha256
 from http.client import HTTPException
 import json
 from pathlib import Path
 import re
+from secrets import compare_digest
 from threading import Lock
 from time import monotonic
 from urllib.error import HTTPError
@@ -17,31 +19,57 @@ from .auth import site_config
 from .limits import DiscussionError
 
 
+def upstream_error(error, *, as_user=False, mutation=False):
+    """Only expose stable codes. A lost write response requires reconciliation."""
+    if isinstance(error, HTTPError):
+        headers = error.headers or {}
+        if error.code == 429 or headers.get("X-RateLimit-Remaining") == "0" or (
+                error.code == 403 and headers.get("Retry-After")):
+            return DiscussionError(429, "limit")
+        if error.code == 401 and as_user:
+            return DiscussionError(401, "unauthorized")
+        if error.code == 403 and as_user:
+            return DiscussionError(403, "forbidden")
+        if error.code < 500 and error.code != 408:
+            return DiscussionError(502, "unavailable")
+    if mutation:
+        return DiscussionError(502, "uncertain")
+    if (isinstance(getattr(error, "reason", error), TimeoutError) or
+            isinstance(error, HTTPError) and error.code in (408, 504)):
+        return DiscussionError(504, "timeout")
+    return DiscussionError(503, "temporary")
+
+
 def _graphql(token, query, *, as_user=False, **variables):
     request = Request("https://api.github.com/graphql",
                       data=json.dumps({"query": query, "variables": variables}).encode(),
                       headers={"Content-Type": "application/json", "User-Agent": "Qinglan-Comments"})
     request.add_unredirected_header("Authorization", f"Bearer {token}")
     # Never retry mutations, including when the response gets lost.
+    mutation = query.lstrip().startswith("mutation ")
+    failure = "uncertain" if mutation else "unavailable"
     for attempt in range(2):
         try:
             with urlopen(request, timeout=5) as response:
                 result = json.load(response)
             break
-        except HTTPError as error:
-            if error.code == 401 and as_user:
-                raise DiscussionError(401, "unauthorized") from None
-            if error.code == 429 or (error.headers or {}).get("X-RateLimit-Remaining") == "0":
-                raise DiscussionError(429, "limit") from None
-            if attempt or error.code not in (502, 503, 504) or "mutation " in query:
-                raise DiscussionError(502, "unavailable") from None
-        except (OSError, HTTPException, ValueError):
-            raise DiscussionError(502, "unavailable") from None
+        except (OSError, HTTPException) as error:
+            public = upstream_error(error, as_user=as_user, mutation=mutation)
+            if attempt or mutation or public.status == 429 or getattr(error, "code", None) not in (502, 503, 504):
+                raise public from None
+        except ValueError:
+            raise DiscussionError(502, failure) from None
 
     if not isinstance(result, dict):
-        raise DiscussionError(502, "unavailable")
+        raise DiscussionError(502, failure)
     errors = result.get("errors") or []
-    if errors or not result.get("data"):
+    data = result.get("data")
+    if errors or not isinstance(data, dict) or not data:
+        # Errors from nested selections can accompany a successful mutation.
+        if mutation and isinstance(data, dict) and any(data.values()):
+            raise DiscussionError(502, "uncertain")
+        if not isinstance(errors, list):
+            raise DiscussionError(502, failure)
         for error in errors:
             if not isinstance(error, dict):
                 continue
@@ -51,8 +79,10 @@ def _graphql(token, query, *, as_user=False, **variables):
                 raise DiscussionError(403, "forbidden")
             if error.get("type") == "NOT_FOUND" and error.get("path") == ["node"]:
                 raise DiscussionError(404, "not-found")
-        raise DiscussionError(502, "unavailable")
-    return result["data"]
+            if not mutation and error.get("type") in ("INTERNAL", "SERVICE_UNAVAILABLE"):
+                raise DiscussionError(503, "temporary")
+        raise DiscussionError(502, failure)
+    return data
 
 
 def _config():
@@ -163,6 +193,12 @@ def _visible(node, admin):
                                      (admin and node["viewerCanUnminimize"]))
 
 
+def _version(node):
+    # Reactions can change updatedAt without changing the author's text.
+    revision = [node["id"], node["lastEditedAt"], node["body"]]
+    return sha256(json.dumps(revision, separators=(",", ":")).encode()).hexdigest()
+
+
 def _post(node, viewer, admin):
     author = node["author"] or {"login": "ghost", "avatar": ""}
     hidden = node["isMinimized"]
@@ -178,6 +214,8 @@ def _post(node, viewer, admin):
         "parentId": (node.get("replyTo") or {}).get("id"),
         "replies": [],
     }
+    if post["canEdit"]:
+        post["version"] = _version(node)
     if "replies" in node:
         page = node["replies"]
         post["replyCount"] = page["totalCount"]
@@ -208,12 +246,13 @@ def _load(path, token, signed_in, newest, cursor, parent, focus):
             raise DiscussionError(404, "not-found")
         admin = _owner(viewer)
         if parent:
-            root = _target(token, queries.REPLIES, parent, topic, signed_in=signed_in, cursor=cursor)
+            root = _target(token, queries.replies(newest), parent, topic, signed_in=signed_in, cursor=cursor)
             if root["replyTo"] or not _visible(root, admin):
                 raise DiscussionError(404, "not-found")
             replies = root["replies"]
-            return {"viewer": viewer, "totalCount": replies["totalCount"], "nextCursor": _cursor(replies),
-                    "replies": [_post(r, viewer, admin) for r in replies["nodes"] if _visible(r, admin)]}
+            nodes = reversed(replies["nodes"]) if newest else replies["nodes"]
+            return {"viewer": viewer, "totalCount": replies["totalCount"], "nextCursor": _cursor(replies, newest),
+                    "replies": [_post(r, viewer, admin) for r in nodes if _visible(r, admin)]}
 
         target = _target(token, queries.FOCUS, focus, topic, signed_in=signed_in)
         root = target.get("root") or target
@@ -251,6 +290,7 @@ _public = OrderedDict()
 _loading = {}
 _cache_lock = Lock()
 _create_lock = Lock()
+_edit_locks = [Lock() for _ in range(32)]
 
 
 def _invalidate(path):
@@ -313,8 +353,8 @@ def _mutate(token, operation, selection, **values):
     input_type = operation[:1].upper() + operation[1:] + "Input!"
     query = f"mutation ($input: {input_type}) {{ {operation}(input: $input) {{ {selection} }} }}"
     result = _graphql(token, query, as_user=operation != "createDiscussion", input=values)
-    if not result.get(operation):
-        raise DiscussionError(502, "unavailable")
+    if not isinstance(result.get(operation), dict) or not result[operation]:
+        raise DiscussionError(502, "uncertain")
     return result[operation]
 
 
@@ -356,6 +396,15 @@ def _require(allowed):
         raise DiscussionError(403, "forbidden")
 
 
+def _comment_target(token, target, topic, action):
+    node = _target(token, queries.TARGET, target, topic, signed_in=True, editing=action == "edit")
+    parent = node["replyTo"] or {}
+    if ((node["isMinimized"] and action != "restore") or parent.get("isMinimized") or
+            parent.get("deletedAt")):
+        raise DiscussionError(404, "not-found")
+    return node
+
+
 def _write(path, payload, installation_token, token):
     action, body, target = _check_payload(payload)
     viewer, topic = _topic(path, token, True)
@@ -374,19 +423,28 @@ def _write(path, payload, installation_token, token):
         if locked != topic["locked"]:
             record = "lockedRecord" if locked else "unlockedRecord"
             result = _mutate(token, action + "Lockable", record + " { locked }", lockableId=target)
-            if not result.get(record) or result[record]["locked"] != locked:
-                raise DiscussionError(502, "unavailable")
+            if not isinstance(result.get(record), dict) or result[record].get("locked") is not locked:
+                raise DiscussionError(502, "uncertain")
         return {}
     if topic["locked"]:
         raise DiscussionError(403, "locked")
 
+    selection = "comment { " + queries.POST + " }"
+    if action == "edit":
+        # GitHub has no conditional update field. Serialize the live check and
+        # update for concurrent edits in this worker, with bounded lock storage.
+        with _edit_locks[hash(target) % len(_edit_locks)]:
+            node = _comment_target(token, target, topic, action)
+            _require(node["viewerDidAuthor"] and node["viewerCanUpdate"])
+            base = payload.get("baseVersion")
+            if not isinstance(base, str) or not base.isascii() or not compare_digest(base, _version(node)):
+                raise DiscussionError(409, "conflict")
+            result = _mutate(token, "updateDiscussionComment", selection, commentId=target, body=body)
+            return _changed_post(result.get("comment"), viewer, admin)
+
     node = topic
     if action != "comment" and not (action == "react" and target == topic["id"]):
-        node = _target(token, queries.TARGET, target, topic, signed_in=True)
-        parent = node["replyTo"] or {}
-        if ((node["isMinimized"] and action != "restore") or parent.get("isMinimized") or
-                parent.get("deletedAt")):
-            raise DiscussionError(404, "not-found")
+        node = _comment_target(token, target, topic, action)
 
     if action == "delete":
         _require((admin or node["viewerDidAuthor"]) and node["viewerCanDelete"])
@@ -400,10 +458,12 @@ def _write(path, payload, installation_token, token):
         operation = "addReaction" if payload["active"] else "removeReaction"
         result = _mutate(token, operation, "subject { " + queries.REACTIONS + " }",
                          subjectId=target, content=payload["reaction"])
-        return {"reactions": _reactions(result["subject"], True)}
+        try:
+            return {"reactions": _reactions(result["subject"], True)}
+        except (KeyError, TypeError):
+            raise DiscussionError(502, "uncertain") from None
 
     # Return just the changed comment so the client can patch its current page.
-    selection = "comment { " + queries.POST + " }"
     if action in ("hide", "restore"):
         hiding = action == "hide"
         _require(admin and node["isMinimized"] != hiding and
@@ -415,16 +475,22 @@ def _write(path, payload, installation_token, token):
         op = "minimizeComment" if hiding else "unminimizeComment"
         result = _mutate(token, op, field + " { ... on DiscussionComment { " + queries.POST + " } }", **args)
         changed = result.get(field)
-    elif action == "edit":
-        _require(node["viewerDidAuthor"] and node["viewerCanUpdate"])
-        changed = _mutate(token, "updateDiscussionComment", selection, commentId=target, body=body)["comment"]
+        if not isinstance(changed, dict) or changed.get("isMinimized") is not hiding:
+            raise DiscussionError(502, "uncertain")
     else:
         values = {"discussionId": topic["id"], "body": body}
         if action == "reply":
             values["replyToId"] = (node["replyTo"] or {}).get("id", target)
         limits.reserve_post(login, path, values.get("replyToId"), body)
-        changed = _mutate(token, "addDiscussionComment", selection, **values)["comment"]
-    return {"comment": _post(changed, viewer, admin)} if changed else {}
+        changed = _mutate(token, "addDiscussionComment", selection, **values).get("comment")
+    return _changed_post(changed, viewer, admin)
+
+
+def _changed_post(changed, viewer, admin):
+    try:
+        return {"comment": _post(changed, viewer, admin)}
+    except (KeyError, TypeError):
+        raise DiscussionError(502, "uncertain") from None
 
 
 def write(path, payload, installation_token, user_token):

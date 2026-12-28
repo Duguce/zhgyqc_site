@@ -1,3 +1,5 @@
+import { whenVisible } from './comment-visibility.js';
+
 // TeX here is reader input. Use an explicit subset even on articles whose
 // own MathJax instance enables more packages and mutable macros.
 const commands = new Set((
@@ -105,13 +107,17 @@ async function commentRenderer() {
   });
 }
 
-export function mathNode(content, raw, display) {
+export function mathNode(content, raw, display, zh) {
   const node = document.createElement('span');
   node.className = display ? 'qc-math qc-display' : 'qc-math';
+  if (display) {
+    node.tabIndex = 0;
+    node.setAttribute('role', 'group');
+    node.setAttribute('aria-label', zh ? '公式' : 'Equation');
+  }
   node.append(raw);
   if (!allowedTeX(content)) return node;
-  queueMicrotask(async () => {
-    if (!node.isConnected) return;
+  whenVisible(node, async () => {
     try {
       if (!renderer) renderer = commentRenderer();
       const math = await renderer;

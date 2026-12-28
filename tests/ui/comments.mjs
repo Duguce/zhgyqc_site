@@ -14,7 +14,7 @@ export async function checkComments(browser, site, localResponse) {
   const blog = site + '/' + path;
   const url = 'https://github.com/Duguce/zhgyqc_site/discussions/7';
   const sample = (id, login, body) => ({
-    id, login, body, avatar: '', url, replies: [], reactions: [], createdAt: '2026-06-29T00:00:00Z'
+    id, login, body, version: '1'.repeat(64), avatar: '', url, replies: [], reactions: [], createdAt: '2026-06-29T00:00:00Z'
   });
   const parent = sample('first', 'Reader', 'A **book** and an <img src=x onerror=alert(1)>');
   parent.replies.push(sample('child', 'Duguce', '你好'));
@@ -77,6 +77,7 @@ export async function checkComments(browser, site, localResponse) {
     assert.equal(requests.some(u => /api\/comments|discussion-built|discussion-all|giscus\.app/.test(u)), false);
     await panel.locator('summary').press('Enter');
     await first.locator('.qc-owner').waitFor();
+    assert.equal(await panel.locator('.qc-menu button').count(), 0);
     await first.locator('.qc-trigger').first().click();
     assert.equal(await first.getByRole('button', { name: '删除评论' }).count(), 0);
     await first.getByRole('button', { name: '复制评论链接' }).click();
@@ -121,6 +122,7 @@ export async function checkComments(browser, site, localResponse) {
     await own.locator('.qc-submit').click();
     await panel.locator('.qc-text').getByText('edited', { exact: true }).waitFor();
     assert.equal(writes.at(-1).id, 'mine');
+    assert.equal(writes.at(-1).baseVersion, '1'.repeat(64));
 
     const heart = first.locator('.qc-heart').first();
     let release;
@@ -141,7 +143,14 @@ export async function checkComments(browser, site, localResponse) {
     await idle();
     await first.locator('.qc-heart[aria-pressed=true]').waitFor({ state: 'hidden' });
     assert.equal(writes.at(-1).active, false);
-    await first.locator('.qc-more').first().click();
+    const more = first.locator('.qc-more').first();
+    await more.press('Enter');
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await page.locator('.qc-picker :focus').getAttribute('aria-label'), '关注');
+    await page.keyboard.press('Escape');
+    assert.equal(await more.getAttribute('aria-expanded'), 'false');
+    assert.ok(await more.evaluate(el => el === document.activeElement));
+    await more.click();
     await first.locator('.qc-picker [data-reaction=ROCKET]').click();
     await idle();
     await first.locator('.qc-reactions [data-reaction=ROCKET]').waitFor();

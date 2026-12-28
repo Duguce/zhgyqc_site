@@ -1,0 +1,44 @@
+/* Keep the editor within the reading column and leave space for a keyboard. */
+.qc .qc-editor textarea {
+  scroll-margin-block: 5rem 2rem;
+  overflow-wrap: anywhere;
+}
+.qc .qc-editor.is-open textarea {
+  field-sizing: content;
+  max-height: min(22rem, 45vh);
+  max-height: min(22rem, 45dvh);
+}
+.qc .qc-feedback, .qc .qc-math-samples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.qc .qc-editor:not(.is-open) .qc-feedback { display: none; }
+.qc .qc-feedback { justify-content: space-between; gap: 0 .6rem; }
+.qc .qc-draft { color: var(--sa-muted); font-size: .76rem; }
+.qc .qc-draft:not(:empty) { margin-top: .4rem; }
+.qc .qc-draft.is-warning { color: var(--qc-warning); }
+.qc .qc-paste-link, .qc .qc-review button { color: var(--sa-accent); font-weight: 500; }
+.qc .qc-math-samples {
+  flex-basis: 100%;
+  padding-block: .18rem;
+  border-top: 1px solid var(--sa-border-soft);
+}
+.qc .qc-review {
+  margin-bottom: .6rem;
+  padding: .25rem .8rem;
+  border-radius: var(--sa-radius-sm);
+  background: var(--sa-surface);
+  color: var(--sa-ink-soft);
+}
+.qc .qc-review summary { cursor: pointer; padding-block: .6rem; color: var(--qc-warning); }
+.qc .qc-review summary:focus-visible { outline: 2px solid var(--sa-accent); }
+.qc .qc-review p { margin: .3rem 0 .55rem; white-space: pre-wrap; font: .94rem/1.6 var(--site-font-body); }
+@media (max-width: 600px), (pointer: coarse) {
+  .qc .qc-editor textarea { font-size: max(16px, 1rem); }
+  .qc .qc-editor.is-open textarea { resize: none; }
+  .qc .qc-editor .qc-formats button { min-width: 44px; }
+  .qc .qc-math-samples { justify-content: space-between; }
+  .qc .qc-editor .qc-math-samples button { padding-inline: .3rem; }
+  .qc .qc-editor .qc-actions :is(.qc-preview-toggle, button:not(.qc-submit)) { min-width: 44px; }
+}

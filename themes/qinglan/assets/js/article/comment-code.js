@@ -1,3 +1,5 @@
+import { whenVisible } from './comment-visibility.js';
+
 // Only registered grammars can form a module path. No auto-detection, no CDN.
 const base = '/js/article/vendor/highlight-11.13.0/';
 const aliases = new Map([
@@ -64,6 +66,8 @@ export function codeBlock(source, info, zh, highlightAllowed) {
   header.append(lang, copy);
   const pre = document.createElement('pre');
   pre.tabIndex = 0;
+  pre.setAttribute('role', 'region');
+  pre.setAttribute('aria-label', label ? lang + (zh ? ' 代码' : ' code') : lang);
   const code = document.createElement('code');
   code.append(source);
   pre.append(code);
@@ -72,7 +76,7 @@ export function codeBlock(source, info, zh, highlightAllowed) {
   function colorize() {
     if (!highlightAllowed) return;
     highlightAllowed = false;
-    queueMicrotask(() => highlight(code, source, label).catch(() => {}));
+    whenVisible(pre, () => highlight(code, source, label).catch(() => {}));
   }
   if (lines > 12 || source.length > 2000) {
     const toggle = document.createElement('button');

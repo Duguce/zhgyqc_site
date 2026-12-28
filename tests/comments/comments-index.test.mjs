@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {generateKeyPairSync} from 'node:crypto';
 import {test} from 'node:test';
-import {buildIndex} from '../../scripts/site/comments-index.mjs';
+import {buildIndex, checkAssociations} from '../../scripts/site/comments-index.mjs';
 
 const config = `
     [params.giscus]
@@ -66,4 +66,45 @@ test('failed, private or repeated pages never yield a partial discussion index',
     data.push({token:'temporary'}, page([row],'c'), result);
     await assert.rejects(buildIndex(config, env));
   }
+});
+
+test('association audit compares exact topics to published pages without additional requests', async t => {
+  const responses = [
+    {token: 'temporary'}, page([row, {...row, number: 8, title: '/blogs/Invalid user text'}], 'c'),
+    page([{...row, number: 11, id: 'secondary'}, {...row, number: 12, title: 'moments/old/', id: 'orphan-id'}])
+  ];
+  const fetch = t.mock.method(globalThis, 'fetch', async () => ({ok: true, json: () => responses.shift()}));
+  const messages = [];
+  for (const method of ['warn', 'log']) t.mock.method(console, method, message => messages.push(message));
+  const issues = [];
+  const index = await buildIndex(config, env, issues);
+  const csv = [
+    'path,slug,title,date,expiryDate,publishDate,draft,permalink,kind,section',
+    'content/blogs/hello.md,,"A title, with a comma",,,,false,https://example.org/blogs/hello/,page,blogs',
+    'content/moments/new/index.md,,Post,,,,false,https://example.org/moments/new/,page,moments',
+    'content/blogs/_index.md,,Blog,,,,false,https://example.org/blogs/,section,blogs',
+    'content/other.md,,Other,,,,false,https://example.org/other/,page,other'
+  ].join('\r\n');
+  checkAssociations(index, issues, () => csv);
+  assert.equal(fetch.mock.callCount(), 3);
+  assert.deepEqual(issues, [
+    {kind:'invalid', number:8}, {kind:'duplicate', number:11, kept:7}, {kind:'orphan', number:12}
+  ]);
+  assert.equal(index['blogs/hello/'].number, 7);
+  assert.equal(index['moments/old/'].number, 12);
+  assert.match(messages[0], /no comments yet.*1$/);
+  assert.equal(messages[1], 'moments/new/');
+  assert.doesNotMatch(messages.join(' '), /Invalid user text|orphan-id|secondary|temporary/);
+});
+
+test('Hugo list failures are non-fatal and cannot mark every article as orphaned', t => {
+  const messages = [];
+  t.mock.method(console, 'warn', text => messages.push(text));
+  for (const list of [() => { throw Error('private'); }, () => 'unexpected format']) {
+    const issues = [];
+    checkAssociations({'blogs/hello/': {id:'id', number:7}}, issues, list);
+    assert.deepEqual(issues, []);
+  }
+  assert.equal(messages.length, 2);
+  assert.doesNotMatch(messages.join(' '), /private|unexpected/);
 });

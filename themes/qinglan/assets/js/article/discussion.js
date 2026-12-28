@@ -1,32 +1,7 @@
-import { draftsFor, editor } from './discussion-editor.js';
+import { draftsFor, editor, insertArticleQuote } from './discussion-editor.js';
 import { bodyFor, commentOptions, management, reactions } from './discussion-controls.js';
 import { avatar, button, el, github, link, timeLabel } from './discussion-ui.js';
-
-const endpoint = '/api/comments';
-
-async function request(path, query = {}, payload) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), payload ? 22000 : 9000);
-  try {
-    const response = await fetch(payload ? endpoint : endpoint + '?' + new URLSearchParams({ path, ...query }), {
-      signal: controller.signal, cache: 'no-store', mode: 'same-origin', redirect: 'error',
-      ...payload && {
-        // Even when the article sends no referrer, WebKit needs an origin
-        // for the server's CSRF check. Do not include the article URL.
-        method: 'POST', referrerPolicy: 'strict-origin',
-        headers: { 'Content-Type': 'application/json', 'X-Qinglan-Comments': '1' },
-        body: JSON.stringify({ path, ...payload })
-      }
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error);
-    const posts = query.parent ? data.replies : data.comments;
-    if (payload ? data.ok !== true : !Array.isArray(posts)) throw new Error('unavailable');
-    return data;
-  } finally {
-    clearTimeout(timer);
-  }
-}
+import { endpoint, request, writeOnce } from './discussion-request.js';
 
 // Focused threads and recently submitted replies may overlap a later page.
 // Keep the original object for unchanged entries to preserve live editors.
@@ -64,8 +39,12 @@ export function mount(panel, data) {
   const root = el('div', 'qc', feed, notice);
   const list = el('div', 'qc-list');
   const top = el('div', 'qc-top');
+  const live = el('div', 'qc-live');
+  live.setAttribute('role', 'status');
+  root.append(live);
   notice.setAttribute('role', 'status');
-  let rows = new Map(), sort = 'oldest', busy = false, mainEditor;
+  notice.tabIndex = -1;
+  let rows = new Map(), sort = 'oldest', busy = false, mainEditor, restoreDraft;
   const context = {
     t, zh, drafts, root, inform, login, send, react,
     get signedIn() { return !!data.viewer; },
@@ -99,10 +78,16 @@ export function mount(panel, data) {
     return true;
   }
 
-  function finish() {
+  function finish(target) {
     busy = false;
     feed.inert = false;
     feed.removeAttribute('aria-busy');
+    if (target?.isConnected && document.activeElement === document.body) target.focus({ preventScroll: true });
+    if (restoreDraft) {
+      const id = restoreDraft;
+      restoreDraft = null;
+      reveal(false, id);
+    }
   }
 
   function fail(error, saved = false, anchor) {
@@ -111,6 +96,10 @@ export function mount(panel, data) {
       // submission button or replay the write through another renderer.
       feed.replaceChildren();
       inform(t('操作已完成，暂时无法刷新评论。', 'Saved. Comments could not be refreshed.'), true);
+    } else if (error.message === 'session-changed') {
+      feed.replaceChildren();
+      inform(t('登录账号已变化，提交结果未知。请刷新后核对账号和草稿。',
+        'Your account changed. Refresh to check your identity and draft before posting again.'), true);
     } else if (error.message === 'unauthorized') {
       data.viewer = null;
       // Only the moderator sees hidden rows. Do not show those placeholders
@@ -118,9 +107,14 @@ export function mount(panel, data) {
       data.comments = data.comments.filter(item => !item.hidden);
       for (const item of data.comments) item.replies = item.replies.filter(reply => !reply.hidden);
       draw(true);
-      inform(t('请重新登录，草稿已保留。', 'Sign in again. Your draft is saved.'));
+      inform(drafts.stored ? t('请重新登录，草稿已保留。', 'Sign in again. Your draft is saved.') :
+        t('请复制草稿，再重新登录。', 'Copy your draft before signing in again.'));
     } else {
       const messages = {
+        conflict: t('原评论已更改，请刷新评论，对照草稿后再保存。', 'The comment changed. Refresh to compare your draft before saving.'),
+        uncertain: t('仍无法确认操作结果，请先刷新评论，避免重复提交。', 'Could not confirm the change. Refresh before submitting again.'),
+        temporary: t('讨论服务暂时不可用，请稍后刷新。', 'Discussion temporarily unavailable. Refresh later.'),
+        timeout: t('加载超时，请检查网络后刷新。', 'Loading timed out. Check your connection and refresh.'),
         forbidden: t('当前账号无权执行此操作。', 'This account cannot perform that action.'),
         locked: t('讨论已锁定。', 'This discussion is locked.'),
         limit: t('请求过于频繁，请稍后重试。', 'Too many requests. Try again later.'),
@@ -129,7 +123,8 @@ export function mount(panel, data) {
         invalid: t('请检查内容或刷新讨论。', 'Check your text or refresh this thread.'),
         'not-found': t('这条评论已不可用。', 'This comment is no longer available.')
       };
-      inform(messages[error.message] || t('无法确认最新状态，请先刷新评论。', 'Check for updates before trying again.'), true, anchor);
+      const reason = error.name === 'AbortError' ? 'timeout' : error.message;
+      inform(messages[reason] || t('无法确认最新状态，请先刷新评论。', 'Check for updates before trying again.'), true, anchor);
     }
   }
 
@@ -137,6 +132,10 @@ export function mount(panel, data) {
     data = await request(path, { sort: order });
     sort = order;
     draw(true);
+    // A refresh can put the edited item beyond the first page. Only fetch
+    // the missing thread once the refreshing request has released the feed.
+    const active = /^(?:reply|edit):(.+)$/.exec(drafts.get('active'))?.[1];
+    if (active && !context.locked && !rows.has(active)) restoreDraft = active;
   }
 
   async function load(task) {
@@ -202,6 +201,12 @@ export function mount(panel, data) {
   async function applyWrite({ action, id }, result) {
     const record = rows.get(id);
     const post = result.comment;
+    if (result.snapshot) {
+      data = result.snapshot;
+      sort = 'newest';
+      return draw(true);
+    }
+    data.discussion ||= result.topic;
     if (action === 'comment' && post && data.discussion) {
       merge(data.comments, [post], sort);
       if (Number.isInteger(data.totalCount)) data.totalCount++;
@@ -222,22 +227,44 @@ export function mount(panel, data) {
     draw();
   }
 
+  async function write(payload, anchor) {
+    const waiting = setTimeout(() => inform(t('正在保存…', 'Saving…'), false, anchor), 1400);
+    try {
+      const result = await writeOnce(path, payload, data.viewer, rows, () => {
+        clearTimeout(waiting);
+        inform(t('正在核对提交结果…', 'Checking whether the change was saved…'), false, anchor);
+      });
+      notice.replaceChildren();
+      return result;
+    } finally {
+      clearTimeout(waiting);
+    }
+  }
+
   async function send(payload, key) {
     if (!start()) return;
-    let saved = false;
+    const record = rows.get(payload.id);
+    const anchor = record?.article.querySelector('.qc-content') || (key && mainEditor);
+    let saved = false, focus;
     try {
-      const result = await request(path, {}, payload);
+      const result = await write(payload, anchor);
       saved = true;
       if (key) drafts.put(key, null);
       if ((key && key === drafts.get('active')) || payload.action === 'logout') drafts.put('active', null);
       if (key && payload.id) rows.get(payload.id)?.article.querySelector('.qc-content form')?.remove();
       await applyWrite(payload, result);
-      if (key) inform(t('已保存。', 'Saved.'), false,
-        rows.get(result.comment?.id)?.article.querySelector('.qc-content'));
+      const posted = rows.get(result.comment?.id)?.article;
+      focus = posted || rows.get(record?.parent?.id)?.article || panel.querySelector('summary');
+      if (key) inform(t('已保存。', 'Saved.'), false, posted?.querySelector('.qc-content'));
+      if (posted && ['reply', 'comment'].includes(payload.action)) {
+        posted.classList.add('qc-arrived');
+        posted.addEventListener('animationend', () => posted.classList.remove('qc-arrived'), { once: true });
+      }
     } catch (error) {
-      fail(error, saved, rows.get(payload.id)?.article.querySelector('.qc-content'));
+      fail(error, saved, anchor);
+      focus = notice;
     } finally {
-      finish();
+      finish(focus);
     }
   }
 
@@ -259,15 +286,15 @@ export function mount(panel, data) {
     if (count > 0) updated.push({ content: key, count, viewerHasReacted: active });
     patch(updated);
     try {
-      const result = await request(path, {}, { action: 'react', id: item.id, reaction: key, active });
+      const result = await write({ action: 'react', id: item.id, reaction: key, active }, bar.closest('.qc-content') || top);
       if (Array.isArray(result.reactions)) patch(result.reactions);
+      live.textContent = active ? t('表情已添加。', 'Reaction added.') : t('表情已取消。', 'Reaction removed.');
     } catch (error) {
       patch(original);
       fail(error, false, bar.closest('.qc-content'));
     } finally {
-      finish();
       const focus = bar.querySelector('[data-reaction="' + key + '"]') || bar.querySelector('button');
-      focus?.focus({ preventScroll: true });
+      finish(focus);
     }
   }
 
@@ -287,6 +314,9 @@ export function mount(panel, data) {
       form.querySelector('textarea').focus();
     }
     meta.append(commentOptions(context, item, open, article));
+    if (!context.locked) content.querySelector('.qc-text')?.addEventListener('qinglan:quote', event => {
+      if (!busy && typeof event.detail === 'string' && event.detail.trim()) open('reply', event.detail);
+    });
     if (!item.hidden) {
       const tools = el('div', 'qc-tools', reactions(context, item));
       if (!context.locked) {
@@ -394,17 +424,19 @@ export function mount(panel, data) {
 
   // A permalink or an OAuth return may point to a reply outside the first
   // page. Resolve that one thread rather than scanning all intermediate pages.
-  function reveal(initial = false) {
+  function reveal(initial = false, restoreId) {
     const hash = location.hash;
     const id = /^#comment-([A-Za-z0-9_+/=:-]{1,200})$/.exec(hash)?.[1];
     const draft = initial && drafts.get('active');
-    const target = id || (draft && /^(?:reply|edit):(.+)$/.exec(draft)?.[1]);
+    const target = restoreId || id || (draft && /^(?:reply|edit):(.+)$/.exec(draft)?.[1]);
     if (!target) return;
     function focus() {
       if (hash !== location.hash) return;
       const row = rows.get(target)?.article;
-      if (!row) return inform(t('这条评论已不可用。', 'This comment is no longer available.'));
-      const field = !id && row.querySelector('textarea');
+      if (!row || rows.get(target)?.item.hidden) {
+        return inform(t('这条评论已隐藏或不可用。', 'This comment is hidden or no longer available.'), false, top);
+      }
+      const field = (!id || restoreId) && row.querySelector('textarea');
       const anchor = field || row;
       root.querySelector('.qc-target')?.classList.remove('qc-target');
       if (!field) {
@@ -415,7 +447,14 @@ export function mount(panel, data) {
     }
     if (rows.has(target)) return focus();
     load(async () => {
-      const result = await page({ focus: target });
+      let result;
+      try {
+        result = await page({ focus: target });
+      } catch (error) {
+        if (error.message !== 'not-found') throw error;
+        if (hash === location.hash) focus();
+        return;
+      }
       if (!result || location.hash !== hash) return;
       for (const item of result.comments) {
         const parent = rows.get(item.id)?.item;
@@ -432,6 +471,8 @@ export function mount(panel, data) {
   document.addEventListener('pointerdown', event => {
     const trigger = root.querySelector('.qc-trigger[aria-expanded="true"]');
     if (trigger && !trigger.parentElement.contains(event.target)) trigger.click();
+    const more = root.querySelector('.qc-more[aria-expanded="true"]');
+    if (more && !more.contains(event.target) && !root.querySelector('.qc-picker')?.contains(event.target)) more.click();
   });
   window.addEventListener('hashchange', () => reveal());
   reveal(true);
@@ -439,6 +480,8 @@ export function mount(panel, data) {
   if (url.searchParams.get('comments') === 'auth-error') {
     url.searchParams.delete('comments');
     history.replaceState(history.state, '', url);
-    inform(t('GitHub 登录未完成，草稿已保留。', 'Sign-in was cancelled. Your draft is saved.'));
+    inform(drafts.stored ? t('GitHub 登录未完成，草稿已保留。', 'Sign-in was cancelled. Your draft is saved.') :
+      t('GitHub 登录未完成。', 'Sign-in was cancelled.'));
   }
+  return markdown => !context.locked && insertArticleQuote(mainEditor, markdown);
 }

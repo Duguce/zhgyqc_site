@@ -45,7 +45,7 @@ export async function checkRichComments(browser, site, localResponse) {
     await page.route(trustedHost + '/scenery.png', image);
     await page.route(outside + '/sample.png', image);
     await page.goto(site + blog);
-    assert.equal(requests.some(u => /api\/comments|discussion-built|discussion-all|\/mathjax\/|\/vendor\/highlight|comment-viewer/.test(u)), false);
+    assert.equal(requests.some(u => /api\/comments|discussion-built|discussion-all|\/mathjax\/|\/vendor\/highlight|comment-(?:parser|viewer)/.test(u)), false);
     // Withhold the UI bundle until the API request starts. This catches a
     // serial module -> API waterfall without relying on timing thresholds.
     let release;
@@ -63,8 +63,10 @@ export async function checkRichComments(browser, site, localResponse) {
       release();
     }
     const math = panel.locator('#comment-math mjx-container');
+    await panel.locator('#comment-math .qc-math').first().scrollIntoViewIfNeeded();
     await math.nth(1).waitFor();
     assert.equal(await math.count(), 2);
+    assert.equal(requests.filter(u => u.includes('comment-parser.')).length, 1);
     // Check that the inline expression has a real glyph, not just a MathJax wrapper.
     assert.ok(await math.first().evaluate(async node => {
       const glyph = node.querySelector('mjx-c');
@@ -73,6 +75,7 @@ export async function checkRichComments(browser, site, localResponse) {
       return document.fonts.check('16px MJXTEX-I') &&
         !['', 'none', 'normal'].includes(getComputedStyle(glyph, '::before').content);
     }));
+    await panel.locator('#comment-code pre').scrollIntoViewIfNeeded();
     await panel.locator('#comment-code .chroma .k').first().waitFor();
     assert.equal(requests.filter(u => u.startsWith(site + '/api/comments?')).length, 1);
     assert.equal(requests.filter(u => u.endsWith('/python.js')).length, 1);
@@ -93,7 +96,9 @@ export async function checkRichComments(browser, site, localResponse) {
     assert.equal(requests.filter(u => u.startsWith(outside)).length, 1);
     const expand = panel.locator('#comment-long .qc-code-toggle');
     assert.equal(await expand.getAttribute('aria-expanded'), 'false');
+    assert.equal(requests.some(u => u.endsWith('/javascript.js')), false);
     await expand.click();
+    await panel.locator('#comment-long pre').scrollIntoViewIfNeeded();
     await panel.locator('#comment-long code .k').first().waitFor();
     await fit();
 
@@ -126,10 +131,59 @@ export async function checkRichComments(browser, site, localResponse) {
     }
     await page.goto(site + mathBlog + '#giscus-comments');
     await page.locator('.scholar-body__content.math-ready').waitFor({state:'attached'});
+    await panel.locator('#comment-math .qc-display').scrollIntoViewIfNeeded();
     await panel.locator('#comment-math .qc-display mjx-container').waitFor();
     assert.equal(await page.locator('.scholar-body__content mjx-container:not(.qc *)').count(), 11);
     assert.equal(requests.filter(u => u.includes('/mathjax/') && u.endsWith('.js')).length, 2);
     assert.equal(requests.some(u => u.includes('giscus.app') || u.includes('cdnjs.cloudflare.com')), false);
+
+    const openThread = async comments => {
+      thread.comments = comments;
+      requests.length = 0;
+      await page.goto(site + blog);
+      await page.locator('.scholar-comments summary').click();
+      await panel.locator('.qc-text').first().waitFor();
+    };
+    await page.setViewportSize({width: 320, height: 760});
+    await page.emulateMedia({colorScheme: 'dark'});
+    await openThread([sample('plain', '谢谢 @reader https://example.org/a_b_c?ref=it#section')]);
+    assert.equal(await panel.locator('#comment-plain .qc-text a').count(), 2);
+    assert.equal(requests.some(u => /comment-parser|\/mathjax\/|\/vendor\/highlight/.test(u)), false);
+    await fit();
+
+    // Keep expensive enhancements outside the initial viewport until needed.
+    const gap = Array.from({length: 4}, (_, i) => sample('plain' + i, '文字'.repeat(240)));
+    const wide = '$$' + 'x_i + '.repeat(40) + 'x_n$$';
+    await openThread([...gap, sample('below', wide + '\n\n~~~go\nfunc run() {}\n~~~')]);
+    const below = panel.locator('#comment-below');
+    const equation = below.locator('.qc-display');
+    await equation.waitFor({state:'attached'});
+    assert.ok(await equation.evaluate(el => el.getBoundingClientRect().top > innerHeight));
+    assert.equal(requests.some(u => /\/mathjax\/|\/vendor\/highlight/.test(u)), false);
+    await equation.scrollIntoViewIfNeeded();
+    await equation.locator('mjx-container').waitFor();
+    await below.locator('pre').scrollIntoViewIfNeeded();
+    await below.locator('code .k').first().waitFor();
+    assert.equal(requests.filter(u => u.endsWith('/go.js')).length, 1);
+    assert.ok(await equation.evaluate(el => {
+      el.scrollLeft = el.scrollWidth;
+      return el.tabIndex === 0 && el.scrollLeft > 0;
+    }), 'The long equation must scroll independently');
+    await fit();
+
+    // A blocked optional parser should never blank a comment or turn
+    // unparsed markup into an active link or image.
+    await page.route('**/comment-parser.*.js', route => route.abort(), {times: 1});
+    const source = '**原文** ![图片](' + trustedHost + '/scenery.png)';
+    await Promise.all([
+      page.waitForEvent('requestfailed', request => request.url().includes('comment-parser.')),
+      openThread([sample('fallback', source)])
+    ]);
+    const fallback = panel.locator('#comment-fallback .qc-text');
+    assert.equal(await fallback.textContent(), source);
+    assert.equal(await fallback.locator('a, img, strong').count(), 0);
+    assert.equal(requests.filter(u => u.includes('comment-parser.')).length, 1);
+    assert.equal(requests.some(u => u.startsWith(trustedHost)), false);
     assert.deepEqual(errors, []);
   } finally {
     await page.close();

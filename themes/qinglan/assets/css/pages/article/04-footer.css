@@ -160,3 +160,36 @@
 .scholar-backtotop:is(:hover, :focus-visible) {
   color: var(--sa-accent);
 }
+
+/* Quote tools live outside the typeset text and never change its measure. */
+.scholar-quote, .scholar-quote-status:not(:empty) {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .5rem .9rem;
+  border: 1px solid var(--sa-border);
+  border-radius: var(--sa-radius);
+  font: 500 .82rem/1.5 var(--site-font-ui);
+  color: var(--sa-ink);
+  background: var(--site-surface);
+  box-shadow: 0 .22rem 1rem rgb(12 28 44 / 12%);
+}
+.scholar-quote { cursor: pointer; }
+.scholar-quote::before {
+  content: "“";
+  font: 600 1.5rem/0 var(--site-font-body);
+  margin-top: .54rem;
+  color: var(--sa-accent);
+}
+.scholar-quote[hidden], .scholar-quote-status:empty { display: none; }
+.scholar-quote:is(:hover, :focus-visible) { border-color: var(--sa-accent); color: var(--site-accent-hover); }
+.scholar-quote-status { bottom: 2rem; left: 50%; transform: translateX(-50%); width: max-content; max-width: 80vw; }
+.scholar-quote-copy { display: grid; gap: .6rem; margin-block: 1rem; font: .875rem var(--site-font-ui); }
+.scholar-quote-copy textarea { background: var(--site-surface); color: inherit; width: 100%; min-height: 6rem; }
+::highlight(passage) { background-color: color-mix(in srgb, var(--site-accent) 24%, transparent); }
+.scholar-quoted { background-color: var(--site-accent-wash); }
+.scholar-comments [data-loading-message]:not([hidden]) { display: flex; align-items: center; min-height: 6rem; }
+@media (pointer: coarse) { .scholar-quote { min-height: 44px; } }
+@media print { .scholar-quote, .scholar-quote-status, .scholar-quote-copy { display: none !important; } }

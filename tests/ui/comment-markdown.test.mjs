@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderMarkdown } from '../../themes/qinglan/assets/js/article/comment-markdown.js';
+import { prepareMarkdown, renderMarkdown } from '../../themes/qinglan/assets/js/article/comment-markdown.js';
 import { allowedTeX } from '../../themes/qinglan/assets/js/article/comment-math.js';
+
+await prepareMarkdown(() => import('../../themes/qinglan/assets/js/article/vendor/markdown-it-15.2.2.mjs'));
 
 // Record the exact nodes and text emitted without pulling a DOM library into CI.
 class Node {
@@ -28,6 +30,42 @@ globalThis.document = {
   createDocumentFragment: () => new Node('#fragment'),
   createElement: tag => new Node(tag),
 };
+
+test('plain comments need no parser; a failed module leaves the full Markdown source', async () => {
+  const { renderMarkdown: render, prepareMarkdown: ready } =
+    await import('../../themes/qinglan/assets/js/article/comment-markdown.js?offline');
+  let requests = 0;
+  document.querySelector = () => { requests++; return null; };
+  try {
+    const plain = render('谢谢 @reader\nhttps://example.org/a_b_c?ref=it#section');
+    assert.equal(plain.textContent, '谢谢 @reader\nhttps://example.org/a_b_c?ref=it#section');
+    assert.deepEqual(plain.findAll('a').map(a => a.href), ['https://github.com/reader', 'https://example.org/a_b_c?ref=it#section']);
+    assert.equal(requests, 0);
+    for (const raw of ['> quote', '**strong**', '[source](https://example.org/#quote-test)']) {
+      const fragment = render(raw);
+      assert.equal(fragment.textContent, raw);
+      assert.equal(fragment.findAll('a').length, 0);
+    }
+    assert.equal(requests, 1);
+    await ready();
+    assert.equal(render('**still here**').textContent, '**still here**');
+    assert.equal(requests, 1);
+  } finally { delete document.querySelector; }
+});
+
+test('only quote references to this exact article stay in the same tab', () => {
+  globalThis.location = new URL('https://example.org/article/#giscus-comments');
+  try {
+    const source = renderMarkdown('[原文](https://example.org/article/#quote-id)').findAll('a')[0];
+    assert.equal(source.className, 'qc-source');
+    assert.equal(source.target, undefined);
+    for (const prefix of ['https://example.org/other/', 'http://example.org/article/',
+      'https://example.org/article/?ref=abc', 'https://example.org.invalid/article/']) {
+      assert.equal(renderMarkdown('[原文](' + prefix + '#quote-id)').findAll('a')[0].target, '_blank');
+    }
+    assert.equal(renderMarkdown('https://example.org/article/#other').findAll('a')[0].target, '_blank');
+  } finally { delete globalThis.location; }
+});
 
 test('comment paragraphs, emphasis, quotes and lists preserve reading order', () => {
   const result = renderMarkdown('一行\r\n**重点** *斜体*\n\n未完\n> 引用\n> 下一行\n- a\n- b\n3. _c_');

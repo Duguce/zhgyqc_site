@@ -2,7 +2,7 @@ import io
 import json
 import unittest
 from unittest.mock import patch
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 
 from server.comments import discussions as api, limits
 
@@ -82,6 +82,7 @@ class DiscussionTests(unittest.TestCase):
         self.assertEqual(self.network.call_count, 3)
         first = result["comments"][0]
         self.assertFalse(first["canEdit"])
+        self.assertNotIn("version", first)
         self.assertFalse(first["reactions"][0]["viewerHasReacted"])
         self.assertEqual(first["replyCursor"], "r")
         self.assertEqual([r["id"] for r in first["replies"]], ["b"])
@@ -114,6 +115,17 @@ class DiscussionTests(unittest.TestCase):
         self.assertEqual(result["nextCursor"], "reverse")
         self.assertEqual(self.network.call_count, 1)
         self.assertIn("comments(last: 20, before:", self.request(0, "app")["query"])
+
+    def test_reconcile_newest_replies_uses_reverse_cursor_and_current_identity(self):
+        entries = page(post("a"), post("b", isMinimized=True), post("c"), cursor="before")
+        entries["pageInfo"]["hasNextPage"] = False
+        self.respond(topics(TOPIC), {"node": post("parent", replies=entries)})
+        result = api.read(PATH, "app", "user", sort="newest", parent="parent", cursor="last")
+        self.assertEqual(result["viewer"], VIEWER)
+        self.assertEqual([c["id"] for c in result["replies"]], ["c", "a"])
+        self.assertEqual(result["nextCursor"], "before")
+        self.assertIn("replies(last: 20, before:", self.request()["query"])
+        self.assertEqual(self.request()["variables"], {"id": "parent", "cursor": "last"})
 
     def test_stale_or_foreign_index_is_only_a_hint(self):
         self.index[PATH] = {"id": "outdated", "number": 7}
@@ -210,12 +222,69 @@ class DiscussionTests(unittest.TestCase):
 
     def test_reply_to_reply_and_edit(self):
         self.respond(topics(TOPIC), {"node": dict(TARGET, replyTo={"id": "root"})},
-                     {"addDiscussionComment": {"comment": post("new")}},
-                     topics(TOPIC), {"node": TARGET}, {"updateDiscussionComment": {"comment": post("a")}})
-        api.write(PATH, {"action": "reply", "id": "a", "body": "@reader hi"}, "app", "user")
+                     {"addDiscussionComment": {"comment": post("new", body="@reader hi")}},
+                     topics(TOPIC), {"node": post("new", updatedAt="later", body="@reader hi")},
+                     {"updateDiscussionComment": {"comment": post("new", body="text")}})
+        result = api.write(PATH, {"action": "reply", "id": "a", "body": "@reader hi"}, "app", "user")
         self.assertEqual(self.request()["variables"]["input"]["replyToId"], "root")
-        api.write(PATH, {"action": "edit", "id": "a", "body": "text"}, "app", "user")
-        self.assertEqual(self.request()["variables"]["input"], {"commentId": "a", "body": "text"})
+        version = result["comment"]["version"]
+        self.assertRegex(version, r"^[a-f0-9]{64}$")
+        changed = api.write(PATH, {"action": "edit", "id": "new", "body": "text", "baseVersion": version},
+                            "app", "user")
+        self.assertTrue(self.request(-2)["variables"]["editing"])
+        self.assertEqual(self.request()["variables"]["input"], {"commentId": "new", "body": "text"})
+        self.assertNotEqual(changed["comment"]["version"], version)
+
+    def test_stale_missing_or_other_comment_version_never_overwrites_remote_edit(self):
+        self.respond(topics(TOPIC), comments(post("a", replies=page(post("b")))))
+        first = api.read(PATH, "app", "user")["comments"][0]
+        version = first["version"]
+        for base, current in [(None, post("a")), (123, post("a")), ("稿", post("a")),
+                              (first["replies"][0]["version"], post("a")),
+                              (version, post("a", lastEditedAt="2026-11-03")),
+                              (version, post("a", body="newer text"))]:
+            payload = {"action": "edit", "id": "a", "body": "my draft"}
+            if base is not None:
+                payload["baseVersion"] = base
+            self.respond(topics(TOPIC), {"node": current})
+            with self.assertRaisesRegex(api.DiscussionError, "^conflict$") as error:
+                api.write(PATH, payload, "app", "user")
+            self.assertEqual(error.exception.status, 409)
+            self.assertIn("query Target", self.request()["query"])
+        self.respond(topics(TOPIC), {"node": post("a", body="newer text")})
+        latest = api.read(PATH, "app", "user", focus="a")["comments"][0]
+        self.assertNotEqual(latest["version"], version)
+        self.assertEqual(latest["body"], "newer text")
+
+    def test_overlapping_edits_of_one_revision_in_a_worker_write_once(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+        started, second_request = Event(), Event()
+        current = post("a")
+        base = {"action": "edit", "id": "a", "baseVersion": api._version(current)}
+
+        def topic(*args):
+            if started.is_set():
+                second_request.set()
+            return VIEWER, TOPIC
+
+        def update(*args, body, **kwargs):
+            started.set()
+            self.assertTrue(second_request.wait(timeout=2))
+            current["body"] = body
+            return {"comment": dict(current)}
+
+        with patch.object(api, "_topic", side_effect=topic), \
+                patch.object(api, "_target", return_value=current), \
+                patch.object(api, "_mutate", side_effect=update) as mutate, \
+                ThreadPoolExecutor(max_workers=2) as pool:
+            one = pool.submit(api.write, PATH, dict(base, body="first"), "app", "user")
+            self.assertTrue(started.wait(timeout=2))
+            two = pool.submit(api.write, PATH, dict(base, body="second"), "app", "user")
+            self.assertEqual(one.result()["comment"]["body"], "first")
+            with self.assertRaisesRegex(api.DiscussionError, "conflict"):
+                two.result()
+            mutate.assert_called_once()
 
     def test_reactions_on_topics_and_comments(self):
         self.respond(topics(TOPIC), {"addReaction": {"subject": {"reactionGroups": [HEART]}}},
@@ -232,7 +301,7 @@ class DiscussionTests(unittest.TestCase):
             io.BytesIO(b'{"data": {}, "errors": [{"type":"RATE_LIMITED","message":"secret"}]}'),
             HTTPError("https://api.github.com", 401, "secret", {}, None),
             HTTPError("https://api.github.com", 401, "secret", {}, None), TimeoutError("secret")]
-        for token, code in ((None, "limit"), ("user", "unauthorized"), (None, "unavailable"), (None, "unavailable")):
+        for token, code in ((None, "limit"), ("user", "unauthorized"), (None, "unavailable"), (None, "timeout")):
             with self.assertRaisesRegex(api.DiscussionError, "^" + code + "$"):
                 api.read(PATH, "app", token)
 
@@ -266,6 +335,7 @@ class DiscussionTests(unittest.TestCase):
         self.assertNotIn("DO NOT DISCLOSE", json.dumps(owner))
         self.assertTrue(owner["comments"][0]["hidden"])
         self.assertTrue(owner["comments"][0]["canHide"])
+        self.assertNotIn("version", owner["comments"][0])
         self.assertFalse(api.read(PATH, "app")["comments"])
         self.respond(self.owner_topics(), {"node": TARGET}, {"minimizeComment": {"minimizedComment": hidden}},
                      self.owner_topics(), {"node": hidden}, {"unminimizeComment": {"unminimizedComment": post("a")}})
@@ -302,7 +372,7 @@ class DiscussionTests(unittest.TestCase):
         payload = {"action": "comment", "body": "duplicate"}
         self.network.side_effect = [io.BytesIO(json.dumps({"data": topics(TOPIC)}).encode()),
                                     HTTPError("https://api.github.com", 503, "busy", {}, None)]
-        with self.assertRaisesRegex(api.DiscussionError, "unavailable"):
+        with self.assertRaisesRegex(api.DiscussionError, "uncertain"):
             api.write(PATH, payload, "app", "user")
         self.assertEqual(self.network.call_count, 2)
         self.respond(topics(TOPIC))
@@ -363,3 +433,46 @@ class DiscussionTests(unittest.TestCase):
                                     io.BytesIO(json.dumps({"data": topics()}).encode())]
         self.assertIsNone(api.read(PATH, "app")["discussion"])
         self.assertEqual(self.network.call_count, 2)
+
+    def test_transient_failures_do_not_reveal_upstream_errors_or_cache_empty_pages(self):
+        for cause, count, status, code in (
+            (HTTPError("example", 503, "busy", {}, None), 2, 503, "temporary"),
+            (HTTPError("example", 504, "gateway", {}, None), 2, 504, "timeout"),
+            (HTTPError("example", 403, "slow down", {"Retry-After": "10"}, None), 1, 429, "limit"),
+            (URLError(TimeoutError("token")), 1, 504, "timeout"),
+            (URLError("offline"), 1, 503, "temporary"),
+            (io.BytesIO(b'{"errors":[{"type":"INTERNAL","message":"secret"}]}'), 1, 503, "temporary")
+        ):
+            self.network.reset_mock()
+            self.network.side_effect = [cause] * count
+            with self.assertRaisesRegex(api.DiscussionError, "^" + code + "$") as error:
+                api.read(PATH, "app")
+            self.assertEqual(error.exception.status, status)
+            self.assertEqual(self.network.call_count, count)
+            self.assertFalse(api._public)
+
+    def test_timeout_or_incomplete_mutation_response_requires_a_read_not_another_write(self):
+        results = (TimeoutError(), URLError("offline"), io.BytesIO(b'{'),
+                   io.BytesIO(b'{"data":{"addDiscussionComment":{"comment":null}}}'),
+                   io.BytesIO(b'{"data":{"addDiscussionComment":{"comment":{"id":"new"}}},'
+                              b'"errors":[{"type":"FORBIDDEN","message":"secret"}]}'))
+        for i, result in enumerate(results):
+            self.network.reset_mock()
+            self.network.side_effect = [io.BytesIO(json.dumps({"data": topics(TOPIC)}).encode()), result]
+            with self.assertRaisesRegex(api.DiscussionError, "^uncertain$") as error:
+                api.write(PATH, {"action": "comment", "body": f"unique {i}"}, "app", "user")
+            self.assertEqual(error.exception.status, 502)
+            self.assertEqual(self.network.call_count, 2)
+            self.assertIn("mutation ", self.request()["query"])
+
+    def test_incomplete_reaction_and_moderation_do_not_report_false_success(self):
+        for command, result in [
+            ({"id": "thread", "action": "react", "reaction": "HEART", "active": True},
+             {"addReaction": {"subject": None}}),
+            ({"id": "thread", "action": "lock"}, {"lockLockable": {"lockedRecord": {"locked": False}}}),
+            ({"id": "a", "action": "hide"}, {"minimizeComment": {"minimizedComment": post("a")}})
+        ]:
+            target = [{"node": TARGET}] if command["id"] == "a" else []
+            self.respond(self.owner_topics(), *target, result)
+            with self.assertRaisesRegex(api.DiscussionError, "uncertain"):
+                api.write(PATH, command, "app", "owner")

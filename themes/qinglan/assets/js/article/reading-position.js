@@ -20,12 +20,14 @@
     try { storage.removeItem(key); } catch (_) {}
   }
 
-  let timer;
+  let timer, quoting = false;
   function save() {
     if (!timer) return;
     clearTimeout(timer);
     timer = 0;
     if (!longEnough()) return;
+    if (quoting && end.getBoundingClientRect().top <= innerHeight + 1) return;
+    quoting = false;
     // Returning to the introduction or finishing the text clears the bookmark.
     const at = offset();
     if (body.getBoundingClientRect().top >= at || end.getBoundingClientRect().top <= innerHeight + 1) {
@@ -54,6 +56,13 @@
     stop();
     anchored = false;
   }
+  // Jumping to a composer is a detour, not the end of a long article.
+  window.addEventListener('qinglan:quoting', () => {
+    stop();
+    save();
+    quoting = true;
+    anchored = true;
+  });
   for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
     window.addEventListener(event, interact, { passive: true });
   }

@@ -43,16 +43,19 @@ _ROOT = """
 _FRAGMENT = "fragment Post on DiscussionComment { " + POST + " }"
 
 
-def comments(newest):
+def _page_args(newest):
     # Reverse the connection traversal as well as the order inside each page.
-    args = "last: 20, before: $cursor" if newest else "first: 20, after: $cursor"
+    return "last: 20, before: $cursor" if newest else "first: 20, after: $cursor"
+
+
+def comments(newest):
     return _FRAGMENT + """
 query Comments($id: ID!, $cursor: String, $signedIn: Boolean!) {
   """ + _VIEWER + """
   node(id: $id) {
     ... on Discussion {
       """ + _METADATA + " " + REACTIONS + """
-      comments(""" + args + """) {
+      comments(""" + _page_args(newest) + """) {
         """ + _PAGE + """
         nodes { """ + _ROOT + """ }
       }
@@ -62,14 +65,15 @@ query Comments($id: ID!, $cursor: String, $signedIn: Boolean!) {
 """
 
 
-REPLIES = _FRAGMENT + """
+def replies(newest):
+    return _FRAGMENT + """
 query Replies($id: ID!, $cursor: String) {
   node(id: $id) {
     ... on DiscussionComment {
       discussion { id }
       replyTo { id }
       deletedAt isMinimized viewerCanUnminimize
-      replies(first: 20, after: $cursor) {
+      replies(""" + _page_args(newest) + """) {
         """ + _PAGE + """
         nodes { ...Post }
       }
@@ -77,6 +81,8 @@ query Replies($id: ID!, $cursor: String) {
   }
 }
 """
+
+
 FOCUS = _FRAGMENT + """
 query Focus($id: ID!) {
   node(id: $id) {
@@ -89,10 +95,11 @@ query Focus($id: ID!) {
 }
 """
 TARGET = """
-query Target($id: ID!) {
+query Target($id: ID!, $editing: Boolean!) {
   node(id: $id) {
     ... on DiscussionComment {
       discussion { id }
+      id body @include(if: $editing) lastEditedAt @include(if: $editing)
       replyTo { id isMinimized deletedAt }
       deletedAt isMinimized viewerDidAuthor viewerCanUpdate viewerCanReact
       viewerCanDelete viewerCanMinimize viewerCanUnminimize

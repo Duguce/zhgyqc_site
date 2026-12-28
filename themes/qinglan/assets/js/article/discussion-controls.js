@@ -3,6 +3,11 @@ import { button, confirmAction, el, link, options } from './discussion-ui.js';
 
 const emojis = { THUMBS_UP: '👍', THUMBS_DOWN: '👎', LAUGH: '😄', HOORAY: '🎉',
   CONFUSED: '😕', HEART: '❤️', ROCKET: '🚀', EYES: '👀' };
+const names = {
+  THUMBS_UP: ['赞', 'Thumbs up'], THUMBS_DOWN: ['不赞同', 'Thumbs down'], LAUGH: ['大笑', 'Laugh'],
+  HOORAY: ['庆祝', 'Celebrate'], CONFUSED: ['困惑', 'Confused'], HEART: ['喜欢', 'Like'],
+  ROCKET: ['火箭', 'Rocket'], EYES: ['关注', 'Eyes']
+};
 
 export function reactions(context, item) {
   const { t, signedIn, locked, react, login } = context;
@@ -13,7 +18,7 @@ export function reactions(context, item) {
     const entry = counts.get(key);
     const on = signedIn && !!entry?.viewerHasReacted;
     const heart = key === 'HEART' && !picker;
-    const label = heart ? t('喜欢', 'Like') : emojis[key];
+    const label = t(...names[key]);
     const control = button(heart ? (on ? '♥' : '♡') : emojis[key], () => {
       if (!signedIn) return login();
       if (picker) control.parentElement.remove();
@@ -40,8 +45,22 @@ export function reactions(context, item) {
         return;
       }
       const picker = el('div', 'qc-picker', ...Object.keys(emojis).map(key => reaction(key, true)));
+      picker.setAttribute('role', 'group');
+      picker.setAttribute('aria-label', more.getAttribute('aria-label'));
       picker.onkeydown = event => {
-        if (event.key === 'Escape') { more.click(); more.focus(); }
+        if (event.key === 'Escape') { event.preventDefault(); more.click(); more.focus(); }
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          event.preventDefault();
+          const controls = Array.from(picker.children);
+          const offset = event.key === 'ArrowLeft' ? -1 : 1;
+          controls[(controls.indexOf(event.target) + offset + controls.length) % controls.length].focus();
+        }
+      };
+      picker.onfocusout = event => {
+        if (event.relatedTarget?.tabIndex >= 0 && !picker.contains(event.relatedTarget) && event.relatedTarget !== more) {
+          picker.remove();
+          more.setAttribute('aria-expanded', 'false');
+        }
       };
       line.after(picker);
       more.setAttribute('aria-expanded', 'true');
@@ -86,7 +105,7 @@ export function management({ t, root, send }, discussion) {
   const unlock = t('解锁讨论', 'Unlock discussion');
   const lock = t('锁定讨论', 'Lock discussion');
   const id = discussion.id;
-  return options(t('讨论管理', 'Manage discussion'), [
+  return options(t('讨论管理', 'Manage discussion'), () => [
     discussion.locked ? button(unlock, () => send({ action: 'unlock', id })) :
       button(lock, () => confirmAction(root, lock,
         t('锁定后，大家仍可阅读，暂时无法在本站发言、编辑或添加表情。',
@@ -108,7 +127,11 @@ function hideReasons(t) {
   return select;
 }
 
-export function commentOptions({ t, root, send, inform, signedIn, locked }, item, open, article) {
+export function commentOptions(context, item, open, article) {
+  return options(context.t('更多操作', 'More actions'), () => actions(context, item, open, article));
+}
+
+function actions({ t, root, send, inform, signedIn, locked }, item, open, article) {
   const { id } = item;
   const copy = t('复制评论链接', 'Copy comment link');
   const notify = message => inform(message, false, article.querySelector('.qc-content'));
@@ -159,5 +182,5 @@ export function commentOptions({ t, root, send, inform, signedIn, locked }, item
       }, 'qc-danger'));
     }
   }
-  return options(t('更多操作', 'More actions'), items);
+  return items;
 }

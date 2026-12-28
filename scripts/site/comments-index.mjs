@@ -1,5 +1,7 @@
 // Optional build-time accelerator. Never publish the installation token or user text.
+import { execFileSync } from 'node:child_process';
 import { sign } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
@@ -33,7 +35,9 @@ async function github(endpoint, token, body, signal) {
   return response.json();
 }
 
-export async function buildIndex(source, env) {
+const articlePath = /^(?:blogs|moments)\/[a-z0-9][a-z0-9._-]*\/$/;
+
+export async function buildIndex(source, env, issues = []) {
   const section = source.match(/^\s*\[params\.giscus\]([^[]*)/m)?.[1] || '';
   if (!/^\s*native\s*=\s*true\b/m.test(section) || /^\s*enabled\s*=\s*false\b/m.test(section)) return null;
   const field = name => section.match(new RegExp('^\\s*' + name + '\\s*=\\s*"([^"]+)"', 'm'))?.[1];
@@ -58,9 +62,14 @@ export async function buildIndex(source, env) {
         data.node.nameWithOwner !== 'Duguce/zhgyqc_site') throw new Error('Invalid topic index');
     const {pageInfo, nodes} = data.node.discussions;
     for (const {title, id, number} of nodes) {
-      if (/^(?:blogs|moments)\/[a-z0-9][a-z0-9._-]*\/$/.test(title) &&
-          Number.isSafeInteger(number) && number > 0 && typeof id === 'string' && id) {
-        index[title] ??= {number, id};
+      if (typeof title !== 'string' || !/^\s*\/?(?:blogs|moments)\//i.test(title)) continue;
+      const validNumber = Number.isSafeInteger(number) && number > 0;
+      if (!articlePath.test(title) || !validNumber || typeof id !== 'string' || !id) {
+        issues.push({kind: 'invalid', number: validNumber ? number : null});
+      } else if (index[title]) {
+        issues.push({kind: 'duplicate', number, kept: index[title].number});
+      } else {
+        index[title] = {number, id};
       }
     }
     if (!pageInfo.hasNextPage) return index;
@@ -70,14 +79,49 @@ export async function buildIndex(source, env) {
   }
 }
 
+function publishedArticles() {
+  const hugo = process.env.HUGO || (existsSync('.cache/tools/hugo') ? '.cache/tools/hugo' : 'hugo');
+  return execFileSync(hugo, ['list', 'published', '--renderToMemory'], {
+    encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'pipe'],
+    env: {PATH: process.env.PATH, HOME: process.env.HOME, HUGO_ENABLEGITINFO: 'false'}
+  });
+}
+
+// Use Hugo's own publication dates and permalink rules. Read only the final
+// three columns of each row so commas and quotes in article titles are harmless.
+export function checkAssociations(index, issues, list = publishedArticles) {
+  try {
+    const csv = list();
+    if (!/^[^\r\n]+,permalink,kind,section\r?\n/.test(csv)) throw Error('Unknown Hugo format');
+    const published = new Set();
+    for (const [, link] of csv.matchAll(/,(https?:\/\/[^,\r\n]+),page,(?:blogs|moments)\r?$/gm)) {
+      const path = new URL(link).pathname.slice(1);
+      if (articlePath.test(path)) published.add(path);
+    }
+    for (const [path, {number}] of Object.entries(index)) {
+      if (!published.has(path)) issues.push({kind: 'orphan', number});
+    }
+    // A missing topic is normal until someone leaves the first comment.
+    const missing = [...published].filter(path => !index[path]);
+    console.log('Published articles without a discussion (may have no comments yet): ' + missing.length);
+    if (missing.length) console.log(missing.join(' '));
+  } catch {
+    console.warn('Published article list unavailable. Skipping article comparison.');
+  }
+  // Only public discussion numbers, never untrusted GitHub titles or node IDs.
+  for (const issue of issues) console.warn('Discussion index: ' + JSON.stringify(issue));
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const result = await buildIndex(await readFile('config.toml', 'utf8'), process.env);
+    const issues = [];
+    const result = await buildIndex(await readFile('config.toml', 'utf8'), process.env, issues);
     if (result) {
       const file = 'server/comments/index.json';
       await writeFile(file + '.tmp', JSON.stringify(result) + '\n');
       await rename(file + '.tmp', file);
       console.log('Indexed ' + Object.keys(result).length + ' public article discussions.');
+      checkAssociations(result, issues);
     } else {
       console.log('Comments index skipped. Using runtime lookup.');
     }

@@ -1,7 +1,7 @@
 """Exercise HTTP request parsing, authorization and redirects without live credentials."""
 
 from http.client import HTTPResponse
-from io import BytesIO
+from io import BytesIO, StringIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -155,6 +155,44 @@ class ApplicationTests(unittest.TestCase):
             result = self.request(params={"path": PATH, "cursor": "abc", "sort": "newest"})
             self.assertEqual(result.status, 200)
             read.assert_called_once_with(PATH, "installation", None, cursor="abc", sort="newest")
+
+    def test_audit_uses_only_allowed_action_status_and_fresh_opaque_response_id(self):
+        self.app.unseal.return_value = {"token": "session-secret"}
+        payload = {"path": PATH, "id": "private", "body": "comment text", "login": "owner"}
+        ids = set()
+        for action, status in [("lock", 200), ("unlock", 200), ("delete", 409),
+                               ("restore", 403), ("hide", 502)]:
+            error = discussions.DiscussionError(status, "forbidden") if status != 200 else None
+            with patch.object(discussions, "write", return_value={}, side_effect=error), \
+                    patch("sys.stdout", new_callable=StringIO) as output:
+                result = self.request(payload={**payload, "action": action},
+                                      headers={"X-Comment-Request-ID": "untrusted-id", "Cookie": "secret=abc"})
+            request_id = result.getheader("X-Comment-Request-ID")
+            self.assertRegex(request_id, r"^[0-9a-f]{24}$")
+            self.assertNotIn(request_id, ids)
+            ids.add(request_id)
+            self.assertEqual(json.loads(output.getvalue()), {"action": action, "result": status, "request": request_id})
+        with patch.object(discussions, "write", return_value={}), patch("sys.stdout", new_callable=StringIO) as output:
+            for action in ("comment", "edit", "lock\ninjection"):
+                result = self.request(payload={**payload, "action": action})
+                self.assertIsNone(result.getheader("X-Comment-Request-ID"))
+            self.assertEqual(output.getvalue(), "")
+
+    def test_conflict_and_transient_errors_are_safe_and_distinct(self):
+        self.app.unseal.return_value = {"token": "session-secret"}
+        payload = {"path": PATH, "action": "edit", "id": "old", "baseVersion": "stale", "body": "text"}
+        with patch.object(discussions, "write", side_effect=discussions.DiscussionError(409, "conflict")):
+            result = self.request(payload=payload)
+            self.assertEqual(result.status, 409)
+            self.assertEqual(json.load(result), {"error": "conflict"})
+        for exc, status, code in [(TimeoutError("token"), 504, "timeout"),
+                                  (ConnectionError("secret"), 503, "temporary")]:
+            self.app.installation_token.side_effect = exc
+            with patch.object(discussions, "write") as write:
+                result = self.request(payload=payload)
+                write.assert_not_called()
+            self.assertEqual(result.status, status)
+            self.assertEqual(json.load(result), {"error": code})
 
 
 @unittest.skipUnless(yaml, "Install requirements.txt for article metadata tests")

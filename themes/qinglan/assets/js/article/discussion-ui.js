@@ -58,8 +58,8 @@ export function iconButton(path, label, action, cls) {
 
 // Use a disclosure with real links and buttons so Tab order and opening a
 // GitHub link in a new tab still work without custom keyboard emulation.
-export function options(label, items) {
-  const popup = el('span', 'qc-menu', ...items);
+export function options(label, createItems) {
+  const popup = el('span', 'qc-menu');
   const trigger = iconButton('M5 12h.01M12 12h.01M19 12h.01', label, () => {
     toggle(popup.hidden);
   }, 'qc-trigger');
@@ -69,6 +69,8 @@ export function options(label, items) {
     trigger.setAttribute('aria-expanded', String(open));
     popup.hidden = !open;
     if (open) {
+      // Most readers never open a row menu. Create only the actions they need.
+      if (!popup.childElementCount) popup.append(...createItems());
       popup.firstElementChild.focus({ preventScroll: true });
       popup.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     }

@@ -1,14 +1,29 @@
-import MarkdownIt from './vendor/markdown-it-15.2.2.mjs';
 import { codeBlock } from './comment-code.js';
 import { mathNode, mathRule } from './comment-math.js';
 
-// Parse tokens only. Preview and published comments share this allowlist;
-// neither Markdown HTML nor the renderer's HTML output ever enters the DOM.
 const maxNesting = 12;
-const parser = new MarkdownIt({ html: false, maxNesting, breaks: true });
-parser.validateLink = raw => !!webLink(raw);
-parser.inline.ruler.before('escape', 'qc_math', mathRule);
 const allowed = new Set('p ol ul li blockquote em strong s h1 h2 h3 h4 h5 h6 table thead tbody tr th td'.split(' '));
+let parser, loading;
+
+async function localParser() {
+  const source = document.querySelector('.scholar-comments')?.dataset.commentParser;
+  if (!/^\/js\/article\/comment-parser\.[a-f0-9]{64}\.js$/.test(source)) throw new Error('Missing comment parser');
+  return import(source);
+}
+
+// Share a single module request across all comments and previews. The parser
+// supplies tokens only; neither its HTML renderer nor raw HTML enters the DOM.
+export function prepareMarkdown(load = localParser) {
+  if (!loading) {
+    loading = load().then(({ default: MarkdownIt }) => {
+      const md = new MarkdownIt({ html: false, maxNesting, breaks: true });
+      md.validateLink = raw => !!webLink(raw);
+      md.inline.ruler.before('escape', 'qc_math', mathRule);
+      parser = md;
+    }).catch(() => { /* Keep the original source readable. */ });
+  }
+  return loading;
+}
 
 function add(parent, tag, cls) {
   const node = document.createElement(tag);
@@ -29,7 +44,10 @@ function link(parent, url) {
   const anchor = add(parent, 'a');
   anchor.href = url.href;
   anchor.rel = 'nofollow ugc noopener noreferrer';
-  anchor.target = '_blank';
+  if (typeof location !== 'undefined' && url.origin === location.origin &&
+    url.pathname === location.pathname && !url.search && url.hash.startsWith('#quote-')) {
+    anchor.className = 'qc-source';
+  } else anchor.target = '_blank';
   return anchor;
 }
 
@@ -142,13 +160,17 @@ function draw(parent, tokens, ctx) {
       else image(node, token, ctx);
     } else if (type === 'qc_math' || (type === 'fence' && token.info.trim() === 'math')) {
       const raw = token.markup && type === 'qc_math' ? token.markup : content;
-      node.append(++ctx.formulas <= 12 ? mathNode(content.trim(), raw, token.block) : raw);
+      node.append(++ctx.formulas <= 12 ? mathNode(content.trim(), raw, token.block, ctx.zh) : raw);
     } else if (type === 'fence' || type === 'code_block') {
       node.append(codeBlock(content.replace(/\n$/, ''), token.info, ctx.zh, ++ctx.snippets <= 8));
     } else if (nesting && allowed.has(tag)) {
       if (nesting < 0) { stack.pop(); continue; }
       const target = tag === 'table' ? add(node, 'div', 'qc-table') : node;
-      if (tag === 'table') target.tabIndex = 0;
+      if (tag === 'table') {
+        target.tabIndex = 0;
+        target.setAttribute('role', 'region');
+        target.setAttribute('aria-label', ctx.zh ? '表格' : 'Table');
+      }
       const child = add(target, tag);
       if (tag === 'ol') child.start = Number(token.attrGet('start')) || 1;
       if (tag === 'td' || tag === 'th') {
@@ -160,22 +182,46 @@ function draw(parent, tokens, ctx) {
   }
 }
 
+function formatted(text, zh) {
+  try {
+    const tokens = parser.parse(text, {});
+    const count = tokens.reduce((sum, t) => sum + 1 + (t.children?.length || 0), 0);
+    // At the parser's block nesting limit it can truncate the inner text.
+    if (count > 1800 || tokens.some(t => t.level >= maxNesting - 1 ||
+      t.children?.some(child => child.level > 16))) return;
+    const fragment = document.createDocumentFragment();
+    draw(fragment, tokens, { zh, formulas: 0, images: 0, snippets: 0 });
+    return fragment;
+  } catch { /* A single malformed comment shouldn't stop the discussion. */ }
+}
+
+// Ignore punctuation within bare URLs, but keep Markdown around links.
+function needsParser(text) {
+  if (/^(?: {4}|\t| {0,3}(?:>|(?:#{1,6}|[-+*]|\d{1,9}[.)])(?:\s|$)|(?:-+|=+)[ \t]*$))/m.test(text)) return true;
+  const prose = text.replace(/(^|[\s(（，、。:：])https?:\/\/[^\s<>"'，。！？、（）]+/gi, '$1');
+  if (/[`\\]|~~|\]\(|\]:|<https?:|&(?:#|[a-z]+;)/i.test(prose)) return true;
+  if (prose.includes('|') && /[\r\n]/.test(prose)) return true;
+  return ['$', '*', '_'].some(mark => prose.indexOf(mark) !== prose.lastIndexOf(mark));
+}
+
 export function renderMarkdown(text, zh = false) {
-  const fragment = document.createDocumentFragment();
-  // GitHub can hold longer legacy comments. Keep the full text readable when
-  // the input exceeds our parser/DOM budget, including sparse wide tables.
-  if (text.length <= 10000) {
-    try {
-      const tokens = parser.parse(text, {});
-      const count = tokens.reduce((sum, t) => sum + 1 + (t.children?.length || 0), 0);
-      // At the parser's block nesting limit it can truncate the inner text.
-      if (count <= 1800 && !tokens.some(t => t.level >= maxNesting - 1 || t.children?.some(child => child.level > 16))) {
-        draw(fragment, tokens, { zh, formulas: 0, images: 0, snippets: 0 });
-        return fragment;
-      }
-    } catch { /* A single malformed comment shouldn't stop the discussion. */ }
+  const withinBudget = text.length <= 10000;
+  const rich = withinBudget && needsParser(text);
+  if (rich && parser) {
+    const result = formatted(text, zh);
+    if (result) return result;
   }
-  const plain = document.createDocumentFragment();
-  add(plain, 'p', 'qc-plain').append(text);
-  return plain;
+  const fragment = document.createDocumentFragment();
+  const paragraph = add(fragment, 'p', 'qc-plain');
+  if (withinBudget && !rich) autoLinks(paragraph, text);
+  else paragraph.append(text);
+  if (rich && !parser) {
+    prepareMarkdown().then(() => {
+      // An edit, refresh or collapsed excerpt may already have replaced it.
+      if (!parser || !paragraph.isConnected) return;
+      const result = formatted(text, zh);
+      if (result) paragraph.replaceWith(result);
+    });
+  }
+  return fragment;
 }

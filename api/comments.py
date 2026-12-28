@@ -2,13 +2,14 @@
 
 from datetime import datetime, timezone
 from functools import lru_cache
+from http.client import HTTPException
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler
 from ipaddress import ip_address
 import json
 import os
 import re
-from secrets import compare_digest
+from secrets import compare_digest, token_hex
 from urllib.parse import parse_qs, urlsplit
 
 from server.comments import auth, discussions, limits
@@ -70,9 +71,25 @@ class handler(BaseHTTPRequestHandler):
                 pass
         return address
 
+    def installation_token(self):
+        try:
+            return self.app.installation_token()
+        except (OSError, HTTPException) as error:
+            raise discussions.upstream_error(error) from None
+
     def reply(self, status, data=None, *, redirect=None, cookies=()):
         body = json.dumps(data).encode() if data is not None else b""
         self.send_response(status)
+        if self.moderation:
+            # Only correlate with this response. No identifiers, IPs, paths,
+            # arbitrary payloads, cookies or upstream exception messages.
+            request_id = token_hex(12)
+            self.send_header("X-Comment-Request-ID", request_id)
+            try:
+                print(json.dumps({"action": self.moderation, "result": status, "request": request_id}),
+                      flush=True)
+            except OSError:
+                pass
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "private, no-store")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -89,6 +106,7 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def dispatch(self):
+        self.moderation = None
         try:
             self.app = auth.settings()
             if not self.app or self.headers.get("Host", "").lower() != self.app.host:
@@ -119,7 +137,7 @@ class handler(BaseHTTPRequestHandler):
             params.pop("path")
             limits.check("read", self.client_ip())
             token = self.app.unseal(auth.SESSION, self.cookies).get("token")
-            installation = self.app.installation_token()
+            installation = self.installation_token()
             try:
                 result = discussions.read(path, installation, token, **params)
             except discussions.DiscussionError as exc:
@@ -137,7 +155,7 @@ class handler(BaseHTTPRequestHandler):
             return self.reply(exc.status, {"error": exc.code}, cookies=cookies)
         except (CookieError, RecursionError):
             return self.reply(400, {"error": "invalid"})
-        except (OSError, ValueError, KeyError, TypeError, ImportError):
+        except (OSError, HTTPException, ValueError, KeyError, TypeError, ImportError):
             return self.reply(503, {"error": "unavailable"})
 
     do_GET = do_POST = dispatch
@@ -156,7 +174,7 @@ class handler(BaseHTTPRequestHandler):
                 raise ValueError("Login cancelled")
             session, ttl = self.app.exchange(params["code"], ticket["verifier"])
             cookies.append(_cookie(auth.SESSION, session, ttl))
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, HTTPException, ValueError, KeyError, TypeError):
             location += "?comments=auth-error"
         return self.reply(303, redirect=location + "#giscus-comments", cookies=cookies)
 
@@ -178,11 +196,13 @@ class handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": "invalid"})
         if payload.get("action") == "logout":
             return self.reply(200, {"ok": True}, cookies=[_cookie(auth.SESSION), _cookie(auth.LOGIN)])
+        if payload.get("action") in ("delete", "hide", "restore", "lock", "unlock"):
+            self.moderation = payload["action"]
         path = payload.get("path")
         if not isinstance(path, str) or path not in article_paths():
             return self.reply(404, {"error": "not-found"})
         token = self.app.unseal(auth.SESSION, self.cookies).get("token")
         if not token:
             return self.reply(401, {"error": "unauthorized"}, cookies=[_cookie(auth.SESSION)])
-        result = discussions.write(path, payload, self.app.installation_token(), token)
+        result = discussions.write(path, payload, self.installation_token(), token)
         return self.reply(200, {"ok": True, **result})
