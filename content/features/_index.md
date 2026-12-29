@@ -1,6 +1,6 @@
 ---
 title: "Features"
-description: "Explore Qingchen Yu’s interactive tools, starting with the City Spots route planner."
+description: "Plan a route with City Spots or find posts, moments and photographs with Site Search."
 type: "features"
 layout: "list"
 landscapeWeather: true

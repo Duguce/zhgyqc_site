@@ -4,8 +4,10 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { checkSearch } from './check-search.mjs';
 
 export async function checkBudget(build) {
+  await checkSearch(build);
   assert.ok(!(await readdir(build)).includes('xiaoman-studio'));
   const room = await readFile(join(build,'nest/index.html'),'utf8');
   assert.ok(!/<meta\b[^>]*\bdata-preview/.test(room) && !room.includes('127.0.0.1:1314'));

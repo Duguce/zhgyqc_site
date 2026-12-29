@@ -1,8 +1,5 @@
 @media (max-width: 760px) {
   :root { --header-height: 54px; --pad: 16px; }
-  .app-header h1 { font-size: 24px; }
-  .app-header a { font-size: 14px; gap: 5px; }
-  .app-header a svg { width: 18px; }
   .city-spots-shell {
     --sheet: 46%;
     grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) var(--sheet);

@@ -1,0 +1,18 @@
+.app-header {
+  height: var(--header-height);
+  padding: 0 var(--pad);
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  border-bottom: 1px solid var(--site-border);
+}
+.app-header a {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 42px; justify-self: start;
+  color: var(--site-ink-soft); text-decoration: none;
+}
+.app-header a:hover { text-decoration: underline; text-underline-offset: 5px; }
+.app-header h1 { font: italic 500 30px/1.1 var(--site-font-body); letter-spacing: -.03em; }
+.app-header .theme-toggle { justify-self: end; }
+@media (max-width: 760px) {
+  .app-header h1 { font-size: 24px; }
+  .app-header a { font-size: 14px; gap: 5px; }
+  .app-header a svg { width: 18px; }
+}

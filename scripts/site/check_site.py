@@ -57,14 +57,15 @@ def main():
     base = urlsplit(base_url)
     errors = set()
     check_url = local_checker(root, base_url, errors)
-    documents = inspect_site(root, base_url, errors, frameless=("features/city-spots/index.html", "nest/index.html", "nest/cascade/index.html"))
+    tools = ("features/city-spots/index.html", "features/search/index.html")
+    documents = inspect_site(root, base_url, errors, frameless=(*tools, "nest/index.html", "nest/cascade/index.html"))
 
     for relative, doc in documents.items():
         if not args.starter and relative.endswith("index.html") and (
                 relative in ("index.html", "nest/index.html", "stats/index.html", "photos/index.html")
                 or relative.startswith(("blogs/", "moments/", "features/"))):
             check_share(doc, relative, base_url, check_url, errors)
-        if relative in ("index.html", "features/city-spots/index.html") or relative.startswith(("blogs/", "moments/")):
+        if relative in ("index.html", *tools) or relative.startswith(("blogs/", "moments/")):
             expected_language = "zh-CN" if relative.startswith(("blogs/", "features/")) else "en"
             if not doc.attrs("html") or doc.attrs("html")[0].get("lang") != expected_language:
                 errors.add("{}: incorrect document language".format(relative))
@@ -84,7 +85,7 @@ def main():
         "photos/index.html", "tags/index.html", "categories/index.html",
     ]
     if not args.starter:
-        required_pages.extend(["stats/index.html", "features/index.html", "features/city-spots/index.html"])
+        required_pages.extend(["stats/index.html", "features/index.html", *tools])
         feed_count = check_feeds(root, base_url, documents, check_url, errors)
     for required in required_pages:
         if required not in documents:

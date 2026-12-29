@@ -16,6 +16,8 @@
     {{- $tile := $photo.Fill (printf "%dx630 %s jpg q94" (sub $stride 6) ($.focus | default "Center")) -}}
     {{- $layers = $layers | append (images.Overlay $tile (add 570 (mul $index $stride)) 0) -}}
   {{- end -}}
+{{- else if eq .kind "search" -}}
+  {{- $layers = $layers | append (images.Overlay (resources.Get "share/search.png") 570 0) -}}
 {{- else if eq .kind "features" -}}
   {{- $layers = $layers | append (images.Overlay (resources.Get "share/route.png") 570 0) -}}
 {{- else if eq .kind "nest" -}}

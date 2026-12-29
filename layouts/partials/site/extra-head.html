@@ -14,4 +14,15 @@
 <meta name="stats-started-at" content="{{ .Site.Params.analytics.startedAt }}">
 <meta name="stats-enabled" content="{{ .Site.Params.analytics.enabled }}">
 {{ end }}
+{{- with site.GetPage "/features/search" -}}
+  {{- $scripts := slice (resources.Get "site-search/shortcut.js") -}}
+  {{- $target := "js/search-shortcut.js" -}}
+  {{- if and $.IsPage (in (slice "blogs" "moments") $.Type) -}}
+    {{- /* Accept the handoff before the companion and the reader restore bookmarks. */ -}}
+    {{- $scripts = $scripts | append (resources.Get "site-search/passage.js") -}}
+    {{- $target = "js/search-passage.js" -}}
+  {{- end -}}
+  {{- $asset := $scripts | resources.Concat $target | minify | fingerprint -}}
+  <script defer data-search-url="{{ .RelPermalink }}" src="{{ $asset.RelPermalink }}" integrity="{{ $asset.Data.Integrity }}" crossorigin="anonymous"></script>
+{{- end -}}
 {{- partial "xiaoman/door.html" . -}}

@@ -1,0 +1,7 @@
+{{- /* Both standalone tools use the same centered header and theme control. */ -}}
+{{- $styles := slice (resources.Get "css/feature-header.css") -}}
+{{- range resources.Match (printf "%s/styles/*.css" .) -}}
+  {{- $styles = $styles | append . -}}
+{{- end -}}
+{{- $asset := $styles | resources.Concat (printf "css/%s.css" .) | minify | fingerprint -}}
+<link rel="stylesheet" href="{{ $asset.RelPermalink }}" integrity="{{ $asset.Data.Integrity }}" crossorigin="anonymous">

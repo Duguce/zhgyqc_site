@@ -1,0 +1,32 @@
+{{- /* Only index rendered article content. Preserve rows, paragraphs and
+       headings for snippets without pulling in navigation or comments. */ -}}
+{{- $html := replaceRE `(?is)<!--.*?-->|<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>` "" .Content -}}
+{{- $headings := slice -}}
+{{- range findRE `(?s)<h[1-6]\b[^>]*>.*?</h[1-6]>` $html -}}
+  {{- $headings = $headings | append (plainify . | htmlUnescape | replaceRE `^\s+|\s+$` "") -}}
+{{- end -}}
+{{- /* plainify collapses whitespace, so mark block boundaries before stripping tags. */ -}}
+{{- $text := replaceRE `</t[dh]>` " " $html -}}
+{{- $text = replaceRE `</(p|li|tr|h[1-6]|figcaption|pre)>|<br\s*/?>` "\u001e" $text -}}
+{{- $text = plainify $text | htmlUnescape | replaceRE `[\t ]+` " " | replaceRE `\s*\x1e[\s\x1e]*` "\n" | replaceRE `^\s+|\s+$` "" -}}
+{{- $moment := eq .Type "moments" -}}
+{{- $extra := slice -}}
+{{- if $moment -}}
+  {{- /* plainify preserves figure captions but drops alt attributes. */ -}}
+  {{- $extra = slice .Params.cover_alt .Params.cover_caption -}}
+  {{- range findRE `<img\s[^>]*>` $html -}}
+    {{- with index (findRE `\salt="[^"]+"` . 1) 0 -}}
+      {{- $extra = $extra | append (index (split . "\"") 1 | htmlUnescape) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $summary := or .Params.summary .Description .Params.cover_caption .Summary -}}
+{{- $item := dict "type" (cond $moment "moment" "blog") "url" .RelPermalink "title" .Title
+  "date" (.Date.Format "2006-01-02") "author" (.Params.author | default "") "sections" $headings
+  "summary" (plainify $summary | htmlUnescape | replaceRE `\s+` " " | replaceRE `^ | $` "" | truncate 120) "body" $text
+  "keywords" (partial "search/keywords.html" (dict "entry" . "extra" $extra)) -}}
+{{- with and $moment .Params.cover -}}
+  {{- $image := partial "media/image.html" (dict "page" $ "src" .) -}}
+  {{- $item = merge $item (dict "thumb" (partial "search/thumb.html" $image)) -}}
+{{- end -}}
+{{- return $item -}}

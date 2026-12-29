@@ -1,0 +1,2 @@
+{{- /* Reuse the site's responsive WebP size, never the source image. */ -}}
+{{- return (.Resize (printf "%dx webp q82" (int (math.Min 480 .Width)))).RelPermalink -}}

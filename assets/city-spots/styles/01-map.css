@@ -28,19 +28,6 @@ button:focus-visible, a:focus-visible, #route-mode label:has(:focus-visible) {
 }
 [hidden], .is-hidden { display: none !important; }
 .icon { width: 19px; height: 19px; flex-shrink: 0; }
-.app-header {
-  height: var(--header-height);
-  padding: 0 var(--pad);
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
-  border-bottom: 1px solid var(--site-border);
-}
-.app-header a {
-  display: inline-flex; align-items: center; gap: 10px; min-height: 42px; justify-self: start;
-  color: var(--site-ink-soft); text-decoration: none;
-}
-.app-header a:hover { text-decoration: underline; text-underline-offset: 5px; }
-.app-header h1 { font: italic 500 30px/1.1 var(--site-font-body); letter-spacing: -.03em; }
-.app-header .theme-toggle { justify-self: end; }
 .city-spots-shell {
   display: grid; grid-template-columns: minmax(0, 1fr) clamp(374px, 32vw, 468px);
   height: calc(100vh - var(--header-height));

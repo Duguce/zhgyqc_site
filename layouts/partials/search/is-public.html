@@ -1,0 +1,4 @@
+{{- /* Apply this to source pages as well as to their gallery photos, including
+       local previews that render drafts, scheduled or expired posts. */ -}}
+{{- return (not (or .Draft .Params.hideFromArchive .Params.hideFromSearch
+  (gt .PublishDate now) (and (not .ExpiryDate.IsZero) (le .ExpiryDate now)))) -}}

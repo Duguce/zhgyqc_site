@@ -1,0 +1,36 @@
+.summary, #result-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.summary { padding-top: 12px; color: var(--site-muted); font-size: 14px; }
+#share { width: 44px; margin-right: -6px; }
+#share:hover { border-radius: 50%; background: var(--site-accent-wash); }
+#copy-url { width: 100%; border-bottom: 1px solid var(--site-accent); font-size: 16px; padding: 8px 0; }
+#empty { text-align: center; padding: 9vh 0; }
+#empty > svg { width: 60px; color: var(--site-accent); margin-bottom: 20px; }
+#empty p { margin: 8px 0; color: var(--site-muted); }
+#results > * { padding-block: 24px; }
+#results > * + * { border-top: 1px solid var(--site-border); }
+.primary {
+  display: flex; gap: 22px; text-decoration: none; color: inherit;
+  overflow-wrap: anywhere; scroll-margin-block: 158px 14px;
+}
+.primary:hover h2, .primary:focus-visible h2 { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.primary img { flex: none; display: block; width: 138px; height: 96px; border-radius: 4px; object-fit: cover; }
+.meta { color: var(--site-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.result h2 { margin-top: 5px; font: 600 23px/1.34 var(--site-font-body); letter-spacing: -.015em; }
+.excerpt { margin-top: 7px; font-size: 15px; color: var(--site-ink-soft); line-height: 1.7; }
+mark { background: rgba(218, 170, 75, .26); color: inherit; border-radius: 2px; }
+/* Share a row height for landscapes and portraits without cropping the prints. */
+.photographs {
+  --print-height: 198px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 20px;
+}
+.print-pair { display: contents; }
+.photo {
+  min-width: 0;
+  flex: var(--ratio) 1 calc(var(--ratio) * var(--print-height));
+  max-width: min(100%, calc(var(--ratio) * 330px));
+}
+.photo .primary { flex-direction: column; gap: 10px; }
+.photo img { width: 100%; height: auto; aspect-ratio: var(--ratio); object-fit: contain; }
+.photo h2 { font: 500 15px/1.45 var(--site-font-ui); margin-top: 3px; letter-spacing: 0; }

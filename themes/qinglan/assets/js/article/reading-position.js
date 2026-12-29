@@ -47,7 +47,7 @@
 
   let restoring;
   let restoredHeight;
-  let anchored = !!location.hash;
+  let anchored = !!location.hash || body.hasAttribute('data-search-visit');
   function stop() {
     restoring?.disconnect();
     restoring = null;

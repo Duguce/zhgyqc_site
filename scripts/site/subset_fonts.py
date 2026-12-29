@@ -45,7 +45,7 @@ def characters(site):
     common = set()
     for file in [*ROOT.glob("layouts/**/*.html"), *THEME.glob("layouts/**/*.html"),
                  THEME / "assets/js/article/scholar-article.js"]:
-        if file.name != "city-spots.html":  # Standalone app with system fonts.
+        if file.name not in ("city-spots.html", "search.html"):  # Standalone tools use system fonts.
             common.update(SC.findall(file.read_text(encoding="utf-8")))
     listing, article = set(), set()
     for file in site.rglob("*.html"):

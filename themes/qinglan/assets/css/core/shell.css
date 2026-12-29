@@ -338,3 +338,4 @@ body.home-page .content {
   margin-top: 1.5rem;
   font: 500 .925rem/2 var(--site-font-ui);
 }
+.not-found a + a { margin-inline-start: 1.25rem; }

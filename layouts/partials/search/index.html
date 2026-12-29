@@ -1,0 +1,17 @@
+{{- /* Build from published sources, never from generated pages, raw attachments
+       or the paginated lists. Use the same section switches as the site. */ -}}
+{{- $sections := partialCached "site/sections.html" site -}}
+{{- $documents := slice -}}
+{{- range slice $sections.blogs $sections.moments -}}
+  {{- with . -}}
+    {{- range .RegularPages.ByDate.Reverse -}}
+      {{- if not (partial "search/is-public.html" .) -}}{{ continue }}{{- end -}}
+      {{- $documents = $documents | append (partial "search/article.html" .) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- with $sections.photos -}}
+  {{- $documents = $documents | append (partial "search/photos.html" .) -}}
+{{- end -}}
+{{- $index := dict "documents" $documents "synonyms" (site.Data.search.synonyms | default slice) -}}
+{{- return (resources.FromString "search/index.json" (jsonify $index) | fingerprint) -}}

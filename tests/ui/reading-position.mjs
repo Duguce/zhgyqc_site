@@ -24,8 +24,30 @@ export async function checkReadingPosition(page, site) {
   await page.waitForFunction(key => localStorage.getItem(key), key, { timeout: 3000 });
   const mark = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
 
-  await page.goto(index);
-  await open('#步骤');
+  // A lookup opens once, without losing a bookmark or writing the query in the URL.
+  const passage = 'site-search.passage.v1';
+  const lookup = async (terms, suffix = '', saved = Date.now()) => {
+    await page.goto(index);
+    await page.evaluate(([key, record]) => sessionStorage.setItem(key, JSON.stringify(record)),
+      [passage, { path, terms, saved }]);
+    await page.goto(site + path + suffix, { referer: site + '/features/search/' });
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await page.evaluate(key => sessionStorage.getItem(key), passage), null);
+  };
+  await lookup(['删除匿名用户']);
+  assert.equal(page.url(), site + path);
+  await page.waitForFunction(() => CSS.highlights?.has('search-passage') ||
+    document.querySelector('.scholar-search-hit'), null, { timeout: 2000 });
+  const hit = await page.getByText('删除匿名用户', { exact: false }).boundingBox();
+  assert.ok(hit.y > 0 && hit.y < 700);
+  await page.waitForTimeout(600);
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), key), JSON.stringify(mark));
+  await lookup([]);
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  await lookup(['删除匿名用户'], '', 1);
+  await aligned(heading);
+
+  await lookup(['删除匿名用户'], '#步骤');
   await aligned('步骤');
   assert.equal(await page.evaluate(key => localStorage.getItem(key), key), JSON.stringify(mark));
 

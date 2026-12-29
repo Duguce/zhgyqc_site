@@ -188,8 +188,8 @@
 .scholar-quote-status { bottom: 2rem; left: 50%; transform: translateX(-50%); width: max-content; max-width: 80vw; }
 .scholar-quote-copy { display: grid; gap: .6rem; margin-block: 1rem; font: .875rem var(--site-font-ui); }
 .scholar-quote-copy textarea { background: var(--site-surface); color: inherit; width: 100%; min-height: 6rem; }
-::highlight(passage) { background-color: color-mix(in srgb, var(--site-accent) 24%, transparent); }
-.scholar-quoted { background-color: var(--site-accent-wash); }
+::highlight(passage), ::highlight(search-passage) { background-color: color-mix(in srgb, var(--site-accent) 24%, transparent); }
+.scholar-quoted, .scholar-search-hit { background-color: var(--site-accent-wash); }
 .scholar-comments [data-loading-message]:not([hidden]) { display: flex; align-items: center; min-height: 6rem; }
 @media (pointer: coarse) { .scholar-quote { min-height: 44px; } }
 @media print { .scholar-quote, .scholar-quote-status, .scholar-quote-copy { display: none !important; } }

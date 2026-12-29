@@ -4,5 +4,8 @@
   <h1>Page not found</h1>
   <p>The link may be outdated, or the page may have moved.</p>
   <a href="{{ .Site.Home.RelPermalink }}">Back to home <span aria-hidden="true">→</span></a>
+  {{ with site.GetPage "/features/search" }}
+  <a href="{{ .RelPermalink }}">Search the site <span aria-hidden="true">→</span></a>
+  {{ end }}
 </main>
 {{ end }}

@@ -1,0 +1,15 @@
+{{- /* Only public, descriptive fields. Never serialize a page's full front
+       matter, photo settings, original filenames or EXIF. */ -}}
+{{- $p := .entry.Params -}}
+{{- $fields := slice $p.tags $p.categories $p.keywords $p.location $p.gallery.location $p.gallery.title $p.gallery.keywords .extra -}}
+{{- $words := slice -}}
+{{- range $fields -}}
+  {{- $values := . -}}
+  {{- if not (reflect.IsSlice .) }}{{ $values = slice . }}{{ end -}}
+  {{- range $values -}}
+    {{- if or (not .) (reflect.IsMap .) (reflect.IsSlice .) }}{{ continue }}{{ end -}}
+    {{- /* Numeric tags such as 2025 are valid keywords too. */ -}}
+    {{- with trim (string .) " \t\n\r" }}{{ $words = $words | append . }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return (uniq $words) -}}

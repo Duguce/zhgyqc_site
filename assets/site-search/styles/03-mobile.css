@@ -1,0 +1,46 @@
+@media (max-width: 760px) {
+  :root { --header-height: 54px; --pad: 16px; }
+  .illustration { height: clamp(124px, 20dvh, 186px); }
+  .search-art { width: 166px; }
+  .lookup, .active .lookup { padding-top: 14px; }
+  .filters {
+    margin-top: 8px; justify-content: safe center; overflow-x: auto; gap: clamp(14px, 6vw, 36px);
+  }
+  .filters button { flex: none; gap: 4px; }
+  .filters button:focus-visible { outline-offset: -2px; }
+  form { height: 50px; }
+  form button { width: 44px; flex: none; }
+  form button svg { width: 18px; }
+  #query { font-size: 16px; margin-right: 0; }
+  #discover { margin-top: 24px; }
+  #topics { column-gap: 28px; }
+  .primary { gap: 14px; scroll-margin-top: 132px; }
+  .primary img { width: 90px; height: 76px; }
+  .result h2 { font-size: 20px; }
+  .photo img { width: 100%; height: auto; }
+  .photo h2, .excerpt { font-size: 14px; }
+  #recent li button:first-child { min-width: 44px; }
+  .app-header .theme-toggle, .app-header a { min-height: 44px; min-width: 44px; }
+  #fallback nav a { display: inline-flex; align-items: center; min-height: 44px; }
+  .meta { font-size: 12px; }
+  #results > * { padding-block: 18px; }
+  .summary { padding-top: 6px; }
+  .summary, #result-actions { gap: 8px; }
+}
+@media (max-width: 540px) {
+  main.compact .illustration { height: 0; opacity: 0; }
+  .photographs { gap: 20px; }
+  .print-pair { display: flex; width: 100%; gap: 14px; }
+  .photo { flex-basis: 0; }
+  .photo:only-child { flex-grow: 1; }
+}
+@media (max-width: 365px) {
+  :root { --pad: 12px; }
+  .app-header h1 { font-size: 22px; }
+}
+@media (max-height: 570px) {
+  :root { --header-height: 44px; }
+  .illustration { display: none; }
+  .active .lookup { position: static; }
+  #discover { margin-top: 12px; }
+}

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="{{ (partial "site/language.html" .).code }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ .Title }}</title>
+  {{ partial "site/theme-bootstrap.html" . }}
+  {{ partial "share/page.html" . }}
+  {{ partial "stylesheet.html" "css/core/tokens.css" }}
+  {{ partial "stylesheet.html" "css/core/theme.css" }}
+  {{ with resources.Get "fonts/SourceSerif4-italic-latin.woff2" | fingerprint }}
+  <style>
+    @font-face {
+      font-family: "Source Serif 4"; font-style: italic; font-weight: 400 700;
+      font-display: swap; src: url("{{ .RelPermalink }}") format("woff2");
+    }
+  </style>
+  {{ end }}
+  {{ partial "site/tool-styles.html" "site-search" }}
+  {{ partial "script.html" "js/core/theme.js" }}
+  <link rel="icon" href="{{ site.Params.favicon | strings.TrimPrefix "/" | relURL }}">
+  {{ partial "xiaoman/door.html" . }}
+</head>
+<body>
+  {{ partial "site/tool-header.html" . }}
+  {{ $index := partial "search/index.html" . }}
+  <main id="search" data-index="{{ $index.RelPermalink }}">
+    <div id="search-ui" hidden>
+      <div class="illustration">{{ partial "site/feature-previews/search.html" . }}</div>
+      <div class="lookup">
+        <form role="search" autocomplete="off">
+          <button type="submit" aria-label="搜索"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7.25"/><path d="m15.5 15.5 6 6"/></svg></button>
+          <input type="search" id="query" aria-label="搜索文章、随记和照片" maxlength="120" placeholder="搜索文章、随记和照片…" autocomplete="off" spellcheck="false" enterkeyhint="search">
+          <button id="clear" type="button" aria-label="清空搜索" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+        </form>
+        <div class="filters" role="group" aria-label="内容类型">
+          {{ range slice (slice "all" "全部") (slice "blog" "文章") (slice "moment" "随记") (slice "photo" "摄影") }}
+          <button data-type="{{ index . 0 }}" aria-pressed="{{ eq (index . 0) "all" }}">{{ index . 1 }}<span></span></button>
+          {{ end }}
+        </div>
+      </div>
+      <div id="discover">
+        <section id="recent" hidden>
+          <div class="group-title"><h2>最近搜索</h2><button id="forget">清空</button></div>
+          <ul></ul>
+        </section>
+        <section id="explore" hidden>
+          <div class="group-title"><h2>探索内容</h2></div>
+          <div id="topics">
+            {{ range slice "秋天" "阅读书单" "北京" "机器学习" "城市漫步" "月亮" }}
+            <button>{{ . }}<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 13 13 3M4 3h9v9"/></svg></button>
+            {{ end }}
+          </div>
+        </section>
+      </div>
+      <div id="matches" hidden>
+        <div class="summary">
+          <span id="count"></span>
+          <div id="result-actions">
+            <select aria-label="结果排序" id="sort">
+              <option value="relevance">相关程度</option>
+              <option value="newest">最新发布</option>
+              <option value="oldest">最早发布</option>
+            </select>
+            <button id="share" title="复制搜索链接" aria-label="复制搜索链接">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 14 4-4m-7.5.5-2 2a5 5 0 0 0 7 7l2-2m-3-11 2-2a5 5 0 0 1 7 7l-2 2"/></svg>
+            </button>
+          </div>
+        </div>
+        <input id="copy-url" readonly aria-label="手动复制搜索链接" hidden>
+        <button id="suggestion" hidden></button>
+        <div id="empty" hidden>
+          <svg aria-hidden="true" viewBox="0 0 64 64"><path d="M10 6h30l10 10v9M40 6v10h10M10 6v47h15M18 18h12m-12 7h9"/><circle cx="40" cy="40" r="13"/><path d="m49 49 9 9"/></svg>
+          <h2>没有找到相关内容</h2>
+          <p>试试其他关键词，或减少筛选条件。</p>
+          <button id="reset">清除筛选</button>
+        </div>
+        <div id="results"></div>
+      </div>
+      <span id="announce" class="visually-hidden" role="status"></span>
+    </div>
+    <section id="fallback">
+      <h2 id="message">浏览站内内容</h2>
+      <button id="retry" hidden>重新加载</button>
+      <nav aria-label="站内目录">
+        {{ range slice "/blogs" "/moments" "/photos" }}
+          {{ with site.GetPage . }}<a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ end }}
+        {{ end }}
+      </nav>
+    </section>
+  </main>
+  {{- $script := resources.Get "site-search/search.js" | js.Build (dict "targetPath" "js/site-search.js" "minify" true "target" "es2020") | fingerprint -}}
+  <script defer src="{{ $script.RelPermalink }}" integrity="{{ $script.Data.Integrity }}" crossorigin="anonymous"></script>
+</body>
+</html>

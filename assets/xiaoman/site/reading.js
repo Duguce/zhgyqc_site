@@ -41,7 +41,7 @@ export function trackReading(memory, entry) {
     memory.bookmark(entry, position);
   }
   function schedule() {
-    if (restoring) return;
+    if (restoring || body.hasAttribute('data-search-visit')) return;
     dirty = true;
     clearTimeout(timer);
     timer = setTimeout(save, 240);
@@ -84,7 +84,7 @@ export function trackReading(memory, entry) {
   // A short post may already fit on screen. Give the reader time to
   // leave before treating a visible, full article as complete.
   if (distance() <= 1) setTimeout(() => {
-    if (!document.hidden && distance() <= 1) {
+    if (!document.hidden && !body.hasAttribute('data-search-visit') && distance() <= 1) {
       started = dirty = true;
       save();
     }

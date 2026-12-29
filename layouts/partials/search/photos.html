@@ -1,0 +1,58 @@
+{{- /* The gallery owns visibility, deduplication and permanent fragment IDs.
+       Selected series add context to existing records, not extra results. */ -}}
+{{- $photos := partial "gallery/collect.html" . -}}
+{{- $book := partial "gallery/series.html" (dict "page" . "photos" $photos) -}}
+{{- $series := newScratch -}}
+{{- range $book.series -}}
+  {{- $info := .info -}}
+  {{- range .prints -}}{{ $series.Set .id $info }}{{- end -}}
+{{- end -}}
+{{- /* Match captions and alt text to the exact image. The cover caption
+       belongs only to the cover, not every photograph in a Moment. */ -}}
+{{- $figures := newScratch -}}
+{{- with (partialCached "site/sections.html" site).moments -}}
+  {{- range $entry := .RegularPages -}}
+    {{- if not (partial "search/is-public.html" $entry) -}}{{ continue }}{{- end -}}
+    {{- $html := replaceRE `(?is)<!--.*?-->|<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>` "" $entry.Content -}}
+    {{- range findRE `(?s)<figure\b[^>]*>.*?</figure>` $html -}}
+      {{- $src := index (findRE `\sdata-full-src="[^"]+"` . 1) 0 | default (index (findRE `\ssrc="[^"]+"` . 1) 0) -}}
+      {{- if not $src }}{{ continue }}{{ end -}}
+      {{- $path := index (split $src "\"") 1 | htmlUnescape | strings.TrimPrefix $entry.RelPermalink | strings.TrimPrefix "./" -}}
+      {{- $caption := index (findRE `(?s)<figcaption\b[^>]*>.*?</figcaption>` . 1) 0 | default "" -}}
+      {{- $alt := "" -}}
+      {{- with index (findRE `\salt="[^"]+"` . 1) 0 }}{{ $alt = index (split . "\"") 1 | htmlUnescape }}{{ end -}}
+      {{- $figures.Set (path.Join $entry.File.Dir $path) (dict "alt" $alt "caption" (plainify $caption | htmlUnescape | replaceRE `^\s+|\s+$` "")) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $items := slice -}}
+{{- range $photos -}}
+  {{- if not (partial "search/is-public.html" .entry) -}}{{ continue }}{{- end -}}
+  {{- $figure := $figures.Get .path | default dict -}}
+  {{- $group := $series.Get .id | default dict -}}
+  {{- $extra := slice $group.title $group.place $group.period $figure.alt -}}
+  {{- $summary := $figure.caption -}}
+  {{- if eq .entry.Section "moments" -}}
+    {{- $extra = $extra | append .entry.Title -}}
+    {{- if eq .resource.Name (strings.TrimPrefix "./" (.entry.Params.cover | default "")) -}}
+      {{- $extra = $extra | append .entry.Params.cover_alt -}}
+      {{- $summary = $summary | default .entry.Params.cover_caption -}}
+    {{- end -}}
+    {{- $summary = or $summary $group.title .entry.Title -}}
+  {{- else -}}
+    {{- $extra = $extra | append (humanize .id) -}}
+    {{- $summary = or .entry.Params.caption .entry.Description $group.title -}}
+  {{- end -}}
+  {{- $keywords := partial "search/keywords.html" (dict "entry" .entry "extra" $extra) -}}
+  {{- /* A walk can include both day and night. Trust an explicit description
+         of the individual shot over a conflicting album tag. */ -}}
+  {{- if findRE `(?i)\b(daylight|daytime)\b|白天|日间` (printf "%s %s" .alt ($summary | default "")) -}}
+    {{- $keywords = complement (slice "Night View" "Night Sky" "夜景" "夜空") $keywords -}}
+  {{- end -}}
+  {{- $image := .resource -}}
+  {{- with .trim }}{{ $image = $image.Crop (printf "%dx%d Top" $image.Width (int (mul $image.Height (sub 1 .)))) }}{{ end -}}
+  {{- $items = $items | append (dict "type" "photo" "url" (printf "%s#%s" $.RelPermalink .id)
+    "title" .alt "date" (index (split .sortDate "T") 0) "summary" ($summary | default "")
+    "keywords" $keywords "thumb" (partial "search/thumb.html" $image) "ratio" (div (float $image.Width) $image.Height)) -}}
+{{- end -}}
+{{- return $items -}}

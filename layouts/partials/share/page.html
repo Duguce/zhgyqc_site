@@ -44,7 +44,12 @@
   {{- end -}}
 {{- else if eq $kind "features" -}}
   {{- $caption = .Params.subtitle | default $caption -}}
-  {{- $alt = "An illustrated route through Beijing’s Palace Museum, Jingshan and Beihai." -}}
+  {{- if eq .Layout "search" -}}
+    {{- $kind = "search" -}}
+    {{- $alt = "A magnifying glass over an open book and a mountain photograph." -}}
+  {{- else -}}
+    {{- $alt = "An illustrated route through Beijing’s Palace Museum, Jingshan and Beihai." -}}
+  {{- end -}}
 {{- end -}}
 {{- $description = or $description site.Params.description | plainify | htmlUnescape | replaceRE `\s+` " " | replaceRE `^ | $` "" | truncate 150 -}}
 {{- $id := $kind -}}
