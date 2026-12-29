@@ -4,13 +4,13 @@ Qinglan fonts and icons
 These fonts use the SIL Open Font License 1.1 independently of the site's
 content license. Each license is included in this directory.
 
-Typeface           Version    License file
------------------  ---------  ---------------------
-Source Serif 4     4.004      sourceserif4-OFL.txt
-JetBrains Mono     2.211      jetbrainsmono-OFL.txt
-Noto Sans SC       2.004      notosanssc-OFL.txt
-Noto Serif SC      2.003      notoserifsc-OFL.txt
-Font Awesome       4.7.0      fontawesome-OFL.txt
+                  Typeface       Version         License file
+             -----------------  ---------  -----------------------
+               Source Serif 4     4.004      sourceserif4-OFL.txt
+               JetBrains Mono     2.211     jetbrainsmono-OFL.txt
+                Noto Sans SC      2.004       notosanssc-OFL.txt
+               Noto Serif SC      2.003      notoserifsc-OFL.txt
+                Font Awesome      4.7.0      fontawesome-OFL.txt
 
 Latin and Greek
 ---------------
