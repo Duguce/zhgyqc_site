@@ -34,12 +34,16 @@ export const ui = {
   optimizeRouteButton: document.getElementById("optimize-route"),
   exportRouteImageButton: document.getElementById("export-route-image"),
   routeInfo: document.getElementById("route-info"),
-  routeMode: document.getElementById("route-mode")
+  routeMode: document.getElementById("route-mode"),
+  loop: document.getElementById("plan-loop"),
+  duration: document.getElementById("plan-duration"),
+  sort: document.getElementById("plan-sort")
 };
 
 // Only values shared across map, places, directions and view live here.
 // Pending markers and request versions stay with the operation that owns them.
 export const state = {
+  mode: "plan",
   ready: false,
   switchingCity: false,
   exporting: false,
@@ -56,6 +60,8 @@ export const state = {
     center: cityCatalog.beijing.center
   },
   pinnedPlaces: [],
+  loop: false,
+  orderUndo: null,
   results: [],
   isRouteActive: false,
   transportMode: "driving"
@@ -63,19 +69,22 @@ export const state = {
 
 export function canExportRoute() {
   return state.ready && !state.switchingCity && !state.exporting &&
-    state.isRouteActive && routeProgress(state.pinnedPlaces).complete;
+    state.isRouteActive && routeProgress(state.pinnedPlaces, state.loop).complete;
 }
 
 export function syncRouteActions() {
   const blocked = !state.ready || state.switchingCity;
-  const pending = state.isRouteActive && routeProgress(state.pinnedPlaces).loading > 0;
+  const progress = routeProgress(state.pinnedPlaces, state.loop);
+  const pending = state.isRouteActive && progress.loading > 0;
   ui.chooseCityButton.disabled = blocked;
+  document.getElementById("locate").disabled = blocked;
+  for (const button of document.querySelectorAll(".city-modes button")) button.disabled = blocked;
   ui.clearPinsButton.disabled = blocked || !state.pinnedPlaces.length;
   ui.undoClearButton.disabled = blocked;
   ui.optimizeRouteButton.disabled = blocked || state.pinnedPlaces.length < 2 || pending;
   document.getElementById("plan-label").textContent = pending ? "规划中…" : state.isRouteActive ? "重新生成" : "生成路线";
   ui.optimizeRouteButton.setAttribute("aria-busy", String(pending));
-  const planned = state.isRouteActive && routeProgress(state.pinnedPlaces).complete;
+  const planned = state.isRouteActive && progress.complete;
   ui.optimizeRouteButton.classList.toggle("primary", !planned);
   ui.exportRouteImageButton.classList.toggle("primary", planned);
   ui.exportRouteImageButton.disabled = !canExportRoute();

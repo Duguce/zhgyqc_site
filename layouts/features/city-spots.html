@@ -24,7 +24,13 @@
   </head>
   <body>
     {{ partial "site/tool-header.html" . }}
-    <main class="city-spots-shell" data-sheet="half">
+    {{ $bundles := newScratch }}
+    {{ range slice "wander" "meet" "cards" }}
+      {{ $asset := resources.Get (printf "city-spots/%s.js" .) | js.Build (dict "targetPath" (printf "js/city-%s.js" .) "format" "esm" "minify" true "target" "es2020") | fingerprint }}
+      {{ $bundles.Set . $asset.RelPermalink }}
+    {{ end }}
+    <main class="city-spots-shell" data-sheet="half" data-workspace="plan"
+          data-wander="{{ $bundles.Get "wander" }}" data-meet="{{ $bundles.Get "meet" }}" data-cards="{{ $bundles.Get "cards" }}">
       <section class="city-spots-map-shell" aria-label="城市地图">
         <div id="city-spots-map"></div>
         <div class="map-cover">
@@ -49,14 +55,28 @@
         </div>
       </section>
 
-      <aside class="city-spots-panel" aria-label="路线规划">
+      <aside class="city-spots-panel" aria-label="城市出行">
         <button id="sheet-handle" aria-controls="itinerary" aria-expanded="true" aria-label="展开路线面板"></button>
+        <div class="city-modes" role="group" aria-label="出行模式">
+          <button type="button" data-workspace="plan" aria-controls="itinerary" aria-pressed="true">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="17" r="3"/><circle cx="19" cy="7" r="3"/><path d="M8 17h9a2.5 2.5 0 0 0 0-5H7a2.5 2.5 0 0 1 0-5h9"/></svg>路线规划
+          </button>
+          <button type="button" data-workspace="wander" aria-controls="wander-panel" aria-pressed="false">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m16.5 7.5-3 6-6 3 3-6z"/></svg>城市漫游
+          </button>
+          <button type="button" data-workspace="meet" aria-controls="meet-panel" aria-pressed="false">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M15 5a3.5 3.5 0 0 1 0 6.5M17 14c3 .5 5 2 5 6"/></svg>相约见面
+          </button>
+        </div>
         <div class="lookup">
           <div class="search-row">
             <button id="choose-city" aria-expanded="false" aria-controls="city-picker" disabled>
               <span id="stat-city">北京</span><span data-icon="down"></span>
             </button>
             <input id="poi-keyword" aria-label="搜索地点" placeholder="搜索地点或景点" type="search" enterkeyhint="search" autocomplete="off" disabled>
+            <button id="locate" aria-label="使用当前位置" title="使用当前位置" type="button" disabled>
+              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.25"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+            </button>
             <button id="search-poi" data-icon="search" aria-label="搜索地点" title="搜索地点" disabled></button>
           </div>
           <div id="city-picker" hidden>
@@ -65,7 +85,7 @@
               <button id="apply-city" disabled>切换城市</button>
             </div>
             <div id="quick-cities" role="group" aria-label="常用城市"></div>
-            <small>切换城市会清空当前路线</small>
+            <small>切换城市会清空三种模式的当前行程</small>
           </div>
           <div class="feedback">
             <span id="map-status" role="status"></span>
@@ -73,7 +93,7 @@
           </div>
         </div>
         <div id="itinerary">
-          <div class="panel-scroll">
+          <div class="panel-scroll" role="region" aria-label="路线与搜索结果" tabindex="0">
             <section class="results" aria-label="搜索结果">
               <div class="section-title">
                 <h2>搜索结果</h2>
@@ -87,12 +107,23 @@
             </div>
             <fieldset id="route-mode" class="is-hidden">
               <legend class="visually-hidden">统一设置所有路段的交通方式</legend>
-              {{ range slice (slice "driving" "驾车") (slice "walking" "步行") (slice "riding" "骑行") }}
+              {{ range slice (slice "driving" "驾车") (slice "walking" "步行") (slice "riding" "骑行") (slice "transit" "公交") }}
                 <label><input type="radio" name="route-mode" value="{{ index . 0 }}" {{ if eq (index . 0) "driving" }}checked{{ end }}>
                   <span data-icon="{{ index . 0 }}"></span>{{ index . 1 }}</label>
               {{ end }}
             </fieldset>
+            <div id="plan-options" hidden>
+              <label><input type="checkbox" id="plan-loop">返回起点</label>
+              <button id="plan-duration" type="button" aria-expanded="false" aria-controls="pinned-places">
+                <span data-icon="clock"></span>停留时间
+              </button>
+              <button id="plan-sort" type="button" title="固定起点，按站间直线距离减少绕行">智能排序</button>
+            </div>
             <ol id="pinned-places"></ol>
+            <div id="plan-handoff" hidden>
+              <button id="from-plan-wander" type="button">从起点漫游</button>
+              <button id="from-plan-meet" type="button">设为会面出发点</button>
+            </div>
           </div>
           <div class="route-actions">
             <div id="route-info" class="is-hidden"></div>
@@ -101,6 +132,9 @@
             <button id="clear-pins" disabled>清空</button>
           </div>
         </div>
+        <div id="mode-results"></div>
+        <section class="mode-panel" id="wander-panel" aria-label="城市漫游" hidden></section>
+        <section class="mode-panel" id="meet-panel" aria-label="相约见面" hidden></section>
       </aside>
     </main>
 

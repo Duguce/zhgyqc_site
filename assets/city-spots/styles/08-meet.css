@@ -1,0 +1,58 @@
+.meet-heading, .meet-person, .meet-name {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+}
+.meet-heading { justify-content: space-between; margin-bottom: 6px; }
+.meet-heading .mode-label { margin: 0; }
+.meet-person { border-bottom: 1px solid var(--site-border-soft); gap: 4px; }
+.meet-person [data-meet-origin] {
+  flex: 1; min-width: 0; min-height: 48px; padding: 2px 4px;
+  justify-content: flex-start; gap: 10px;
+}
+.meet-person [data-meet-origin][aria-pressed="true"] { background: var(--site-accent-wash); }
+.meet-person [data-meet-origin] span:last-child, .meet-from {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.meet-letter {
+  flex-shrink: 0; display: grid; width: 25px; height: 25px; place-items: center;
+  color: white; font-size: 13px; font-weight: 600; border-radius: 50%;
+}
+.meet-mode { display: flex; position: relative; align-items: center; }
+.meet-mode select {
+  border: 0; appearance: none; border-radius: var(--site-radius); color: var(--site-ink-soft);
+  background: transparent; cursor: pointer; font: inherit; font-size: 14px; height: 44px;
+  padding: 0 23px 0 6px; text-align-last: right;
+}
+.meet-mode svg { position: absolute; right: 1px; pointer-events: none; width: 17px; }
+.meet-remove { width: 36px; min-height: 44px; color: var(--site-muted); }
+.meet-remove svg { width: 17px; }
+#meet-panel [data-meet-category] { flex: 1 0 28%; }
+#meet-panel [data-priority] { flex: 1 0 auto; }
+#meet-panel .mode-actions > .mode-muted { margin-right: auto; }
+#meet-panel .mode-actions .primary { flex: 1; }
+.meet-venue {
+  display: grid; width: 100%; justify-content: stretch; text-align: left;
+  gap: 4px; border-top: 1px solid var(--site-border-soft); border-radius: 0;
+  padding: 11px 4px; overflow-wrap: anywhere;
+}
+.meet-name { gap: 10px; }
+.meet-name strong { font-weight: 600; font-size: 16px; }
+.meet-name .icon { color: var(--site-accent); margin-left: auto; }
+.meet-summary { color: var(--site-accent); font-size: 13px; }
+.meet-summary, .meet-chart { font-variant-numeric: tabular-nums; }
+.meet-chart {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto minmax(24px, .7fr) auto;
+  align-items: center; gap: 8px; font-size: 13px; padding: 0 4px 16px;
+}
+.meet-trip { display: contents; }
+.meet-chart > .mode-muted { grid-column: 1/-1; }
+.meet-trip > :last-child { text-align: right; }
+.meet-trip .meet-letter { width: 22px; height: 22px; font-size: 12px; }
+.meet-bar { height: 5px; border-radius: 3px; overflow: hidden; background: var(--site-surface-soft); }
+.meet-bar span { display: block; height: 100%; border-radius: inherit; }
+.meet-destination { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.meet-field { display: block; }
+.meet-field input, .meet-field textarea {
+  display: block; resize: vertical; width: 100%; min-width: 0; min-height: 44px; font: inherit; font-size: 16px;
+  padding: 9px; border: 1px solid var(--site-border); border-radius: var(--site-radius);
+  background: var(--site-bg); color: var(--site-ink); outline-color: var(--site-accent);
+}

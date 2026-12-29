@@ -84,8 +84,8 @@ export async function moveToCustomCity(cityName) {
       return;
     }
     const count = state.pinnedPlaces.length;
-    if (count && !window.confirm("切换到" + next.label + "将清空在" + current.label +
-      "添加的 " + count + " 个地点。确认切换吗？")) {
+    if ((count || state.hasModeData?.()) && !window.confirm("切换到" + next.label +
+      "会清空三个模式在" + current.label + "的当前行程。确认切换吗？")) {
       setStatus("已保留" + current.label + "的地点。");
       return;
     }
@@ -103,6 +103,7 @@ export async function moveToCustomCity(cityName) {
     resetSearch();
     ui.keywordInput.value = "";
     clearAllPins();
+    state.resetModes?.();
     setStatus("已切换到" + next.label + "。");
   } catch (error) {
     setStatus(error.message);

@@ -1,4 +1,5 @@
 import { state, ui, syncRouteActions } from "./state.js";
+import { routeLegs } from "./route.mjs";
 import { icon, modes } from "./icons.js";
 import { showCityPicker, revealResults } from "./panel.js";
 
@@ -63,7 +64,7 @@ function station(place, index, places) {
   const marker = place.marker?.getContent?.();
   if (marker?.classList) {
     marker.textContent = String(index + 1);
-    marker.classList.toggle("destination", last && index > 0);
+    marker.classList.toggle("destination", places.length > 1 && (state.loop ? !index : last));
   }
   const control = (action, label, glyph, disabled) =>
     `<button data-pin-index="${index}" data-action="${action}" aria-label="${label}${name}"
@@ -77,12 +78,36 @@ function station(place, index, places) {
         ${control("delete", "删除", "close")}
       </div>
     </div>
-    ${state.isRouteActive && !last ? leg(place, index) : ""}
+    <div class="stay-info">${place.stay ? "停留 " + place.stay + " 分钟" : ""}</div>
+    <label class="stay-editor">停留
+      <input type="number" inputmode="numeric" min="0" max="1440" step="1" placeholder="0"
+        aria-label="第 ${index + 1} 站停留分钟数" data-stay-index="${index}" value="${place.stay || ""}">
+      分钟
+    </label>
+    ${state.isRouteActive && (!last || state.loop) ? leg(place, index) : ""}
+    ${last && state.loop ? '<div class="return-leg">' + icon("route") + '返回 · ' + escapeHtml(places[0].name) + '</div>' : ""}
   </li>`;
 }
 
 export function renderPinnedPlaces() {
-  const legs = state.pinnedPlaces.slice(0, -1);
+  const places = state.pinnedPlaces;
+  const legs = routeLegs(places, state.loop);
+  const undo = state.orderUndo;
+  if (undo && (undo.sorted.length !== places.length || undo.sorted.some((stop, i) => stop !== places[i]))) {
+    state.orderUndo = null;
+  }
+  document.getElementById("plan-handoff").hidden = !places.length;
+  document.getElementById("from-plan-meet").hidden = places.length < 2 || places.length > 6;
+  document.getElementById("plan-options").hidden = !legs.length;
+  ui.loop.checked = state.loop;
+  ui.sort.disabled = places.length < 3;
+  ui.sort.textContent = state.orderUndo ? "还原顺序" : "智能排序";
+  ui.sort.title = state.orderUndo ? "还原排序前的路线" : "固定起点，按站间直线距离减少绕行";
+  if (!legs.length) {
+    ui.duration.setAttribute("aria-expanded", "false");
+    ui.pinnedList.classList.remove("edit-stays");
+  }
+  ui.pinnedList.classList.toggle("is-loop", !!state.loop);
   ui.routeMode.classList.toggle("is-hidden", !legs.length);
   // A mixed itinerary has no selected global mode. Each option can reset all legs.
   for (const radio of ui.routeMode.querySelectorAll("input")) {
@@ -105,7 +130,9 @@ export function renderPinnedPlaces() {
       <strong>从第一站开始</strong>
       <span>搜索或点选地图，添加至少两个地点</span>
     </li>`;
-  if (index !== -1) {
+  if (focused?.hasAttribute("data-stay-index")) {
+    ui.pinnedList.querySelector('[data-stay-index="' + focused.dataset.stayIndex + '"]')?.focus({ preventScroll: true });
+  } else if (index !== -1) {
     const buttons = ui.pinnedList.querySelectorAll("button");
     buttons[Math.min(index, buttons.length - 1)]?.focus({ preventScroll: true });
   }

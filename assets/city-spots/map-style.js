@@ -4,7 +4,10 @@ import { state } from "./state.js";
 const dark = () => document.documentElement.dataset.theme === "dark";
 const mapStyle = () => dark() ? "amap://styles/darkblue" : "amap://styles/whitesmoke";
 const paths = new Map();
-const stroke = mode => modes[mode][dark() ? "dark" : "color"];
+function stroke(mode) {
+  if (mode.startsWith("#")) return mode;
+  return modes[mode][dark() ? "dark" : "color"];
+}
 
 export async function createMap(AMapRef, options) {
   const map = new AMapRef.Map("city-spots-map", { ...options, resizeEnable: true, mapStyle: mapStyle() });

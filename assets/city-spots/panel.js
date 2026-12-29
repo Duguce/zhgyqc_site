@@ -21,19 +21,25 @@ export function revealRouteMap() {
 // Read the current route only after layout settles, never a stale request's bounds.
 export function scheduleRouteFit() {
   clearTimeout(fitTimer);
+  if (state.mode !== "plan") {
+    fitTimer = setTimeout(() => {
+      if (state.mode !== "plan" && (!narrow.matches || shell.dataset.sheet !== "full")) state.refitMode?.();
+    }, 110);
+    return;
+  }
   if (!state.isRouteActive) return;
   fitTimer = setTimeout(() => {
     const places = state.pinnedPlaces;
-    if (!state.isRouteActive || places.length < 2 || places.some(p => p.segmentTrafficLoading)) return;
+    if (state.mode !== "plan" || !state.isRouteActive || places.length < 2 || places.some(p => p.segmentTrafficLoading)) return;
     if (narrow.matches && shell.dataset.sheet === "full") return;
     fitPlaces();
   }, 100);
 }
 
-export function fitPlaces(immediately = false) {
+export function fitPlaces(immediately = false, places = state.pinnedPlaces) {
   const width = map.clientWidth, height = map.clientHeight;
   if (!width || !height) return;
-  const { west, south, east, north } = routeBounds(state.pinnedPlaces);
+  const { west, south, east, north } = routeBounds(places);
   const bounds = new AMap.Bounds([west, south], [east, north]);
   // Reserve space for the numbered pins, map attribution and zoom controls.
   const gap = Math.min(56, Math.max(24, Math.round(Math.min(width, height) * .1)));
@@ -43,11 +49,14 @@ export function fitPlaces(immediately = false) {
     [gap, bottom, gap, Math.max(gap, right)]);
 }
 
+export function expandSheet() { if (narrow.matches) setSheet("full"); }
+
 function setSheet(size) {
   shell.dataset.sheet = size;
   handle.setAttribute("aria-expanded", String(size !== "closed"));
   handle.setAttribute("aria-label", size === "full" ? "收起路线面板" : size === "half" ? "展开全部路线" : "展开路线面板");
   if (size === "closed") showCityPicker(false);
+  handle.setAttribute("aria-controls", state.mode === "plan" ? "itinerary" : state.mode + "-panel");
 }
 
 export function showCityPicker(open) {

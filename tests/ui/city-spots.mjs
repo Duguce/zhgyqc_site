@@ -1,3 +1,5 @@
+import { checkMeet } from './city-meet.mjs';
+import { checkWander } from './city-wander.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
@@ -60,7 +62,29 @@ export async function checkCitySpots(page, site) {
       },
       Bounds: class { constructor(sw, ne) { this.corners = [sw, ne]; } },
       Geocoder: class {}, Pixel: class {}, Marker: Layer, Polyline: Layer,
+      Geolocation: class {
+        getCurrentPosition(done) {
+          if (window.denyLocation) return done('error', 'PERMISSION_DENIED');
+          const finish = () => done('complete', {position: {lng:116.39, lat:39.92},
+            formattedAddress: '私人定位地址', accuracy: 5});
+          if (window.delayLocation) window.finishLocation = finish;
+          else finish();
+        }
+      },
+      Transfer: class {
+        search(from, to, done) {
+          done('complete', {plans: [{time: 480, distance: 2100,
+            segments: [{transit: {path: [from, [2.5,31.75], to]}}]}]});
+        }
+      },
       PlaceSearch: class {
+        searchNearBy(keyword, [lng, lat], radius, done) {
+          const pois = [-.006, -.003, .002, .004, .006].map((dx, i) => ({
+            id: keyword + i, name: keyword + (i+1), address: '景区北门',
+            location: {lng:lng+dx, lat:lat+.001}
+          }));
+          done('complete', {poiList:{pois}});
+        }
         setCity() {}
         search(name, done) {
           const pois = [1, 2, 3].map(lng => ({name: name + lng, location: {lng, lat: 30}}));
@@ -219,4 +243,57 @@ export async function checkCitySpots(page, site) {
   await reload();
   assert.equal(await count(), '0');
   assert.ok(await page.isHidden('#undo-notice'));
+
+  // Optional modes do not fetch their bundles or request location on Plan startup.
+  assert.ok(await page.evaluate(() => !performance.getEntriesByType('resource').some(r =>
+    /city-(wander|meet|cards)\./.test(r.name))));
+  await page.evaluate(() => { window.denyLocation = true; });
+  await page.click('#locate');
+  await page.waitForFunction(() => document.querySelector('#map-status').textContent.includes('定位不可用'));
+  assert.equal(await count(), '0');
+
+  // A pending GPS fix must never supersede a later manual selection.
+  await page.setViewportSize({width: 1280, height: 844});
+  await page.fill('#poi-keyword', '公园');
+  await page.click('#search-poi');
+  await page.evaluate(() => { window.denyLocation = false; window.delayLocation = true; });
+  await page.click('#locate');
+  await page.waitForFunction(() => !!window.finishLocation);
+  for (const i of [0, 2, 1]) await page.click('[data-result-index="' + i + '"]');
+  await page.evaluate(() => window.finishLocation());
+  await page.click('#close-results');
+  const names = () => page.locator('#pinned-places .station strong').allTextContents();
+  const before = await names();
+  assert.deepEqual(before, ['公园1', '公园3', '公园2']);
+  await page.click('#plan-sort');
+  assert.deepEqual(await names(), ['公园1', '公园2', '公园3']);
+  await page.click('#plan-sort');
+  assert.deepEqual(await names(), before);
+  await page.check('#plan-loop');
+  await page.click('#plan-duration');
+  await page.fill('[data-stay-index="2"]', '15');
+  await page.click('#plan-duration');
+  await page.check('#route-mode input[value="transit"]');
+  await page.click('#optimize-route');
+  await page.waitForSelector('#export-route-image:enabled');
+  await page.click('[data-sid="2"][data-mode="walking"]');
+  await page.waitForSelector('#export-route-image:enabled');
+  assert.match(await page.innerText('#route-info'), /含停留 15分钟/);
+  assert.equal(await page.locator('.leg').count(), 3);
+  await reload();
+  await page.waitForSelector('#export-route-image:enabled');
+  assert.ok(await page.isChecked('#plan-loop'));
+  assert.equal(await page.inputValue('[data-stay-index="2"]'), '15');
+  assert.ok(await page.isVisible('[data-sid="2"][data-mode="walking"].sel'));
+  await page.click('#from-plan-meet');
+  await page.waitForSelector('#meet-find:enabled');
+  assert.equal(await page.locator('[data-meet-origin]').count(), 3);
+  await page.click('#meet-find');
+  await page.click('.city-modes [data-workspace="plan"]');
+  assert.deepEqual(await names(), before);
+  assert.ok(await page.isEnabled('#export-route-image'));
+  await page.click('#clear-pins');
+  await reload();
+  await checkMeet(page,site);
+  await checkWander(page,site);
 }

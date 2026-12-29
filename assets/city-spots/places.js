@@ -20,7 +20,14 @@ function dismissUndo() {
   ui.undoNotice.hidden = true;
 }
 
+export function showPlanMarkers(show) {
+  infoWindow?.close();
+  state.pinnedPlaces.forEach(place => place.marker.setMap(show ? state.map : null));
+}
+
 export function commitPlaces() {
+  state.cancelLocation?.();
+  if (state.pinnedPlaces.length < 2) state.loop = false;
   if (state.isRouteActive) clearRouteDisplay();
   saveDraft(state);
   renderPinnedPlaces();
@@ -30,7 +37,7 @@ export function commitPlaces() {
 export function clearAllPins(allowUndo = false) {
   dismissUndo();
   if (allowUndo && state.pinnedPlaces.length) {
-    cleared = { places: state.pinnedPlaces, active: state.isRouteActive };
+    cleared = { places: state.pinnedPlaces, active: state.isRouteActive, loop: state.loop };
     ui.undoNotice.hidden = false;
     undoTimer = setTimeout(dismissUndo, 8000);
   }
@@ -42,14 +49,16 @@ export function clearAllPins(allowUndo = false) {
 
 export function undoClear() {
   if (!cleared || state.switchingCity) return;
-  const { places, active } = cleared;
+  const { places, active, loop } = cleared;
+  state.loop = loop;
   dismissUndo();
   places.forEach(place => place.marker.setMap(state.map));
   resumePlaces(places, active);
   saveDraft(state);
 }
 
-export function restoreDraft({ places, transportMode, isRouteActive }) {
+export function restoreDraft({ places, transportMode, isRouteActive, loop = false }) {
+  state.loop = loop;
   state.transportMode = transportMode;
   places.forEach(attachMarker);
   resumePlaces(places, isRouteActive);
@@ -166,7 +175,11 @@ export function confirmPendingSelection() {
   clearPendingSelection();
 }
 
-function addPin(name, address, lng, lat) {
+export function addPin(name, address, lng, lat) {
+  if (state.mode !== "plan") {
+    state.addOrigin({ name: name || "地图点位", address: String(address || ""), lng, lat });
+    return;
+  }
   if (!state.map) {
     return;
   }
@@ -239,6 +252,7 @@ export function addPinFromMapPoint(lnglat) {
     return;
   }
 
+  state.cancelLocation?.();
   clearPendingSelection();
 
   pendingMarker = new AMap.Marker({

@@ -5,6 +5,7 @@ import { bindPanel } from "./panel.js";
 import { resetSearch, positionPendingPanel, addPinFromMapPoint, restoreDraft } from "./places.js";
 import { loadDraft } from "./itinerary.js";
 import { bindEvents } from "./events.js";
+import { bindModes } from "./modes.js";
 import { loadMap } from "./services.js";
 
 function bootstrapMap() {
@@ -78,6 +79,7 @@ function bootstrapMap() {
 
 bindPanel(resetSearch, positionPendingPanel);
 bindEvents();
+bindModes();
 renderPinnedPlaces();
 ui.retry.addEventListener("click", bootstrapMap);
 bootstrapMap();

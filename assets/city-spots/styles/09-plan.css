@@ -1,0 +1,38 @@
+#route-mode { margin-bottom: 6px; }
+.panel-scroll:focus-visible { outline: 2px solid var(--site-accent); outline-offset: -2px; }
+#route-mode label { gap: 4px; }
+#plan-options, #plan-handoff {
+  display: flex; align-items: center; gap: 6px; color: var(--site-accent); font-size: 14px;
+}
+#plan-options {
+  justify-content: space-between; border-bottom: 1px solid var(--site-border-soft); padding-bottom: 5px;
+}
+#plan-options .icon { width: 16px; height: 16px; }
+#plan-options label, #plan-options button { min-height: 38px; display: flex; align-items: center; gap: 5px; }
+#plan-options label { cursor: pointer; }
+#plan-options input { width: 16px; height: 16px; margin: 0; accent-color: var(--site-accent); }
+#plan-duration[aria-expanded=true] { text-decoration: underline; text-underline-offset: 5px; }
+#plan-handoff { justify-content: space-evenly; padding-top: 9px; border-top: 1px solid var(--site-border-soft); }
+#plan-handoff button, #plan-options button { padding: 0 4px; }
+#pinned-places .stay-editor, #pinned-places.edit-stays .stay-info, #pinned-places .stay-info:empty {
+  display: none;
+}
+#pinned-places.edit-stays .stay-editor { display: flex; align-items: center; gap: 6px; cursor: text; }
+#pinned-places .stay-editor, #pinned-places .stay-info, #pinned-places .return-leg {
+  margin: 6px 0 0 40px; color: var(--site-muted); font-size: 13px;
+}
+.stay-editor input {
+  width: 74px; text-align: center; font-size: 16px; height: 36px; border: 1px solid var(--site-border);
+  color: var(--site-ink); border-radius: var(--site-radius); background: var(--site-bg);
+}
+.stay-editor input:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 1px; }
+#pinned-places.is-loop li:last-child:not(:first-child) .stop-number { background: var(--site-accent); }
+#pinned-places.is-loop li:first-child .stop-number { background: var(--vermilion); }
+#pinned-places .return-leg {
+  display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere;
+  margin-top: 10px; color: var(--site-ink-soft);
+}
+@media (max-width: 760px) {
+  #plan-options label, #plan-options button, #plan-handoff button { min-height: 42px; }
+  #pinned-places .stay-editor, #pinned-places .stay-info, #pinned-places .return-leg { margin-left: 36px; }
+}

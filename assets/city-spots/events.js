@@ -3,7 +3,9 @@ import { setStatus } from "./view.js";
 import { exportRoutePoster } from "./poster.js";
 import { moveToCustomCity } from "./cities.js";
 import { commitPlaces, clearAllPins, undoClear, clearPendingSelection, positionPendingPanel, confirmPendingSelection, addPinFromPoi, searchPlaces } from "./places.js";
-import { queryAllSegments, querySingleSegment, optimizeRoute } from "./directions.js";
+import { queryAllSegments, querySingleSegment, optimizeRoute, updateLoop, updateSummary } from "./directions.js";
+import { suggestOrder } from "./plan-order.mjs";
+import { routeLegs } from "./route.mjs";
 import { saveDraft } from "./itinerary.js";
 
 var dragFromIndex = -1;
@@ -17,6 +19,52 @@ function movePin(from, to) {
 }
 
 export function bindEvents() {
+  ui.loop.addEventListener("change", () => {
+    state.loop = ui.loop.checked;
+    if (state.isRouteActive) {
+      updateLoop();
+      saveDraft(state);
+    } else commitPlaces();
+  });
+
+  ui.duration.addEventListener("click", () => {
+    const show = ui.duration.getAttribute("aria-expanded") !== "true";
+    ui.duration.setAttribute("aria-expanded", String(show));
+    ui.pinnedList.classList.toggle("edit-stays", show);
+  });
+
+  ui.pinnedList.addEventListener("input", event => {
+    const field = event.target.closest("[data-stay-index]");
+    if (!field) return;
+    const stop = state.pinnedPlaces[field.dataset.stayIndex];
+    const minutes = Math.round(Math.max(0, Math.min(1440, Number(field.value) || 0)));
+    if (field.value && Number(field.value) !== minutes) field.value = String(minutes);
+    stop.stay = minutes;
+    const caption = field.closest("li").querySelector(".stay-info");
+    caption.textContent = minutes ? "停留 " + minutes + " 分钟" : "";
+    saveDraft(state);
+    updateSummary();
+  });
+
+  ui.sort.addEventListener("click", () => {
+    const previous = state.pinnedPlaces;
+    const undo = state.orderUndo;
+    const next = undo ? undo.original : suggestOrder(previous, state.loop);
+    if (next.every((stop, i) => stop === previous[i])) {
+      setStatus("按站间直线距离，当前顺序已较顺路。");
+      return;
+    }
+    state.orderUndo = undo ? null : { original: previous, sorted: next.slice() };
+    state.pinnedPlaces = next;
+    if (state.isRouteActive) {
+      queryAllSegments();
+      saveDraft(state);
+    } else {
+      commitPlaces();
+      setStatus(undo ? "已还原原有顺序。" : "保留起点，已按站间直线距离减少绕行。");
+    }
+  });
+
   ui.applyCityButton.addEventListener("click", function () {
     moveToCustomCity(ui.cityInput.value);
   });
@@ -147,7 +195,7 @@ export function bindEvents() {
   ui.undoClearButton.addEventListener("click", undoClear);
 
   ui.optimizeRouteButton.addEventListener("click", function () {
-    optimizeRoute();
+    optimizeRoute(state.isRouteActive);
     saveDraft(state);
   });
 
@@ -163,7 +211,7 @@ export function bindEvents() {
         state.transportMode = this.value;
       }
       // Reset per-segment overrides
-      for (var i = 0; i < state.pinnedPlaces.length - 1; i++) {
+      for (var i = 0; i < state.pinnedPlaces.length; i++) {
         state.pinnedPlaces[i].segmentMode = null;
       }
       saveDraft(state);
@@ -181,7 +229,7 @@ export function bindEvents() {
 
     var sid = parseInt(segBtn.dataset.sid, 10);
     var mode = segBtn.dataset.mode;
-    if (sid < 0 || sid >= state.pinnedPlaces.length - 1) { return; }
+    if (sid < 0 || sid >= routeLegs(state.pinnedPlaces, state.loop).length) { return; }
 
     state.pinnedPlaces[sid].segmentMode = mode;
     saveDraft(state);

@@ -49,8 +49,14 @@ export function readSegment(result) {
   return { meters, seconds: Number.isFinite(seconds) && seconds > 0 ? seconds : 0, path };
 }
 
-export function routeProgress(places) {
-  const legs = places.slice(0, -1);
+// A stop owns its outgoing leg. A loop adds a leg from the last stop
+// back to the first, without a second pin, visit or stay at the origin.
+export function routeLegs(places, loop) {
+  return loop && places.length > 1 ? places : places.slice(0, -1);
+}
+
+export function routeProgress(places, loop) {
+  const legs = routeLegs(places, loop);
   const loading = legs.filter(place => place.segmentTrafficLoading).length;
   const failed = legs.filter(place => !place.segmentTrafficLoading && !place.segment).length;
   const complete = legs.length > 0 && !loading && !failed;
@@ -82,19 +88,20 @@ export function formatDuration(seconds) {
   return (hours ? hours + '小时' : '') + (minutes % 60 ? minutes % 60 + '分钟' : '');
 }
 
-function straightLineKm(a, b) {
+export function straightLineKm(a, b) {
   const rad = Math.PI / 180;
   const h = Math.sin((b.lat - a.lat) * rad / 2) ** 2 +
     Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin((b.lng - a.lng) * rad / 2) ** 2;
-  return 12742 * Math.asin(Math.sqrt(Math.min(1, h)));
+  return 12742 * Math.asin(Math.sqrt(Math.max(0, Math.min(1, h))));
 }
 
-export function routeSummary(places) {
-  const segments = places.slice(0, -1);
+export function routeSummary(places, loop) {
+  const segments = routeLegs(places, loop);
   const hasDistance = segments.every(p => p.segment?.meters > 0);
   const hasDuration = segments.every(p => p.segment?.seconds > 0);
   const totalKm = segments.reduce((sum, p, index) =>
-    sum + (hasDistance ? p.segment.meters / 1000 : straightLineKm(p, places[index + 1])), 0);
-  const seconds = hasDuration ? segments.reduce((sum, p) => sum + p.segment.seconds, 0) : 0;
-  return {totalKm, seconds, distanceLabel: hasDistance ? '路线总里程' : '直线距离合计'};
+    sum + (hasDistance ? p.segment.meters / 1000 : straightLineKm(p, places[index + 1] || places[0])), 0);
+  const staySeconds = places.reduce((sum, p) => sum + (p.stay || 0) * 60, 0);
+  const seconds = hasDuration ? segments.reduce((sum, p) => sum + p.segment.seconds, staySeconds) : 0;
+  return {totalKm, seconds, staySeconds, distanceLabel: hasDistance ? '路线总里程' : '直线距离合计'};
 }

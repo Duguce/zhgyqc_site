@@ -2,8 +2,8 @@
 title: "City Spots"
 weight: 10
 date: 2026-04-25T17:21:17+08:00
-description: "Plan a day in the city on foot, by bike or by car. Save your itinerary as an image."
-cardSummary: "Plan a multi-stop route and save your itinerary as a PNG."
+description: "Plan a route, explore nearby places or find a convenient spot to meet."
+cardSummary: "Plan a route, take a spontaneous walk or find a place to meet."
 action: "Open map"
 type: "features"
 layout: "city-spots"
@@ -18,4 +18,4 @@ tags:
   - amap
   - poi
 ---
-Pin places on a city map, choose how to travel between stops and export a route for the day.
+Plan a trip, discover places nearby or compare travel times to meet friends.
