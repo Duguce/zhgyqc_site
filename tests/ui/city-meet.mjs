@@ -35,8 +35,11 @@ export async function checkMeet(page, site) {
   }
   await page.setViewportSize({width: 320, height: 690});
   assert.ok(await fits());
+  await page.evaluate(() => { window.limitNextTransit = true; });
   await page.click('#meet-find');
-  await page.waitForSelector('#meet-invite');
+  await page.waitForSelector('#meet-invite', {timeout: 15000});
+  assert.equal(await page.evaluate(() => window.limitNextTransit), false);
+  assert.equal(await page.innerText('#map-status'), '');
   assert.ok(await screen.locator('[data-venue]').count() >= 3);
   assert.equal(await screen.locator('.meet-trip').count(), 2);
   assert.match(await page.innerText('.meet-chart'), /公交地铁/);

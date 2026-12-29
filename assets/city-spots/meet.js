@@ -208,13 +208,15 @@ export function createMeet(root, api) {
       if (!choices.length) throw new Error('附近没有合适的地点，请换个类别。');
       const showProgress = (done, count) => { status.textContent = '正在比较行程 · ' + done + ' / ' + count; };
       showProgress(0, choices.length);
-      const results = await compareVenues(snapshot, choices, api.route, signal, showProgress);
+      let limited = false;
+      const results = await compareVenues(snapshot, choices, api.route, signal, showProgress, () => { limited = true; });
       signal.throwIfAborted();
       venues = ranked(results, priority);
       active = venues[0];
       scroll.scrollTop = 0;
       api.revealMap();
-      if (results.length < choices.length) api.status('仅展示所有人都能到达的地点。');
+      if (limited) api.status('查询受限，仅展示已算出的 ' + results.length + ' 个地点。');
+      else if (results.length < choices.length) api.status('仅展示所有人都能到达的地点。');
     } catch (error) {
       if (!signal.aborted) {
         task.abort();

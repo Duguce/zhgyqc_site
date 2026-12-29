@@ -30,10 +30,19 @@ export function ranked(candidates, priority) {
     a.longest - b.longest || a.total - b.total || a.gap - b.gap);
 }
 
+// Only act on explicit closure labels. A timetable alone does not say
+// whether a venue will be open at the time the group eventually chooses.
+const closure = /^(?:暂停营业|暂时停业|暂停开放|停业|已停业|已关闭|永久关闭|歇业|闭馆|休息)$/;
+function closed(place) {
+  const label = place.name.match(/[（(【\[]\s*([^）)】\]]+)\s*[）)】\]]\s*$/)?.[1];
+  return closure.test(label?.trim()) || closure.test(String(place.businessHours || '').trim());
+}
+
 export function shortlist(origins, places, priority) {
   const unique = [];
   for (const place of places) {
-    if (!place?.name || !Number.isFinite(place.lng) || !Number.isFinite(place.lat) ||
+    if (typeof place?.name !== 'string' || !place.name.trim() || closed(place) ||
+        !Number.isFinite(place.lng) || !Number.isFinite(place.lat) ||
         Math.abs(place.lng) > 180 || Math.abs(place.lat) > 90) continue;
     if (unique.some(p => (p.id && p.id === place.id) ||
         (p.name === place.name && km(p, place) < 0.05) || km(p, place) < 0.005)) continue;
@@ -45,25 +54,29 @@ export function shortlist(origins, places, priority) {
   return ranked(estimates, priority).slice(0, 5).map(c => c.place);
 }
 
-export async function compareVenues(origins, venues, route, signal, progress) {
+export async function compareVenues(origins, venues, route, signal, progress, onLimit) {
   const results = [];
   let completed = 0;
   let failure;
   // Sequential venues, two workers per venue. Stop asking about a venue
   // after a failed journey, never count a missing trip as zero minutes.
   for (const place of venues) {
+    signal.throwIfAborted();
+    const work = new AbortController();
+    const stop = () => work.abort();
+    signal.addEventListener('abort', stop, {once: true});
     const segments = [];
     let i = 0;
     let failed = false;
     async function worker() {
       while (!failed && i < origins.length) {
-        signal.throwIfAborted();
+        work.signal.throwIfAborted();
         const index = i++;
         const origin = origins[index];
         try {
           const here = km(origin.place, place) < 0.005;
           const segment = here ? { seconds: 0, meters: 0, path: [] }
-            : await route(origin.place, place, origin.mode, signal);
+            : await route(origin.place, place, origin.mode, work.signal);
           if (!here && !(Number.isFinite(segment?.seconds) && segment.seconds > 0)) {
             throw new Error('部分行程缺少用时，请换个出行方式。');
           }
@@ -75,7 +88,18 @@ export async function compareVenues(origins, venues, route, signal, progress) {
         }
       }
     }
-    await Promise.all([worker(), worker()]);
+    try {
+      await Promise.all([worker(), worker()]);
+    } catch (error) {
+      // Cancel the sibling worker before returning any completed venues.
+      stop();
+      signal.throwIfAborted();
+      if (!results.length || error.name !== 'MapServiceError' || error.code !== 'RATE_LIMIT') throw error;
+      onLimit?.();
+      return results;
+    } finally {
+      signal.removeEventListener('abort', stop);
+    }
     signal.throwIfAborted();
     if (!failed) results.push({ place, segments, ...metrics(segments.map(s => s.seconds)) });
     progress(++completed, venues.length);

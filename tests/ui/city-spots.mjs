@@ -64,7 +64,7 @@ export async function checkCitySpots(page, site) {
       Geocoder: class {}, Pixel: class {}, Marker: Layer, Polyline: Layer,
       Geolocation: class {
         getCurrentPosition(done) {
-          if (window.denyLocation) return done('error', 'PERMISSION_DENIED');
+          if (window.denyLocation) return done('error', {message:'Geolocation permission denied.', status:0});
           const finish = () => done('complete', {position: {lng:116.39, lat:39.92},
             formattedAddress: '私人定位地址', accuracy: 5});
           if (window.delayLocation) window.finishLocation = finish;
@@ -73,6 +73,10 @@ export async function checkCitySpots(page, site) {
       },
       Transfer: class {
         search(from, to, done) {
+          if (window.limitNextTransit) {
+            window.limitNextTransit = false;
+            return done('error', {infocode:'10021', info:'CUQPS_HAS_EXCEEDED_THE_LIMIT'});
+          }
           done('complete', {plans: [{time: 480, distance: 2100,
             segments: [{transit: {path: [from, [2.5,31.75], to]}}]}]});
         }
@@ -249,7 +253,7 @@ export async function checkCitySpots(page, site) {
     /city-(wander|meet|cards)\./.test(r.name))));
   await page.evaluate(() => { window.denyLocation = true; });
   await page.click('#locate');
-  await page.waitForFunction(() => document.querySelector('#map-status').textContent.includes('定位不可用'));
+  await page.waitForFunction(() => document.querySelector('#map-status').textContent.includes('未获定位权限'));
   assert.equal(await count(), '0');
 
   // A pending GPS fix must never supersede a later manual selection.

@@ -2,10 +2,11 @@
 // stop awaiting obsolete work and never cache an aborted result.
 import { state } from "./state.js";
 import { readSegment } from "./route.mjs";
+import { createRouteGate, providerError, unavailable } from "./request-policy.mjs";
 
 const cache = new Map();
 const plugins = new Map();
-function unavailable(message) { return Object.assign(new Error(message), { name: "MapServiceError" }); }
+const runRoute = createRouteGate();
 function abortError() { return new DOMException("请求已取消", "AbortError"); }
 
 function request(start, signal, timeout = 12000) {
@@ -23,11 +24,7 @@ function request(start, signal, timeout = 12000) {
       start((status, data) => {
         if (status === "complete") return end(resolve, data);
         if (status === "no_data") return end(resolve, null);
-        const reason = String(data?.info || data || "");
-        const message = /LIMIT|QUOTA|FREQUENT/.test(reason) ? "地图请求过于频繁，请稍后重试。" :
-          /INVALID_USER_DOMAIN|INVALID_USER_KEY|USERKEY_PLAT_NOMATCH/.test(reason) ? "当前域名未获地图服务授权。" :
-          /PERMISSION_DENIED|定位失败|GEOLOCATION|denied/i.test(reason) ? "定位不可用，请搜索地点或在地图上选点。" : "地图服务暂不可用，请稍后重试。";
-        end(reject, unavailable(message));
+        end(reject, providerError(data));
       });
     } catch { end(reject, unavailable("地图服务暂不可用，请稍后重试。")); }
   });
@@ -132,7 +129,8 @@ export async function route(from, to, mode, signal, force = false) {
       service = new Transfer({ city, policy: AMap.TransferPolicy?.LEAST_TIME ?? 0 });
     }
     if (!service?.search) throw unavailable("该交通方式暂不可用。");
-    const result = await request(done => service.search(point(from), point(to), done), signal);
+    const result = await runRoute(mode, signal, () =>
+      request(done => service.search(point(from), point(to), done), signal));
     const plan = result?.plans?.[0];
     const routeData = plan ? { ...plan, steps: (plan.segments || []).map(s => s.transit) } : result;
     const segment = readSegment(routeData);

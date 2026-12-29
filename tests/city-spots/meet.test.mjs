@@ -33,6 +33,62 @@ test('Meet: find nearby places closer to a slower traveller, deduplicate and cap
   assert.equal(top[0].name, '店2');
 });
 
+test('Meet: filter explicit closure notices without guessing from names or hours', () => {
+  const keep = [
+    place('休息一下咖啡馆', 116.01),
+    {...place('角楼咖啡厅(东门店)', 116.02), businessHours: '周一闭馆，周二至周日 9:00-17:00'},
+    {...place('夜间咖啡馆', 116.03), businessHours: '18:00-02:00'}
+  ];
+  const omit = [
+    place('角楼咖啡厅(暂停营业)', 116.04),
+    place('公园（ 暂停开放 ）', 116.05),
+    {...place('餐饮店', 116.06), businessHours: ' 已停业 '},
+    {...place('古迹', 116.07), businessHours: '闭馆'}
+  ];
+  assert.deepEqual(new Set(shortlist(people, [...omit, ...keep], 'total')), new Set(keep));
+});
+
+test('Meet: on rate limit, cancel the pending trip and rank only completed venues', async () => {
+  const [done, blocked, later] = [116.01, 116.02, 116.03].map(lng => place('会面', lng));
+  const limit = Object.assign(new Error('请稍后重试'), {name:'MapServiceError', code:'RATE_LIMIT'});
+  const progress = [];
+  let cancelled = 0, limited = 0;
+  const visits = [];
+  const route = async (from, to, mode, request) => {
+    visits.push(to);
+    if (to === done) return {seconds: 180};
+    if (from === people[0].place) throw limit;
+    return new Promise((_, reject) => request.addEventListener('abort', () => {
+      cancelled++;
+      reject(request.reason);
+    }, {once: true}));
+  };
+  const result = await compareVenues(people, [done, blocked, later], route, signal,
+    (count, total) => progress.push([count, total]), () => limited++);
+  assert.deepEqual(visits, [done, done, blocked, blocked]);
+  assert.deepEqual(progress, [[1,3]]);
+  assert.equal(cancelled, 1);
+  assert.equal(limited, 1);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].place, done);
+  assert.equal(result[0].total, 360);
+  await assert.rejects(compareVenues(people, [blocked], route, signal, noop), limit);
+  assert.equal(cancelled, 2);
+});
+
+test('Meet: permission errors, timeouts and user cancellation never become partial results', async () => {
+  const first = place('店1', 116.01), second = place('店2', 116.02);
+  for (const name of ['MapServiceError', 'TimeoutError', 'AbortError']) {
+    const controller = new AbortController();
+    const route = async (_, to) => {
+      if (to === first) return {seconds: 150};
+      if (name === 'AbortError') controller.abort();
+      throw Object.assign(new Error('failed'), {name});
+    };
+    await assert.rejects(compareVenues(people, [first, second], route, controller.signal, noop), {name});
+  }
+});
+
 test('Meet: fairness, total and worst trip use real durations and avoid equally slow alternatives', async () => {
   const group = [...people, {place: place('C',116.3), mode:'transit'}];
   const times = [[10,15,50], [26,28,27], [20,25,30], [60,60,60], [15,15,40]];
