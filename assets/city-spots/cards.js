@@ -43,7 +43,7 @@ export function invitation(city, { place, time, note }) {
     ctx.fillRect(50, y, 620, 1);
   }
   text("City Spots", 50, 74, "italic 36px " + serif);
-  text("M E E T   /   相约见面", 52, 110, "600 16px " + sans, muted);
+  text("M E E T", 52, 110, "600 16px " + sans, muted);
   ctx.textAlign = "right";
   text(city, 668, 76, "bold 24px " + serif, seal);
   rule(139);

@@ -145,7 +145,7 @@ export function renderPoster(city, places, date, time, loop = false, heading = "
   ctx.fillRect(0, 0, 721, height + 1);
 
   const wander = heading === "Wander";
-  text(ctx, wander ? "W A N D E R    /    城市漫游纪念卡" : "C I T Y   S P O T S", 42, 48, "600 16px " + sans, muted);
+  text(ctx, wander ? "W A N D E R" : "C I T Y   S P O T S", 42, 48, "600 16px " + sans, muted);
   text(ctx, city, 38, 116, "bold 56px " + serif, ink, "left", 358);
   const stamp = Math.min(358, ctx.measureText(city).width) + 55;
   ctx.fillStyle = seal;
