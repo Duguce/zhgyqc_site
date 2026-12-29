@@ -1,5 +1,6 @@
 import { watchWeather } from './source.mjs';
 import { localSky } from './sky.mjs';
+import { phenologyAt } from './phenology.mjs';
 import { colorLandscape, lightLandscape, observeLandscape } from './landscape.js';
 
 (() => {
@@ -15,7 +16,8 @@ import { colorLandscape, lightLandscape, observeLandscape } from './landscape.js
   const template = HAS_LANDSCAPE && document.querySelector('template#weather-landscape');
   if (template) layer.append(template.content);
   const landscape = HAS_LANDSCAPE && layer.querySelector('.landscape');
-  let current, animation, stopLandscape;
+  const preview = HAS_LANDSCAPE && config.hasAttribute('data-preview') && new URLSearchParams(location.search);
+  let current, animation, stopLandscape, crossing;
   const canMove = () => current && motion && !document.hidden && !reduced.matches;
   const wet = () => ['rain', 'snow'].includes(current?.sky);
 
@@ -46,10 +48,21 @@ import { colorLandscape, lightLandscape, observeLandscape } from './landscape.js
 
   function updateLight() {
     const now = Date.now();
+    let term;
+    if (HAS_LANDSCAPE && landscape) {
+      term = phenologyAt(now, !!layer.dataset.southern, preview && (preview.get('term') || preview.get('season')));
+      layer.dataset.term = term.id;
+      layer.dataset.season = term.season;
+      layer.dataset.silk = term.silk;
+      // Keep the calendar running even without an observation. No extra fetch.
+      clearTimeout(crossing);
+      if (!document.hidden) crossing = setTimeout(updateLight, term.end - now + 1);
+    }
+    if (!current) return;
     const sky = localSky(current, now);
     layer.dataset.period = sky.day ? 'day' : 'night';
     layer.dataset.sun = sky.progress;
-    if (HAS_LANDSCAPE && landscape) lightLandscape(layer, landscape, current, sky, now);
+    if (HAS_LANDSCAPE && landscape) lightLandscape(layer, landscape, current, sky, now, term.growth);
   }
 
   function show(data) {
@@ -67,7 +80,7 @@ import { colorLandscape, lightLandscape, observeLandscape } from './landscape.js
         delete layer.dataset.period;
         delete layer.dataset.tone;
         delete layer.dataset.temperature;
-        delete layer.dataset.season;
+        updateLight();
         delete layer.dataset.flow;
         delete layer.dataset.intensity;
         delete layer.dataset.sun;
@@ -85,6 +98,8 @@ import { colorLandscape, lightLandscape, observeLandscape } from './landscape.js
     current = { ...data, thaw };
     if (!layer.isConnected) document.body.prepend(layer);
     layer.dataset.sky = data.sky;
+    if (data.southern) layer.dataset.southern = '1';
+    else delete layer.dataset.southern;
     if (Number.isFinite(data.utcOffset)) layer.dataset.utcOffset = data.utcOffset;
     layer.dataset.flow = data.wind;
     layer.dataset.intensity = data.intensity;
@@ -111,7 +126,13 @@ import { colorLandscape, lightLandscape, observeLandscape } from './landscape.js
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   reduced.addEventListener('change', animate);
-  document.addEventListener('visibilitychange', animate);
+  document.addEventListener('visibilitychange', () => {
+    if (HAS_LANDSCAPE && landscape) {
+      if (document.hidden) clearTimeout(crossing);
+      else updateLight();
+    }
+    animate();
+  });
   watchWeather(config, show, landscape ? () => {
     layer.classList.add('changing');
     updateLight();

@@ -57,7 +57,7 @@ def main():
     base = urlsplit(base_url)
     errors = set()
     check_url = local_checker(root, base_url, errors)
-    tools = ("features/city-spots/index.html", "features/search/index.html")
+    tools = ("features/city-spots/index.html", "features/search/index.html", "features/seasons/index.html")
     documents = inspect_site(root, base_url, errors, frameless=(*tools, "nest/index.html", "nest/cascade/index.html"))
 
     for relative, doc in documents.items():

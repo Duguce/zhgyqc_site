@@ -18,6 +18,7 @@ import { checkCommentQuotes } from './comment-quotes.mjs';
 import { checkMath } from './math.mjs';
 import { checkCitySpots } from './city-spots.mjs';
 import { checkSiteSearch } from './site-search.mjs';
+import { checkSeasons } from './seasons.mjs';
 import { profile } from './profile.mjs';
 import { checkInteractions, checkLongLabels, checkPublications, palette } from './content.mjs';
 
@@ -329,6 +330,7 @@ async function run() {
   await checkReadingPosition(article, site);
   await article.close();
   await checkSiteSearch(browser, site, localResponse, checkAccessibility);
+  await checkSeasons(browser, site, localResponse, checkAccessibility);
   await checkArticleViewer(browser, site, localResponse);
   await checkServices(browser, site, localResponse);
   await checkComments(browser, site, localResponse);

@@ -15,7 +15,10 @@
     {{- $styles = slice "normal" -}}
     {{- $weights = slice "400" "500" "600" "700" -}}
     {{/* Specific ranges take precedence over the broader article range. */}}
-    {{- $sets = slice (slice "articles" $articles) (slice "listing" $listing) (slice "common" $common) (slice "arrows" $arrows) (slice "latin" $latin) -}}
+    {{- $sets = slice (slice "arrows" $arrows) (slice "latin" $latin) -}}
+    {{- if $.cjk -}}
+      {{- $sets = slice (slice "articles" $articles) (slice "listing" $listing) (slice "common" $common) (slice "arrows" $arrows) (slice "latin" $latin) -}}
+    {{- end -}}
   {{- end -}}
   {{- range $style := $styles -}}
     {{- range $set := $sets -}}

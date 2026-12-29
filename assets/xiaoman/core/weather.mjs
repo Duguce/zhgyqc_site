@@ -1,6 +1,6 @@
 const limit = n => Math.max(-1, Math.min(1, n));
 
-export function conditions({ sky, period, season, temperature, tone, flow, intensity, sun } = {}) {
+export function conditions({ sky, period, season, term, temperature, tone, flow, intensity, sun } = {}) {
   const c = temperature == null || temperature === '' ? NaN : Number(temperature);
   return {
     temperature: Number.isFinite(c) ? c : undefined,
@@ -11,6 +11,6 @@ export function conditions({ sky, period, season, temperature, tone, flow, inten
     dawn: period === 'day' && +sun < .1, dusk: period === 'day' && +sun > .88, freezing: c <= -5,
     night: period === 'night', clear: sky === 'clear', rain: sky === 'rain', snow: sky === 'snow',
     fog: sky === 'fog', cloudy: sky === 'clouds' || sky === 'overcast',
-    cold: Number.isFinite(c) ? c <= 6 : tone === 'cool', hot: c >= 30, season
+    cold: Number.isFinite(c) ? c <= 6 : tone === 'cool', hot: c >= 30, season, term
   };
 }

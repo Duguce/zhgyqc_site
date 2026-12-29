@@ -1,0 +1,2 @@
+{{ $image := (resources.Get "share/seasons.jpg").Resize "540x webp q90" }}
+<img width="540" height="540" alt="" loading="lazy" src="{{ $image.RelPermalink }}">

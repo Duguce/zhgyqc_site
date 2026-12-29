@@ -60,14 +60,14 @@ function visit() {
   }
   const hints = new URLSearchParams({from:section});
   const weather = document.querySelector('.weather-layer')?.dataset;
-  for (const name of ['temperature','flow','sky','season','period','intensity','sun','utcOffset']) {
+  for (const name of ['temperature','flow','sky','season','period','intensity','sun','utcOffset','southern']) {
     if (weather?.[name]) hints.set(name,weather[name]);
   }
   // Forward only development overrides, never arbitrary page parameters.
   const params = new URLSearchParams(location.search);
   const destination = new URL(door.nest, location.href);
   if (preview !== undefined && params.has('weather')) {
-    for (const key of ['weather','period','temp','wind','season','intensity']) {
+    for (const key of ['weather','period','temp','wind','season','term','intensity']) {
       if (params.has(key)) destination.searchParams.set(key, params.get(key));
     }
   }

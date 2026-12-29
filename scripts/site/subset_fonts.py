@@ -45,12 +45,12 @@ def characters(site):
     common = set()
     for file in [*ROOT.glob("layouts/**/*.html"), *THEME.glob("layouts/**/*.html"),
                  THEME / "assets/js/article/scholar-article.js"]:
-        if file.name not in ("city-spots.html", "search.html"):  # Standalone tools use system fonts.
+        if file.name not in ("city-spots.html", "search.html", "seasons.html"):  # Standalone tools use system fonts.
             common.update(SC.findall(file.read_text(encoding="utf-8")))
     listing, article = set(), set()
     for file in site.rglob("*.html"):
         html = file.read_text(encoding="utf-8")
-        if "/css/site.min." not in html:
+        if "/css/site.min." not in html and "/css/site-home.min." not in html:
             continue
         text = Text()
         text.feed(html)

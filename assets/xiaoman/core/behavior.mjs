@@ -21,6 +21,7 @@ function accents(w) {
   if (w.cold) return ['hug'];
   if (!w.cloudy && w.night) return ['moon'];
   if (w.dawn) return ['stretch'];
+  if (w.term === 'xiaoman' && !w.night) return ['twirl', 'fan'];
   return { spring: ['petal'], summer: ['fan'], autumn: ['leaf'], winter: ['hug'] }[w.season] || [];
 }
 

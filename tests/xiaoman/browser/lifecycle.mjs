@@ -15,6 +15,12 @@ export async function calendar(openPage) {
   await page.locator('#xm > button').tap();
   assert.ok(gzipSync(await (await days).body()).length < 4 * 1024);
   await page.locator('dialog[data-action="idle"] #messenger').waitFor();
+  const scarf = () => page.locator('#scarfRed stop').nth(1).evaluate(async el => {
+    await Promise.all(el.getAnimations().map(animation => animation.finished));
+    return getComputedStyle(el).stopColor;
+  });
+  assert.equal(await page.locator('.weather-layer').getAttribute('data-term'), 'qiufen');
+  assert.equal(await scarf(), 'rgb(212, 150, 60)');
   await pet.press('Shift+F10');
   await page.locator('#wheel:not([inert]) [data-pick=Pet]').tap();
   await page.locator('dialog[data-action="pet"] #messenger').waitFor();
@@ -29,11 +35,14 @@ export async function calendar(openPage) {
   const saved = await record();
   assert.equal(JSON.parse(saved).visits, 4);
   assert.equal(JSON.parse(saved).days, 1);
+  await now('2026-10-09'); // Non-red scarf so the holiday override is observable.
   const holiday = page.waitForResponse(r => new URL(r.url()).pathname.startsWith('/xiaoman/holiday.'));
   await page.goto('/?xiaoman=auto&weather=snow&holiday=christmas');
   assert.ok(gzipSync(await (await holiday).body()).length < 3 * 1024);
   await page.locator('#celebrate[opacity="1"]').waitFor({ state: 'attached' });
   assert.equal(await dialog.getAttribute('data-holiday'), 'christmas');
+  assert.equal(await page.locator('.weather-layer').getAttribute('data-season'), 'autumn');
+  assert.equal(await scarf(), 'rgb(213, 61, 43)');
   await pet.press('Shift+F10');
   await page.locator('#wheel:not([inert])').waitFor();
   await page.locator('#celebrate[opacity="0"]').waitFor({ state: 'attached' });
@@ -50,6 +59,17 @@ export async function calendar(openPage) {
   await pet.tap();
   await page.locator('#wheel:not([inert])').waitFor();
   await page.close();
+  const offline = await openPage();
+  await offline.clock.install({ time: new Date('2026-05-21T00:36:58Z') });
+  await offline.clock.pauseAt(new Date('2026-05-21T00:36:59Z'));
+  await offline.route('**/api/weather*', route => route.abort());
+  await offline.goto('/');
+  const layer = offline.locator('.weather-layer');
+  assert.equal(await layer.getAttribute('data-term'), 'lixia');
+  await offline.clock.runFor(1100);
+  assert.equal(await layer.getAttribute('data-term'), 'xiaoman');
+  assert.equal(await layer.getAttribute('data-sky'), null);
+  await offline.close();
   console.log('Visit memory, reunions, isolated previews, seasonal outfits and blocked storage OK');
 }
 

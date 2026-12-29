@@ -1,11 +1,24 @@
 {{- /* Keep shared styles independently editable and serve one fingerprinted file. */ -}}
 {{- $styles := slice -}}
+{{- $target := cond .IsHome "site-home" "site" -}}
+{{- /* The English home page doesn't need the large Chinese unicode ranges.
+       Bring them back automatically if any home text uses those characters. */ -}}
+{{- $cjk := true -}}
+{{- if .IsHome -}}
+  {{- $text := slice .Title .Content .Params.profile .Site.Data.home .Site.Data.publications .Site.Title .Site.Params.authorName .Site.Params.copyright (partial "site/header.html" .) -}}
+  {{- $cjk = or (partial "site/language.html" .).isChinese (gt (len (findRE `[\x{2b50}\x{3000}-\x{9fff}\x{f900}-\x{faff}\x{ff01}-\x{ffef}]` (printf "%v" $text) 1)) 0) -}}
+{{- end -}}
 {{- range slice "webfonts" "icons" -}}
-  {{- $css := resources.Get (printf "css/core/%s.css" .) | resources.ExecuteAsTemplate (printf "css/generated-%s.css" .) $ -}}
+  {{- $css := resources.Get (printf "css/core/%s.css" .) | resources.ExecuteAsTemplate (printf "css/%s-%s.css" $target .) (dict "cjk" $cjk) -}}
   {{- $styles = $styles | append $css -}}
 {{- end -}}
 {{- range slice "tokens" "base" "fonts" "theme" "shell" -}}
   {{- $styles = $styles | append (resources.Get (printf "css/core/%s.css" .)) -}}
 {{- end -}}
-{{- $asset := $styles | resources.Concat "css/site.css" | minify | fingerprint -}}
+{{- if .IsHome -}}
+  {{- range resources.Match "css/pages/home/*.css" -}}
+    {{- $styles = $styles | append . -}}
+  {{- end -}}
+{{- end -}}
+{{- $asset := $styles | resources.Concat (printf "css/%s.css" $target) | minify | fingerprint -}}
 <link rel="stylesheet" href="{{ $asset.RelPermalink }}" integrity="{{ $asset.Data.Integrity }}" crossorigin="anonymous">

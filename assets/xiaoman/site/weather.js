@@ -8,6 +8,8 @@ export function watchWeather(dialog, update) {
     const data = layer?.dataset;
     dialog.dataset.sky = data?.sky || '';
     dialog.dataset.period = data?.period || '';
+    dialog.style.setProperty('--silk', data?.silk || '');
+    dialog.toggleAttribute('data-silk', !!data?.silk);
     update(conditions(data), Number(data?.utcOffset ?? 28800));
   }
   const observer = new MutationObserver(records => {
@@ -20,7 +22,7 @@ export function watchWeather(dialog, update) {
     observer.observe(document.body, { childList: true });
     if (layer) observer.observe(layer, {
       attributes: true,
-      attributeFilter: ['data-sky', 'data-period', 'data-tone', 'data-season',
+      attributeFilter: ['data-sky', 'data-period', 'data-tone', 'data-season', 'data-term', 'data-silk',
         'data-temperature', 'data-flow', 'data-intensity', 'data-sun', 'data-utc-offset']
     });
     read();

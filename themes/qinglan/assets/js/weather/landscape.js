@@ -17,16 +17,15 @@ function pigment(weights, palette) {
   return 'rgb(' + rgb.join(',') + ')';
 }
 
-export function lightLandscape(layer, landscape, data, sky, now) {
+export function lightLandscape(layer, landscape, data, sky, now, [buds, , russet]) {
   const { day, progress, twilight } = sky;
-  layer.dataset.season = sky.season;
   const weights = seasonBlend(data, now);
   const [winter, spring, , autumn] = weights;
   const paint = landscape.style;
   paint.setProperty('--leaf', pigment(weights, [[51, 87, 124], [98, 156, 109], [10, 91, 77], [181, 90, 35]]));
   paint.setProperty('--peak', pigment(weights, [[145, 173, 203], [152, 188, 175], [86, 154, 166], [210, 164, 112]]));
-  paint.setProperty('--bloom', spring * .86);
-  paint.setProperty('--ochre', autumn * .86);
+  paint.setProperty('--bloom', spring * (.7 + .23 * buds));
+  paint.setProperty('--ochre', autumn * (.7 + .23 * russet));
   paint.setProperty('--winter', winter);
   layer.style.setProperty('--horizon', twilight < 0 ? '#fab6bc' : '#f29b59');
   layer.style.setProperty('--afterglow', Math.abs(twilight) * 66 + '%');

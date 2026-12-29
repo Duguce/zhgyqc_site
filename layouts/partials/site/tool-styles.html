@@ -1,4 +1,4 @@
-{{- /* Both standalone tools use the same centered header and theme control. */ -}}
+{{- /* Standalone tools share the centered header and theme control. */ -}}
 {{- $styles := slice (resources.Get "css/feature-header.css") -}}
 {{- range resources.Match (printf "%s/styles/*.css" .) -}}
   {{- $styles = $styles | append . -}}

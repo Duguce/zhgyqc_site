@@ -202,3 +202,4 @@
   .feature-entry:is(:hover, :focus-visible) .search-art__lens { transform: translate(-22px, 5px); }
   .feature-entry:is(:hover, :focus-visible) .search-art__zoom { transform: translate(11px, -2.5px); }
 }
+.feature-entry__preview > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 46%; }

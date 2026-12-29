@@ -24,7 +24,7 @@ export async function checkSiteSearch(browser, site, localResponse, checkAccessi
     await page.goto(site + '/features/');
     assert.equal(indices.length, 0);
     assert.equal(await page.locator('footer a[href$="/features/search/"], .nav-links a[href$="/features/search/"]').count(), 0);
-    assert.deepEqual(await page.locator('.feature-entry h2').allTextContents(), ['City Spots', 'Site Search']);
+    assert.deepEqual(await page.locator('.feature-entry h2').allTextContents(), ['City Spots', 'Site Search', 'Seasons']);
     assert.deepEqual(await page.locator('.feature-entry[href$="/features/search/"] .feature-entry__modes span').allTextContents(),
       ['Posts', 'Moments', 'Photos']);
     await page.click('.feature-entry[href$="/features/search/"]');

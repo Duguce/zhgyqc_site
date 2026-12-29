@@ -59,7 +59,9 @@ check:
 	@sh scripts/site/check-hugo.sh "$(HUGO)"
 
 doctor:
-	"$(PYTHON)" scripts/site/doctor.py --hugo "$(HUGO)" --frameless features/city-spots/index.html --frameless features/search/index.html --frameless nest/index.html
+	"$(PYTHON)" scripts/site/doctor.py --hugo "$(HUGO)" \
+		--frameless features/city-spots/index.html --frameless features/search/index.html \
+		--frameless features/seasons/index.html --frameless nest/index.html --frameless nest/cascade/index.html
 
 index-comments:
 	"$(NODE)" scripts/site/comments-index.mjs

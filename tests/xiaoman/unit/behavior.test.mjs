@@ -41,6 +41,11 @@ test('The wheel can be dismissed without waking Xiaoman', () => {
 });
 
 test('Xiaoman uses the landscape season unless temperature or precipitation takes priority', () => {
+  for (const [sky, expected] of [['clear', 'twirl'], ['rain', 'shake'], ['snow', 'flake']]) {
+    const pet = companion({ sky, term: 'xiaoman', temperature: '21' });
+    pet.tick(5);
+    assert.equal(pet.state.action, expected);
+  }
   for (const [season, expected] of Object.entries({ spring: 'petal', summer: 'fan', autumn: 'leaf', winter: 'hug' })) {
     const pet = companion({ season, sky: 'clear', temperature: '18' });
     pet.tick(5);

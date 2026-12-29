@@ -44,7 +44,10 @@
   {{- end -}}
 {{- else if eq $kind "features" -}}
   {{- $caption = .Params.subtitle | default $caption -}}
-  {{- if eq .Layout "search" -}}
+  {{- if eq .Layout "seasons" -}}
+    {{- $photos = slice (resources.Get "share/seasons.jpg") -}}
+    {{- $alt = "A lakeside pavilion among misty mountains at the height of spring." -}}
+  {{- else if eq .Layout "search" -}}
     {{- $kind = "search" -}}
     {{- $alt = "A magnifying glass over an open book and a mountain photograph." -}}
   {{- else -}}

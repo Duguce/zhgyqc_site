@@ -1,4 +1,4 @@
-import {solarTerm,terms,phenology} from './almanac.mjs';
+import {almanac} from './almanac.mjs';
 import {ecology} from '../landscape/ecology.js';
 import {dampness} from '../materials/patina.js';
 import {daylight} from './daylight.js';
@@ -41,7 +41,7 @@ function weatherField(scene){
   return (dt,env)=>{
     const wet=env.sky==='Rain'||env.snow;
     const k=1-Math.exp(-dt*2);
-    uniforms.strength.value+=((wet?.82:env.drizzle)-uniforms.strength.value)*k;
+    uniforms.strength.value+=((wet?.82:0)-uniforms.strength.value)*k;
     field.visible=uniforms.strength.value>.005;
     if(!field.visible)return;
     uniforms.ratio.value=devicePixelRatio;
@@ -56,33 +56,25 @@ function weatherField(scene){
 }
 
 export function climate(scene,params,preview){
-  const overrideTerm=preview&&terms.includes(params.get('term'))?params.get('term'):null;
   const hints=new URLSearchParams(history.state?.visit || location.hash.slice(1));
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const names=['winter','spring','summer','autumn'];
   const override=preview?names.indexOf(params.get('season')?.toLowerCase()):-1;
+  const sample=preview&&(params.get('term')||names[override]);
   // Match the site's local calendar, hemisphere and recent temperature.
   // A navigation snapshot can stand in until the observation arrives.
-  const target=new T.Vector4();
-  function calendar(data,now,initial=false){
-    const forced=override<0&&initial?names.indexOf(hints.get('season')?.toLowerCase()):override;
-    if(forced>=0)target.setScalar(0).setComponent(forced,1);
-    else target.fromArray(seasonBlend(data,now));
-    return names[forced]||localSky(data,now).season;
-  }
-  const season=calendar({utcOffset:Number(hints.get('utcOffset'))||0},Date.now(),true);
+  const target=new T.Vector4(),offset=Number(hints.get('utcOffset')??28800);
+  let station={utcOffset:Math.abs(offset)<=50400?offset:28800,southern:hints.get('southern')==='1'};
   const env={alive:true,scene:'Room',lamp:1,holo:0,temp:18,cold:0,sky:'Clear',wind:.2,cloud:.1,
     sun:.5,cloudShadow:0,light:0,snow:false,night:document.documentElement.dataset.theme==='dark',intensity:.6,
-    season,weights:target.clone(),observed:false,paused:reduced.matches};
-  let offset=Number(hints.get('utcOffset')??28800),nextDay=0;
-  if(!Number.isFinite(offset)||Math.abs(offset)>50400)offset=28800;
-  function almanac(now){
-    const term=overrideTerm||solarTerm(now,offset);
-    env.term=term;
-    env.growth=phenology(term);
-    nextDay=(Math.floor((now/1000+offset)/86400)+1)*86400000-offset*1000;
+    weights:new T.Vector4(),observed:false,paused:reduced.matches};
+  function calendar(now){
+    if(override>=0)target.setScalar(0).setComponent(override,1);
+    else target.fromArray(seasonBlend(station,now));
+    return almanac(env,now,station.southern,sample);
   }
-  almanac(Date.now());
+  let next=calendar(Date.now());
+  env.weights.copy(target);
   try{if(localStorage.getItem('xm.retreat.lamp')==='0')env.lamp=0}catch{}
   const meta=document.querySelector('meta[name=site-weather]');
   function observe(data,snapshot=false){
@@ -92,9 +84,8 @@ export function climate(scene,params,preview){
     env.temp=data.temperature??18;env.snow=sky==='snow';
     env.cold=T.MathUtils.clamp((10-env.temp)/16,0,1);
     const now=Date.now(),local=localSky(data,now);
-    if(Number.isFinite(data.utcOffset))offset=data.utcOffset;
-    almanac(now);
-    if(!snapshot)env.season=calendar(data,now);
+    if(!snapshot)station=data;
+    next=calendar(now);
     env.sun=T.MathUtils.clamp(Number.isFinite(local.progress)?local.progress:.5,0,1);
     env.cloud=data.clouds;env.night=!local.day;env.wind=data.wind;env.light=local.twilight;
     env.intensity=data.intensity;env.observed=true;
@@ -110,14 +101,12 @@ export function climate(scene,params,preview){
   env.daylight=daylight(scene);
   const hue=new T.Color();
   env.update=(dt,t,camera,m)=>{
-    if(Date.now()>=nextDay)almanac(Date.now());
+    const now=Date.now();
+    if(now>=next||now<next-60000)next=calendar(now);
     const k=1-Math.exp(-dt*3);
-    const [buds,green,red,ice]=env.growth;
+    const [buds,green,red]=env.growth;
     const dawn=T.MathUtils.clamp((.38-env.sun)*4,0,1);
-    env.dew=env.night?0:dawn*(env.term==='bailu'?1:.15*green);
-    env.drizzle=env.term==='qingming'&&!env.snow&&env.sky!=='Rain'&&env.temp>2?.13:0;
-    env.solstice=env.term==='dongzhi'?1:0;
-    env.lush=env.term==='xiazhi'?1:0;
+    env.dew=env.night?0:dawn*T.MathUtils.lerp(.15*green,1,env.morningDew);
     m.phenology.set(buds,green,red,env.dew);
     const weights=env.weights.lerp(target,k);
     const {x:winter,y:spring,z:summer,w:autumn}=weights;
@@ -130,11 +119,10 @@ export function climate(scene,params,preview){
     // reads as warm when the last sunlight leaves the valley.
     const blueHour=env.night?low:0;
     const level=env.night?.12+.21*blueHour:(1-(.49-.066*env.lush)*low)*(1-.34*env.cloud);
-    const frost=env.term==='shuangjiang'?.17:env.term==='xiaoxue'?.31:.12*ice;
     const rime=wet?0:Math.max(.32*winter*T.MathUtils.smoothstep(-env.temp,0,9),
-      frost*(1-T.MathUtils.smoothstep(env.temp,0,6)));
+      env.frost*(1-T.MathUtils.smoothstep(env.temp,0,6)));
     m.weather.lerp(weather.set(level,env.night?1:.04+.71*low+.19*env.cloud,
-      wet?.55+.45*env.intensity:env.drizzle,env.snow?.63+.34*env.intensity:rime),k);
+      wet?.55+.45*env.intensity:0,env.snow?.63+.34*env.intensity:rime),k);
     breeze(dt,env,m.weather,camera.position);
     field(dt,env);
     dampness(m.film,dt,weather.z,env.night?0:level*(1-env.cloud));

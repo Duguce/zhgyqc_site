@@ -11,6 +11,8 @@ import {lighting} from '../../renderer/lighting.js';
 function roomFill(lights){
   const tint={value:new T.Vector4()},target=new T.Vector4();
   const sky={value:new T.Vector4()},source=new T.Vector4();
+  const silk={value:new T.Vector4(0,0,0,0)},dye=new T.Vector4(),pigment=new T.Color();
+  let swatch;
   const ribbons=lights.art.ribbons.map(part=>[part,part.material]);
   for(const [part,mat] of [...lights.meshes,...ribbons]){
     const eye=/^Jade/.test(part.name);
@@ -20,6 +22,10 @@ function roomFill(lights){
       compile(s);
       s.uniforms.nestLight=tint;
       s.uniforms.nestSky=sky;
+      if(part.name==='Kerchief'){
+        s.uniforms.nestSilk=silk;
+        s.fragmentShader='uniform vec4 nestSilk;\n'+s.fragmentShader;
+      }
       const paint=eye?`
         // A curved reflection, with the muntin fading first at a distance.
         vec2 pane=(glass-vec2(.246+.089*nestSky.x,-.38+.044*nestSky.y))*vec2(1.,1.26);
@@ -30,6 +36,10 @@ function roomFill(lights){
           *nestLight.x*disc*irisMask*mix(.42,1.,bar);
         outgoingLight+=vec3(.36,.19,.064)*nestLight.y*exp(-14.*length(glass+vec2(.47,.18)));
       `:`
+        ${part.name==='Kerchief'?`
+        // Preserve the existing weave and the contrast of the dyed folds.
+        vec3 fabric=nestSilk.rgb*(1.35*outgoingLight.r+.7*outgoingLight.g);
+        outgoingLight=mix(outgoingLight,fabric,nestSilk.w*.96);`:''}
         vec3 axisN=normalize(normal*mat3(viewMatrix));
         float downLight=max(0.,-axisN.y);
         float edgeLight=1.-abs(dot(normal,normalize(vViewPosition)));
@@ -58,7 +68,14 @@ function roomFill(lights){
     const floor=T.MathUtils.smoothstep(z,1.48,3.35);
     const lamp=Math.min(1.26,1.85/(.24+(x+1.28)**2+(z-1.25)**2));
     const light=lights.art.roomLight;
-    sky.value.lerp(source.set((e.sun??.5)*2-1,e.direct||0,light.z,+e.snow),1-Math.exp(-dt*4));
+    if(swatch!==e.silk){
+      swatch=e.silk;
+      pigment.set(swatch||0);
+      dye.set(pigment.r,pigment.g,pigment.b,swatch?1:0);
+    }
+    const k=1-Math.exp(-dt*4);
+    silk.value.lerp(dye,k);
+    sky.value.lerp(source.set((e.sun??.5)*2-1,e.direct||0,light.z,+e.snow),k);
     tint.value.lerp(target.set((1-light.z)*(.98-.54*light.w)*(1-.57*floor),
       light.x*(1-.83*floor)*lamp,floor,e.cold||0),1-Math.exp(-dt*5));
   };

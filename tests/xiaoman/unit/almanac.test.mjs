@@ -1,25 +1,49 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {solarTerm,terms,phenology} from '../../../scripts/xiaoman/nest/lighting/almanac.mjs';
+import {almanac} from '../../../scripts/xiaoman/nest/lighting/almanac.mjs';
+import {phenologyAt} from '../../../themes/qinglan/assets/js/weather/phenology.mjs';
+import {termIds,yearTerms} from '../../../themes/qinglan/assets/js/weather/current-term.mjs';
 import {routine,habits} from '../../../scripts/xiaoman/nest/companion/routine.mjs';
 
-test('All 24 terms occur in order, including the spring longitude wrap',()=>{
-  const year=[];
-  for(let i=0;i<365;i++){
-    const key=solarTerm(Date.UTC(2026,0,1+i));
-    if(year.at(-1)!==key)year.push(key);
-    assert.equal(phenology(key).length,4);
-    assert.ok(phenology(key).every(x=>x>=0&&x<=1));
+test('Home and lodge change term together, keeping vegetation continuous across every boundary',()=>{
+  for(let year=2016;year<=2040;year++)for(const {id,index,start,end} of yearTerms(year)){
+    const before=phenologyAt(start-1),at=phenologyAt(start);
+    assert.equal(before.id,termIds[(index+23)%24]);
+    assert.equal(at.id,id);
+    assert.equal(at.end,end);
+    assert.ok(at.growth.every((x,i)=>x>=0&&x<=1&&Math.abs(x-before.growth[i])<1e-8));
+    const env={};
+    assert.equal(almanac(env,start-1),start);
+    assert.equal(env.term,before.id);
+    assert.equal(almanac(env,start),start+60000);
+    assert.equal(env.term,at.id);
+    assert.equal(env.silk,at.silk);
+    assert.deepEqual(env.growth,at.growth);
   }
-  assert.deepEqual(year,[...terms.slice(18),...terms.slice(0,19)]);
 });
 
-test('The lodge celebrates on the local civil date, independently of the visitor clock',()=>{
-  const midnight=Date.parse('2026-05-21T00:00:00+08:00');
-  assert.equal(solarTerm(midnight-1),'lixia');
-  assert.equal(solarTerm(midnight),'xiaoman');
-  assert.equal(solarTerm(midnight,0),'lixia');
-  assert.equal(solarTerm(Date.parse('2026-12-22T12:00:00+08:00')),'dongzhi');
+test('The solar term starts at the crossing, not midnight. Southern foliage follows local seasons',()=>{
+  const ms=Date.parse('2026-05-21T08:37:00+08:00');
+  assert.equal(phenologyAt(ms-1).id,'lixia');
+  assert.equal(phenologyAt(ms).id,'xiaoman');
+  assert.equal(phenologyAt(ms).season,'summer');
+  assert.equal(phenologyAt(ms,true).id,'xiaoman');
+  assert.equal(phenologyAt(ms,true).season,'winter');
+  assert.equal(phenologyAt(ms,true).silk,'');
+  assert.equal(phenologyAt(ms,false,'invalid').id,'xiaoman');
+  assert.equal(phenologyAt(Date.UTC(2050,11,25)).id,'dongzhi');
+});
+
+test('Qingming mist requires observed rain, including in preview',()=>{
+  for(const sky of ['Clear','Clouds','Snow','Overcast','Rain']){
+    const env={sky};
+    almanac(env,Date.UTC(2026,3,10));
+    assert.equal(env.drizzle>0,sky==='Rain');
+    almanac(env,Date.UTC(2026,11,25),false,'qingming');
+    assert.equal(env.drizzle>0,sky==='Rain');
+    almanac(env,Date.UTC(2026,11,25));
+    assert.equal(env.drizzle,0);
+  }
 });
 
 test('Reading, projection and camera take priority over weather and festivals',()=>{
@@ -38,6 +62,8 @@ test('Idle habits respect the direct beam, weather and individual cooldowns',()=
   assert.equal(pick({}),'sun');
   assert.equal(pick({direct:0}),undefined);
   assert.equal(pick({sky:'Rain'}),'rain');
+  assert.equal(pick({sky:'Rain',term:'xiaoman'}),'rain');
+  assert.equal(pick({term:'bailu',dew:.72}),'dew');
   assert.equal(pick({sun:.09}),'morning');
   assert.equal(pick({term:'xiaoman'},'festival'),'sun');
   assert.equal(pick({},'sun'),undefined);

@@ -1,0 +1,99 @@
+html:has(#studio[open]) { overflow: hidden; }
+#studio {
+  width: min(930px, calc(100% - 48px));
+  max-width: none;
+  max-height: calc(100dvh - 40px);
+  padding: 0;
+  margin: auto;
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius);
+  background: var(--site-surface);
+  color: var(--site-ink);
+  overscroll-behavior: contain;
+}
+#studio::backdrop { background: rgb(10 24 39 / 47%); }
+#studio .editor { display: grid; grid-template-columns: minmax(0, 1fr) clamp(328px, 38%, 365px); }
+#studio .proof {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  min-height: min(465px, 60dvh);
+  background: var(--site-surface-soft);
+  padding: 24px;
+}
+#proof {
+  display: block;
+  width: 100%;
+  max-height: min(510px, 70dvh);
+  object-fit: contain;
+  filter: drop-shadow(0 2px 7px rgb(10 24 39 / 12%));
+}
+#print {
+  padding: 18px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  font-size: 14px;
+}
+#print .dialog-head { display: flex; align-items: center; justify-content: space-between; }
+#save-title { margin: 0; font: 500 23px/1.35 var(--site-font-body); }
+#studio #close { width: 44px; margin-right: -10px; font: 26px/1 var(--site-font-ui); }
+#print label { display: flex; align-items: center; gap: 10px; color: var(--site-ink-soft); }
+#card-fields { display: grid; gap: 11px; }
+#wall-fields { margin-top: auto; }
+#studio :is(select, input:not([type="checkbox"])) {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius-sm);
+  font: inherit;
+  color: var(--site-ink);
+  background: var(--site-bg);
+}
+#studio select { cursor: pointer; }
+#studio input::placeholder { color: var(--site-muted); }
+#print fieldset {
+  padding: 0;
+  margin: 5px 0;
+  min-width: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#print legend { padding: 0; color: var(--site-muted); font-size: 13px; }
+#print fieldset label { min-height: 42px; gap: 6px; cursor: pointer; }
+#print fieldset label:last-child { grid-column: span 2; }
+#print input[type="checkbox"] { accent-color: var(--site-accent); margin: 0; width: 16px; height: 16px; }
+#studio #download {
+  margin-top: auto;
+  border-radius: var(--site-radius-sm);
+  color: var(--site-on-accent);
+  background: var(--site-accent);
+  font-weight: 500;
+}
+#studio #download:hover { background: var(--site-accent-hover); }
+#studio #download:disabled { cursor: wait; opacity: .68; }
+#feedback { margin: -5px 0 0; min-height: 1.6em; color: var(--site-muted); font-size: 13px; }
+#feedback a { color: var(--site-accent); text-decoration: underline; text-underline-offset: .22em; }
+#studio :focus-visible { outline: 2px solid var(--site-accent); outline-offset: 3px; }
+@media (max-width: 740px) {
+  #studio { width: min(460px, calc(100% - 20px)); max-height: calc(100dvh - 24px); }
+  #studio .editor { display: flex; flex-direction: column; }
+  #studio .proof { padding: 14px; min-height: 0; }
+  #proof { max-height: clamp(136px, 30dvh, 320px); }
+  #print { padding: 8px 18px 12px; gap: 10px; }
+  #print fieldset { margin: 4px 0; }
+  #print fieldset label { min-height: 44px; }
+  #card-fields { gap: 8px; }
+  #studio :is(select, input:not([type="checkbox"])) { font-size: 16px; }
+}
+@media (max-width: 740px) and (max-height: 660px) {
+  #studio .proof { padding: 8px; }
+  #proof { max-height: clamp(110px, 100dvh - 445px, 176px); }
+  #studio:has(#wall-fields:not([hidden])) #proof { max-height: clamp(110px, 100dvh - 360px, 242px); }
+  #print { gap: 5px; }
+  #card-fields { gap: 5px; }
+  #feedback:empty { display: none; }
+}
