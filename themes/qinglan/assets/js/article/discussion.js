@@ -408,7 +408,7 @@ export function mount(panel, data) {
     const sections = [top, list];
     if (data.nextCursor) sections.push(loadMore());
     if (data.truncated && data.discussion) {
-      sections.push(link(data.discussion.url, t('在 GitHub 查看完整讨论 ↗', 'Full discussion on GitHub ↗')));
+      sections.push(link(data.discussion.url, t('在 GitHub 查看完整讨论', 'Full discussion on GitHub'), 'external-resource'));
     }
     if (context.locked) sections.push(el('div', 'qc-locked', t('讨论已锁定', 'Discussion locked')));
     else {

@@ -23,7 +23,7 @@ awards:
     year: "2020"
 services:
   - text: "Reviewer for ICLR, CVPR, ECCV, ACM TIST, TMLR"
-  - text: "Student Committee Member of "
-    link_label: "the MLNLP Community"
+  - text: "Student Committee Member of the "
+    link_label: "MLNLP Community"
     link_url: "https://github.com/MLNLP-World"
   - text: "Volunteer for COSCon'25"

@@ -36,6 +36,34 @@ body {
   color: var(--site-accent-hover);
   text-decoration-color: currentColor;
 }
+
+/* Keep a native underline in print, forced colors and older browsers. */
+:where(
+  .hero-intro, .fact-list, .qc-text,
+  .scholar-body__content > :not(.scholar-tags, .scholar-comments)
+) a:where(:not(.heading-anchor, [aria-haspopup], [data-qc-image], :has(img))),
+a.external-resource {
+  text-decoration: underline dotted 1px;
+  text-underline-offset: .24em;
+  transition: color var(--site-duration-link);
+
+  /* Use round dots with the same spacing on each line of a wrapped link. */
+  @media screen and (forced-colors: none) {
+    text-decoration: none;
+    padding-bottom: .12em;
+    background-image: radial-gradient(circle at 1px 1px, currentColor .85px, transparent 1px);
+    background-repeat: repeat-x;
+    background-position: left bottom;
+    background-size: 4px 2px;
+
+    &:is(:hover, :focus-visible, :active) {
+      color: var(--site-accent-hover);
+      background-image: linear-gradient(currentColor, currentColor);
+      background-size: 100% 1px;
+    }
+  }
+}
+
 :where(.content) :focus-visible {
   outline: 2px solid var(--site-accent);
   outline-offset: 3px;

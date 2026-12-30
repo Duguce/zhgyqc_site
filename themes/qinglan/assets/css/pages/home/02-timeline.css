@@ -97,6 +97,11 @@
   color: var(--site-ink-soft);
 }
 
+/* Keep short organization names together when a record needs two lines. */
+.fact-list li > span:has(> a) {
+  text-wrap: balance;
+}
+
 .fact-year {
   flex: 0 0 auto;
 }
@@ -111,26 +116,4 @@
 
 .content .timeline-title a:is(:hover, :active, :focus-visible) {
   color: var(--site-accent);
-}
-
-.content .fact-list a {
-  color: inherit;
-  background-image: none;
-  box-shadow: none;
-  text-shadow: none;
-  letter-spacing: 0;
-  text-decoration: underline;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 0.16em;
-  text-decoration-color: rgba(82, 109, 130, 0.26);
-  transition: color var(--site-duration-color), text-decoration-color var(--site-duration-link);
-}
-
-.content .fact-list a:hover {
-  color: var(--site-accent);
-  text-decoration-color: var(--site-accent);
-  text-underline-offset: 0.16em;
-  letter-spacing: 0;
-  box-shadow: none;
-  text-shadow: none;
 }

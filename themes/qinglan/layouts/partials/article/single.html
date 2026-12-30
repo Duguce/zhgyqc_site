@@ -20,7 +20,7 @@
         </div>
         {{ with $editURL }}
         <div class="scholar-hero__actions">
-          <a class="scholar-hero__edit" href="{{ . }}" target="_blank" rel="noopener">{{ if $language.isChinese }}建议修改{{ else }}Suggest edit{{ end }}</a>
+          <a class="scholar-hero__edit external-resource" href="{{ . }}" target="_blank" rel="noopener">{{ if $language.isChinese }}建议修改{{ else }}Suggest edit{{ end }}</a>
         </div>
         {{ end }}
       </div>

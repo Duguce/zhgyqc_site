@@ -30,9 +30,9 @@
     <span data-error-message hidden>
       {{ if $zh }}暂时无法加载评论。{{ else }}Comments are unavailable.{{ end }}
       <button type="button">{{ if $zh }}重试{{ else }}Retry{{ end }}</button>
-      <a href="{{ $fallback }}" target="_blank" rel="noopener noreferrer">{{ if $zh }}在 GitHub 查看讨论{{ else }}View discussion on GitHub{{ end }} ↗</a>
+      <a class="external-resource" href="{{ $fallback }}" target="_blank" rel="noopener noreferrer">{{ if $zh }}在 GitHub 查看讨论{{ else }}View discussion on GitHub{{ end }}</a>
     </span>
-    <noscript><a href="{{ $fallback }}">{{ if $zh }}在 GitHub 查看讨论{{ else }}View discussion on GitHub{{ end }} ↗</a></noscript>
+    <noscript><a class="external-resource" href="{{ $fallback }}">{{ if $zh }}在 GitHub 查看讨论{{ else }}View discussion on GitHub{{ end }}</a></noscript>
   </div>
   <div class="giscus" id="giscus-comments"
     data-repo="{{ $giscus.repo }}"

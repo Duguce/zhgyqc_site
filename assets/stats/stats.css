@@ -288,8 +288,6 @@
 .stats-metadata { display: flex; flex-wrap: wrap; gap: .18rem .85rem; margin: 0; }
 .stats-metadata div { display: flex; flex-wrap: wrap; gap: 0 .27rem; }
 .stats-metadata dd { margin: 0; color: var(--site-ink-soft); }
-.stats-page .stats-method a { color: var(--site-muted); text-decoration: none; box-shadow: none; text-shadow: none; letter-spacing: 0; }
-.stats-page .stats-method a:hover { color: var(--site-accent); text-decoration: underline; text-underline-offset: 3px; }
 .stats-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
 @media (max-width: 480px) {

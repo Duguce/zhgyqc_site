@@ -119,16 +119,7 @@
 }
 .scholar-hero__edit {
   font-size: 0.82rem;
-  text-decoration: none;
-  color: var(--sa-accent);
-  border-bottom: 1px solid var(--sa-border);
   padding: 0.15rem 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-.scholar-hero__edit:hover {
-  border-color: var(--sa-accent);
 }
 
 .scholar-body {
@@ -171,17 +162,6 @@
 .scholar-body__content h6 { text-align: left; }
 .scholar-body__content p {
   margin: 0 0 1.1rem;
-}
-.scholar-body__content a {
-  color: var(--sa-accent);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: .22em;
-  text-decoration-color: var(--site-border-hover);
-}
-.scholar-body__content a:is(:hover, :focus-visible) {
-  color: var(--site-accent-hover);
-  text-decoration-color: currentColor;
 }
 .scholar-body__content blockquote {
   background: var(--sa-surface);

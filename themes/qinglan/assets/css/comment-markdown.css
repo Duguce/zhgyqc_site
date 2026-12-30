@@ -10,12 +10,8 @@
 .qc .qc-text :is(h5,h6) { color: var(--sa-muted); }
 .qc .qc-text > :first-child { margin-top: 0; }
 .qc .qc-text hr { border: 0; border-top: 1px solid var(--sa-border); margin: 1em 0; }
-.qc .qc-text a { color: var(--sa-accent); text-decoration: underline; text-underline-offset: .18em; }
-.qc .qc-text a:hover { color: var(--site-accent-hover); }
 .qc .qc-text a.qc-source {
   font: 500 .85em/1.5 var(--site-font-ui);
-  text-decoration-thickness: 1px;
-  text-underline-offset: .22em;
 }
 .qc .qc-text blockquote {
   border-left: 2px solid var(--site-border-hover);
